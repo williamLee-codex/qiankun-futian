@@ -12,7 +12,10 @@ for (const desktop of [true, false]) {
     expect(screen.getByAltText(/洞府內景/)).toBeTruthy();
     const slots = screen.getAllByRole("button", { name: /洞府陳設位/ });
     expect(slots).toHaveLength(6);
-    expect(slots[0].textContent).toContain("青石蒲團");
+    expect(slots[0].getAttribute("aria-label")).toContain("青石蒲團");
+    expect(slots.every(slot => slot.textContent === "")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "靈陣，開啟護陣管理" }));
+    expect(onSection).toHaveBeenCalledWith("護陣");
     fireEvent.click(slots[0]);
     expect(onSection).toHaveBeenCalledWith("洞府");
     fireEvent.click(screen.getByRole("button", { name: "返回農場" }));

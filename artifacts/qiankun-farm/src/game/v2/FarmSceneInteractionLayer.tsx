@@ -6,6 +6,18 @@ import { FORMATION_NAMES } from "./formationSourcesRuntime";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
+const CAVE_LAYOUT = {
+  desktop: {
+    width: 1670, height: 941,
+    decor: [[140,498,198,82],[47,590,239,96],[39,700,294,121],[1326,498,200,82],[1387,590,241,96],[1334,700,285,121]],
+    formation: [616,740,438,178],
+  },
+  mobile: {
+    width: 1024, height: 1536,
+    decor: [[39,1027,218,128],[20,1156,239,132],[23,1291,257,150],[762,1028,230,127],[764,1156,240,132],[741,1291,260,150]],
+    formation: [326,1130,390,239],
+  },
+};
 export function FarmSceneInteractionLayer(props: {
   plots: Plot[];
   state: ScenePublicState;
@@ -86,6 +98,13 @@ export function FarmSceneInteractionLayer(props: {
     if (formationExpired && !props.busy) props.onRefresh?.();
   }, [formationExpired, props.busy, props.onRefresh]);
   const layout = desktop ? SCENE_LAYOUTS.desktop : SCENE_LAYOUTS.mobile;
+  const caveLayout = desktop ? CAVE_LAYOUT.desktop : CAVE_LAYOUT.mobile;
+  const cavePosition = ([x, y, w, h]: number[]) => ({
+    left: x / caveLayout.width * 100 + "%",
+    top: y / caveLayout.height * 100 + "%",
+    width: w / caveLayout.width * 100 + "%",
+    height: h / caveLayout.height * 100 + "%",
+  });
   const position = (r: SceneRegion) => ({
     left: r.x + "%",
     top: r.y + "%",
@@ -141,8 +160,8 @@ export function FarmSceneInteractionLayer(props: {
       <div
         className={"farm-v2-canvas " + (interior ? "interior" : "exterior")}
         style={interior ? {
-          aspectRatio: desktop ? "1672 / 941" : "941 / 1672",
-          width: `min(100cqw, calc(100cqh * ${desktop ? 1672 / 941 : 941 / 1672}))`,
+          aspectRatio: caveLayout.width + " / " + caveLayout.height,
+          width: `min(100cqw, calc(100cqh * ${caveLayout.width / caveLayout.height}))`,
         } : { aspectRatio: layout.aspectRatio }}
       >
         {!interior && (
@@ -159,24 +178,25 @@ export function FarmSceneInteractionLayer(props: {
           <>
             <img
               className="farm-v2-scene-original"
-              src={`${import.meta.env.BASE_URL ?? "/"}images/farm/cave-scene-${desktop ? "desktop" : "mobile"}.webp`}
-              alt="洞府內景：中央打坐台、左右各三座展示台，後方石門與尋寶區預留位置"
-              width={desktop ? 1672 : 941}
-              height={desktop ? 941 : 1672}
+              src={`${import.meta.env.BASE_URL ?? "/"}images/farm/cave-scene-${desktop ? "desktop" : "mobile"}.png`}
+              alt="洞府內景：左右各三座陳設台，前方是靈陣"
+              width={caveLayout.width}
+              height={caveLayout.height}
               draggable={false}
             />
-            {Array.from({ length: 6 }, (_, i) => {
-              const decor = props.state.decor.find((item) => item.slot === i + 1);
+            {caveLayout.decor.map((bounds, index) => {
+              const slot = index + 1;
+              const decor = props.state.decor.find((item) => item.slot === slot);
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";
-              const column = i < 3 ? 0 : 1;
-              const row = i % 3;
-              return <button key={i} type="button" className="farm-v2-decor"
-                aria-label={`洞府陳設位 ${i + 1}：${name}`}
-                style={{ left: (desktop ? column === 0 ? [11, 3, 2][row] : [78, 84, 80][row] : column === 0 ? [5, 1, 2][row] : [75, 76, 75][row]) + "%", top: (desktop ? [42, 52, 63][row] : [39, 53, 71][row]) + "%", width: desktop ? "19%" : "23%", height: desktop ? "13%" : "9%" }}
-                disabled={props.readOnly || props.busy} onClick={() => section("洞府")}>
-                {decor ? name : "陳設位 " + (i + 1)}
-              </button>;
+              return <button key={slot} type="button" className="farm-v2-decor"
+                aria-label={`洞府陳設位 ${slot}：${name}`}
+                style={cavePosition(bounds)}
+                disabled={props.readOnly || props.busy} onClick={() => section("洞府")} />;
             })}
+            <button type="button" className="farm-v2-decor"
+              aria-label="靈陣，開啟護陣管理"
+              style={cavePosition(caveLayout.formation)}
+              disabled={props.readOnly || props.busy} onClick={() => section("護陣")} />
           </>
         ) : (
           <>
@@ -351,4 +371,3 @@ export function FarmSceneInteractionLayer(props: {
     </section>
   );
 }
-
