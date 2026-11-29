@@ -11,6 +11,7 @@ const { initialize, session, authority } = vi.hoisted(() => ({
 vi.mock("@workspace/db", () => ({
   pool: { query: vi.fn(), connect: vi.fn() },
 }));
+vi.mock("../lib/farm-v2-quick-action", () => ({ runFarmV2QuickAction: vi.fn() }));
 vi.mock("../lib/farm-v2-init", () => ({
   ensureFarmV2PlayerInitialized: initialize,
 }));
