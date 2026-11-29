@@ -1,3 +1,5 @@
+import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
+import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
 import {
@@ -7,7 +9,7 @@ import {
 import { farmAuthorityContext } from "../lib/farm-v2-authority-context";
 import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
-import { timeFarmV2Function } from "../lib/farm-v2-stage-timing";
+import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { pool } from "@workspace/db";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
@@ -394,6 +396,43 @@ router.post("/farm/v2/friends/:targetId/actions", async (req, res, next) => {
     next(error);
   }
 });
+
+router.post(
+  "/farm/v2/quick-actions",
+  authorizedRoute(async (req, res, next) => {
+    try {
+      const userId = String(res.locals.authenticatedUserId ?? "").trim();
+      const launchToken = String(res.locals.launchToken ?? "").trim();
+      const requestId = String(req.header("x-request-id") ?? "").trim();
+      res.setHeader("Cache-Control", "no-store");
+      if (!userId || !launchToken) {
+        res.status(401).json({ error: "AUTH_REQUIRED" });
+        return;
+      }
+      if (!requestId) {
+        res.status(400).json({ error: "REQUEST_ID_REQUIRED" });
+        return;
+      }
+      const { action, approval } = req.body ?? {};
+      if (typeof action !== "string" || !Object.hasOwn(FARM_V2_QUICK_ACTION_GATES, action)
+        || (approval !== undefined && (action !== "smart"
+          || (approval !== null && (typeof approval !== "string"
+            || !/^[1-5]:[1-9][0-9]{0,2}(,[1-5]:[1-9][0-9]{0,2}){0,4}$/.test(approval)))))) {
+        res.status(400).json({ error: "INVALID_FARM_QUICK_ACTION" });
+        return;
+      }
+      if (farmAuthorityContext.getStore()) {
+        await reconcileFarmV2PaidAccessFromCore({ userId, launchToken, requestId: paidRefreshRequestId });
+      }
+      const result = await measureFarmV2Stage("domain_quick_action", () => runFarmV2QuickAction({
+        userId, launchToken, requestId, action: action as FarmV2QuickAction, approval,
+      }), requestId);
+      res.json(await mutationResponse(true, userId, result));
+    } catch (error) {
+      next(error);
+    }
+  }, true),
+);
 
 router.post(
   "/farm/v2/lands/:landId/sow",

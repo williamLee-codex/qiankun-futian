@@ -16,6 +16,7 @@ import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
+import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 
@@ -53,6 +54,7 @@ export function FarmV2AuthenticatedView(props: {
     busy,
     refresh,
     mutate,
+    quickAction,
     reauthenticateUrl,
     endSession,
     workshop,
@@ -78,6 +80,14 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  const [quickQuote, setQuickQuote] = useState<NonNullable<Awaited<ReturnType<typeof quickAction>>> | null>(null);
+  const quickLabels = { harvest: "一鍵收成", sow: "一鍵播種", "harvest-sow": "一鍵收播", smart: "智慧收播" } as const;
+
+  async function runQuick(action: FarmV2QuickAction, approval?: string | null) {
+    const confirmation = await quickAction(action, approval);
+    if (confirmation !== undefined) setQuickQuote(confirmation);
+  }
+
   const [seedRecoveries,setSeedRecoveries]=useState<FarmSeedRecovery[]>([]);
   const [checkingSeeds,setCheckingSeeds]=useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
@@ -691,8 +701,21 @@ export function FarmV2AuthenticatedView(props: {
       >
         {loading ? "正在更新農田…" : "更新農田"}
       </button>
+      <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
+        <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+          <DialogTitle>智慧收播補種</DialogTitle>
+          {quickQuote && <>
+            <ul>{quickQuote.purchases.map(item => (
+              <li key={item.landId}>第 {item.landId} 田：{item.packs} 包，共 {item.cost} 福田金幣</li>
+            ))}</ul>
+            <p>合計 {quickQuote.purchases.reduce((total, item) => total + item.cost, 0)} 福田金幣</p>
+            <button type="button" disabled={busy} onClick={() => void runQuick("smart", quickQuote.quote)}>購買並播種</button>
+            <button type="button" disabled={busy} onClick={() => void runQuick("smart", null)}>只播現有種子</button>
+          </>}
+        </DialogContent>
+      </Dialog>
       <Dialog
-        open={selectedLand !== null}
+        open={selectedLand !== null && quickQuote === null}
         onOpenChange={(open) => {
           if (!open) setSelectedLand(null);
         }}
@@ -702,6 +725,16 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle>{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
+          {!buySeedsOnOpen && <div className="flex flex-wrap gap-2">
+            {(Object.keys(quickLabels) as FarmV2QuickAction[]).map(action => (
+              data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
+                ? <button type="button" key={action} disabled={busy} onClick={() => {
+                  setSelectedLand(null);
+                  void runQuick(action);
+                }}>{quickLabels[action]}</button>
+                : null
+            ))}
+          </div>}
           {data.plots
             .filter((plot) => selectedLand === plot.id + 1)
             .map((plot) => {

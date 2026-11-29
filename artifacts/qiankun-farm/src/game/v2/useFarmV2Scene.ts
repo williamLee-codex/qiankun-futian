@@ -1,3 +1,4 @@
+import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -191,6 +192,29 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     [api, launchToken, refresh],
   );
 
+  const quickAction = useCallback(async (action: FarmV2QuickAction, approval?: string | null) => {
+    if (!api || mutationInFlight.current) return undefined;
+    mutationInFlight.current = true;
+    setBusy(true);
+    setCoinRefusal(null);
+    try {
+      const result = await api.quickAction(action, approval);
+      await refresh(result);
+      return result.confirmation;
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : "FARM_V2_MUTATION_FAILED";
+      if (code === "AUTH_REQUIRED" || code === "FARM_SESSION_NOT_ACTIVE") {
+        setData(null);
+        setReauthenticateUrl(api.getReauthenticationUrl());
+      }
+      setError(code);
+      return undefined;
+    } finally {
+      mutationInFlight.current = false;
+      setBusy(false);
+    }
+  }, [api, refresh]);
+
   const workshop = useCallback(
     async (command: WorkshopCommand) => {
       if (!api || mutationInFlight.current) return false;
@@ -336,6 +360,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     busy,
     refresh,
     mutate,
+    quickAction,
     reauthenticateUrl,
   };
 }
