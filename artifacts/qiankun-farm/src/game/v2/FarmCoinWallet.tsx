@@ -3,11 +3,6 @@ import { FarmCoinWalletArtLayout, FARM_COIN_ART_PATH } from "./FarmCoinWalletArt
 import type { FarmCoinBalances } from "./farmV2ApiClient";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 const ART_SRC = `${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`;
-// Start the download at module load so the first paint of the wallet is already
-// the approved art, never the plain fallback panel.
-const preloadedArt: HTMLImageElement | null =
-  typeof window === "undefined" ? null : new Image();
-if (preloadedArt) preloadedArt.src = ART_SRC;
 const controlStyle = { background: "#f8f3e7", color: "#14221c", border: "1px solid #bda365", borderRadius: 8, padding: "10px 12px", width: "100%", font: "inherit" };
 type Transfer = { direction: "in" | "out"; amount: number };
 function validatedBalances(value: FarmCoinBalances): FarmCoinBalances {
@@ -38,21 +33,14 @@ export function FarmCoinWallet(props: {
   const [balances, setBalances] = useState<FarmCoinBalances | null>(null),
     [amount, setAmount] = useState(""),
     [direction, setDirection] = useState<"in" | "out" | null>(props.initialDirection ?? null);
-  const [artLoaded, setArtLoaded] = useState(
-    () => preloadedArt?.complete === true && preloadedArt.naturalWidth > 0,
-  );
+  const [artLoaded, setArtLoaded] = useState(false);
   useEffect(() => {
-    if (artLoaded) return;
-    if (preloadedArt?.complete && preloadedArt.naturalWidth > 0) {
-      setArtLoaded(true);
-      return;
-    }
     const art = new Image();
     art.onload = () => setArtLoaded(true);
     art.onerror = () => setArtLoaded(false);
     art.src = ART_SRC;
     return () => { art.onload = null; art.onerror = null; };
-  }, [artLoaded]);
+  }, []);
   const [working, setWorking] = useState(false),
     [message, setMessage] = useState(""),
     [readError, setReadError] = useState<string | null>(null),
@@ -135,8 +123,7 @@ export function FarmCoinWallet(props: {
   }
   // Never replace the working wallet with an image that has not loaded.
   // Keep pending transfers and ledger errors on the established recovery UI.
-  // The art stays on screen while balances load: only the values change, so the
-  // player never sees the plain fallback panel flash before the art.
+  // The approved art stays on screen while balances load.
   if (artLoaded && !pending && !readError && props.onClose) {
     const locked = working || props.busy;
     const enabled = transferEnabled && !locked;

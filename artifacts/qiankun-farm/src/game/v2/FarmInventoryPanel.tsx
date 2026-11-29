@@ -19,9 +19,6 @@ const adSlots = {
   "treasure-bag-desktop": [[75,874,683,102],[777,874,683,102]],
   "treasure-bag-mobile": [[81,1308,862,160]],
 };
-export function preloadInventoryArt() {
-  for (const name of Object.keys(controls)) new Image().src = base + name + ".png";
-}
 
 export function FarmInventoryPanel({ kind, items, unavailable, onClose }: {
   kind: Kind;

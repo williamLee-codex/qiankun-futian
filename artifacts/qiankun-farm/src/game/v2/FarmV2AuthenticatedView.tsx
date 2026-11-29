@@ -1,5 +1,5 @@
 import { treasureBagSlots } from "./treasureBagInventory";
-import { FarmInventoryPanel, preloadInventoryArt } from "./FarmInventoryPanel";
+import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { warehouseSlots } from "./warehousePanelInventory";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { CoinShortfallNotice } from "./coinShortfallNotice";
@@ -112,7 +112,6 @@ export function FarmV2AuthenticatedView(props: {
   const [signInData, setSignInData] = useState<Awaited<ReturnType<typeof readSignIn>> | null>(null);
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
-  useEffect(preloadInventoryArt, []);
   const [visited, setVisited] = useState<FarmV2PublicCave | null>(null);
   const [panelTab, setPanelTab] = useState("盆栽");
   const [activityNotice, setActivityNotice] = useState("");
