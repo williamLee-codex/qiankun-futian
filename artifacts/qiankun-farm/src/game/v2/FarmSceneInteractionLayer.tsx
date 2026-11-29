@@ -42,7 +42,7 @@ export function FarmSceneInteractionLayer(props: {
     ),
     [interior, setInterior] = useState(false),
     [clock, setClock] = useState(Date.now());
-  const maturityRead = useRef("");
+  const refreshReasons = useRef({ ready: "", expiredFormation: "" });
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -76,27 +76,33 @@ export function FarmSceneInteractionLayer(props: {
       ? { ...p, state: "ready" as const }
       : p,
   );
+  const { activeFormation, activeFormationExpiresAt } = props.state;
+  const formationExpired =
+    activeFormationExpiresAt != null && activeFormationExpiresAt <= clock;
+  const expiredFormation = formationExpired
+    ? `${activeFormation ?? ""}:${activeFormationExpiresAt}`
+    : "";
+  const { busy, onRefresh } = props;
   useEffect(() => {
+    if (busy || !onRefresh) return;
     const ready = props.plots
       .filter(
-        (p) =>
-          p.state === "growing" &&
-          p.growthEndTime !== null &&
-          p.growthEndTime <= clock,
+        (plot) =>
+          plot.state === "growing" &&
+          plot.growthEndTime !== null &&
+          plot.growthEndTime <= clock,
       )
-      .map((p) => p.id + ":" + p.growthEndTime)
+      .map((plot) => `${plot.id}:${plot.growthEndTime}`)
       .join(",");
-    if (ready && ready !== maturityRead.current && !props.busy) {
-      maturityRead.current = ready;
-      props.onRefresh?.();
+    const previous = refreshReasons.current;
+    refreshReasons.current = { ready, expiredFormation };
+    if (
+      (ready && ready !== previous.ready) ||
+      (expiredFormation && expiredFormation !== previous.expiredFormation)
+    ) {
+      onRefresh();
     }
-  }, [clock, props.plots, props.busy, props.onRefresh]);
-  const formationExpired =
-    props.state.activeFormationExpiresAt != null &&
-    props.state.activeFormationExpiresAt <= clock;
-  useEffect(() => {
-    if (formationExpired && !props.busy) props.onRefresh?.();
-  }, [formationExpired, props.busy, props.onRefresh]);
+  }, [clock, props.plots, busy, expiredFormation, onRefresh]);
   const layout = desktop ? SCENE_LAYOUTS.desktop : SCENE_LAYOUTS.mobile;
   const caveLayout = desktop ? CAVE_LAYOUT.desktop : CAVE_LAYOUT.mobile;
   const cavePosition = ([x, y, w, h]: number[]) => ({
