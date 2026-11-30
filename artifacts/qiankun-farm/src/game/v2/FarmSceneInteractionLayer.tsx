@@ -71,9 +71,17 @@ export function FarmSceneInteractionLayer(props: {
   ) || (activeFormationExpiresAt ?? 0) > clock || (props.state.pets?.activeUntil ?? 0) > clock;
   useEffect(() => {
     if (!needsClock) return;
-    setClock(Date.now());
-    const timer = setInterval(() => setClock(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const updateClock = () => setClock(Date.now());
+    const resumeClock = () => {
+      if (!document.hidden) updateClock();
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    document.addEventListener("visibilitychange", resumeClock);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", resumeClock);
+    };
   }, [needsClock]);
   const plots = props.plots.map((p) =>
     p.state === "growing" &&

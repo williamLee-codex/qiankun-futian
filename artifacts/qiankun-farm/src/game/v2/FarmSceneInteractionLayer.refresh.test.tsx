@@ -72,3 +72,67 @@ it("only schedules scene ticks while there is a live deadline", () => {
     vi.useRealTimers();
   }
 });
+
+it("catches up immediately after returning from a suspended background tab", () => {
+  vi.useFakeTimers();
+  const refresh = vi.fn();
+  const deadline = Date.now() + 5000;
+  const plot = {
+    id: 0, unlocked: true, state: "growing", growthEndTime: deadline,
+    plantCount: 20, growthHours: 4,
+  } as Plot;
+  try {
+    const screen = render(<FarmSceneInteractionLayer plots={[plot]}
+      state={{ ...expired, activeFormationExpiresAt: deadline, pets: {
+        owned: ["尋星犬"], activePetId: "尋星犬", activeUntil: deadline ?? null,
+      } }}
+      ownerLabel="驗收" busy={false} onRefresh={refresh} />);
+    expect(screen.getByRole("button", { name: "微芒凡土，生長中" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "尋星犬・活動中" })).toBeTruthy();
+    vi.setSystemTime(deadline + 60_000);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByRole("button", { name: "微芒凡土，已成熟" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "尋星犬・休息中" })).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});
+
+it("starts ticking for a new crop and reactivated pet and formation after prolonged idle", () => {
+  vi.useFakeTimers();
+  const refresh = vi.fn();
+  const view = (deadline?: number) => (
+    <FarmSceneInteractionLayer plots={[{
+      id: 0, unlocked: true, state: deadline ? "growing" : "empty",
+      growthEndTime: deadline ?? null, plantCount: deadline ? 20 : 0, growthHours: 4,
+    } as Plot]}
+      state={{ ...expired, activeFormationExpiresAt: deadline, pets: {
+        owned: ["尋星犬"], activePetId: "尋星犬", activeUntil: deadline ?? null,
+      } }}
+      ownerLabel="驗收" busy={false} onRefresh={refresh} />
+  );
+  try {
+    const screen = render(view());
+    expect(vi.getTimerCount()).toBe(0);
+    vi.setSystemTime(Date.now() + 3600_000);
+    screen.rerender(view(Date.now() + 2000));
+    expect(screen.getByRole("button", { name: "微芒凡土，生長中" }).textContent).toMatch(/1\s*分/);
+    expect(screen.getByRole("button", { name: "尋星犬・活動中" })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole("button", { name: "微芒凡土，已成熟" })).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    screen.rerender(view(Date.now() + 2000));
+    expect(screen.getByRole("button", { name: "尋星犬・活動中" })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
+});
