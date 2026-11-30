@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createIdentityCache } from "./farm-v2-identity-cache.ts";
-test("validated opaque identity is reused for at most 30 minutes", async () => {
+test("validated opaque identity is reused for at most 300 seconds", async () => {
   let now = 1000,
     calls = 0;
   const cache = createIdentityCache(() => now);
@@ -14,7 +14,7 @@ test("validated opaque identity is reused for at most 30 minutes", async () => {
     };
   };
   await cache.get("scope", "opaque", load);
-  now += 1799999;
+  now += 299999;
   await cache.get("scope", "opaque", load);
   assert.equal(calls, 1);
   now++;
