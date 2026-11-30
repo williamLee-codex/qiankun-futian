@@ -294,11 +294,7 @@ export function FarmV2AuthenticatedView(props: {
     }
     let ok = false;
     try {
-      const result = mutate(operation, landId, quantity);
-      const flightTime = operation === "sow" || operation === "harvest"
-        ? new Promise<void>(resolve => setTimeout(resolve, 420))
-        : Promise.resolve();
-      [ok] = await Promise.all([result, flightTime]);
+      ok = await mutate(operation, landId, quantity);
     } catch {
       // A rejected transport is an unknown result, never a confirmed rollback.
       // The API retains its original request key; only remove visual feedback.
