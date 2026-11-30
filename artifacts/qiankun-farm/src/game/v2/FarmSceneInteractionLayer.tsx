@@ -65,10 +65,16 @@ export function FarmSceneInteractionLayer(props: {
     q.addEventListener("change", update);
     return () => q.removeEventListener("change", update);
   }, []);
+  const { activeFormation, activeFormationExpiresAt } = props.state;
+  const needsClock = props.plots.some(
+    plot => plot.state === "growing" && plot.growthEndTime !== null && plot.growthEndTime > clock,
+  ) || (activeFormationExpiresAt ?? 0) > clock || (props.state.pets?.activeUntil ?? 0) > clock;
   useEffect(() => {
+    if (!needsClock) return;
+    setClock(Date.now());
     const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [needsClock]);
   const plots = props.plots.map((p) =>
     p.state === "growing" &&
     p.growthEndTime !== null &&
@@ -76,7 +82,6 @@ export function FarmSceneInteractionLayer(props: {
       ? { ...p, state: "ready" as const }
       : p,
   );
-  const { activeFormation, activeFormationExpiresAt } = props.state;
   const formationExpired =
     activeFormationExpiresAt != null && activeFormationExpiresAt <= clock;
   const expiredFormation = formationExpired
