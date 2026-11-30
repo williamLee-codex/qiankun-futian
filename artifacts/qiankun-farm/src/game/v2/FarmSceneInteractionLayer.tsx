@@ -177,6 +177,7 @@ export function FarmSceneInteractionLayer(props: {
             alt="乾坤福田定版農場場景"
             width={desktop ? 1215 : 941}
             height={desktop ? 1295 : 1672}
+            fetchPriority="high"
             draggable={false}
           />
         )}

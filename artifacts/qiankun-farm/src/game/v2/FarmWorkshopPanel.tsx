@@ -1,4 +1,3 @@
-import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
 import {
@@ -8,7 +7,7 @@ import {
   highestOwnedFormation,
 } from "./formationCatalog";
 import { nextFarmMonthReset } from "./timeRuntime";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import {
   workshopState,
   workshopPublicState,
@@ -18,6 +17,8 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
+
+const PotSynthesisGrid = lazy(() => import("./PotSynthesisGrid").then(module => ({ default: module.PotSynthesisGrid })));
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -161,7 +162,11 @@ export function FarmWorkshopPanel(props: {
             )}
           </section>
         )}
-        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} materialShortages={props.materialShortages} clearMaterialShortages={props.clearMaterialShortages} />}
+        {tab === "盆栽" && (
+          <Suspense fallback={<p role="status">正在載入盆栽合成…</p>}>
+            <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} materialShortages={props.materialShortages} clearMaterialShortages={props.clearMaterialShortages} />
+          </Suspense>
+        )}
         {tab === "洞府" && (
           <>
             <h3>洞府陳設管理</h3>
