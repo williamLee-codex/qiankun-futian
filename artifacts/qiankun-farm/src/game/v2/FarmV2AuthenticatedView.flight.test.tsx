@@ -46,7 +46,7 @@ for (const desktop of [true, false]) {
     expect(v.flight()?.style.getPropertyValue("--farm-flight-y")).toBe("170px");
     endFlight(v.flight()!);
     expect(v.flight()).not.toBeNull(); // No success before transaction confirmation.
-    await act(async () => { v.finish(true); await vi.advanceTimersByTimeAsync(420); });
+    await act(async () => { v.finish(true); });
     expect(v.flight()?.classList.contains("confirmed")).toBe(true);
     endFlight(v.flight()!);
     expect(v.flight()).toBeNull();
@@ -56,6 +56,7 @@ it("flies a mature crop to the warehouse door and removes feedback on server fai
   const v = show(true);
   fireEvent.click(screen.getByRole("button",{name:"微芒凡土，已成熟"}));
   expect(v.mutate).toHaveBeenCalledWith("harvest",1,undefined);
+  expect(v.flight()?.querySelector("img")?.getAttribute("src")).toContain("images/plants/1-0.webp");
   expect(v.flight()?.style.left).toBe("225px");
   expect(v.flight()?.style.top).toBe("340px");
   expect(v.flight()?.style.getPropertyValue("--farm-flight-x")).toBe("525px");
@@ -69,7 +70,7 @@ it("flies a mature crop to the warehouse door and removes feedback on server fai
 it("does not let a queued pending animation event remove the confirmed flight", async () => {
   const v = show();
   fireEvent.click(screen.getByRole("button", { name: "微芒凡土，待播種" }));
-  await act(async () => { v.finish(true); await vi.advanceTimersByTimeAsync(420); });
+  await act(async () => { v.finish(true); });
   endFlight(v.flight()!, "farm-v2-fly-pending");
   expect(v.flight()).not.toBeNull();
   endFlight(v.flight()!);

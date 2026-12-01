@@ -73,8 +73,7 @@ export function FarmWorkshopPanel(props: {
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");
   const [festivalCode, setFestivalCode] = useState("");
-  const [selectedPet, setSelectedPet] = useState<string | null>(props.petId ?? null);
-  useEffect(() => setSelectedPet(props.petId ?? null), [props.petId]);
+  const [selectedPet, setSelectedPet] = useState<string>(() => props.pets?.activePetId ?? props.pets?.owned[0] ?? FARM_V2_PETS[0].id);
   const [formationPurchase, setFormationPurchase] = useState<{
     id: string;
     cost: number;
@@ -271,8 +270,11 @@ export function FarmWorkshopPanel(props: {
             <p>靈獸百味糧：倉庫 {state.petFood ?? 0} 份・每份 2 金幣
               <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "buyFood", quantity: 1 })}>購買一份</button>
             </p>
-            <div role="list" aria-label="靈獸圖鑑" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 12, padding: "8px 0" }}>
-              {FARM_V2_PETS.filter(pet => !props.petId || pet.id === props.petId).map((pet) => {
+            {!props.petId && <div className="farm-v2-pet-tabs" role="group" aria-label="選擇靈獸">
+              {FARM_V2_PETS.map(pet => <button type="button" key={pet.id} aria-pressed={selectedPet === pet.id} onClick={() => setSelectedPet(pet.id)}>{pet.id}</button>)}
+            </div>}
+            <div role="list" aria-label="靈獸圖鑑">
+              {FARM_V2_PETS.filter(pet => pet.id === (props.petId ?? selectedPet)).map((pet) => {
                 const owned = props.pets?.owned.includes(pet.id) ?? false;
                 const active = owned && props.pets?.activePetId === pet.id && (props.pets?.activeUntil ?? 0) > clock;
                 const requirement = pet.acquisition.kind === "coins"
@@ -282,9 +284,9 @@ export function FarmWorkshopPanel(props: {
                     : `累積儲值滿 ${pet.acquisition.amount} 水晶`;
                 const direct = pet.id === "尋星犬" || pet.id === "辟邪狻猊";
                 const directId = direct ? (pet.id as "尋星犬" | "辟邪狻猊") : null;
-                const open = selectedPet === pet.id;
                 return (
-                  <article key={pet.id} role="listitem" style={{ border: active ? "2px solid #ffe17b" : "1px solid #a99565", borderRadius: 10, padding: 10, background: active ? "#2c4030" : "#1b332a", display: "grid", gap: 6, opacity: owned ? 1 : 0.7 }}>
+                  <article key={pet.id} role="listitem" className="farm-v2-pet-details">
+                    <div className="farm-v2-pet-controls">
                     <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/characters/${pet.id}.png`} alt={`${pet.id}正式角色圖片`} style={{ width: "100%", height: 120, objectFit: "contain" }} />
                     <strong>{pet.id}</strong>
                     <span style={{ fontSize: 12, color: owned ? "#9fe0b4" : "#e0b48c" }}>{owned ? "已解鎖" : `未解鎖・${requirement}`}</span>
@@ -298,16 +300,14 @@ export function FarmWorkshopPanel(props: {
                         : directId
                           ? <button type="button" disabled={props.busy} onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({ kind: "buyPet", petId: directId }); }}>取得</button>
                           : null}
-                      <button type="button" aria-expanded={open} onClick={() => setSelectedPet(open ? null : pet.id)}>說明</button>
                     </div>
-                    {open && (
-                      <div aria-label={`${pet.id}靈獸說明`} style={{ borderTop: "1px solid #4d6a58", paddingTop: 6 }}>
+                    </div>
+                      <div className="farm-v2-pet-description" aria-label={`${pet.id}靈獸說明`}>
                         <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/pet-descriptions/${pet.id}-說明.png`} alt={`${pet.id}正式能力說明圖`} loading="lazy"
                           style={{ display: "block", width: "100%", height: "auto", borderRadius: 8 }}
                           onError={event => { event.currentTarget.style.display = "none"; const note = event.currentTarget.nextElementSibling; if (note instanceof HTMLElement) note.hidden = false; }} />
                         <p hidden role="status" style={{ fontSize: 12, color: "#e0b48c" }}>正式靈獸說明圖片尚未安裝，能力以官方核定規格為準。</p>
                       </div>
-                    )}
                   </article>
                 );
               })}

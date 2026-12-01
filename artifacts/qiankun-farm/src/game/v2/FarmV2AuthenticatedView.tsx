@@ -1,4 +1,7 @@
-import type { FarmSeedRecovery } from "./farmV2ApiClient";
+import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
+import { FarmInventoryPanel } from "./FarmInventoryPanel";
+import { treasureBagSlots } from "./treasureBagInventory";
+import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmCoinWallet } from "./FarmCoinWallet";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
 import { FarmNewbieBoost } from "./FarmNewbieBoost";
@@ -54,6 +57,7 @@ export function FarmV2AuthenticatedView(props: {
     busy,
     refresh,
     mutate,
+    quickAction,
     reauthenticateUrl,
     endSession,
     workshop,
@@ -67,16 +71,12 @@ export function FarmV2AuthenticatedView(props: {
     claimSignInToday,
     claimSignInMakeup,
     claimSignInPerfect,
-    readSeedRecoveries,
-    resumeSeedPurchase,
     transferCoins,
     pendingTransfers,
     visitCave,
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
-  const [seedRecoveries,setSeedRecoveries]=useState<FarmSeedRecovery[]>([]);
-  const [checkingSeeds,setCheckingSeeds]=useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   // Radix locks the scroll container it finds, but the game shell also scrolls
   // documentElement on some browsers. Pin both while the art modal is open and
@@ -98,7 +98,6 @@ export function FarmV2AuthenticatedView(props: {
   const [signInData, setSignInData] = useState<Awaited<ReturnType<typeof readSignIn>> | null>(null);
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
-  const [warehouseTab, setWarehouseTab] = useState<"crops" | "items">("crops");
   const [visited, setVisited] = useState<FarmV2PublicCave | null>(null);
   const [panelTab, setPanelTab] = useState("盆栽");
   const [activityNotice, setActivityNotice] = useState("");
@@ -134,16 +133,17 @@ export function FarmV2AuthenticatedView(props: {
   const warehouseButton = useRef<HTMLButtonElement>(null);
   const actionInFlight = useRef(false);
   const flightId = useRef(0);
-  const [flight, setFlight] = useState<{
+  const [flights, setFlights] = useState<{
     id: number;
     landId: number;
     kind: "sow" | "harvest";
     confirmed: boolean;
-    icon: string;
     style: CSSProperties;
-  } | null>(null);
+  }[]>([]);
+  const [quickQuote, setQuickQuote] = useState<NonNullable<NonNullable<Awaited<ReturnType<typeof quickAction>>>["confirmation"]> | null>(null);
+  const quickLabels = { harvest: "一鍵收成", sow: "一鍵播種", "harvest-sow": "一鍵收播", smart: "智慧收播" } as const;
 
-  function playLandFlight(kind: "sow" | "harvest", landId: number, target?: { x: number; y: number }) {
+  function playLandFlight(kind: "sow" | "harvest", landId: number, target?: { x: number; y: number }, confirmed = false) {
     const field = sceneRoot.current?.querySelector(
       `[data-farm-plot="${landId}"]`,
     );
@@ -153,16 +153,24 @@ export function FarmV2AuthenticatedView(props: {
     if (!fieldBox || !warehouseBox || !plot) return;
     const from = kind === "sow" ? warehouseBox : fieldBox;
     const to = kind === "sow" ? fieldBox : warehouseBox;
-    setFlight({
-      id: ++flightId.current, landId, kind, confirmed: false,
-      icon: kind === "sow" ? "🫘" : plot.cropEmoji,
+    const flight = {
+      id: ++flightId.current, landId, kind, confirmed,
       style: {
         left: from.x + from.width / 2,
         top: kind === "sow" ? from.y + from.height * 0.8 : from.y + from.height / 2,
         "--farm-flight-x": `${(kind === "sow" && target ? target.x : to.x + to.width / 2) - from.x - from.width / 2}px`,
         "--farm-flight-y": `${(kind === "harvest" ? to.y + to.height * 0.8 : target?.y ?? to.y + to.height / 2) - (kind === "sow" ? from.y + from.height * 0.8 : from.y + from.height / 2)}px`,
       } as CSSProperties,
-    });
+    };
+    setFlights(current => [...current, flight]);
+  }
+
+  async function runQuick(action: FarmV2QuickAction, approval?: string | null) {
+    const result = await quickAction(action, approval);
+    if (!result) return;
+    setQuickQuote(result.confirmation);
+    for (const landId of result.harvested ?? []) playLandFlight("harvest", landId, undefined, true);
+    for (const landId of result.sown ?? []) playLandFlight("sow", landId, undefined, true);
   }
 
   function handlePlotClick(plot: Plot, target?: { x: number; y: number }) {
@@ -256,7 +264,7 @@ export function FarmV2AuthenticatedView(props: {
     setLandFeedback(
       showFeedback ? { landId, kind: operation, confirmed: false } : null,
     );
-    setFlight(null);
+    setFlights(current => current.filter(flight => flight.confirmed));
     if (showFeedback)
       setNotice(
         {
@@ -271,18 +279,14 @@ export function FarmV2AuthenticatedView(props: {
     }
     let ok = false;
     try {
-      const result = mutate(operation, landId, quantity);
-      const flightTime = operation === "sow" || operation === "harvest"
-        ? new Promise<void>(resolve => setTimeout(resolve, 420))
-        : Promise.resolve();
-      [ok] = await Promise.all([result, flightTime]);
+      ok = await mutate(operation, landId, quantity);
     } catch {
       // A rejected transport is an unknown result, never a confirmed rollback.
       // The API retains its original request key; only remove visual feedback.
       ok = false;
     } finally {
       actionInFlight.current = false;
-      setFlight(current => ok && current ? { ...current, confirmed: true } : null);
+      setFlights(current => current.flatMap(flight => flight.confirmed ? [flight] : ok ? [{ ...flight, confirmed: true }] : []));
     }
     setLandFeedback(
       ok && showFeedback ? { landId, kind: operation, confirmed: true } : null,
@@ -478,23 +482,23 @@ export function FarmV2AuthenticatedView(props: {
           />
         </DialogContent>
       </Dialog>
-      {flight && (
+      {flights.map(flight => (
         <span
           aria-hidden="true"
           key={flight.id + ":" + flight.confirmed}
           className={"farm-v2-flight " + (flight.confirmed ? "confirmed" : "pending")}
           style={flight.style}
-          onAnimationEnd={(event) => { if (event.animationName === "farm-v2-fly-confirmed" && flight.confirmed) setFlight(current => current?.id === flight.id ? null : current); }}
+          onAnimationEnd={(event) => { if (event.animationName === "farm-v2-fly-confirmed" && flight.confirmed) setFlights(current => current.filter(item => item.id !== flight.id)); }}
         >
           {flight.kind === "sow"
             ? <img src={seedArt(flight.landId)} alt="" width={36} height={36} style={{ objectFit: "contain" }} />
-            : flight.icon}
+            : <img src={`${import.meta.env.BASE_URL}images/plants/${flight.landId}-0.webp`} alt="" width={36} height={36} style={{ objectFit: "contain" }} />}
         </span>
-      )}
+      ))}
       <div className="farm-v2-scene-tools-anchor">
       <FarmSceneInteractionLayer
         warehouseTargetRef={warehouseButton}
-        flyingSowLand={flight?.kind === "sow" ? flight.landId : undefined}
+        flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
         state={{
           pots: workshopState(data.warehouse).pots.filter((p) => p.displayed),
@@ -537,64 +541,14 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
+      {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
+      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
+      <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
-          className="farm-v2-operation-dialog"
+          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog" : "farm-v2-operation-dialog"}
           aria-describedby={undefined}
         >
           <DialogTitle>{panelTab}</DialogTitle>
-          {panelTab === "福田倉庫" ? (
-            <section aria-label="福田倉庫庫存">
-              <p>以下數量來自目前伺服器回傳的農田庫存。</p>
-              <button type="button" disabled={busy || loading || checkingSeeds} onClick={async () => {
-                setCheckingSeeds(true);
-                try { const result = await readSeedRecoveries(); setSeedRecoveries(result.purchases); setNotice(result.purchases.length ? "請接續原買種子交易，系統會先查核原扣款。" : "沒有待接續的買種子交易。"); }
-                catch (cause) { setNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE")); }
-                finally { setCheckingSeeds(false); }
-              }}>查核未完成買種子</button>
-      {seedRecoveries.length>0&&<section aria-label="未完成的買種子" style={{background:"#12251f",color:"#f8f1df",padding:16,fontFamily:'"Microsoft JhengHei",system-ui,sans-serif'}}>
-        <p>以下是原本尚未完成的訂單。接續時會沿用原交易，避免再次扣款。</p>
-        {seedRecoveries.map(original=><button key={original.requestId} disabled={busy||loading} onClick={async()=>{
-          if(await resumeSeedPurchase(original)){setSeedRecoveries(rows=>rows.filter(row=>row.requestId!==original.requestId));setNotice("原買種子交易已接續完成。");}
-        }}>接續第 {original.landId} 田原訂單（{original.packs} 包）</button>)}
-      </section>}
-
-
-              <nav aria-label="倉庫分類" style={{ display: "flex", gap: 8, margin: "12px 0" }}>
-                <button type="button" aria-pressed={warehouseTab === "crops"} onClick={() => setWarehouseTab("crops")}>靈植倉庫</button>
-                <button type="button" aria-pressed={warehouseTab === "items"} onClick={() => setWarehouseTab("items")}>道具背包</button>
-              </nav>
-              <div role="list" aria-label={warehouseTab === "crops" ? "靈植倉庫格子" : "道具背包格子"} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(76px, 1fr))", gap: 8 }}>
-                {(warehouseTab === "crops"
-                  ? FARM_V2_LANDS.map(land => {
-                      const plot = data.plots.find(item => item.id === land.id - 1);
-                      return { key: "crop-" + land.id, name: land.cropName, icon: plot?.cropEmoji ?? "🌿", qty: plot ? data.cropInventory[plot.cropId] ?? 0 : null };
-                    })
-                  : [
-                      ...FARM_V2_LANDS.map(land => {
-                        const plot = data.plots.find(item => item.id === land.id - 1);
-                        return { key: "seed-" + land.id, name: land.seedName, icon: "", qty: plot ? data.seedInventory[plot.cropId] ?? 0 : null };
-                      }),
-                      ...(data.warehouse.workshop ? [
-                        { key: "material-sand", name: "蘊靈砂", icon: "✨", qty: data.warehouse.workshop.materials.蘊靈砂 ?? 0 },
-                        { key: "material-jade", name: "九霄玉髓", icon: "💠", qty: data.warehouse.workshop.materials.九霄玉髓 ?? 0 },
-                        { key: "pet-food", name: "靈獸百味糧", icon: "🥣", qty: data.warehouse.workshop.petFood ?? 0 },
-                      ] : []),
-                    ]
-                ).map(item => (
-                  <div role="listitem" key={item.key} title={item.name} style={{ minHeight: 88, border: "1px solid #a99565", borderRadius: 8, padding: 6, background: "#25392e", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
-                    {item.key.startsWith("crop-") ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/plants/${item.key.slice(5)}-0.webp`} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
-                      : item.key.startsWith("material-") ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${item.name}.png`} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
-                      : item.key.startsWith("seed-") ? <img src={seedArt(Number(item.key.slice(5)))} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
-                        : <span aria-hidden="true" style={{ fontSize: 24 }}>{item.icon}</span>}
-                    <span style={{ fontSize: 12 }}>{item.name}</span>
-                    <strong style={{ fontSize: 12 }}>{item.qty === null ? "資料缺失" : "×" + item.qty}</strong>
-                  </div>
-                ))}
-              </div>
-              {warehouseTab === "items" && <p>此分類顯示伺服器回傳的種子、材料及靈獸飼料；尚未接入的道具不使用假數量。</p>}
-            </section>
-          ) : (
             <FarmWorkshopPanel
               tab={panelTab}
               petId={focusedPetId}
@@ -614,7 +568,6 @@ export function FarmV2AuthenticatedView(props: {
               busy={busy || loading}
               transact={workshop}
             />
-          )}
         </DialogContent>
       </Dialog>
       <nav aria-label="農場操作">
@@ -704,8 +657,20 @@ export function FarmV2AuthenticatedView(props: {
       >
         {loading ? "正在更新農田…" : "更新農田"}
       </button>
+      <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
+        <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+          <DialogTitle>智慧收播補種</DialogTitle>
+          {quickQuote && <>
+            <ul>{quickQuote.purchases.map(item => (
+              <li key={item.landId}>第 {item.landId} 田：{item.packs} 包，共 {item.cost} 福田金幣</li>
+            ))}</ul>
+            <button type="button" disabled={busy} onClick={() => void runQuick("smart", quickQuote.quote)}>購買並播種</button>
+            <button type="button" disabled={busy} onClick={() => void runQuick("smart", null)}>只播現有種子</button>
+          </>}
+        </DialogContent>
+      </Dialog>
       <Dialog
-        open={selectedLand !== null}
+        open={selectedLand !== null && quickQuote === null}
         onOpenChange={(open) => {
           if (!open) setSelectedLand(null);
         }}
@@ -715,6 +680,14 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle>{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
+          {!buySeedsOnOpen && <div className="flex flex-wrap gap-2">
+            {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
+              data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
+            ).map(action => <button key={action} type="button" disabled={busy} onClick={() => {
+              setSelectedLand(null);
+              void runQuick(action);
+            }}>{quickLabels[action]}</button>)}
+          </div>}
           {data.plots
             .filter((plot) => selectedLand === plot.id + 1)
             .map((plot) => {

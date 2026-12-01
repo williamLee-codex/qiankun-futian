@@ -479,8 +479,8 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   position: absolute;
   left: 35%;
   top: 40%;
-  width: 2.5%;
-  height: 5.5%;
+  width: 5%;
+  height: 11%;
   z-index: 3;
   pointer-events: none;
   display: block;
@@ -565,7 +565,7 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 
 /* Farm scene tools stay inside the artwork; never overlap the site header. */
 .farm-v2-scene-tools-anchor {position:relative;}
-.farm-v2-corner-tools {position:absolute;top:12px;right:12px;z-index:30;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(22%,180px);align-items:start;}
+.farm-v2-scene-tools-anchor > .farm-v2-corner-tools {position:fixed;top:12px;right:12px;z-index:30;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(22%,180px);align-items:start;}
 .farm-v2-corner-tools button {appearance:none;display:block;min-width:0;width:100%;aspect-ratio:1;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 5px #0009);}
 .farm-v2-corner-tools button img {display:block;width:100%;height:100%;object-fit:contain;}
 .farm-v2-corner-tools button:focus-visible {outline:2px solid #f3cf77;outline-offset:2px;}
@@ -575,3 +575,15 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 /* Keep one scrollable dialog without a second visible scrollbar. */
 .farm-v2-first-purchase-dialog { overflow-x: hidden; scrollbar-width: none; }
 .farm-v2-first-purchase-dialog::-webkit-scrollbar { display: none; }
+
+.farm-v2-pet-dialog.farm-v2-operation-dialog {width:min(94vw,880px);max-width:880px;overflow:visible;}
+.farm-v2-pet-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-block:6px;}
+.farm-v2-pet-details {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;}
+.farm-v2-pet-controls {display:grid;gap:6px;}
+.farm-v2-pet-description img {max-height:48dvh;object-fit:contain;}
+.farm-v2-canvas.exterior button.farm-v2-pet:has(img) {scale:1.25;transform-origin:center bottom;}
+@media(max-width:767px) {
+  .farm-v2-pet-details {grid-template-columns:1fr;}
+  .farm-v2-pet-controls > img {max-height:12dvh;}
+  .farm-v2-pet-description img {max-height:33dvh;}
+}

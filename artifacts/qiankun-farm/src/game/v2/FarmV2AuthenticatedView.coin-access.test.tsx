@@ -34,11 +34,14 @@ it("third-field unlock is available after second-field unlock", () => {
 });
 
 it("renders owned resting pets, an entitled farmer, and both inventory entrances", () => {
-  showFarm();
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  showFarm(true);
   expect(screen.getByRole("img",{name:"噬時諦聽"})).toBeTruthy();
   expect(screen.getByRole("img",{name:"乾坤麒麟"})).toBeTruthy();
   expect(screen.getAllByRole("img",{name:"專屬農夫"})).toHaveLength(1);
   expect(screen.getByRole("button",{name:"開啟福田倉庫"})).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"福田倉庫：點擊農舍開啟倉庫"}));
-  expect(screen.getByRole("region",{name:"福田倉庫庫存"})).toBeTruthy();
+  expect(screen.getByRole("dialog",{name:"乾坤倉庫"})).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"查核未完成買種子"})).toBeNull();
 });

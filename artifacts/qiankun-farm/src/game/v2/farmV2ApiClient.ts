@@ -1,3 +1,4 @@
+import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 export type FarmSeedRecovery = {requestId:string;landId:number;packs:number};
 export type FarmCoinBalances = {
   coins: number;
@@ -428,6 +429,12 @@ export function createFarmV2Api(input: {
     },
     unlockCoinLand: (landId: number) =>
       request<unknown>(`farm/v2/lands/${landId}/unlock?snapshot=1`, "POST"),
+    quickAction: (action: FarmV2QuickAction, approval?: string | null) =>
+      request<FarmV2MutationResult & {
+        harvested?: number[];
+        sown?: number[];
+        confirmation: { quote: string; purchases: ReturnType<typeof planFarmV2QuickAction>["purchases"] } | null;
+      }>("farm/v2/quick-actions", "POST", { action, approval }),
     sow: (landId: number) =>
       request<FarmV2MutationResult>(
         `farm/v2/lands/${landId}/sow?snapshot=1`,

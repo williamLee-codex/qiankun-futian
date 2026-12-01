@@ -49,21 +49,25 @@ describe("Pets card catalogue", () => {
       />,
     );
     const catalogue = screen.getByRole("list", { name: "靈獸圖鑑" });
-    expect(catalogue.querySelectorAll('[role="listitem"]')).toHaveLength(FARM_V2_PETS.length);
+    expect(catalogue.querySelectorAll('[role="listitem"]')).toHaveLength(1);
+    for (const pet of FARM_V2_PETS) expect(screen.getByRole("button", { name: pet.id })).toBeTruthy();
     expect(screen.getByText("已解鎖")).toBeTruthy();
     expect(screen.getByText(/活動中・截止/)).toBeTruthy();
     // 尋星犬 (1 food) is feedable with 2 food in stock; 辟邪狻猊 is not owned yet.
     expect(screen.getByRole("button", { name: "餵食" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "辟邪狻猊" }));
     expect(screen.getByRole("button", { name: "取得" })).toBeTruthy();
     cleanup();
   });
 
-  it("opens the official pet description panel on demand", () => {
+  it("shows the selected pet description beside its operations", () => {
     render(
       <FarmWorkshopPanel tab="靈寵" warehouse={warehouse} busy={false} transact={async () => true} pets={{ owned: [], activePetId: null, activeUntil: null }} />,
     );
-    const describeButtons = screen.getAllByRole("button", { name: "說明" });
-    fireEvent.click(describeButtons[0]);
+    fireEvent.click(screen.getByRole("button", { name: "乾坤麒麟" }));
+    expect(screen.getByAltText("乾坤麒麟正式能力說明圖")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "尋星犬" }));
+    expect(screen.queryByAltText("乾坤麒麟正式能力說明圖")).toBeNull();
     expect(screen.getByLabelText("尋星犬靈獸說明")).toBeTruthy();
     expect(screen.getByAltText("尋星犬正式能力說明圖")).toBeTruthy();
     cleanup();
