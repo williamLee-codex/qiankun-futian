@@ -16,6 +16,10 @@ import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 
+function seedArt(landId: number) {
+  return `${import.meta.env.BASE_URL ?? "/"}images/farm/items/seeds/seed-${landId}.png`;
+}
+
 function MaturityCountdown({ end }: { end: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -482,7 +486,9 @@ export function FarmV2AuthenticatedView(props: {
           style={flight.style}
           onAnimationEnd={(event) => { if (event.animationName === "farm-v2-fly-confirmed" && flight.confirmed) setFlight(current => current?.id === flight.id ? null : current); }}
         >
-          {flight.icon}
+          {flight.kind === "sow"
+            ? <img src={seedArt(flight.landId)} alt="" width={36} height={36} style={{ objectFit: "contain" }} />
+            : flight.icon}
         </span>
       )}
       <div className="farm-v2-scene-tools-anchor">
@@ -567,7 +573,7 @@ export function FarmV2AuthenticatedView(props: {
                   : [
                       ...FARM_V2_LANDS.map(land => {
                         const plot = data.plots.find(item => item.id === land.id - 1);
-                        return { key: "seed-" + land.id, name: land.seedName, icon: "🌱", qty: plot ? data.seedInventory[plot.cropId] ?? 0 : null };
+                        return { key: "seed-" + land.id, name: land.seedName, icon: "", qty: plot ? data.seedInventory[plot.cropId] ?? 0 : null };
                       }),
                       ...(data.warehouse.workshop ? [
                         { key: "material-sand", name: "蘊靈砂", icon: "✨", qty: data.warehouse.workshop.materials.蘊靈砂 ?? 0 },
@@ -579,7 +585,8 @@ export function FarmV2AuthenticatedView(props: {
                   <div role="listitem" key={item.key} title={item.name} style={{ minHeight: 88, border: "1px solid #a99565", borderRadius: 8, padding: 6, background: "#25392e", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
                     {item.key.startsWith("crop-") ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/plants/${item.key.slice(5)}-0.webp`} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
                       : item.key.startsWith("material-") ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${item.name}.png`} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
-                      : <span aria-hidden="true" style={{ fontSize: 24 }}>{item.icon}</span>}
+                      : item.key.startsWith("seed-") ? <img src={seedArt(Number(item.key.slice(5)))} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
+                        : <span aria-hidden="true" style={{ fontSize: 24 }}>{item.icon}</span>}
                     <span style={{ fontSize: 12 }}>{item.name}</span>
                     <strong style={{ fontSize: 12 }}>{item.qty === null ? "資料缺失" : "×" + item.qty}</strong>
                   </div>
@@ -814,6 +821,7 @@ export function FarmV2AuthenticatedView(props: {
                         void execute("purchaseSeeds", plot.id + 1, 1);
                       }}
                     >
+                      <img src={seedArt(plot.id + 1)} alt="" width={32} height={32} style={{ objectFit: "contain", display: "inline-block", verticalAlign: "middle" }} />
                       {landFeedback?.landId === plot.id + 1 &&
                       landFeedback.kind === "purchaseSeeds" &&
                       !landFeedback.confirmed
