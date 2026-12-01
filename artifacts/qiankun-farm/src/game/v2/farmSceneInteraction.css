@@ -577,13 +577,18 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-first-purchase-dialog::-webkit-scrollbar { display: none; }
 
 .farm-v2-pet-dialog.farm-v2-operation-dialog {width:min(94vw,880px);max-width:880px;overflow:visible;}
+.farm-v2-pet-dialog section > nav {display:none;}
+.farm-v2-pet-food {display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
 .farm-v2-pet-tabs {display:flex;flex-wrap:wrap;gap:4px;margin-block:6px;}
 .farm-v2-pet-details {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;}
 .farm-v2-pet-controls {display:grid;gap:6px;}
 .farm-v2-pet-description img {max-height:48dvh;object-fit:contain;}
 .farm-v2-canvas.exterior button.farm-v2-pet:has(img) {scale:1.25;transform-origin:center bottom;}
 @media(max-width:767px) {
-  .farm-v2-pet-details {grid-template-columns:1fr;}
+  .farm-v2-pet-dialog.farm-v2-operation-dialog {padding:12px;}
+  .farm-v2-pet-dialog .farm-v2-pet-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+  .farm-v2-pet-dialog .farm-v2-pet-tabs button {margin:0;padding:4px;font-size:12px;}
+  .farm-v2-pet-details {grid-template-columns:1fr;gap:6px;}
   .farm-v2-pet-controls > img {max-height:12dvh;}
   .farm-v2-pet-description img {max-height:33dvh;}
 }

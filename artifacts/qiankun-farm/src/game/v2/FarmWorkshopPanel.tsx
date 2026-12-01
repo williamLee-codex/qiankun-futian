@@ -265,9 +265,7 @@ export function FarmWorkshopPanel(props: {
         )}
         {tab === "靈寵" && (
           <>
-            <h3>靈獸圖鑑</h3>
-            <p>持有與否由伺服器里程碑（累積儲值）或直接取得決定；餵食靈獸需消耗對應份數的靈獸百味糧，啟動後 24 小時內生效。</p>
-            <p>靈獸百味糧：倉庫 {state.petFood ?? 0} 份・每份 2 金幣
+            <p className="farm-v2-pet-food">靈獸百味糧：倉庫 {state.petFood ?? 0} 份・每份 2 金幣
               <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "buyFood", quantity: 1 })}>購買一份</button>
             </p>
             {!props.petId && <div className="farm-v2-pet-tabs" role="group" aria-label="選擇靈獸">
@@ -290,7 +288,7 @@ export function FarmWorkshopPanel(props: {
                     <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/characters/${pet.id}.png`} alt={`${pet.id}正式角色圖片`} style={{ width: "100%", height: 120, objectFit: "contain" }} />
                     <strong>{pet.id}</strong>
                     <span style={{ fontSize: 12, color: owned ? "#9fe0b4" : "#e0b48c" }}>{owned ? "已解鎖" : `未解鎖・${requirement}`}</span>
-                    <span style={{ fontSize: 12 }}>每次啟動消耗百味糧 ×{pet.foodPerActivation}</span>
+                    <span style={{ fontSize: 12 }}>消耗百味糧 ×{pet.foodPerActivation}，啟用 24 小時</span>
                     <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>
                       {active ? `活動中・截止 ${new Date(props.pets!.activeUntil!).toLocaleString("zh-TW")}` : owned ? "休息中（尚未啟用）" : "尚未取得"}
                     </span>
