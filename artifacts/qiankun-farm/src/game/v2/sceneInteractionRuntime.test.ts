@@ -8,13 +8,13 @@ test("approved scene originals retain exact pixels, dimensions and uncropped asp
       "desktop",
       1215,
       1295,
-      "706748aef924482d9a7a7bd5398b2080572ae8c919056b1a855c1822e1b69382",
+      "0612a4f25fd0b291d539e2955eca7842f2f631d9880645b63ac2e124075cbd46",
     ],
     [
       "mobile",
       941,
       1672,
-      "d5a2faf9b01e3bad2978f5b52ee583e1ad995c353df4aeaa6b1cf92ad7511288",
+      "6befd42aefbac75d259e7cd43ca2f24343e773e01d93b4eb98bd870a2e20109e",
     ],
   ] as const) {
     const image = readFileSync(

@@ -26,7 +26,7 @@ export interface FarmLandDefinition {
 export const FARM_V2_LANDS: readonly FarmLandDefinition[] = [
   {
     id: 1,
-    landName: '微芒凡土',
+    landName: '翡翠凡土',
     cropName: '曜金粟',
     seedName: '曜金種子',
     capacity: 20,
@@ -46,7 +46,7 @@ export const FARM_V2_LANDS: readonly FarmLandDefinition[] = [
   },
   {
     id: 3,
-    landName: '朱砂烈土',
+    landName: '曜紫靈土',
     cropName: '赤血參',
     seedName: '朱砂種子',
     capacity: 6,
@@ -56,7 +56,7 @@ export const FARM_V2_LANDS: readonly FarmLandDefinition[] = [
   },
   {
     id: 4,
-    landName: '曜紫靈土',
+    landName: '曜金玄土',
     cropName: '天樞蔓',
     seedName: '曜紫種子',
     capacity: 4,
@@ -66,7 +66,7 @@ export const FARM_V2_LANDS: readonly FarmLandDefinition[] = [
   },
   {
     id: 5,
-    landName: '翡翠聖土',
+    landName: '朱砂聖土',
     cropName: '太微蓮',
     seedName: '翡翠種子',
     capacity: 3,

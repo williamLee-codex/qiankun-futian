@@ -36,7 +36,7 @@ function show(mature = false, desktop = true) {
 for (const desktop of [true, false]) {
   it(`flies seeds to the clicked field and rejects rapid duplicate actions (${desktop ? "desktop" : "mobile"})`, async () => {
     const v = show(false, desktop);
-    const field = screen.getByRole("button",{name:"微芒凡土，待播種"});
+    const field = screen.getByRole("button",{name:"翡翠凡土，待播種"});
     fireEvent.click(field, {detail:1,clientX:230,clientY:350});
     fireEvent.click(field);
     expect(v.mutate).toHaveBeenCalledTimes(1);
@@ -54,7 +54,7 @@ for (const desktop of [true, false]) {
 }
 it("flies a mature crop to the warehouse door and removes feedback on server failure", async () => {
   const v = show(true);
-  fireEvent.click(screen.getByRole("button",{name:"微芒凡土，已成熟"}));
+  fireEvent.click(screen.getByRole("button",{name:"翡翠凡土，已成熟"}));
   expect(v.mutate).toHaveBeenCalledWith("harvest",1,undefined);
   expect(v.flight()?.querySelector("img")?.getAttribute("src")).toContain("images/plants/1-0.webp");
   expect(v.flight()?.style.left).toBe("225px");
@@ -63,13 +63,13 @@ it("flies a mature crop to the warehouse door and removes feedback on server fai
   expect(v.flight()?.style.getPropertyValue("--farm-flight-y")).toBe("-160px");
   await act(async () => { v.finish(false); await vi.advanceTimersByTimeAsync(420); });
   expect(v.flight()).toBeNull();
-  expect(screen.getByRole("button",{name:"微芒凡土，已成熟"})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"翡翠凡土，已成熟"})).toBeTruthy();
   expect(screen.getByText("操作未確認，請檢查錯誤並重新讀取。")).toBeTruthy();
 });
 
 it("does not let a queued pending animation event remove the confirmed flight", async () => {
   const v = show();
-  fireEvent.click(screen.getByRole("button", { name: "微芒凡土，待播種" }));
+  fireEvent.click(screen.getByRole("button", { name: "翡翠凡土，待播種" }));
   await act(async () => { v.finish(true); });
   endFlight(v.flight()!, "farm-v2-fly-pending");
   expect(v.flight()).not.toBeNull();
@@ -80,11 +80,11 @@ it("does not let a queued pending animation event remove the confirmed flight", 
 it("clears pending visuals and permits original-intent retry after an unexpected rejection", async () => {
   const v = show();
   v.mutate.mockImplementationOnce(() => Promise.reject(new Error("NETWORK_UNAVAILABLE")));
-  fireEvent.click(screen.getByRole("button", { name: "微芒凡土，待播種" }));
+  fireEvent.click(screen.getByRole("button", { name: "翡翠凡土，待播種" }));
   await act(async () => { await vi.advanceTimersByTimeAsync(420); });
   expect(v.flight()).toBeNull();
   expect(screen.getByText("操作未確認，請檢查錯誤並重新讀取。")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "微芒凡土，待播種" }));
+  fireEvent.click(screen.getByRole("button", { name: "翡翠凡土，待播種" }));
   expect(v.mutate).toHaveBeenCalledTimes(2);
   await act(async () => { v.finish(false); await vi.advanceTimersByTimeAsync(420); });
 });

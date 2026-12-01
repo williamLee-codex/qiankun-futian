@@ -146,14 +146,17 @@ export function FarmSceneInteractionLayer(props: {
         } : { aspectRatio: layout.aspectRatio }}
       >
         {!interior && (
-          <img
-            className="farm-v2-scene-original"
-            src={`${import.meta.env.BASE_URL ?? "/"}images/farm/farm-scene-${desktop ? "desktop" : "mobile"}.png`}
-            alt="乾坤福田定版農場場景"
-            width={desktop ? 1215 : 941}
-            height={desktop ? 1295 : 1672}
-            draggable={false}
-          />
+          <picture>
+            <source type="image/webp" srcSet={`${import.meta.env.BASE_URL ?? "/"}images/farm/farm-scene-${desktop ? "desktop" : "mobile"}.webp`} />
+            <img
+              className="farm-v2-scene-original"
+              src={`${import.meta.env.BASE_URL ?? "/"}images/farm/farm-scene-${desktop ? "desktop" : "mobile"}.png`}
+              alt="乾坤福田定版農場場景"
+              width={desktop ? 1215 : 941}
+              height={desktop ? 1295 : 1672}
+              draggable={false}
+            />
+          </picture>
         )}
         {interior ? (
           <>

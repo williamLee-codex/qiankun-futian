@@ -24,12 +24,12 @@ it("locked second field offers its coin unlock and cannot buy seeds", () => {
 });
 it("third-field unlock requires the second field", () => {
   showFarm();
-  fireEvent.click(screen.getByRole("button",{name:"朱砂烈土，未解鎖"}));
+  fireEvent.click(screen.getByRole("button",{name:"曜紫靈土，未解鎖"}));
   expect((screen.getByRole("button",{name:"解鎖田地（888 金幣）"}) as HTMLButtonElement).disabled).toBe(true);
 });
 it("third-field unlock is available after second-field unlock", () => {
   showFarm(true);
-  fireEvent.click(screen.getByRole("button",{name:"朱砂烈土，未解鎖"}));
+  fireEvent.click(screen.getByRole("button",{name:"曜紫靈土，未解鎖"}));
   expect((screen.getByRole("button",{name:"解鎖田地（888 金幣）"}) as HTMLButtonElement).disabled).toBe(false);
 });
 
