@@ -412,6 +412,13 @@ export function FarmV2AuthenticatedView(props: {
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
           <div style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
+            <span className="farm-v2-signin-perfect-rule">補簽不計入全勤</span>
+            <ul className="farm-v2-signin-perfect-rewards" aria-label="全勤獎勵">
+              <li>金幣 ×200・水晶 ×3</li>
+              <li>蘊靈砂 ×2</li>
+              <li>九霄玉髓 ×2</li>
+              <li>全勤徽章 ×1</li>
+            </ul>
             {signInData && <>
               {signInData.makeupCreditsAvailable != null && <output className="farm-v2-makeup-credits">剩餘補簽 {signInData.makeupCreditsAvailable} 次</output>}
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}

@@ -607,3 +607,38 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-land-caption[data-land-id="3"] { translate: 4% 0; }
 .farm-v2-land-caption[data-land-id="4"] { translate: -4% 0; }
 .farm-v2-land-caption[data-land-id="6"] { translate: 10% 0; }
+
+.farm-v2-signin-perfect-rewards {
+  position: absolute;
+  inset: 59% 2.5% auto 77%;
+  height: 20%;
+  margin: 0;
+  display: grid;
+  align-content: center;
+  padding: 0 2px;
+  list-style: none;
+  background: #38202e;
+  border-radius: 5%;
+  color: #fff0c4;
+  font-size: clamp(8px, 1.35vw, 19px);
+  font-weight: 700;
+  line-height: 1.22;
+  text-align: center;
+  pointer-events: none;
+}
+
+.farm-v2-signin-perfect-rule {
+  position: absolute;
+  left: 3.3%;
+  top: 90%;
+  width: 25%;
+  height: 3.4%;
+  background: #292044;
+  color: #fff0c4;
+  font-size: clamp(7px, 1vw, 14px);
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}

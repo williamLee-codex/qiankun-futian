@@ -2467,6 +2467,38 @@ describe.skipIf(!enabled)(
       landId: 1,
       packs: 2,
     });
+    it.each(["seeds", "food"] as const)("bulk %s settles quantities 1, 10 and 100 and rejects or rolls back failures", async (kind) => {
+      const { mutateFarmV2Workshop } = await import("./farm-v2-workshop");
+      const buy = (requestId: string, quantity: number) => kind === "seeds"
+        ? purchase({ ...seedInput(), requestId, packs: quantity })
+        : mutateFarmV2Workshop({ userId, launchToken: "token", requestId, command: { kind: "buyFood", quantity } });
+      const price = kind === "seeds" ? 1 : 2;
+      const units = kind === "seeds" ? 20 : 1;
+      const snapshot = async () => {
+        const { rows: [wallet] } = await storage.pool.query("select coin_balance from core_wallets where owner_id=$1", [userId]);
+        const { rows: [farm] } = await storage.pool.query("select warehouse_state from farm_v2_player_state where user_id=$1", [userId]);
+        const warehouse = farm.warehouse_state;
+        return { coins: wallet.coin_balance, units: kind === "seeds" ? warehouse.seeds["1"] : warehouse.workshop?.petFood ?? 0 };
+      };
+      await storage.pool.query("update core_wallets set coin_balance=300 where owner_id=$1", [userId]);
+      let total = 0;
+      for (const quantity of [1, 10, 100]) {
+        await buy(`bulk-${quantity}`, quantity);
+        await buy(`bulk-${quantity}`, quantity);
+        total += quantity;
+        expect(await snapshot()).toEqual({ coins: 300 - total * price, units: total * units });
+      }
+      const beforeFailure = await snapshot();
+      await expect(buy("bulk-insufficient", 300)).rejects.toThrow(/insufficient_funds/i);
+      expect(await snapshot()).toEqual(beforeFailure);
+      dropFarmCommit = true;
+      await expect(buy("bulk-rollback", 10)).rejects.toMatchObject({ cause: { message: "TEST_FARM_COMMIT_FAILURE" } });
+      expect((await snapshot()).units).toBe(beforeFailure.units);
+      await storage.pool.query("delete from farm_test_failures");
+      await buy("bulk-rollback", 10);
+      expect(await snapshot()).toEqual({ coins: beforeFailure.coins - 10 * price, units: beforeFailure.units + 10 * units });
+    });
+
     it("HTTP seed purchase and simultaneous retries charge and grant once", async () => {
       await storage.pool.query("delete from farm_v2_land where user_id=$1", [userId]);
       await storage.pool.query("delete from farm_v2_player_state where user_id=$1", [userId]);
