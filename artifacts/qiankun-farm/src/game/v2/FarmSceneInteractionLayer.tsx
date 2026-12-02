@@ -17,6 +17,7 @@ export function FarmSceneInteractionLayer(props: {
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
   onFriendAction?: (kind: "BORROW" | "ASSIST", id: number) => Promise<void>;
   onSection?: (section: string) => void;
+  onFarmerOpen?: () => void;
   onPetSelect?: (petId: string) => void;
   warehouseTargetRef?: Ref<HTMLButtonElement>;
   flyingSowLand?: number;
@@ -217,10 +218,11 @@ export function FarmSceneInteractionLayer(props: {
                   Formation selection and bonuses remain server-authoritative. */}
             </button>
             {/* One entitled farmer is a single character, not one clone per field. */}
-            {props.state.farmer?.entitled && plots.some(p => p.unlocked) && (
-              <span className="farm-v2-farmer-single" role="img" aria-label="專屬農夫" title="專屬農夫">
-                <img src={`${artBase}農夫-男.png`} alt="" draggable={false} />
-              </span>
+            {props.onFarmerOpen && props.state.farmer?.entitled && plots.some(p => p.unlocked) && (
+              <button type="button" className="farm-v2-farmer-single" onClick={props.onFarmerOpen} aria-label="專屬農夫・自動耕作設定">
+                <img src={`${artBase}農夫-男.png`} alt="專屬農夫" draggable={false} />
+                <span>專屬農夫</span>
+              </button>
             )}
             {FARM_V2_LANDS.map((land, i) => {
               const p = plots.find((p) => p.id === i);
@@ -251,7 +253,7 @@ export function FarmSceneInteractionLayer(props: {
                         <span aria-hidden="true">{stage === 0 ? "🫘" : stage === 25 ? "🌱" : stage === 50 ? "🌿" : stage === 75 ? "🪴" : p.cropEmoji}</span>
                       </span>
                     )}
-                    <span className="farm-v2-land-caption"><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
+                    <span className="farm-v2-land-caption" data-land-id={land.id}><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                     {p.unlocked && <span>
                       {props.pendingLandAction?.landId === land.id
                           ? props.pendingLandAction.kind === "sow" ? "播種確認中…" : "收成確認中…"

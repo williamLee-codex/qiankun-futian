@@ -17,7 +17,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
-import { FARM_V2_LANDS } from "./canonicalLandData";
+import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
+import { getSeedPack } from "./canonicalEconomyData";
 
 function seedArt(landId: number) {
   return `${import.meta.env.BASE_URL ?? "/"}images/farm/items/seeds/seed-${landId}.png`;
@@ -121,6 +122,8 @@ export function FarmV2AuthenticatedView(props: {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
+  const [farmerOpen, setFarmerOpen] = useState(false);
+  const [seedPacks, setSeedPacks] = useState(1);
   const [buySeedsOnOpen, setBuySeedsOnOpen] = useState(false);
 
   const [landFeedback, setLandFeedback] = useState<{
@@ -410,6 +413,7 @@ export function FarmV2AuthenticatedView(props: {
           <div style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
             {signInData && <>
+              {signInData.makeupCreditsAvailable != null && <output className="farm-v2-makeup-credits">剩餘補簽 {signInData.makeupCreditsAvailable} 次</output>}
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}
                 disabled={signInBusy||!signInData.todayClaimable}
                 onClick={()=>void runSignInAction(claimSignInToday)}
@@ -497,6 +501,7 @@ export function FarmV2AuthenticatedView(props: {
       ))}
       <div className="farm-v2-scene-tools-anchor">
       <FarmSceneInteractionLayer
+        onFarmerOpen={() => setFarmerOpen(true)}
         warehouseTargetRef={warehouseButton}
         flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
@@ -571,16 +576,7 @@ export function FarmV2AuthenticatedView(props: {
         </DialogContent>
       </Dialog>
       <nav aria-label="農場操作">
-        {[
-          "福田倉庫",
-          "乾坤寶囊",
-          "盆栽",
-          "洞府",
-          "任務",
-          "靈寵",
-          "護陣",
-          "好友",
-        ].map((tab) => (
+        {["任務", "好友"].map((tab) => (
           <button
             key={tab}
             onClick={() => openPanel(tab)}
@@ -612,8 +608,10 @@ export function FarmV2AuthenticatedView(props: {
         </button>
       )}
       {data.farmer?.entitled && (
-        <fieldset disabled={busy || loading}>
-          <legend>專屬農夫・各田自動耕作</legend>
+        <Dialog open={farmerOpen} onOpenChange={setFarmerOpen}>
+          <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+          <DialogTitle>專屬農夫・各田自動耕作</DialogTitle>
+          <fieldset disabled={busy || loading} aria-label="各田自動耕作">
           {data.plots.map((plot) => (
             <label key={plot.id} style={{ display: "block" }}>
               <input
@@ -631,10 +629,12 @@ export function FarmV2AuthenticatedView(props: {
                   )
                 }
               />
-              {plot.name}
+              {FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}
             </label>
           ))}
-        </fieldset>
+          </fieldset>
+          </DialogContent>
+        </Dialog>
       )}
       <button
         type="button"
@@ -680,6 +680,9 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle>{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
+          <label>購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
+            {[1, 10, 100].map(packs => <option key={packs} value={packs}>{packs} 包</option>)}
+          </select></label>
           {!buySeedsOnOpen && <div className="flex flex-wrap gap-2">
             {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
               data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
@@ -700,10 +703,11 @@ export function FarmV2AuthenticatedView(props: {
               const canHarvest = plot.unlocked && plot.state === "ready";
               const exchangeUnit = CROP_DATA[plot.cropId].sellQty;
               const canExchange = plot.unlocked && crops >= exchangeUnit;
-              const canPurchase = plot.unlocked && plot.id < 5;
+              const seedPack = getSeedPack((plot.id + 1) as FarmLandId);
+              const canPurchase = plot.unlocked && seedPack.purchasable;
               return (
                 <article key={plot.id}>
-                  <h3>{plot.name}</h3>
+                  <h3>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</h3>
                   {!plot.unlocked && (plot.id === 1 || plot.id === 2) && (
                     <>
                       <button
@@ -791,7 +795,7 @@ export function FarmV2AuthenticatedView(props: {
                       type="button"
                       disabled={busy || loading}
                       onClick={() => {
-                        void execute("purchaseSeeds", plot.id + 1, 1);
+                        void execute("purchaseSeeds", plot.id + 1, seedPacks);
                       }}
                     >
                       <img src={seedArt(plot.id + 1)} alt="" width={32} height={32} style={{ objectFit: "contain", display: "inline-block", verticalAlign: "middle" }} />
@@ -799,7 +803,7 @@ export function FarmV2AuthenticatedView(props: {
                       landFeedback.kind === "purchaseSeeds" &&
                       !landFeedback.confirmed
                         ? "購買種子確認中…"
-                        : "購買一包種子（1 金幣）"}
+                        : `購買 ${seedPacks} 包・共 ${seedPacks * seedPack.quantity} 顆（總價 ${seedPacks * seedPack.price} 金幣）`}
                     </button>
                   )}
                   <button

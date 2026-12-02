@@ -92,13 +92,13 @@ describe("Formation item cards", () => {
 });
 
 describe("Individual scene pet selection", () => {
-  it.each(FARM_V2_PETS)("keeps $id artwork and description separate", pet => {
+  it.each(FARM_V2_PETS)("keeps $id description without duplicate character artwork", pet => {
     render(<FarmWorkshopPanel tab="靈寵" petId={pet.id} warehouse={warehouse} busy={false} transact={async()=>true} pets={{owned:[pet.id],activePetId:null,activeUntil:null}} />);
     const list=screen.getByRole("list",{name:"靈獸圖鑑"});
     expect(list.querySelectorAll('[role="listitem"]')).toHaveLength(1);
-    expect(screen.getByAltText(`${pet.id}正式角色圖片`)).toBeTruthy();
+    expect(screen.queryByAltText(`${pet.id}正式角色圖片`)).toBeNull();
     expect(screen.getByAltText(`${pet.id}正式能力說明圖`)).toBeTruthy();
-    for(const other of FARM_V2_PETS.filter(item=>item.id!==pet.id)) expect(screen.queryByAltText(`${other.id}正式角色圖片`)).toBeNull();
+    for(const other of FARM_V2_PETS.filter(item=>item.id!==pet.id)) expect(screen.queryByAltText(`${other.id}正式能力說明圖`)).toBeNull();
     cleanup();
   });
 });

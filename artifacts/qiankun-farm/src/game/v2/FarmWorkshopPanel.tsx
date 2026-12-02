@@ -73,6 +73,7 @@ export function FarmWorkshopPanel(props: {
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");
   const [festivalCode, setFestivalCode] = useState("");
+  const [foodQuantity, setFoodQuantity] = useState(1);
   const [selectedPet, setSelectedPet] = useState<string>(() => props.pets?.activePetId ?? props.pets?.owned[0] ?? FARM_V2_PETS[0].id);
   const [formationPurchase, setFormationPurchase] = useState<{
     id: string;
@@ -266,7 +267,10 @@ export function FarmWorkshopPanel(props: {
         {tab === "靈寵" && (
           <>
             <p className="farm-v2-pet-food">靈獸百味糧：倉庫 {state.petFood ?? 0} 份・每份 2 金幣
-              <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "buyFood", quantity: 1 })}>購買一份</button>
+              <label>購買份數 <select value={foodQuantity} disabled={props.busy} onChange={event => setFoodQuantity(Number(event.target.value))}>
+                {[1, 10, 100].map(quantity => <option key={quantity} value={quantity}>{quantity} 份</option>)}
+              </select></label>
+              <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "buyFood", quantity: foodQuantity })}>購買 {foodQuantity} 份（總價 {foodQuantity * 2} 金幣）</button>
             </p>
             {!props.petId && <div className="farm-v2-pet-tabs" role="group" aria-label="選擇靈獸">
               {FARM_V2_PETS.map(pet => <button type="button" key={pet.id} aria-pressed={selectedPet === pet.id} onClick={() => setSelectedPet(pet.id)}>{pet.id}</button>)}
@@ -285,7 +289,6 @@ export function FarmWorkshopPanel(props: {
                 return (
                   <article key={pet.id} role="listitem" className="farm-v2-pet-details">
                     <div className="farm-v2-pet-controls">
-                    <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/characters/${pet.id}.png`} alt={`${pet.id}正式角色圖片`} style={{ width: "100%", height: 120, objectFit: "contain" }} />
                     <strong>{pet.id}</strong>
                     <span style={{ fontSize: 12, color: owned ? "#9fe0b4" : "#e0b48c" }}>{owned ? "已解鎖" : `未解鎖・${requirement}`}</span>
                     <span style={{ fontSize: 12 }}>消耗百味糧 ×{pet.foodPerActivation}，啟用 24 小時</span>
