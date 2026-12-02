@@ -38,6 +38,7 @@ import { purchaseFarmV2SeedPacks as rawpurchaseFarmV2SeedPacks } from "../lib/fa
 import { exchangeFarmV2Crops as rawexchangeFarmV2Crops } from "../lib/farm-v2-crop-exchange";
 import { reconcileFarmV2PaidAccessFromCore as rawreconcileFarmV2PaidAccessFromCore } from "../lib/farm-v2-paid-access";
 import { requestFarmV2PlatformSession } from "../lib/farm-v2-platform";
+import { firstPurchaseAuthFailure } from "../lib/farm-v2-first-purchase-auth-diagnostic";
 import { farmFirstPurchasePlatformRequest } from "../lib/farm-v2-first-purchase";
 
 const sowFarmV2Land = timeFarmV2Function("domain_sow", rawsowFarmV2Land);
@@ -229,6 +230,7 @@ router.use("/farm/v2", requireFarmV2LaunchIdentity);
 router.get("/farm/v2/first-purchase", async (_req,res,next) => {
  try {
   const result=await farmFirstPurchasePlatformRequest(String(res.locals.launchToken),"status");
+  if (result.statusCode === 401) firstPurchaseAuthFailure(res, { platform: result.body });
   res.setHeader("Cache-Control","no-store");
   res.status(result.statusCode).json(result.body);
  } catch(error){next(error);}
@@ -240,6 +242,7 @@ router.post("/farm/v2/first-purchase/claim", async (req,res,next) => {
    res.status(400).json({error:"INVALID_PLAN_OR_DAY"});return;
   }
   const result=await farmFirstPurchasePlatformRequest(String(res.locals.launchToken),"claim",planId,day);
+  if (result.statusCode === 401) firstPurchaseAuthFailure(res, { platform: result.body });
   res.setHeader("Cache-Control","no-store");
   res.status(result.statusCode).json(result.body);
  } catch(error){next(error);}

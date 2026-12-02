@@ -1,3 +1,4 @@
+import { firstPurchaseAuthFailure } from "../lib/farm-v2-first-purchase-auth-diagnostic";
 import { farmV2PlatformFetch } from "../lib/farm-v2-platform-fetch";
 import type { Request, Response, NextFunction } from "express";
 import { farmV2PlatformConnection } from "../lib/farm-v2-platform";
@@ -30,6 +31,7 @@ export async function requireFarmV2LaunchIdentity(
   res: Response,
   next: NextFunction,
 ) {
+  const isFirstPurchase = req.path === "/first-purchase" || req.path === "/first-purchase/claim";
   try {
     const authorization = String(req.header("authorization") ?? "").trim();
     const launchToken = String(
@@ -38,6 +40,7 @@ export async function requireFarmV2LaunchIdentity(
         "",
     ).trim();
     if (!launchToken) {
+      if (isFirstPurchase) firstPurchaseAuthFailure(res, { local: "MISSING_LAUNCH_TOKEN" });
       res.status(401).json({ error: "MISSING_LAUNCH_TOKEN" });
       return;
     }
@@ -116,6 +119,7 @@ export async function requireFarmV2LaunchIdentity(
     next();
   } catch (error) {
     if (error instanceof IdentityFailure) {
+      if (isFirstPurchase && error.status === 401) firstPurchaseAuthFailure(res, { local: "INVALID_LAUNCH_IDENTITY" });
       res.status(error.status).json({ error: error.message });
       return;
     }
