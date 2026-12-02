@@ -133,11 +133,6 @@ export function FarmSceneInteractionLayer(props: {
             <a href="https://line.me/R/oaMessage/@yuceluopan/">客服</a>
           </nav>
         </details>
-        {interior && (
-          <button ref={caveExit} className="farm-v2-cave-return" onClick={() => setInterior(false)}>
-            返回農場
-          </button>
-        )}
         {props.onReturnHome && (
           <button onClick={props.onReturnHome}>返回我的福田</button>
         )}
@@ -176,6 +171,7 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
+            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>返回農場</button>
             {decorSlots.map(([x, y], i) => {
               const decor = props.state.decor.find((item) => item.slot === i + 1);
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";

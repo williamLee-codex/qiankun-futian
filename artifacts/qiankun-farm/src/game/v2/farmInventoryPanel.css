@@ -12,3 +12,6 @@
 .farm-inventory-detail,.farm-inventory-status { position:absolute; z-index:1; inset:auto 8% 18%; margin-inline:auto; width:max-content; max-width:84%; border:1px solid #c9ab54; border-radius:6px; color:#fff3cf; background:#17130f; padding:6px 10px; font-size:clamp(11px,2.4cqw,16px); }
 .farm-inventory-status { inset:24% 8% auto; pointer-events:none; }
 .farm-inventory-ad-slot { position:absolute; overflow:hidden; pointer-events:none; }
+
+.farm-art-inventory:has(.farm-inventory-ad-slot)[aria-label="乾坤倉庫"] .farm-inventory-item {grid-template-rows:minmax(0,72%) minmax(0,23%);}
+.farm-art-inventory[aria-label="乾坤倉庫"] .farm-inventory-item img {width:92%;}

@@ -642,3 +642,92 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   .farm-v2-farmer-field,.farm-v2-field-card {padding:7px 8px;}
 }
 .farm-v2-signin-art {container-type:inline-size;}
+
+/* Keep controls on their original artwork coordinate plane. */
+.farm-v2-canvas.interior > .farm-v2-cave-return {
+  position: absolute;
+  inset: 3% 3% auto auto;
+  z-index: 5;
+  background: linear-gradient(#4d4027, #241d12);
+  box-shadow: 0 3px 12px #0009;
+}
+.farm-v2-wallet-dialog { grid-template-rows: minmax(0, auto); }
+.farm-v2-farmer-dialog.farm-v2-operation-dialog,
+.farm-v2-field-dialog.farm-v2-operation-dialog {
+  padding: clamp(16px, 4vw, 30px);
+  background: radial-gradient(ellipse at top, #384538, #18251e 64%, #101a15);
+  border: 2px solid #b29453;
+  box-shadow: inset 0 0 0 4px #1b231b, inset 0 0 0 5px #9b7b3c66, 0 16px 44px #000a;
+}
+.farm-v2-farmer-dialog h2,
+.farm-v2-field-dialog h2 {
+  padding: 0 26px 12px 0;
+  border-bottom: 1px solid #b294537a;
+  color: #fbe1a0;
+  font-family: "Noto Serif TC", "Microsoft JhengHei", serif;
+  font-size: clamp(1.1rem, .95rem + 1vw, 1.65rem);
+}
+.farm-v2-farmer-layout > img {
+  border-radius: 45% 45% 12px 12px;
+  background: radial-gradient(ellipse at center, #d3b86a39, transparent 68%);
+  min-height: 100px;
+}
+.farm-v2-farmer-field { min-height: 42px; }
+.farm-v2-farmer-field:has(input:checked) { border-color: #e6c779; background: #465331; }
+.farm-v2-farmer-field input { accent-color: #efcf7a; }
+.farm-v2-field-heading { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+.farm-v2-field-heading img { object-fit:contain; filter: drop-shadow(0 0 8px #eac96655); }
+.farm-v2-field-heading h3 { margin:0; font-size:1.2rem; }
+.farm-v2-field-card > button { border-color:#b29655; }
+.farm-v2-field-card > button:not(:disabled):hover { background:#4b5033; }
+.farm-v2-pet-controls {
+  padding: clamp(8px, 1.6vw, 18px);
+  border:1px solid #a990543f;
+  border-radius:12px;
+  background: linear-gradient(145deg,#354637,#182a22);
+}
+.farm-v2-pet-controls p { margin:0; line-height:1.45; }
+.farm-v2-pet-dialog .farm-v2-pet-tabs button[aria-pressed="true"] { color:#201b12; background:#e4c27a; }
+.farm-v2-signin-reward-summary > p { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (max-width:650px) {
+  .farm-v2-scene-tools-anchor:has(.farm-v2-interaction.embedded) > .farm-v2-corner-tools { top: max(16px, env(safe-area-inset-top)) !important; }
+  .farm-v2-signin-art > img { position:relative; }
+  .farm-v2-signin-art { margin-bottom:108px !important; }
+  .farm-v2-signin-reward-summary {
+    box-sizing:border-box;
+    position:absolute;
+    top:100%;
+    width:100%;
+    padding:6px 10px;
+    min-height:98px;
+    color:#fff0c4;
+    background:#38202e;
+    border:1px solid #b29453;
+    border-radius:8px;
+    font-size:.8rem;
+    line-height:1.3;
+    text-align:center;
+  }
+  .farm-v2-signin-reward-summary > p { position:static; width:auto; height:auto; clip-path:none; margin:0 0 4px; }
+  .farm-v2-signin-perfect-rewards { position:static; height:auto; grid-template-columns:1fr 1fr; gap:3px; font-size:inherit; }
+  .farm-v2-makeup-credits { font-size:.625rem; }
+}
+.farm-v2-wallet-dialog[data-state="open"] { animation: none; }
+@media (max-width:650px) {
+  .farm-v2-authenticated-view .farm-v2-scene-tools-anchor:not(:has(.farm-v2-interaction.embedded)) > .farm-v2-corner-tools {
+    top: max(16px, calc(var(--farm-v2-header-height, 0px) + 12px)) !important;
+  }
+  .farm-v2-signin-art::after {
+    content: "";
+    position: absolute;
+    inset: 58% 2.4% 20% 76.5%;
+    border-radius: 5%;
+    background: #38202e;
+    pointer-events: none;
+  }
+  .farm-v2-makeup-credits {
+    left: 88%;
+    top: 96.4%;
+    white-space: nowrap;
+  }
+}

@@ -113,6 +113,21 @@ export function FarmV2AuthenticatedView(props: {
     }
   }
   const [panelOpen, setPanelOpen] = useState(false);
+  const sceneToolsAnchor = useRef<HTMLDivElement>(null);
+  const hasOwnScene = Boolean(data && !visited);
+  useEffect(() => {
+    const anchor = sceneToolsAnchor.current;
+    const header = anchor?.querySelector<HTMLElement>(".farm-v2-interaction:not(.embedded) > header");
+    if (!anchor || !header) return;
+    const measure = () => {
+      anchor.style.setProperty("--farm-v2-header-height", `${header.getBoundingClientRect().height}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    measure();
+    return () => observer.disconnect();
+  }, [hasOwnScene]);
+
   useEffect(() => {
     if (window.parent === window) return;
     const notify = (visible: boolean) => window.parent.postMessage({ type: "qiankun-farm-v2:pot-synthesis-open", visible }, window.location.origin);
@@ -412,13 +427,15 @@ export function FarmV2AuthenticatedView(props: {
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
           <div className="farm-v2-signin-art" style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
-            <p className="sr-only">原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
+            <section className="farm-v2-signin-reward-summary" aria-label="全勤獎勵說明">
+            <p>原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
             <ul className="farm-v2-signin-perfect-rewards" aria-label="全勤獎勵">
               <li>金幣 ×200・水晶 ×3</li>
               <li>蘊靈砂 ×2</li>
               <li>九霄玉髓 ×2</li>
               <li>全勤徽章 ×1</li>
             </ul>
+            </section>
             {signInData && <>
               {signInData.makeupCreditsAvailable != null && <output className="farm-v2-makeup-credits">剩餘補簽 {signInData.makeupCreditsAvailable} 次</output>}
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}
@@ -476,7 +493,7 @@ export function FarmV2AuthenticatedView(props: {
         </DialogContent>
       </Dialog>
       <Dialog open={walletOpen} onOpenChange={setWalletOpen}>
-        <DialogContent className="[&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
+        <DialogContent className="farm-v2-wallet-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 112px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">福田金幣錢包</DialogTitle>
           <FarmCoinWallet
             read={readWallet}
@@ -506,7 +523,7 @@ export function FarmV2AuthenticatedView(props: {
             : <img src={`${import.meta.env.BASE_URL}images/plants/${flight.landId}-0.webp`} alt="" width={36} height={36} style={{ objectFit: "contain" }} />}
         </span>
       ))}
-      <div className="farm-v2-scene-tools-anchor">
+      <div className="farm-v2-scene-tools-anchor" ref={sceneToolsAnchor}>
       <FarmSceneInteractionLayer
         onFarmerOpen={() => setFarmerOpen(true)}
         warehouseTargetRef={warehouseButton}
@@ -689,7 +706,7 @@ export function FarmV2AuthenticatedView(props: {
           className="farm-v2-operation-dialog farm-v2-field-dialog"
           aria-describedby={undefined}
         >
-          <DialogTitle>{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
+          <DialogTitle className="farm-v2-field-title">{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
           <label className="farm-v2-pack-picker">購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
             {[1, 10, 100].map(packs => <option key={packs} value={packs}>{packs} 包</option>)}
           </select></label>
@@ -717,7 +734,7 @@ export function FarmV2AuthenticatedView(props: {
               const canPurchase = plot.unlocked && seedPack.purchasable;
               return (
                 <article key={plot.id} className="farm-v2-field-card">
-                  <h3>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</h3>
+                  <header className="farm-v2-field-heading"><img src={seedArt(plot.id + 1)} alt="" width={56} height={56} /><h3>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</h3></header>
                   {!plot.unlocked && (plot.id === 1 || plot.id === 2) && (
                     <>
                       <button
@@ -808,7 +825,7 @@ export function FarmV2AuthenticatedView(props: {
                         void execute("purchaseSeeds", plot.id + 1, seedPacks);
                       }}
                     >
-                      <img src={seedArt(plot.id + 1)} alt="" width={32} height={32} style={{ objectFit: "contain", display: "inline-block", verticalAlign: "middle" }} />
+
                       {landFeedback?.landId === plot.id + 1 &&
                       landFeedback.kind === "purchaseSeeds" &&
                       !landFeedback.confirmed
