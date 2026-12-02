@@ -1,4 +1,4 @@
--- Regression: makeup days do not count toward the 30-day perfect attendance award.
+-- Regression: makeup days count toward the 30-day perfect attendance award.
 -- The transaction rolls back all fixtures and wallet changes.
 begin;
 do $test$
@@ -18,19 +18,20 @@ begin
  insert into public.farm_v2_signin_days(user_id,cycle_number,cycle_day,is_makeup)
  select v_user,v_cycle,d,(d=1) from pg_catalog.generate_series(1,30) d;
  v_summary:=public.farm_v2_signin_cycle_summary(v_user,v_cycle);
- if v_summary->>'perfectAttendanceReady'<>'false' then
-   raise exception 'MAKEUP_WRONGLY_COUNTS_IN_SUMMARY %',v_summary;
+ if v_summary->>'perfectAttendanceReady'<>'true' then
+   raise exception 'MAKEUP_NOT_COUNTED_IN_SUMMARY %',v_summary;
  end if;
  v_pending:=public.farm_v2_signin_pending_perfect_cycle(v_user);
- if v_pending is not null then
-   raise exception 'MAKEUP_WRONGLY_COUNTS_IN_PENDING %',v_pending;
+ if v_pending is distinct from v_cycle then
+   raise exception 'MAKEUP_NOT_COUNTED_IN_PENDING expected %, got %',v_cycle,v_pending;
  end if;
  v_award:=public.farm_v2_signin_claim_perfect(v_user,v_cycle);
- if v_award->>'status'<>'incomplete' then
-   raise exception 'MAKEUP_WRONGLY_RECEIVED_AWARD %',v_award;
+ if v_award->>'status'<>'claimed' then
+   raise exception 'MAKEUP_PERFECT_AWARD_FAILED %',v_award;
  end if;
- if v_summary->'makeupDays' <> '[1]'::jsonb then
-   raise exception 'MAKEUP_RECORD_MISSING %',v_summary;
+ v_award:=public.farm_v2_signin_claim_perfect(v_user,v_cycle);
+ if v_award->>'status'<>'already_claimed' then
+   raise exception 'PERFECT_DUPLICATE_NOT_BLOCKED %',v_award;
  end if;
 end;
 $test$;
