@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmV2AuthenticatedView } from "./FarmV2AuthenticatedView";
 import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 const { scene } = vi.hoisted(() => ({ scene: vi.fn() }));
 vi.mock("./useFarmV2Scene", () => ({ useFarmV2Scene: scene }));
 afterEach(cleanup);
-function showFarm(secondUnlocked = false) {
+function showFarm(secondUnlocked = false, overrides = {}) {
   vi.stubGlobal("matchMedia", () => ({ matches:true,addEventListener(){},removeEventListener(){} }));
   const warehouse = { seeds: {1:0,2:10,3:0,4:0,5:0,6:0}, crops: {1:0,2:0,3:0,4:0,5:0,6:0} };
   scene.mockReturnValue({ loading:false,busy:false,error:null,pendingWorkshop:[],pendingFriends:[],mutate:vi.fn(),
     data: { pets:{owned:["噬時諦聽","乾坤麒麟"],activePetId:null,activeUntil:null},farmer:{entitled:true,enabledByLand:{1:true,2:true,3:true,4:true,5:true,6:true}},warehouse, ...mapServerWarehouse(warehouse), plots:mapServerLands([1,2,3,4,5,6].map(landId => ({
       landId,lifecycle:landId===1 || (landId===2 && secondUnlocked)?"EMPTY":"LOCKED",accessActive:landId===1 || (landId===2 && secondUnlocked),
       plantedQuantity:0,plantedAt:null,maturesAt:null
-    }))) } });
+    }))) }, ...overrides });
   render(<FarmV2AuthenticatedView apiBaseUrl="https://farm.test/api/" launchToken="verified"/>);
 }
 it("locked second field offers its coin unlock and cannot buy seeds", () => {
@@ -44,4 +44,24 @@ it("renders owned resting pets, an entitled farmer, and both inventory entrances
   fireEvent.click(screen.getByRole("button",{name:"福田倉庫：點擊農舍開啟倉庫"}));
   expect(screen.getByRole("dialog",{name:"乾坤倉庫"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:"查核未完成買種子"})).toBeNull();
+});
+
+
+it("uses the server claim day and dispatches both existing attendance actions", async () => {
+  const readSignIn = vi.fn().mockResolvedValue({
+    status: "ok", cycleDay: 12, todayClaimDay: 11, todayClaimable: true,
+    signedDays: [1], makeupDays: [2], makeupCreditsAvailable: 2,
+    makeupClaimable: true, nextMakeupDay: 3,
+  });
+  const claimSignInToday = vi.fn().mockResolvedValue({ status: "claimed" });
+  const claimSignInMakeup = vi.fn().mockResolvedValue({ status: "claimed" });
+  showFarm(false, { readSignIn, claimSignInToday, claimSignInMakeup });
+  fireEvent.click(screen.getByRole("button", { name: "開啟30日簽到" }));
+  expect(await screen.findByText("剩餘補簽 2 次")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /第11天：領取今日簽到/ })).toHaveProperty("disabled", false);
+  fireEvent.click(screen.getByRole("button", { name: "簽到", exact: true }));
+  await waitFor(() => expect(claimSignInToday).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole("button", { name: "補簽", exact: true })).toHaveProperty("disabled", false));
+  fireEvent.click(screen.getByRole("button", { name: "補簽", exact: true }));
+  await waitFor(() => expect(claimSignInMakeup).toHaveBeenCalledWith(3));
 });

@@ -93,6 +93,10 @@ export function FarmSceneInteractionLayer(props: {
     width: r.w + "%",
     height: r.h + "%",
   });
+  const caveSize = desktop ? { width: 1670, height: 941 } : { width: 1024, height: 1536 };
+  const decorSlots = desktop
+    ? [[13, 58], [13, 70], [12, 83], [85, 58], [88, 70], [87, 83]]
+    : [[16, 71], [16, 81], [16, 91], [85, 71], [85, 81], [85, 91]];
   const section = (name: string) => props.onSection?.(name);
   const artBase = `${import.meta.env.BASE_URL ?? "/"}images/farm/characters/`;
   return (
@@ -142,8 +146,8 @@ export function FarmSceneInteractionLayer(props: {
       <div
         className={"farm-v2-canvas " + (interior ? "interior" : "exterior")}
         style={interior ? {
-          aspectRatio: desktop ? "1672 / 941" : "941 / 1672",
-          width: `min(100cqw, calc(100cqh * ${desktop ? 1672 / 941 : 941 / 1672}))`,
+          aspectRatio: `${caveSize.width} / ${caveSize.height}`,
+          width: `min(100cqw, calc(100cqh * ${caveSize.width / caveSize.height}))`,
         } : { aspectRatio: layout.aspectRatio }}
       >
         {!interior && (
@@ -161,25 +165,24 @@ export function FarmSceneInteractionLayer(props: {
         )}
         {interior ? (
           <>
-            <img
+            <picture>
+              <source type="image/webp" srcSet={`${import.meta.env.BASE_URL ?? "/"}images/farm/cave-scene-${desktop ? "desktop" : "mobile"}.webp`} />
+              <img
               className="farm-v2-scene-original"
-              src={`${import.meta.env.BASE_URL ?? "/"}images/farm/cave-scene-${desktop ? "desktop" : "mobile"}.webp`}
+              src={`${import.meta.env.BASE_URL ?? "/"}images/farm/cave-scene-${desktop ? "desktop" : "mobile"}.png`}
               alt="洞府內景：中央打坐台、左右各三座展示台，後方石門與尋寶區預留位置"
-              width={desktop ? 1672 : 941}
-              height={desktop ? 941 : 1672}
+              width={caveSize.width}
+              height={caveSize.height}
               draggable={false}
             />
-            {Array.from({ length: 6 }, (_, i) => {
+            </picture>
+            {decorSlots.map(([x, y], i) => {
               const decor = props.state.decor.find((item) => item.slot === i + 1);
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";
-              const column = i < 3 ? 0 : 1;
-              const row = i % 3;
               return <button key={i} type="button" className="farm-v2-decor"
                 aria-label={`洞府陳設位 ${i + 1}：${name}`}
-                style={{ left: (desktop ? column === 0 ? [11, 3, 2][row] : [78, 84, 80][row] : column === 0 ? [5, 1, 2][row] : [75, 76, 75][row]) + "%", top: (desktop ? [42, 52, 63][row] : [39, 53, 71][row]) + "%", width: desktop ? "19%" : "23%", height: desktop ? "13%" : "9%" }}
-                disabled={props.readOnly || props.busy} onClick={() => section("洞府")}>
-                {decor ? name : "陳設位 " + (i + 1)}
-              </button>;
+                style={{ left: `${x}%`, top: `${y}%`, width: desktop ? "13%" : "24%", height: "9%", transform: "translate(-50%, -50%)" }}
+                disabled={props.readOnly || props.busy} onClick={() => section("洞府")}>{decor ? name : null}</button>;
             })}
           </>
         ) : (

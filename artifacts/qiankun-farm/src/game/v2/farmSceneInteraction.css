@@ -477,10 +477,10 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 /* One human-scale farmer anchored to the scene, outside individual land hotspots. */
 .farm-v2-canvas.exterior .farm-v2-farmer-single {
   position: absolute;
-  left: 35%;
-  top: 40%;
-  width: 5%;
-  height: 11%;
+  left: 53%;
+  top: 49.5%;
+  width: 6%;
+  height: 7%;
   z-index: 3;
   border: 0;
   padding: 0;
@@ -493,7 +493,7 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 /* The portrait scene has a clear path between the stairs and the fields. */
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-farmer-single {
   left: 54%;
-  top: 53.5%;
+  top: 55.5%;
   width: 10%;
 }
 .farm-v2-canvas.exterior .farm-v2-farmer-single img {

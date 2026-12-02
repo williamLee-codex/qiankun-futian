@@ -417,17 +417,17 @@ export function FarmV2AuthenticatedView(props: {
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}
                 disabled={signInBusy||!signInData.todayClaimable}
                 onClick={()=>void runSignInAction(claimSignInToday)}
-                style={{position:"absolute",left:"59.57%",top:"83.5%",width:"19.2%",height:"11.7%",background:"transparent",border:0,cursor:signInData.todayClaimable?"pointer":"default"}} />
+                style={{position:"absolute",left:"58%",top:"83%",width:"19%",height:"13%",background:"transparent",border:0,cursor:signInData.todayClaimable?"pointer":"default"}} />
               <button type="button" aria-label="補簽" title={signInData.makeupClaimable?"補簽下一個漏簽日期":"目前無法補簽"}
                 disabled={signInBusy||!signInData.makeupClaimable||signInData.nextMakeupDay==null||signInData.nextMakeupRewardSupported===false}
                 onClick={()=>void runSignInAction(()=>claimSignInMakeup(signInData.nextMakeupDay!))}
-                style={{position:"absolute",left:"79.1%",top:"83.5%",width:"17.9%",height:"11.7%",background:"transparent",border:0,cursor:signInData.makeupClaimable?"pointer":"default"}} />
+                style={{position:"absolute",left:"78%",top:"83%",width:"20%",height:"13%",background:"transparent",border:0,cursor:signInData.makeupClaimable?"pointer":"default"}} />
             </>}
             {signInData && signInRewards.map((reward,i)=>{
               const day=i+1;
               const signed=signInData.signedDays?.includes(day)??false;
               const makeup=signInData.makeupDays?.includes(day)??false;
-              const today=day===signInData.cycleDay && signInData.todayClaimable;
+              const today=day===(signInData.todayClaimDay ?? signInData.cycleDay) && signInData.todayClaimable;
               const canMakeup=day===signInData.nextMakeupDay && signInData.makeupClaimable && signInData.nextMakeupRewardSupported!==false;
               const active=!signInBusy && !signed && (today||canMakeup);
               const milestone=day===15||day===30;
