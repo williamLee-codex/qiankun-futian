@@ -55,21 +55,31 @@ function useWide(){
 export function FarmFirstPurchaseRewards({apiBaseUrl,launchToken}:{apiBaseUrl:string;launchToken:string}){
  const api=useMemo(()=>createFarmV2Api({baseUrl:apiBaseUrl,launchToken}),[apiBaseUrl,launchToken]);
  const [data,setData]=useState<Status|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const [error,setError]=useState(false);
+ const [error,setError]=useState<"session" | "load" | null>(null);
  const [artFailures,setArtFailures]=useState<Record<string,boolean>>({});
  const [iconFailures,setIconFailures]=useState<Partial<Record<Plan,boolean>>>({});
  const [selected,setSelected]=useState(0);
  const wide=useWide();
  async function refresh(){
-  try{setData(await api.readFirstPurchase());setMessage("");setError(false);}
-  catch(e){const status=(e as {status?:number})?.status;setError(true);
-   setMessage(status?`首儲資料讀取失敗（HTTP ${status}），請稍後重試`:"首儲資料讀取失敗，請稍後重試");}
+  try{setData(await api.readFirstPurchase());setMessage("");setError(null);}
+  catch(e){
+   const expired=(e as {status?:number})?.status===401;
+   setData(null);
+   setError(expired?"session":"load");
+   setMessage(expired?"福田登入已失效，請重新進入福田後查看首儲獎勵。":"首儲資料讀取失敗，請稍後重試。");
+  }
  }
  useEffect(()=>{void refresh();},[api]);
  async function claim(planId:Plan,day:1|2|3){
   if(busy)return;setBusy(true);
   try{const result=await api.claimFirstPurchase(planId,day);await refresh();setMessage(result.status==="claimed"?"領取成功":"領取結果："+result.status);}
-  catch{setMessage("領取未確認，請重新查詢後再試，系統不會重複發獎");}
+  catch(e){
+   if((e as {status?:number})?.status===401){
+    setData(null);
+    setError("session");
+    setMessage("福田登入已失效，請重新進入福田後查看領取狀態。");
+   }else setMessage("領取未確認，請重新查詢後再試，系統不會重複發獎");
+  }
   finally{setBusy(false);}
  }
  function state(planId:Plan){
@@ -127,7 +137,7 @@ export function FarmFirstPurchaseRewards({apiBaseUrl,launchToken}:{apiBaseUrl:st
    </div>}
    <form action="/api/checkout/create" method="post" target="_top" style={iconFailures[plan.id]?{margin:0}:{position:"absolute",left:`${ICON_BOX[plan.id].left}%`,top:`${ICON_BOX[plan.id].top}%`,width:`${ICON_BOX[plan.id].width}%`,zIndex:2,margin:0}}>
      <input name="packageId" type="hidden" value={plan.packageId} />
-     <button type="submit" aria-label={`我要儲值（${plan.id} 方案 ${plan.price}）`}
+     <button type="submit" disabled={!data || !!error || busy} aria-label={`我要儲值（${plan.id} 方案 ${plan.price}）`}
        style={iconFailures[plan.id]
          ? {marginTop:8,padding:"8px 14px",border:0,borderRadius:8,background:"#d6b76c",color:"#14221c",fontWeight:700,cursor:"pointer"}
          : {display:"block",width:"100%",aspectRatio:1,padding:0,border:0,background:"transparent",cursor:"pointer"}}>
@@ -140,15 +150,18 @@ export function FarmFirstPurchaseRewards({apiBaseUrl,launchToken}:{apiBaseUrl:st
    </form>
   </article>;
  }
+ const loadError=error && <p role="alert" style={{margin:0,fontSize:14,color:"#ffd0c0"}}>{message}{" "}
+   {error==="session"
+    ? <a href="/futian" target="_top">重新進入福田</a>
+    : <button type="button" onClick={()=>void refresh()} disabled={busy}>重新讀取</button>}
+  </p>;
  if(!wide) return <section aria-label="首儲三日獎勵" style={{display:"grid",gap:12,padding:"4px 0"}}>
-  {error && <p role="alert" style={{margin:0,fontSize:14,color:"#ffd0c0"}}>{message}
-    <button type="button" onClick={()=>void refresh()} disabled={busy} style={{marginLeft:8}}>重新讀取</button></p>}
+  {loadError}
   {plans.map((plan,i)=><div key={plan.id}><PlanCard index={i} compact /></div>)}
   {!error && message && <p role="status" style={{margin:0,fontSize:14}}>{message}</p>}
  </section>;
  return <section aria-label="首儲三日獎勵" style={{display:"grid",gap:10,padding:"4px 0"}}>
-  {error && <p role="alert" style={{margin:0,fontSize:15,color:"#ffd0c0"}}>{message}
-    <button type="button" onClick={()=>void refresh()} disabled={busy} style={{marginLeft:8}}>重新讀取</button></p>}
+  {loadError}
   <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 190px",gap:12,alignItems:"start"}}>
    <PlanCard index={selected} />
    <div role="tablist" aria-label="首儲方案切換" style={{display:"grid",gap:8}}>
