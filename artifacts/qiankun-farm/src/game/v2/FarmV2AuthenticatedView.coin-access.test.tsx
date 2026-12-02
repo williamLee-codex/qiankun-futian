@@ -59,9 +59,9 @@ it("uses the server claim day and dispatches both existing attendance actions", 
   fireEvent.click(screen.getByRole("button", { name: "開啟30日簽到" }));
   expect(await screen.findByText("剩餘補簽 2 次")).toBeTruthy();
   expect(screen.getByRole("button", { name: /第11天：領取今日簽到/ })).toHaveProperty("disabled", false);
-  fireEvent.click(screen.getByRole("button", { name: "簽到", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^簽到$/ }));
   await waitFor(() => expect(claimSignInToday).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.getByRole("button", { name: "補簽", exact: true })).toHaveProperty("disabled", false));
-  fireEvent.click(screen.getByRole("button", { name: "補簽", exact: true }));
+  await waitFor(() => expect(screen.getByRole("button", { name: /^補簽$/ })).toHaveProperty("disabled", false));
+  fireEvent.click(screen.getByRole("button", { name: /^補簽$/ }));
   await waitFor(() => expect(claimSignInMakeup).toHaveBeenCalledWith(3));
 });
