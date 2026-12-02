@@ -410,7 +410,7 @@ export function FarmV2AuthenticatedView(props: {
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
         <DialogContent className="[&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
-          <div style={{position:"relative",width:"100%",margin:"0 auto"}}>
+          <div className="farm-v2-signin-art" style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
             <p className="sr-only">原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
             <ul className="farm-v2-signin-perfect-rewards" aria-label="全勤獎勵">
@@ -616,11 +616,13 @@ export function FarmV2AuthenticatedView(props: {
       )}
       {data.farmer?.entitled && (
         <Dialog open={farmerOpen} onOpenChange={setFarmerOpen}>
-          <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+          <DialogContent className="farm-v2-operation-dialog farm-v2-farmer-dialog" aria-describedby={undefined}>
           <DialogTitle>專屬農夫・各田自動耕作</DialogTitle>
+          <div className="farm-v2-farmer-layout">
+          <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/characters/農夫-男.png`} alt="" />
           <fieldset disabled={busy || loading} aria-label="各田自動耕作">
           {data.plots.map((plot) => (
-            <label key={plot.id} style={{ display: "block" }}>
+            <label key={plot.id} className="farm-v2-farmer-field">
               <input
                 type="checkbox"
                 checked={
@@ -640,6 +642,7 @@ export function FarmV2AuthenticatedView(props: {
             </label>
           ))}
           </fieldset>
+          </div>
           </DialogContent>
         </Dialog>
       )}
@@ -683,11 +686,11 @@ export function FarmV2AuthenticatedView(props: {
         }}
       >
         <DialogContent
-          className="farm-v2-operation-dialog"
+          className="farm-v2-operation-dialog farm-v2-field-dialog"
           aria-describedby={undefined}
         >
           <DialogTitle>{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
-          <label>購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
+          <label className="farm-v2-pack-picker">購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
             {[1, 10, 100].map(packs => <option key={packs} value={packs}>{packs} 包</option>)}
           </select></label>
           {!buySeedsOnOpen && <div className="flex flex-wrap gap-2">
@@ -713,7 +716,7 @@ export function FarmV2AuthenticatedView(props: {
               const seedPack = getSeedPack((plot.id + 1) as FarmLandId);
               const canPurchase = plot.unlocked && seedPack.purchasable;
               return (
-                <article key={plot.id}>
+                <article key={plot.id} className="farm-v2-field-card">
                   <h3>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</h3>
                   {!plot.unlocked && (plot.id === 1 || plot.id === 2) && (
                     <>
