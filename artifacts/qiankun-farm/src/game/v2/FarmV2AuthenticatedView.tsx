@@ -122,6 +122,11 @@ export function FarmV2AuthenticatedView(props: {
     const measure = () => {
       anchor.style.setProperty("--farm-v2-header-height", `${header.getBoundingClientRect().height}px`);
     };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     measure();
