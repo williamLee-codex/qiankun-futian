@@ -9,7 +9,7 @@ describe("Farm V2 approved notice artwork", () => {
   it("does not stack the old first-recharge banner or explanatory copy above the functional purchase plans", () => {
     expect(view).not.toContain('images/farm/first-recharge-panel.png');
     expect(view).not.toContain("下方卡片為實際領取與儲值入口");
-    expect(view).toContain('<FarmFirstPurchaseRewards apiBaseUrl={props.apiBaseUrl} launchToken={props.launchToken} />');
+    expect(view).toContain('<FarmFirstPurchaseRewards api={firstPurchaseApi} />');
     expect(view).toContain('<DialogTitle className="sr-only">首儲獎勵</DialogTitle>');
   });
   it("preserves actual purchase and claim actions while removing duplicate plan headers", () => {

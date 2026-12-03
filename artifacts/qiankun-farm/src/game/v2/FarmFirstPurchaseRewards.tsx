@@ -1,5 +1,5 @@
-import { useEffect,useMemo,useState } from "react";
-import { createFarmV2Api } from "./farmV2ApiClient";
+import { useEffect,useState } from "react";
+import type { createFarmV2Api } from "./farmV2ApiClient";
 type Plan="A"|"B"|"C";
 type Status={plans:{plan_id:Plan;paid_at:string;purchased_crystals:number;bonus_crystals_total:number}[];claimedDays:{plan_id:string;claim_day:number}[]};
 const plans:readonly {
@@ -52,8 +52,9 @@ function useWide(){
  return wide;
 }
 
-export function FarmFirstPurchaseRewards({apiBaseUrl,launchToken}:{apiBaseUrl:string;launchToken:string}){
- const api=useMemo(()=>createFarmV2Api({baseUrl:apiBaseUrl,launchToken}),[apiBaseUrl,launchToken]);
+type FirstPurchaseApi = Pick<ReturnType<typeof createFarmV2Api>, "readFirstPurchase" | "claimFirstPurchase">;
+
+export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
  const [data,setData]=useState<Status|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [error,setError]=useState<"session" | "load" | null>(null);
  const [artFailures,setArtFailures]=useState<Record<string,boolean>>({});

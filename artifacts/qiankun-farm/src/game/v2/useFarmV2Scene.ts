@@ -290,6 +290,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     readDailyActivity,
     claimDailyActivity,
     inspectDailyActivity,
+    firstPurchaseApi: api,
     readSignIn: () => { if (!api) throw new Error("AUTH_REQUIRED"); return api.readSignIn(); },
     claimSignInToday: () => { if (!api) throw new Error("AUTH_REQUIRED"); return api.claimSignInToday(); },
     claimSignInMakeup: (day: number) => { if (!api) throw new Error("AUTH_REQUIRED"); return api.claimSignInMakeup(day); },
