@@ -9,11 +9,11 @@ function warehouse(): WorkshopWarehouse { return {seeds:{1:0,2:0,3:0,4:0,5:0,6:0
 it("moves an expired owned pet into its resting state without unlocking or feeding anything",()=>{
  vi.useFakeTimers();vi.setSystemTime(start);const transact=vi.fn(async()=>true);
  render(<FarmWorkshopPanel tab="靈寵" warehouse={warehouse()} pets={{owned:['乾坤麒麟'],activePetId:'乾坤麒麟',activeUntil:start+1000}} busy={false} transact={transact}/>);
- expect(screen.getByText(/活動中・截止/)).toBeTruthy();
+ expect(screen.getByText("守護中")).toBeTruthy();
  act(()=>vi.advanceTimersByTime(2000));
- expect(screen.queryByText(/活動中・截止/)).toBeNull();
- expect(screen.getByText('休息中（尚未啟用）')).toBeTruthy();
- expect(screen.getByText('已解鎖')).toBeTruthy();expect(transact).not.toHaveBeenCalled();
+ expect(screen.queryByText("守護中")).toBeNull();
+ expect(screen.getByText('休息中')).toBeTruthy();
+ expect(transact).not.toHaveBeenCalled();
 });
 it("expires timed formation slots live while preserving the permanent premium formation",()=>{
  vi.useFakeTimers();vi.setSystemTime(start);const transact=vi.fn(async()=>true);

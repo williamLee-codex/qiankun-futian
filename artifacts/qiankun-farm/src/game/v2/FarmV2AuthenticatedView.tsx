@@ -1,3 +1,4 @@
+import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { treasureBagSlots } from "./treasureBagInventory";
@@ -143,6 +144,8 @@ export function FarmV2AuthenticatedView(props: {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
+  const [cultivationOpen, setCultivationOpen] = useState(false);
+  const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
   const [seedPacks, setSeedPacks] = useState(1);
   const [buySeedsOnOpen, setBuySeedsOnOpen] = useState(false);
@@ -532,6 +535,7 @@ export function FarmV2AuthenticatedView(props: {
       <div className="farm-v2-scene-tools-anchor" ref={sceneToolsAnchor}>
       <FarmSceneInteractionLayer
         onFarmerOpen={() => setFarmerOpen(true)}
+        onCultivationOpen={() => setCultivationOpen(true)}
         warehouseTargetRef={warehouseButton}
         flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
@@ -580,11 +584,12 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
-          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog" : "farm-v2-operation-dialog"}
+          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : "farm-v2-operation-dialog"}
           aria-describedby={undefined}
         >
-          <DialogTitle>{panelTab}</DialogTitle>
+          <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
             <FarmWorkshopPanel
+              key={focusedPetId ?? panelTab}
               tab={panelTab}
               petId={focusedPetId}
               onTabChange={openPanel}
@@ -637,38 +642,17 @@ export function FarmV2AuthenticatedView(props: {
           領取混沌種子（待領 {data.chaos.pending}）
         </button>
       )}
-      {data.farmer?.entitled && (
-        <Dialog open={farmerOpen} onOpenChange={setFarmerOpen}>
-          <DialogContent className="farm-v2-operation-dialog farm-v2-farmer-dialog" aria-describedby={undefined}>
-          <DialogTitle>專屬農夫・各田自動耕作</DialogTitle>
-          <div className="farm-v2-farmer-layout">
-          <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/characters/農夫-男.png`} alt="" />
-          <fieldset disabled={busy || loading} aria-label="各田自動耕作">
-          {data.plots.map((plot) => (
-            <label key={plot.id} className="farm-v2-farmer-field">
-              <input
-                type="checkbox"
-                checked={
-                  data.farmer!.enabledByLand[
-                    (plot.id + 1) as 1 | 2 | 3 | 4 | 5 | 6
-                  ]
-                }
-                onChange={(e) =>
-                  void execute(
-                    "configureFarmer",
-                    plot.id + 1,
-                    e.target.checked ? 1 : 0,
-                  )
-                }
-              />
-              {FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}
-            </label>
-          ))}
-          </fieldset>
-          </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      <FarmerArtPanel open={farmerOpen} close={() => setFarmerOpen(false)} busy={busy || loading}
+        plots={data.plots} entitled={Boolean(data.farmer?.entitled)}
+        enabled={id => Boolean(data.farmer?.enabledByLand[id as FarmLandId])}
+        configure={(id, enabled) => { void execute("configureFarmer", id, enabled ? 1 : 0); }} />
+      <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
+        plots={data.plots} count={plot => data.seedInventory[plot.cropId] ?? 0}
+        quantity={id => cultivationPacks[id] ?? 1}
+        setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
+        buy={(id, n) => { void execute("purchaseSeeds", id, n); }}
+        sow={id => { void execute("sow", id); }}
+        quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} />
       <button
         type="button"
         disabled={busy || loading}

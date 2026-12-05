@@ -17,6 +17,7 @@ export function FarmSceneInteractionLayer(props: {
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
   onFriendAction?: (kind: "BORROW" | "ASSIST", id: number) => Promise<void>;
   onSection?: (section: string) => void;
+  onCultivationOpen?: () => void;
   onFarmerOpen?: () => void;
   onPetSelect?: (petId: string) => void;
   warehouseTargetRef?: Ref<HTMLButtonElement>;
@@ -216,6 +217,9 @@ export function FarmSceneInteractionLayer(props: {
                   oversized formation illustration over the farm scene.
                   Formation selection and bonuses remain server-authoritative. */}
             </button>
+            {props.onCultivationOpen && <button className="farm-four-cultivation-entry" type="button" onClick={props.onCultivationOpen}>福田耕作</button>}
+            {props.onFarmerOpen && !props.state.farmer?.entitled &&
+              <button className="farm-four-farmer-entry" type="button" onClick={props.onFarmerOpen}>專屬農夫</button>}
             {/* One entitled farmer is a single character, not one clone per field. */}
             {props.onFarmerOpen && props.state.farmer?.entitled && plots.some(p => p.unlocked) && (
               <button type="button" className="farm-v2-farmer-single" onClick={props.onFarmerOpen} aria-label="專屬農夫・自動耕作設定">
@@ -271,13 +275,9 @@ export function FarmSceneInteractionLayer(props: {
                     </span>}</span>
                   </button>
                   {!props.readOnly && props.onPlotClick && (
-                    <button
-                      type="button"
-                      className="farm-v2-land-manage"
-                      aria-label={`管理${land.landName}`}
-                      disabled={props.busy}
-                      onClick={() => props.onLandSelect?.(land.id)}
-                    >管理</button>
+                    <button type="button" className="farm-v2-land-manage"
+                      aria-label={`管理${land.landName}`} disabled={props.busy}
+                      onClick={() => props.onLandSelect?.(land.id)}>⋯</button>
                   )}
                   {props.readOnly &&
                     props.onFriendAction &&
@@ -332,18 +332,19 @@ export function FarmSceneInteractionLayer(props: {
               return (
                 <button
                   className={"farm-v2-pet " + (active ? "active" : "")}
-                  aria-label={`${pet}・${active ? "活動中" : props.state.pets?.owned.includes(pet) ? "休息中" : "未取得"}`}
+                  data-pet-position={i + 1}
+                  aria-label={`${pet}・${active ? "守護中" : props.state.pets?.owned.includes(pet) ? "休息中" : "未取得"}`}
                   key={pet}
                   style={position(layout.pets[i])}
                   disabled={props.readOnly || props.busy}
                   onClick={() => props.onPetSelect ? props.onPetSelect(pet) : section("靈寵")}
                 >
-                  {props.state.pets?.owned.includes(pet) && <span className="farm-v2-pet-character" role="img" aria-label={pet}><img src={`${artBase}${pet}.png`} alt="" style={{width:"100%",height:"100%",objectFit:"contain"}} /></span>}
+                  {props.state.pets?.owned.includes(pet) && <span className="farm-v2-pet-character" role="img" aria-label={pet}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/four-approved/${pet}.webp`} alt="" style={{width:"100%",height:"100%",objectFit:"contain"}} /></span>}
                   <span className="farm-v2-hotspot-label">
                     {pet}
                     {!props.state.pets?.owned.includes(pet) && !active
                       ? <span aria-hidden="true"> 🔒</span>
-                      : <><br />{active ? "活動中" : "休息中"}</>}
+                      : <><br />{active ? "守護中" : "休息中"}</>}
                   </span>
                 </button>
               );

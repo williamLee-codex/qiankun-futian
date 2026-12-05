@@ -1,3 +1,4 @@
+import { verifiedArt, artBox } from "./FarmFourApprovedPanels";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -74,7 +75,7 @@ export function FarmWorkshopPanel(props: {
   const [localTab, setLocalTab] = useState("盆栽");
   const [festivalCode, setFestivalCode] = useState("");
   const [foodQuantity, setFoodQuantity] = useState(1);
-  const [selectedPet, setSelectedPet] = useState<string>(() => props.pets?.activePetId ?? props.pets?.owned[0] ?? FARM_V2_PETS[0].id);
+  const [selectedPet, setSelectedPet] = useState<string>(() => props.petId ?? props.pets?.activePetId ?? props.pets?.owned[0] ?? FARM_V2_PETS[0].id);
   const [formationPurchase, setFormationPurchase] = useState<{
     id: string;
     cost: number;
@@ -264,57 +265,45 @@ export function FarmWorkshopPanel(props: {
             ))}
           </>
         )}
-        {tab === "靈寵" && (
-          <>
-            <p className="farm-v2-pet-food">靈獸百味糧：倉庫 {state.petFood ?? 0} 份・每份 2 金幣
-              <label>購買份數 <select value={foodQuantity} disabled={props.busy} onChange={event => setFoodQuantity(Number(event.target.value))}>
-                {[1, 10, 100].map(quantity => <option key={quantity} value={quantity}>{quantity} 份</option>)}
-              </select></label>
-              <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "buyFood", quantity: foodQuantity })}>購買 {foodQuantity} 份（總價 {foodQuantity * 2} 金幣）</button>
-            </p>
-            {!props.petId && <div className="farm-v2-pet-tabs" role="group" aria-label="選擇靈獸">
-              {FARM_V2_PETS.map(pet => <button type="button" key={pet.id} aria-pressed={selectedPet === pet.id} onClick={() => setSelectedPet(pet.id)}>{pet.id}</button>)}
-            </div>}
-            <div role="list" aria-label="靈獸圖鑑">
-              {FARM_V2_PETS.filter(pet => pet.id === (props.petId ?? selectedPet)).map((pet) => {
-                const owned = props.pets?.owned.includes(pet.id) ?? false;
-                const active = owned && props.pets?.activePetId === pet.id && (props.pets?.activeUntil ?? 0) > clock;
-                const requirement = pet.acquisition.kind === "coins"
-                  ? `${pet.acquisition.amount} 金幣`
-                  : pet.acquisition.kind === "crystals"
-                    ? `${pet.acquisition.amount} 水晶`
-                    : `累積儲值滿 ${pet.acquisition.amount} 水晶`;
-                const direct = pet.id === "尋星犬" || pet.id === "辟邪狻猊";
-                const directId = direct ? (pet.id as "尋星犬" | "辟邪狻猊") : null;
-                return (
-                  <article key={pet.id} role="listitem" className="farm-v2-pet-details">
-                    <div className="farm-v2-pet-controls">
-                    <strong>{pet.id}</strong>
-                    <span style={{ fontSize: 12, color: owned ? "#9fe0b4" : "#e0b48c" }}>{owned ? "已解鎖" : `未解鎖・${requirement}`}</span>
-                    <span style={{ fontSize: 12 }}>消耗百味糧 ×{pet.foodPerActivation}，啟用 24 小時</span>
-                    <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>
-                      {active ? `活動中・截止 ${new Date(props.pets!.activeUntil!).toLocaleString("zh-TW")}` : owned ? "休息中（尚未啟用）" : "尚未取得"}
-                    </span>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      {owned
-                        ? <button type="button" disabled={props.busy || (state.petFood ?? 0) < pet.foodPerActivation} onClick={() => void props.transact({ kind: "feedPet", petId: pet.id })}>餵食</button>
-                        : directId
-                          ? <button type="button" disabled={props.busy} onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({ kind: "buyPet", petId: directId }); }}>取得</button>
-                          : null}
-                    </div>
-                    </div>
-                      <div className="farm-v2-pet-description" aria-label={`${pet.id}靈獸說明`}>
-                        <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/pet-descriptions/${pet.id}-說明.png`} alt={`${pet.id}正式能力說明圖`} loading="lazy"
-                          style={{ display: "block", width: "100%", height: "auto", borderRadius: 8 }}
-                          onError={event => { event.currentTarget.style.display = "none"; const note = event.currentTarget.nextElementSibling; if (note instanceof HTMLElement) note.hidden = false; }} />
-                        <p hidden role="status" style={{ fontSize: 12, color: "#e0b48c" }}>正式靈獸說明圖片尚未安裝，能力以官方核定規格為準。</p>
-                      </div>
-                  </article>
-                );
-              })}
+        {tab === "靈寵" && (() => {
+          const pet = FARM_V2_PETS.find(candidate => candidate.id === selectedPet) ?? FARM_V2_PETS[0];
+          const owned = props.pets?.owned.includes(pet.id) ?? false;
+          const remaining = props.pets?.activePetId === pet.id ? Math.max(0, (props.pets.activeUntil ?? 0) - clock) : 0;
+          const minutes = Math.ceil(remaining / 60_000);
+          const cost = pet.acquisition.amount;
+          const directId = pet.id === "尋星犬" || pet.id === "辟邪狻猊" ? pet.id : null;
+          const requirement = pet.acquisition.kind === "coins" ? `${cost} 金幣` :
+            pet.acquisition.kind === "crystals" ? `${cost} 水晶` : `累積儲值滿 ${cost} 水晶`;
+          return <div className="farm-four-stage farm-four-pets" role="list" aria-label="靈獸圖鑑">
+            <div role="listitem">
+            <img className="farm-four-background" src={verifiedArt + "pets.png"} alt="" width={1448} height={1086} />
+            {FARM_V2_PETS.map((entry, i) => <button type="button" key={entry.id} className="farm-four-control farm-four-pet-choice"
+              style={artBox(12.5 + i * 8.8, 11.1, 8.5, 11.4)} aria-label={entry.id} aria-pressed={pet.id === entry.id}
+              onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}
+            <output className="farm-four-pet-value" style={artBox(25,29,21,4.3)}>{pet.id}</output>
+            <output className="farm-four-pet-value" style={artBox(28,32.8,15.5,4.2)}>{!owned ? "尚未取得" : remaining ? "守護中" : "休息中"}</output>
+            <output className="farm-four-pet-value" style={artBox(30,37.3,17,4)}>{remaining ? `${Math.floor(minutes / 60)} 時 ${minutes % 60} 分` : "—"}</output>
+            <img className="farm-four-pet-food-art" style={artBox(14.5,43,8,10)} src={verifiedArt + "food.png"} alt="" />
+            <output className="farm-four-pet-value" style={artBox(31,46,4,4)}>{state.petFood ?? 0}</output>
+            <output className="farm-four-pet-value" style={artBox(38,50,7,3)}>2 金幣</output>
+            {[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control"
+              style={artBox(15.4+i*10.4,58.2,10.2,5)} aria-pressed={foodQuantity===n} disabled={props.busy}
+              onClick={() => setFoodQuantity(n)}>{n} 份</button>)}
+            <output className="farm-four-pet-value" style={artBox(36,63,9,4)}>{foodQuantity * 2} 金幣</output>
+            <button type="button" className="farm-four-control" style={artBox(17,67,26.5,6)} disabled={props.busy}
+              onClick={() => void props.transact({kind:"buyFood",quantity:foodQuantity})}>購買 {foodQuantity} 份</button>
+            <output className="farm-four-pet-value" style={artBox(31,74.2,5,4)}>{pet.foodPerActivation}</output>
+            {owned ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)}
+              disabled={props.busy || (state.petFood ?? 0) < pet.foodPerActivation}
+              onClick={() => void props.transact({kind:"feedPet",petId:pet.id})}>餵食</button> :
+              directId ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
+                onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
+                <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}
+            <img aria-label={`${pet.id}靈獸說明`} className="farm-four-pet-description" style={artBox(50.5,11,37,79)} src={verifiedArt + pet.id + "-description.webp"}
+              alt={`${pet.id}正式能力說明圖`} width={1024} height={1536} />
             </div>
-          </>
-        )}
+          </div>;
+        })()}
         {tab === "護陣" && (
           <>
             <p>

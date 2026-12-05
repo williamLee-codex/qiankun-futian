@@ -51,12 +51,11 @@ describe("Pets card catalogue", () => {
     const catalogue = screen.getByRole("list", { name: "靈獸圖鑑" });
     expect(catalogue.querySelectorAll('[role="listitem"]')).toHaveLength(1);
     for (const pet of FARM_V2_PETS) expect(screen.getByRole("button", { name: pet.id })).toBeTruthy();
-    expect(screen.getByText("已解鎖")).toBeTruthy();
-    expect(screen.getByText(/活動中・截止/)).toBeTruthy();
+    expect(screen.getByText("守護中")).toBeTruthy();
     // 尋星犬 (1 food) is feedable with 2 food in stock; 辟邪狻猊 is not owned yet.
     expect(screen.getByRole("button", { name: "餵食" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "辟邪狻猊" }));
-    expect(screen.getByRole("button", { name: "取得" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /取得/ })).toBeTruthy();
     cleanup();
   });
 
