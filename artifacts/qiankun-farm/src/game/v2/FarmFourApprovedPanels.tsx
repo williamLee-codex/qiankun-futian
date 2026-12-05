@@ -28,7 +28,8 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, co
         {plots.map(plot => {
           const id = plot.id + 1;
           const top = 27.5 + plot.id * 8.4;
-          return <div key={id}>
+          return <div key={id} className="farm-four-farmer-row">
+            <span className="farm-four-mobile-label">{FARM_V2_LANDS[plot.id]?.landName ?? plot.name}</span>
             <span className="farm-four-farmer-condition" style={artBox(66.5, top + 3, 15.5, 3.7)}>
               {!entitled && "儲值滿999水晶獲得"}
             </span>
@@ -44,9 +45,9 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, co
   </Dialog>;
 }
 
-export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, quick, labels}: Common & {
+export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels}: Common & {
   count: (plot: Plot) => number; quantity: (id: number) => number; setQuantity: (id: number, n: number) => void;
-  buy: (id: number, n: number) => void; sow: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
+  buy: (id: number, n: number) => void; sow: (id: number) => void; manage: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
   labels: Record<FarmV2QuickAction, string>;
 }) {
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
@@ -61,24 +62,28 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           const seed = getSeedPack(id as FarmLandId);
           const n = quantity(id);
           const top = 21.15 + plot.id * 9.19;
-          return <div key={id} role="group" aria-label={name}>
+          return <div key={id} className="farm-four-cultivation-row" role="group" aria-label={name}>
+            <button type="button" className="farm-four-control farm-four-land-entry"
+              style={artBox(8,top,20,6)} aria-label={`管理${name}`} disabled={busy} onClick={() => manage(id)}>
+              <span className="farm-four-mobile-label">{name}</span>
+            </button>
             <img className="farm-four-seed" style={artBox(29.2, top, 5.5, 6)} src={verifiedArt + seeds[plot.id] + "種子.png"} alt="" />
             <output className="farm-four-output" aria-label={`${name}種子庫存`} style={artBox(37, top, 7, 6)}>{count(plot)}</output>
             {packs.map((size,i) => <button key={size} className="farm-four-control" aria-label={`${name} ${size} 包`}
               aria-pressed={n === size} disabled={busy || !plot.unlocked || !seed.purchasable}
-              style={artBox(46.3+i*7.65, top, 7.3, 6)} onClick={() => setQuantity(id,size)} />)}
+              style={artBox(46.3+i*7.65, top, 7.3, 6)} onClick={() => setQuantity(id,size)}><span className="farm-four-mobile-label">{size}包</span></button>)}
             <button className="farm-four-control farm-four-price" aria-label={`${name}購買 ${n} 包，共 ${n*seed.quantity} 顆，${n*seed.price} 金幣`}
               disabled={busy || !plot.unlocked || !seed.purchasable} style={artBox(70.55,top,10.5,6)}
               onClick={() => buy(id,n)}>{seed.purchasable ? `${n*seed.price} 金幣` : "不可購買"}</button>
             <button className="farm-four-control" aria-label={`${name}播種`}
               disabled={busy || !plot.unlocked || plot.state !== "empty" || count(plot) < plot.maxSeeds}
-              style={artBox(82.55,top,10.1,6)} onClick={() => sow(id)} />
+              style={artBox(82.55,top,10.1,6)} onClick={() => sow(id)}><span className="farm-four-mobile-label">播種</span></button>
           </div>;
         })}
-        {actions.map((action,i) => <button key={action} className="farm-four-control" aria-label={labels[action]}
+        <div className="farm-four-quick-row">{actions.map((action,i) => <button key={action} className="farm-four-control" aria-label={labels[action]}
           style={artBox(11.4+i*19.5,80.4,18.8,9)}
           disabled={busy || !plots.some(plot => plot.id+1===FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)}
-          onClick={() => quick(action)} />)}
+          onClick={() => quick(action)}><span className="farm-four-mobile-label">{labels[action]}</span></button>)}</div>
       </div>
     </DialogContent>
   </Dialog>;

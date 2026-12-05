@@ -96,3 +96,106 @@
 }
 .farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="2"] .farm-v2-hotspot-label { left: 105%; }
 .farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="3"] .farm-v2-pet-character { height: 150%; }
+.farm-four-mobile-label { display: none; }
+
+@media (max-width: 767px) {
+  .farm-four-dialog, .farm-v2-pet-dialog.farm-four-dialog { width: calc(100vw - 12px); }
+  .farm-four-mobile-label { display: inline; }
+  .farm-four-stage {
+    border: 1px solid #b99755;
+    border-radius: 12px;
+    background: #13291f;
+    padding: 6px;
+  }
+  .farm-four-stage > .farm-four-background,
+  .farm-four-pets .farm-four-background {
+    clip-path: none;
+    display: block;
+    width: 100%;
+    height: 48px;
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 6px;
+    margin-bottom: 4px;
+  }
+  .farm-four-stage > button.farm-four-control { top: 4px !important; right: 4px; left: auto !important; width: 44px !important; height: 44px !important; }
+  .farm-four-stage > button.farm-four-control::after { content: "×"; font-size: 24px; }
+  .farm-four-dialog > button.absolute { opacity: 1; top: 6px; right: 6px; width: 44px; height: 44px; }
+  .farm-four-farmer-row, .farm-four-cultivation-row {
+    display: grid;
+    align-items: center;
+    gap: 3px;
+    border-top: 1px solid #ae8b4a60;
+    padding: 3px 2px;
+    font-size: .875rem;
+  }
+  .farm-four-farmer-row { grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) 58px; }
+  .farm-four-cultivation-row {
+    grid-template-columns: 24px 1fr 1fr 1fr 1fr 1.15fr;
+    grid-template-areas: "seed land land land count count" "pack1 pack1 pack10 pack100 buy sow";
+  }
+  .farm-four-cultivation-row > .farm-four-land-entry { grid-area: land; min-height: 24px; justify-content: start; }
+  .farm-four-seed { grid-area: seed; }
+  .farm-four-output { grid-area: count; justify-content: end; }
+  .farm-four-output::before { content: "庫存"; }
+  .farm-four-output { display: flex; gap: .3em; }
+  .farm-four-cultivation-row > button:nth-of-type(2) { grid-area: pack1; }
+  .farm-four-cultivation-row > button:nth-of-type(3) { grid-area: pack10; }
+  .farm-four-cultivation-row > button:nth-of-type(4) { grid-area: pack100; }
+  .farm-four-cultivation-row > .farm-four-price { grid-area: buy; }
+  .farm-four-cultivation-row > button:last-child { grid-area: sow; }
+  .farm-four-quick-row, .farm-four-pet-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; margin-top: 4px; }
+  .farm-four-dialog .farm-four-stage :is(.farm-four-control,.farm-four-output,.farm-four-farmer-condition,.farm-four-pet-value,.farm-four-seed,.farm-four-pet-food-art,.farm-four-pet-description):not(.farm-four-stage > button) {
+    position: static;
+    width: auto !important;
+    height: auto !important;
+    font-size: .8125rem;
+    white-space: normal;
+  }
+  .farm-four-dialog .farm-four-stage .farm-four-control:not(.farm-four-stage > button) {
+    min-height: 40px;
+    border: 1px solid #bc9a59;
+    background: #324735;
+  }
+  .farm-four-dialog .farm-four-stage .farm-four-land-entry:not(.farm-four-stage > button) { min-height: 25px; border: 0; background: transparent; }
+  .farm-four-dialog .farm-four-stage .farm-four-control[aria-pressed="true"] { background: #775b30; }
+  .farm-four-dialog .farm-four-stage .farm-four-seed { width: 23px !important; }
+  .farm-four-farmer-condition { background: transparent; }
+  .farm-four-pets .farm-four-pet-value { color: #fff4cd; display: inline; }
+  .farm-four-pet-choice img { width: 36px; height: 34px; }
+  .farm-four-pet-info,.farm-four-pet-food-row,.farm-four-pet-buy-row,.farm-four-pet-feed-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 3px 4px;
+  }
+  .farm-four-pet-buy-row > button, .farm-four-pet-feed-row > button { flex: 1; padding-inline: 3px; }
+  .farm-four-dialog .farm-four-stage .farm-four-pet-food-row > img.farm-four-pet-food-art { width: 25px !important; height: 25px !important; }
+  .farm-four-dialog .farm-four-stage .farm-four-pet-description {
+    display: block;
+    max-height: min(46dvh, 370px);
+    max-width: 100%;
+    margin: 4px auto 0;
+    aspect-ratio: 2 / 3;
+    object-fit: contain;
+  }
+}
+/* Align each sprite's baseline to its existing stone platform. The hotspot is unchanged. */
+.farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="1"] { --pet-foot: 46%; --pet-shift: -3%; }
+.farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="2"] { --pet-foot: 46%; --pet-shift: 4%; }
+.farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="3"] { --pet-foot: 46%; }
+.farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="4"] { --pet-foot: 37%; --pet-shift: -1%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="1"] { --pet-foot: 18%; --pet-shift: 2%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="2"] { --pet-foot: 17%; --pet-shift: 4%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="3"] { --pet-foot: 24%; --pet-shift: -1%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="4"] { --pet-foot: 26%; --pet-shift: 2%; }
+.farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position] .farm-v2-pet-character {
+  bottom: var(--pet-foot, 40%);
+  translate: var(--pet-shift, 0%) 0;
+}
+@media (max-width: 767px) {
+  .farm-v2-pet-dialog.farm-four-dialog section > .farm-four-pets {
+    background: #13291f;
+    padding: 6px;
+    border: 1px solid #b99755;
+  }
+}
+
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="2"] .farm-v2-hotspot-label { left: 73%; }

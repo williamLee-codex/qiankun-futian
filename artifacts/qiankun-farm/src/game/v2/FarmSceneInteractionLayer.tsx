@@ -274,11 +274,6 @@ export function FarmSceneInteractionLayer(props: {
                             : "待播種"}
                     </span>}</span>
                   </button>
-                  {!props.readOnly && props.onPlotClick && (
-                    <button type="button" className="farm-v2-land-manage"
-                      aria-label={`管理${land.landName}`} disabled={props.busy}
-                      onClick={() => props.onLandSelect?.(land.id)}>⋯</button>
-                  )}
                   {props.readOnly &&
                     props.onFriendAction &&
                     land.borrowable &&

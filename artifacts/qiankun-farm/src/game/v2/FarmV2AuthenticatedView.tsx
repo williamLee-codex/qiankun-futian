@@ -652,6 +652,7 @@ export function FarmV2AuthenticatedView(props: {
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
         buy={(id, n) => { void execute("purchaseSeeds", id, n); }}
         sow={id => { void execute("sow", id); }}
+        manage={id => { setCultivationOpen(false); setBuySeedsOnOpen(false); setSelectedLand(id); }}
         quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} />
       <button
         type="button"

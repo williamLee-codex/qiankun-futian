@@ -277,28 +277,30 @@ export function FarmWorkshopPanel(props: {
           return <div className="farm-four-stage farm-four-pets" role="list" aria-label="靈獸圖鑑">
             <div role="listitem">
             <img className="farm-four-background" src={verifiedArt + "pets.png"} alt="" width={1448} height={1086} />
-            {FARM_V2_PETS.map((entry, i) => <button type="button" key={entry.id} className="farm-four-control farm-four-pet-choice"
+            <div className="farm-four-pet-options">{FARM_V2_PETS.map((entry, i) => <button type="button" key={entry.id} className="farm-four-control farm-four-pet-choice"
               style={artBox(12.5 + i * 8.8, 11.1, 8.5, 11.4)} aria-label={entry.id} aria-pressed={pet.id === entry.id}
-              onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}
+              onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}</div>
+            <div className="farm-four-pet-info">
             <output className="farm-four-pet-value" style={artBox(25,29,21,4.3)}>{pet.id}</output>
             <output className="farm-four-pet-value" style={artBox(28,32.8,15.5,4.2)}>{!owned ? "尚未取得" : remaining ? "守護中" : "休息中"}</output>
             <output className="farm-four-pet-value" style={artBox(30,37.3,17,4)}>{remaining ? `${Math.floor(minutes / 60)} 時 ${minutes % 60} 分` : "—"}</output>
-            <img className="farm-four-pet-food-art" style={artBox(14.5,43,8,10)} src={verifiedArt + "food.png"} alt="" />
-            <output className="farm-four-pet-value" style={artBox(31,46,4,4)}>{state.petFood ?? 0}</output>
-            <output className="farm-four-pet-value" style={artBox(38,50,7,3)}>2 金幣</output>
-            {[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control"
+            </div>
+            <div className="farm-four-pet-food-row"><img className="farm-four-pet-food-art" style={artBox(14.5,43,8,10)} src={verifiedArt + "food.png"} alt="" />
+            <output className="farm-four-pet-value" style={artBox(31,46,4,4)}><span className="farm-four-mobile-label">百味糧：</span>{state.petFood ?? 0}</output>
+            <output className="farm-four-pet-value" style={artBox(38,50,7,3)}>2 金幣</output></div>
+            <div className="farm-four-pet-buy-row">{[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control"
               style={artBox(15.4+i*10.4,58.2,10.2,5)} aria-pressed={foodQuantity===n} disabled={props.busy}
               onClick={() => setFoodQuantity(n)}>{n} 份</button>)}
             <output className="farm-four-pet-value" style={artBox(36,63,9,4)}>{foodQuantity * 2} 金幣</output>
             <button type="button" className="farm-four-control" style={artBox(17,67,26.5,6)} disabled={props.busy}
-              onClick={() => void props.transact({kind:"buyFood",quantity:foodQuantity})}>購買 {foodQuantity} 份</button>
-            <output className="farm-four-pet-value" style={artBox(31,74.2,5,4)}>{pet.foodPerActivation}</output>
+              onClick={() => void props.transact({kind:"buyFood",quantity:foodQuantity})}>購買 {foodQuantity} 份</button></div>
+            <div className="farm-four-pet-feed-row"><output className="farm-four-pet-value" style={artBox(31,74.2,5,4)}><span className="farm-four-mobile-label">每次餵食：</span>{pet.foodPerActivation}<span className="farm-four-mobile-label"> 份／24 小時</span></output>
             {owned ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)}
               disabled={props.busy || (state.petFood ?? 0) < pet.foodPerActivation}
               onClick={() => void props.transact({kind:"feedPet",petId:pet.id})}>餵食</button> :
               directId ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
                 onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
-                <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}
+                <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}</div>
             <img aria-label={`${pet.id}靈獸說明`} className="farm-four-pet-description" style={artBox(50.5,11,37,79)} src={verifiedArt + pet.id + "-description.webp"}
               alt={`${pet.id}正式能力說明圖`} width={1024} height={1536} />
             </div>
