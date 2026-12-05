@@ -1,4 +1,4 @@
-import { verifiedArt, artBox } from "./FarmFourApprovedPanels";
+import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -276,7 +276,7 @@ export function FarmWorkshopPanel(props: {
             pet.acquisition.kind === "crystals" ? `${cost} 水晶` : `累積儲值滿 ${cost} 水晶`;
           return <div className="farm-four-stage farm-four-pets" role="list" aria-label="靈獸圖鑑">
             <div role="listitem">
-            <img className="farm-four-background" src={verifiedArt + "pets.png"} alt="" width={1448} height={1086} />
+            <PanelArtwork desktop="pets.png" mobile="pet-mobile.png" pet />
             <div className="farm-four-pet-options">{FARM_V2_PETS.map((entry, i) => <button type="button" key={entry.id} className="farm-four-control farm-four-pet-choice"
               style={artBox(12.5 + i * 8.8, 11.1, 8.5, 11.4)} aria-label={entry.id} aria-pressed={pet.id === entry.id}
               onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}</div>
@@ -298,9 +298,19 @@ export function FarmWorkshopPanel(props: {
             {owned ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)}
               disabled={props.busy || (state.petFood ?? 0) < pet.foodPerActivation}
               onClick={() => void props.transact({kind:"feedPet",petId:pet.id})}>餵食</button> :
-              directId ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
+              directId ? <button type="button" className="farm-four-control farm-four-pet-acquire" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
                 onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
                 <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}</div>
+            <div className="farm-four-mobile-pet-profile">
+              <img src={verifiedArt + pet.id + ".webp"} alt={`${pet.id}立繪`} />
+              <p>{pet.id} · {requirement}取得</p>
+              <p>{{
+                尋星犬: "目前無額外田地增益",
+                辟邪狻猊: "減少被借收的作物",
+                噬時諦聽: "借收時有機會選取第二田",
+                乾坤麒麟: "有機會阻擋借收",
+              }[pet.id]}</p>
+            </div>
             <img aria-label={`${pet.id}靈獸說明`} className="farm-four-pet-description" style={artBox(50.5,11,37,79)} src={verifiedArt + pet.id + "-description.webp"}
               alt={`${pet.id}正式能力說明圖`} width={1024} height={1536} />
             </div>

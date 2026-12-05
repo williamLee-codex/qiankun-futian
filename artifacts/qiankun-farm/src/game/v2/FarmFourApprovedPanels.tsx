@@ -11,6 +11,13 @@ export const verifiedArt = `${import.meta.env.BASE_URL ?? "/"}images/farm/four-a
 export const artBox = (x: number, y: number, w: number, h: number): CSSProperties =>
   ({ left: x + "%", top: y + "%", width: w + "%", height: h + "%" });
 
+export function PanelArtwork({ desktop, mobile, pet = false }: { desktop: string; mobile: string; pet?: boolean }) {
+  return <picture>
+    <source media="(max-width: 767px)" srcSet={verifiedArt + mobile} width={1024} height={1536} />
+    <img className="farm-four-background" src={verifiedArt + desktop} alt="" width={pet ? 1448 : 1536} height={pet ? 1086 : 1024} />
+  </picture>;
+}
+
 const seeds = ["翡翠","幽熒","曜紫","曜金","朱砂","混沌"] as const;
 const packs = [1, 10, 100] as const;
 const actions = Object.keys(FARM_V2_QUICK_ACTION_GATES) as FarmV2QuickAction[];
@@ -23,15 +30,15 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, co
     <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
       <DialogTitle className="sr-only">專屬農夫・各田自動耕作</DialogTitle>
       <div className="farm-four-stage farm-four-farmer-stage">
-        <img className="farm-four-background" src={verifiedArt + "farmer.png"} alt="" width={1536} height={1024} />
+        <PanelArtwork desktop="farmer.png" mobile="farmer-mobile.png" />
         <button className="farm-four-control" style={artBox(89,7,7,10)} aria-label="關閉農夫面板" onClick={close} />
         {plots.map(plot => {
           const id = plot.id + 1;
           const top = 27.5 + plot.id * 8.4;
-          return <div key={id} className="farm-four-farmer-row">
+          return <div key={id} className="farm-four-farmer-row" style={{ "--mobile-row": plot.id } as CSSProperties}>
             <span className="farm-four-mobile-label">{FARM_V2_LANDS[plot.id]?.landName ?? plot.name}</span>
             <span className="farm-four-farmer-condition" style={artBox(66.5, top + 3, 15.5, 3.7)}>
-              {!entitled && "儲值滿999水晶獲得"}
+              <span className="farm-four-desktop-condition">{!entitled && "儲值滿999水晶獲得"}</span>
             </span>
             <button className="farm-four-control farm-four-toggle" type="button" role="switch"
               aria-label={`${FARM_V2_LANDS[plot.id]?.landName ?? plot.name}自動耕作`}
@@ -40,6 +47,7 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, co
               onClick={() => configure(id, !enabled(id))}>{entitled && enabled(id) ? "開" : "關"}</button>
           </div>;
         })}
+        {!entitled && <p className="farm-four-mobile-eligibility">儲值滿999水晶獲得</p>}
       </div>
     </DialogContent>
   </Dialog>;
@@ -54,7 +62,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
     <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
       <DialogTitle className="sr-only">福田耕作</DialogTitle>
       <div className="farm-four-stage farm-four-cultivation-stage">
-        <img className="farm-four-background" src={verifiedArt + "cultivation.png"} alt="" width={1536} height={1024} />
+        <PanelArtwork desktop="cultivation.png" mobile="cultivation-mobile.webp" />
         <button className="farm-four-control" style={artBox(90,3,7,10)} aria-label="關閉耕作面板" onClick={close} />
         {plots.map(plot => {
           const id = plot.id + 1;
@@ -62,7 +70,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           const seed = getSeedPack(id as FarmLandId);
           const n = quantity(id);
           const top = 21.15 + plot.id * 9.19;
-          return <div key={id} className="farm-four-cultivation-row" role="group" aria-label={name}>
+          return <div key={id} className="farm-four-cultivation-row" style={{ "--mobile-row": plot.id } as CSSProperties} role="group" aria-label={name}>
             <button type="button" className="farm-four-control farm-four-land-entry"
               style={artBox(8,top,20,6)} aria-label={`管理${name}`} disabled={busy} onClick={() => manage(id)}>
               <span className="farm-four-mobile-label">{name}</span>
