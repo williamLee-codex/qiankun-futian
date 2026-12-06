@@ -344,3 +344,14 @@ it("friend lost response keeps the original target/body/key for explicit recover
 
 
 
+
+it("retains the server's structured coin shortfall without treating the purchase as successful", async () => {
+  vi.stubGlobal("fetch", fetchWithSession(Response.json({
+    error: "FARM_COIN_INSUFFICIENT",
+    details: { cost: 88, available: 8 },
+  }, { status: 409 })));
+  const api = createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"test-only"});
+  await expect(api.purchaseSeeds(2,1)).rejects.toMatchObject({
+    status:409, code:"FARM_COIN_INSUFFICIENT", details:{cost:88,available:8},
+  });
+});
