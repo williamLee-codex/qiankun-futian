@@ -1,4 +1,9 @@
 /** Authenticated same-origin sign-in API. Never send user IDs or reward quantities. */
+export type SignInRewardCell = { day: number; item: string; quantity: number; grade?: string };
+export type SignInPerfectRewards = Record<
+  "coins" | "crystals" | "spirit_sand" | "jade_marrow" | "perfect_attendance_badge",
+  number
+>;
 export type SignInSnapshot = {
   status:string; cycleNumber?:number; cycleDay?:number; signedDays?:number[];
   makeupDays?:number[]; makeupCreditsAvailable?:number;
@@ -7,6 +12,16 @@ export type SignInSnapshot = {
   nextMakeupRewardSupported?:boolean;
   perfectAttendanceReady?:boolean; perfectAttendanceClaimed?:boolean;
   pendingPerfectCycle?:number|null;
+  progress?: {
+    cycleNumber: number;
+    completedCycles: number;
+    rewardSnapshot: {
+      version: "2.1";
+      daily: SignInRewardCell[];
+    } | null;
+    perfectCycleNumber: number | null;
+    perfect: SignInPerfectRewards | null;
+  };
 };
 export type ConsumableInventory = {instant_harvest:number;double_harvest:number;farm_protection_1h:number;yellow_upgrade:number;mystic_upgrade:number};
 export type SignInBridge = {

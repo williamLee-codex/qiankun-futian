@@ -16,6 +16,7 @@ import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
+import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -437,6 +438,13 @@ export function FarmV2AuthenticatedView(props: {
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
         <DialogContent className="farm-v2-signin-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
+          {signInData?.progress?.rewardSnapshot && signInData.progress.perfect ? (
+            <FarmSignInV21Panel snapshot={signInData} busy={signInBusy}
+              onToday={() => void runSignInAction(claimSignInToday)}
+              onMakeup={(day) => void runSignInAction(() => claimSignInMakeup(day))}
+              onPerfect={() => void runSignInAction(claimSignInPerfect)}
+              onClose={() => setSignInOpen(false)} />
+          ) : <>
           <div className="farm-v2-signin-art" style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
             <p className="sr-only">原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
@@ -478,6 +486,7 @@ export function FarmV2AuthenticatedView(props: {
             disabled={signInBusy||!signInData.perfectAttendanceReady}
             onClick={()=>void runSignInAction(claimSignInPerfect)}
             style={{position:"absolute",left:"74.5%",top:"41%",width:"23.1%",height:"37%",background:"transparent",border:0,cursor:signInData.perfectAttendanceReady?"pointer":"default",padding:0}} />}
+          </>}
           {signInError && <p role="alert">{signInError}</p>}
           {!signInData && !signInError && <p>正在讀取簽到資料…</p>}
         </DialogContent>
