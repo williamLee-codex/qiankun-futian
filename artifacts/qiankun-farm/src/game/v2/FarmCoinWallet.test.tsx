@@ -52,7 +52,7 @@ async function artWallet(overrides: Partial<typeof balances> = {}) {
   const value = { ...balances, ...overrides };
   const transfer = vi.fn(async () => value);
   render(<FarmCoinWallet read={async () => value} transfer={transfer} pending={() => []} busy={false} onClose={() => {}} />);
-  const choice = await screen.findByRole("button", { name: "中央金幣轉入福田", exact: true });
+  const choice = await screen.findByRole("button", { name: "中央金幣轉入福田" });
   await waitFor(() => expect(choice).toHaveProperty("disabled", false));
   return { transfer };
 }
@@ -110,7 +110,7 @@ it.each([
   loadArt();
   const transfer = vi.fn(async () => balances);
   render(<FarmCoinWallet initialDirection={direction} read={async () => balances} transfer={transfer} pending={() => []} busy={false} onClose={() => {}} />);
-  const choice = await screen.findByRole("button", { name: selection, exact: true });
+  const choice = await screen.findByRole("button", { name: selection });
   await waitFor(() => expect(choice).toHaveProperty("disabled", false));
   expect(choice.getAttribute("aria-pressed")).toBe("true");
   expect(amountInput().value).toBe("");
