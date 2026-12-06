@@ -50,6 +50,26 @@
 }
 .farm-four-dialog .farm-four-control:disabled { opacity: .55; background: #0a181640; }
 
+/* The approved art already paints each pack button. Mark only the selection,
+ * without another border, glow or charcoal sheet over the artwork. */
+.farm-four-dialog .farm-four-cultivation-row .farm-four-control[aria-pressed="true"] {
+  border-color: transparent;
+  box-shadow: none;
+}
+.farm-four-cultivation-row .farm-four-control[aria-pressed="true"]:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 13% auto;
+  width: clamp(3px, .58cqw, 7px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff1a3;
+  pointer-events: none;
+}
+.farm-four-dialog .farm-four-cultivation-stage .farm-four-control:disabled {
+  background: transparent;
+}
+
 .farm-four-farmer-condition { background: #123323; font-size: clamp(5px, 1.22cqw, 13px); }
 .farm-four-pet-value { color: #4a290f; }
 .farm-four-pet-value:nth-of-type(2) { color: #fff4cd; }

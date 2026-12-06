@@ -149,7 +149,6 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
-  const [seedPacks, setSeedPacks] = useState(1);
 
   const [landFeedback, setLandFeedback] = useState<{
     landId: number;
@@ -703,9 +702,6 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle className="farm-v2-field-title">農田操作</DialogTitle>
-          <label className="farm-v2-pack-picker">購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
-            {[1, 10, 100].map(packs => <option key={packs} value={packs}>{packs} 包</option>)}
-          </select></label>
           {<div className="flex flex-wrap gap-2">
             {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
               data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
@@ -818,15 +814,11 @@ export function FarmV2AuthenticatedView(props: {
                       type="button"
                       disabled={busy || loading}
                       onClick={() => {
-                        void execute("purchaseSeeds", plot.id + 1, seedPacks);
+                        setSelectedLand(null);
+                        setCultivationOpen(true);
                       }}
                     >
-
-                      {landFeedback?.landId === plot.id + 1 &&
-                      landFeedback.kind === "purchaseSeeds" &&
-                      !landFeedback.confirmed
-                        ? "購買種子確認中…"
-                        : `購買 ${seedPacks} 包・共 ${seedPacks * seedPack.quantity} 顆（總價 ${seedPacks * seedPack.price} 金幣）`}
+                      到福田耕作購買種子
                     </button>
                   )}
                   <button

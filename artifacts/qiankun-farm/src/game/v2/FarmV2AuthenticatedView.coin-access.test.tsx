@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FarmV2AuthenticatedView } from "./FarmV2AuthenticatedView";
 import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 const { scene } = vi.hoisted(() => ({ scene: vi.fn() }));
@@ -64,4 +64,20 @@ it("uses the server claim day and dispatches both existing attendance actions", 
   await waitFor(() => expect(screen.getByRole("button", { name: /^補簽$/ })).toHaveProperty("disabled", false));
   fireEvent.click(screen.getByRole("button", { name: /^補簽$/ }));
   await waitFor(() => expect(claimSignInMakeup).toHaveBeenCalledWith(3));
+});
+it("routes seed purchases from field details into the cultivation panel only", async () => {
+  showFarm(true);
+  fireEvent.click(screen.getByRole("button", { name: /^福田耕作$/ }));
+  const initial = await screen.findByRole("dialog", { name: "福田耕作" });
+  fireEvent.click(within(initial).getByRole("button", { name: "管理幽熒沃土" }));
+  const field = await screen.findByRole("dialog", { name: "農田操作" });
+  expect(within(field).queryByRole("combobox", { name: "購買包數" })).toBeNull();
+  expect(within(field).queryByRole("button", { name: /^購買 [0-9]+ 包/ })).toBeNull();
+  expect(within(field).getByRole("button", { name: "整批播種" })).toBeTruthy();
+  fireEvent.click(within(field).getByRole("button", { name: "到福田耕作購買種子" }));
+  const cultivation = await screen.findByRole("dialog", { name: "福田耕作" });
+  expect(screen.queryByRole("dialog", { name: "農田操作" })).toBeNull();
+  const land = within(cultivation).getByRole("group", { name: "幽熒沃土" });
+  fireEvent.click(within(land).getByRole("button", { name: "幽熒沃土 10 包" }));
+  expect(within(land).getByRole("button", { name: /^幽熒沃土購買 10 包/ })).toBeTruthy();
 });
