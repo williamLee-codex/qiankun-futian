@@ -62,18 +62,19 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
  const [selected,setSelected]=useState(0);
  const wide=useWide();
  async function refresh(){
-  try{setData(await api.readFirstPurchase());setMessage("");setError(null);}
+  try{setData(await api.readFirstPurchase());setMessage("");setError(null);return true;}
   catch(e){
    const expired=(e as {status?:number})?.status===401;
    setData(null);
    setError(expired?"session":"load");
    setMessage(expired?"福田登入已失效，請重新進入福田後查看首儲獎勵。":"首儲資料讀取失敗，請稍後重試。");
+   return false;
   }
  }
  useEffect(()=>{void refresh();},[api]);
  async function claim(planId:Plan,day:1|2|3){
   if(busy)return;setBusy(true);
-  try{const result=await api.claimFirstPurchase(planId,day);await refresh();setMessage(result.status==="claimed"?"領取成功":"領取結果："+result.status);}
+  try{const result=await api.claimFirstPurchase(planId,day);if(await refresh())setMessage(result.status==="claimed"?"領取成功":"領取結果："+result.status);}
   catch(e){
    if((e as {status?:number})?.status===401){
     setData(null);

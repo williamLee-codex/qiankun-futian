@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
 
@@ -65,4 +65,36 @@ it.each(["original launch", "browser-session"])("uses the verified farm session 
   expect(requests.map(path => path.split("/").at(-1))).toEqual(
     mode === "browser-session" ? ["state", "first-purchase"] : ["session", "state", "first-purchase"],
   );
+});
+
+const eligibleA = () => ({
+  plans: [{ plan_id: "A", paid_at: new Date(Date.now() - 60_000).toISOString(), purchased_crystals: 60, bonus_crystals_total: 60 }],
+  claimedDays: [],
+});
+
+it("keeps the session recovery message if refreshing after a successful claim returns 401", async () => {
+  const read = vi.fn().mockResolvedValueOnce(eligibleA()).mockRejectedValueOnce({ status: 401 });
+  const claim = vi.fn().mockResolvedValue({ status: "claimed" });
+  render(<FarmFirstPurchaseRewards api={{ readFirstPurchase: read, claimFirstPurchase: claim }} />);
+  fireEvent.click(await screen.findByRole("button", { name: /點擊領取第1天獎勵/ }));
+  const alert = await screen.findByRole("alert");
+  expect(claim).toHaveBeenCalledExactlyOnceWith("A", 1);
+  expect(alert.textContent).toContain("福田登入已失效");
+  expect(alert.textContent).not.toContain("領取成功");
+  expect(within(alert).getByRole("link", { name: "重新進入福田" }).getAttribute("href")).toBe("/futian");
+  expect(screen.getByRole("button", { name: /我要儲值/ })).toHaveProperty("disabled", true);
+});
+
+it("reports confirmed success and shows the server's claimed state after refresh", async () => {
+  const initial = eligibleA();
+  const read = vi.fn().mockResolvedValueOnce(initial).mockResolvedValueOnce({ ...initial,
+    plans: [{ ...initial.plans[0], paid_at: new Date().toISOString() }],
+    claimedDays: [{ plan_id: "A", claim_day: 1 }],
+  });
+  const claim = vi.fn().mockResolvedValue({ status: "claimed" });
+  render(<FarmFirstPurchaseRewards api={{ readFirstPurchase: read, claimFirstPurchase: claim }} />);
+  fireEvent.click(await screen.findByRole("button", { name: /點擊領取第1天獎勵/ }));
+  expect((await screen.findByRole("status")).textContent).toBe("領取成功");
+  expect(screen.getByRole("button", { name: /第1天已領取/ })).toHaveProperty("disabled", true);
+  expect(claim).toHaveBeenCalledExactlyOnceWith("A", 1);
 });
