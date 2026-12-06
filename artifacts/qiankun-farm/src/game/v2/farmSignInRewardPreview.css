@@ -1,0 +1,39 @@
+.farm-signin-reward-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  color: #fff2ce;
+  background: #26163a;
+  font: 500 12px/1.2 "Noto Sans TC", sans-serif;
+}
+.farm-signin-reward-preview header {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.farm-signin-reward-preview ol,
+.farm-signin-reward-preview ul {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.farm-signin-reward-preview aside ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.farm-signin-reward-preview li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border: 1px solid #a37747;
+  padding: 3px 1px;
+}
+.farm-signin-reward-preview li [aria-label] { position: absolute; top: 2px; right: 2px; }
+.farm-signin-reward-preview img { display: block; width: 22px; height: 22px; object-fit: contain; }
+@media (max-width: 600px) {
+  .farm-signin-reward-preview { grid-template-columns: minmax(0, 1fr); }
+  .farm-signin-reward-preview aside ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
