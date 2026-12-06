@@ -53,6 +53,33 @@ export class FarmV2ApiError extends Error {
   }
 }
 
+export type SynthesisMaterialShortage = {
+  name: "蘊靈砂" | "九霄玉髓";
+  required: number;
+  held: number;
+  missing: number;
+};
+
+export function synthesisMaterialShortages(error: unknown): SynthesisMaterialShortage[] | null {
+  if (!(error instanceof FarmV2ApiError) || error.status !== 409 ||
+      error.code !== "FARM_MATERIALS_INSUFFICIENT") return null;
+  const details = error.details as { shortages?: unknown } | null | undefined;
+  if (!Array.isArray(details?.shortages) || !details.shortages.length || details.shortages.length > 2) return null;
+  const shortages: SynthesisMaterialShortage[] = [];
+  for (const entry of details.shortages) {
+    if (!entry || typeof entry !== "object") return null;
+    const { material, name, required, held, missing } = entry as Record<string, unknown>;
+    if ((name !== "蘊靈砂" && name !== "九霄玉髓") || name !== material ||
+        shortages.some(shortage => shortage.name === name) ||
+        typeof required !== "number" || typeof held !== "number" || typeof missing !== "number" ||
+        !Number.isSafeInteger(required) || !Number.isSafeInteger(held) ||
+        !Number.isSafeInteger(missing) || held < 0 || missing <= 0 ||
+        required - held !== missing) return null;
+    shortages.push({ name, required, held, missing });
+  }
+  return shortages;
+}
+
 export function createFarmV2Api(input: {
   baseUrl: string;
   launchToken: string;
@@ -284,6 +311,9 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/wallet/transfer" &&
               error.code === "INSUFFICIENT_FUNDS") ||
             error.code === "FARM_COIN_BALANCE_LIMIT" ||
+            // A validated material refusal precedes debit under either settlement path.
+            (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
+              synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
             error.code.startsWith("CORE_COIN_LAND_"))
         ) {

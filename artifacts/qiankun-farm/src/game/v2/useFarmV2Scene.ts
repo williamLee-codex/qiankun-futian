@@ -3,7 +3,7 @@ import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createFarmV2Api, FarmV2ApiError } from "./farmV2ApiClient";
+import { createFarmV2Api, FarmV2ApiError, synthesisMaterialShortages, type SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { resolveFarmV2MutationSnapshot } from "./farmV2MutationSnapshot";
 import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
@@ -233,7 +233,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   }, [api, refresh]);
 
   const workshop = useCallback(
-    async (command: WorkshopCommand) => {
+    async (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => {
       if (!api || mutationInFlight.current) return false;
       mutationInFlight.current = true;
       setBusy(true);
@@ -243,7 +243,13 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         return await refresh();
       } catch (cause) {
         setPendingWorkshop(api.pendingWorkshop());
-        setError(cause instanceof Error ? cause.message : "WORKSHOP_FAILED");
+        const shortages = command.kind === "synthesize" ? synthesisMaterialShortages(cause) : null;
+        if (shortages && onShortage) {
+          setError(null);
+          onShortage(shortages);
+        } else {
+          setError(cause instanceof Error ? cause.message : "WORKSHOP_FAILED");
+        }
         return false;
       } finally {
         mutationInFlight.current = false;
