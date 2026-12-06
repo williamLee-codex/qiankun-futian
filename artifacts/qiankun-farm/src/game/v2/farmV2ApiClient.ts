@@ -401,9 +401,10 @@ export function createFarmV2Api(input: {
         return await request<FarmCoinBalances>("farm/v2/wallet/transfer", "POST", { direction, amount });
       } finally { transferInFlight = false; }
     },
-    readState: async () => {
+    readState: async (options?: { refreshPaid?: boolean }) => {
+      const path = options?.refreshPaid ? "farm/v2/state?refreshPaid=1" : "farm/v2/state";
       if (!browserResume || sessionPromise)
-        return request<FarmV2State>("farm/v2/state", "GET");
+        return request<FarmV2State>(path, "GET");
       if (revoked) throw new FarmV2ApiError(401, "FARM_SESSION_NOT_ACTIVE");
       // This same-origin request already carries the HttpOnly cookie and the
       // server validates it before returning state. A session preflight would
@@ -413,7 +414,7 @@ export function createFarmV2Api(input: {
         normalizedApiBase.origin,
       ).toString();
       const state = await request<FarmV2State>(
-        "farm/v2/state",
+        path,
         "GET",
         undefined,
         true,

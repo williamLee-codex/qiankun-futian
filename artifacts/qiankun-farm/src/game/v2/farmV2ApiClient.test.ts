@@ -97,6 +97,17 @@ describe("Farm V2 API contract", () => {
     );
   });
 
+  it("requests fresh paid requalification only when opted in and sends no amount", async () => {
+    const fetchMock = fetchWithSession({ ok: true, json: async () => ({ player: {}, lands: [] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({ baseUrl: "https://example.test/api/", launchToken: "token" });
+    await api.readState({ refreshPaid: true });
+    await api.readState();
+    expect(fetchMock.mock.calls[1][0]).toBe("https://example.test/api/farm/v2/state?refreshPaid=1");
+    expect(fetchMock.mock.calls[1][1].body).toBeUndefined();
+    expect(fetchMock.mock.calls[2][0]).toBe("https://example.test/api/farm/v2/state");
+  });
+
   it("reads authoritative state with bearer authentication and no cache", async () => {
     const fetchMock = fetchWithSession({
       ok: true,

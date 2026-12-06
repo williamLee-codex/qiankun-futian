@@ -263,7 +263,7 @@ export function FarmV2AuthenticatedView(props: {
 
   async function refreshManually() {
     setNotice("正在更新農田…");
-    const ok = await refresh();
+    const ok = await refresh(undefined, true);
     setNotice(
       ok
         ? `農田已更新（${new Date().toLocaleTimeString("zh-TW")}）。`
@@ -372,7 +372,7 @@ export function FarmV2AuthenticatedView(props: {
         <button
           type="button"
           onClick={() => {
-            void refresh();
+            void refresh(undefined, true);
           }}
         >
           重新讀取

@@ -92,7 +92,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   const readSequence = useRef(0);
 
   const refresh = useCallback(
-    async (mutationResult?: unknown) => {
+    async (mutationResult?: unknown, refreshPaid = false) => {
       const sequence = ++readSequence.current;
       if (!launchToken) {
         setData(null);
@@ -104,7 +104,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       try {
         const snapshot = await resolveFarmV2MutationSnapshot<Snapshot>(
           mutationResult,
-          () => api!.readState(),
+          () => api!.readState({ refreshPaid }),
         );
         const nextData = {
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
@@ -144,7 +144,8 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   );
 
   useEffect(() => {
-    void refresh();
+    // A new visit observes settled recharges; background reads stay cached.
+    void refresh(undefined, true);
     return () => {
       readSequence.current += 1;
     };
