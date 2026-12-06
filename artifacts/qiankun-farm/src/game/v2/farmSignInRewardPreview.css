@@ -37,3 +37,24 @@
   .farm-signin-reward-preview { grid-template-columns: minmax(0, 1fr); }
   .farm-signin-reward-preview aside ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+.farm-signin-v21-panel {
+  color: #fff2ce;
+  border: 1px solid #ae8354;
+  border-radius: 12px;
+  background: #26163a;
+  font: 500 14px/1.25 "Noto Sans TC", sans-serif;
+}
+.farm-signin-v21-panel > header,
+.farm-signin-v21-panel > footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.farm-signin-v21-panel button {
+  padding: 4px 10px;
+  border: 1px solid #ae8354;
+  border-radius: 6px;
+}
+.farm-signin-v21-panel button:disabled { opacity: 0.5; }

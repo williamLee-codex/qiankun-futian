@@ -7,6 +7,16 @@ export type SignInSnapshot = {
   nextMakeupRewardSupported?:boolean;
   perfectAttendanceReady?:boolean; perfectAttendanceClaimed?:boolean;
   pendingPerfectCycle?:number|null;
+  progress?: {
+    cycleNumber: number;
+    completedCycles: number;
+    rewardSnapshot: {
+      version: "2.1";
+      daily: import("./game/v2/FarmSignInRewardPreview").SignInRewardCell[];
+    } | null;
+    perfectCycleNumber: number | null;
+    perfect: import("./game/v2/FarmSignInRewardPreview").SignInRewardPreviewData["perfect"] | null;
+  };
 };
 export type ConsumableInventory = {instant_harvest:number;double_harvest:number;farm_protection_1h:number;yellow_upgrade:number;mystic_upgrade:number};
 export type SignInBridge = {
