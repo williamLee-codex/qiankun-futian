@@ -1,12 +1,7 @@
 import type { ReactNode } from "react";
 import "./farmSignInRewardPreview.css";
 
-export type SignInRewardCell = {
-  day: number;
-  item: string;
-  quantity: number;
-  grade?: string;
-};
+import type { SignInPerfectRewards, SignInRewardCell } from "../../signInBridge";
 
 export type SignInRewardPreviewData = {
   cycleNumber: number;
@@ -15,7 +10,7 @@ export type SignInRewardPreviewData = {
   signedDays: number[];
   makeupDays: number[];
   daily: SignInRewardCell[];
-  perfect: Record<"coins" | "crystals" | "spirit_sand" | "jade_marrow" | "perfect_attendance_badge", number>;
+  perfect: SignInPerfectRewards;
   perfectCycleNumber?: number;
 };
 
