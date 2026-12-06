@@ -23,8 +23,8 @@ const packs = [1, 10, 100] as const;
 const actions = Object.keys(FARM_V2_QUICK_ACTION_GATES) as FarmV2QuickAction[];
 
 type Common = { open: boolean; close: () => void; busy: boolean; plots: Plot[] };
-export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, configure }: Common & {
-  entitled: boolean; enabled: (id: number) => boolean; configure: (id: number, enabled: boolean) => void;
+export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pending, failed, configure }: Common & {
+  entitled: boolean; pending: (id: number) => boolean; failed: (id: number) => boolean; enabled: (id: number) => boolean; configure: (id: number, enabled: boolean) => void;
 }) {
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
     <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
@@ -37,14 +37,13 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, co
           const top = 27.5 + plot.id * 8.4;
           return <div key={id} className="farm-four-farmer-row" style={{ "--mobile-row": plot.id } as CSSProperties}>
             <span className="farm-four-mobile-label">{FARM_V2_LANDS[plot.id]?.landName ?? plot.name}</span>
-            <span className="farm-four-farmer-condition" style={artBox(66.5, top + 3, 15.5, 3.7)}>
-              <span className="farm-four-desktop-condition">{!entitled && "儲值滿999水晶獲得"}</span>
-            </span>
             <button className="farm-four-control farm-four-toggle" type="button" role="switch"
               aria-label={`${FARM_V2_LANDS[plot.id]?.landName ?? plot.name}自動耕作`}
-              aria-checked={entitled && enabled(id)} disabled={busy || !entitled}
+              aria-checked={entitled && enabled(id)} disabled={busy || !entitled || pending(id)} aria-busy={pending(id)}
+              title={failed(id) ? "更新失敗，請重試" : undefined}
               style={artBox(82.4, top, 8, 6)}
-              onClick={() => configure(id, !enabled(id))}>{entitled && enabled(id) ? "開" : "關"}</button>
+              onClick={() => configure(id, !enabled(id))}>{pending(id) ? "…" : entitled && enabled(id) ? "開" : "關"}</button>
+            {failed(id) && <span className="sr-only" role="status">此田設定更新失敗，請重試</span>}
           </div>;
         })}
         {!entitled && <p className="farm-four-mobile-eligibility">儲值滿999水晶獲得</p>}
@@ -82,7 +81,8 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
               style={artBox(46.3+i*7.65, top, 7.3, 6)} onClick={() => setQuantity(id,size)}><span className="farm-four-mobile-label">{size}包</span></button>)}
             <button className="farm-four-control farm-four-price" aria-label={`${name}購買 ${n} 包，共 ${n*seed.quantity} 顆，${n*seed.price} 金幣`}
               disabled={busy || !plot.unlocked || !seed.purchasable} style={artBox(70.55,top,10.5,6)}
-              onClick={() => buy(id,n)}>{seed.purchasable ? `${n*seed.price} 金幣` : "不可購買"}</button>
+              onClick={() => buy(id,n)} />
+            <span className="farm-four-price-value" style={artBox(70.55,top+6,10.5,2.4)}>{seed.purchasable ? `${n*seed.price} 金幣` : "不可購買"}</span>
             <button className="farm-four-control" aria-label={`${name}播種`}
               disabled={busy || !plot.unlocked || plot.state !== "empty" || count(plot) < plot.maxSeeds}
               style={artBox(82.55,top,10.1,6)} onClick={() => sow(id)}><span className="farm-four-mobile-label">播種</span></button>

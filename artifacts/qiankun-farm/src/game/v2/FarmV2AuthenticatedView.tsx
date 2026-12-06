@@ -67,6 +67,7 @@ export function FarmV2AuthenticatedView(props: {
     readFriends,
     readWallet,
     firstPurchaseApi,
+    configureFarmerLand, farmerPending, farmerErrors,
     readSignIn,
     readDailyActivity,
     claimDailyActivity,
@@ -148,7 +149,6 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
   const [seedPacks, setSeedPacks] = useState(1);
-  const [buySeedsOnOpen, setBuySeedsOnOpen] = useState(false);
 
   const [landFeedback, setLandFeedback] = useState<{
     landId: number;
@@ -211,7 +211,10 @@ export function FarmV2AuthenticatedView(props: {
     ) {
       void execute("sow", id, undefined, target);
     } else {
-      setBuySeedsOnOpen(plot.unlocked && plot.state === "empty" && plot.id < 5);
+      if (plot.unlocked && plot.state === "empty") {
+        setCultivationOpen(true);
+        return;
+      }
       setSelectedLand(id);
     }
   }
@@ -432,19 +435,11 @@ export function FarmV2AuthenticatedView(props: {
       style={{ maxWidth: 1200, margin: "0 auto" }}
     >
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
-        <DialogContent className="[&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
+        <DialogContent className="farm-v2-signin-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
           <div className="farm-v2-signin-art" style={{position:"relative",width:"100%",margin:"0 auto"}}>
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
-            <section className="farm-v2-signin-reward-summary" aria-label="全勤獎勵說明">
-            <p>原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
-            <ul className="farm-v2-signin-perfect-rewards" aria-label="全勤獎勵">
-              <li>金幣 ×200・水晶 ×3</li>
-              <li>蘊靈砂 ×2</li>
-              <li>九霄玉髓 ×2</li>
-              <li>全勤徽章 ×1</li>
-            </ul>
-            </section>
+            <p className="sr-only">原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
             {signInData && <>
               {signInData.makeupCreditsAvailable != null && <output className="farm-v2-makeup-credits">剩餘補簽 {signInData.makeupCreditsAvailable} 次</output>}
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}
@@ -471,7 +466,7 @@ export function FarmV2AuthenticatedView(props: {
                 disabled={!active}
                 onClick={()=>void runSignInAction(today?claimSignInToday:()=>claimSignInMakeup(day))}
                 style={{position:"absolute",left:`${6.84+column*11.39}%`,top:`${13.87+row*13.96}%`,width:"9.77%",height:"11.33%",border:active?"2px solid #ffe17b":milestone?"1px solid #f0b34a":"none",borderRadius:6,background:active?"#ffd25b22":"transparent",cursor:active?"pointer":"default",padding:0}}>
-                {(signed||makeup)&&<span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:"clamp(16px,2.4vw,34px)",fontWeight:900,color:"#ffeaa8",textShadow:"0 0 8px #d9a233,1px 2px 0 #7a4a10"}}>{makeup?"補":"✓"}</span>}
+                {(signed||makeup)&&<span aria-hidden="true" className={makeup ? "farm-signin-mark makeup" : "farm-signin-mark"}>{makeup?"補":"✓"}</span>}
               </button>;
             })}
           </div>
@@ -557,8 +552,7 @@ export function FarmV2AuthenticatedView(props: {
           void refreshManually();
         }}
         onLandSelect={(id) => {
-          setBuySeedsOnOpen(false);
-          setSelectedLand(id);
+              setSelectedLand(id);
         }}
         pendingLandAction={
           landFeedback &&
@@ -645,14 +639,16 @@ export function FarmV2AuthenticatedView(props: {
       <FarmerArtPanel open={farmerOpen} close={() => setFarmerOpen(false)} busy={busy || loading}
         plots={data.plots} entitled={Boolean(data.farmer?.entitled)}
         enabled={id => Boolean(data.farmer?.enabledByLand[id as FarmLandId])}
-        configure={(id, enabled) => { void execute("configureFarmer", id, enabled ? 1 : 0); }} />
+        pending={id => farmerPending?.has(id as FarmLandId) ?? false}
+        failed={id => farmerErrors?.[id as FarmLandId] ?? false}
+        configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
         plots={data.plots} count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
         buy={(id, n) => { void execute("purchaseSeeds", id, n); }}
         sow={id => { void execute("sow", id); }}
-        manage={id => { setCultivationOpen(false); setBuySeedsOnOpen(false); setSelectedLand(id); }}
+        manage={id => { setCultivationOpen(false); setSelectedLand(id); }}
         quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} />
       <button
         type="button"
@@ -697,11 +693,11 @@ export function FarmV2AuthenticatedView(props: {
           className="farm-v2-operation-dialog farm-v2-field-dialog"
           aria-describedby={undefined}
         >
-          <DialogTitle className="farm-v2-field-title">{buySeedsOnOpen ? "購買種子" : "農田操作"}</DialogTitle>
+          <DialogTitle className="farm-v2-field-title">農田操作</DialogTitle>
           <label className="farm-v2-pack-picker">購買包數 <select value={seedPacks} disabled={busy || loading} onChange={event => setSeedPacks(Number(event.target.value))}>
             {[1, 10, 100].map(packs => <option key={packs} value={packs}>{packs} 包</option>)}
           </select></label>
-          {!buySeedsOnOpen && <div className="flex flex-wrap gap-2">
+          {<div className="flex flex-wrap gap-2">
             {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
               data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
             ).map(action => <button key={action} type="button" disabled={busy} onClick={() => {
@@ -805,7 +801,7 @@ export function FarmV2AuthenticatedView(props: {
                   >
                     收成入庫
                   </button>
-                  {buySeedsOnOpen && seeds < plot.maxSeeds && (
+                  {plot.unlocked && plot.state === "empty" && seeds < plot.maxSeeds && (
                     <p>還差 {plot.maxSeeds - seeds} 顆種子才能整批播種。</p>
                   )}
                   {canPurchase && (

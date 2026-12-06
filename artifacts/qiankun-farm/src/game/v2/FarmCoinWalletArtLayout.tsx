@@ -77,15 +77,20 @@ export function FarmCoinWalletArtLayout(props: {
   };
   const balanceStyle: CSSProperties = {
     color: "#ffe5a0",
-    fontWeight: 800,
-    fontSize: "clamp(9px, 2vw, 25px)",
+    fontFamily: '"Noto Sans TC", sans-serif',
+    fontWeight: 500,
+    fontSize: "clamp(6px, 1.7cqw, 22px)",
     textAlign: "center",
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
     textShadow: "0 2px 4px #24101a",
   };
+  const balanceFontSize = (value: ReactNode) => {
+    const length = typeof value === "string" || typeof value === "number" ? String(value).length : 8;
+    return `min(22px, ${Math.min(1.7, 14 / Math.max(1, length))}cqw)`;
+  };
   return (
-    <section aria-label="金幣轉換" style={stageStyle}>
+    <section aria-label="金幣轉換" style={{...stageStyle, containerType: "inline-size"}}>
       <div style={{ position: "relative", width: "100%", aspectRatio: `${ART_W} / ${ART_H}` }}>
         <img
           src={`${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`}
@@ -93,10 +98,10 @@ export function FarmCoinWalletArtLayout(props: {
           aria-hidden="true"
           style={{ width: "100%", height: "100%", display: "block" }}
         />
-        <output aria-label="中央金幣餘額" style={{ ...position("centralBalance"), ...balanceStyle }}>
+        <output aria-label="中央金幣餘額" style={{ ...position("centralBalance"), ...balanceStyle, fontSize: balanceFontSize(props.centralBalance) }}>
           {props.centralBalance}
         </output>
-        <output aria-label="福田金幣餘額" style={{ ...position("farmBalance"), ...balanceStyle }}>
+        <output aria-label="福田金幣餘額" style={{ ...position("farmBalance"), ...balanceStyle, fontSize: balanceFontSize(props.farmBalance) }}>
           {props.farmBalance}
         </output>
         {(["in", "out"] as const).map((dir) => (

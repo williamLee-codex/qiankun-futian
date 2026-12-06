@@ -1,3 +1,4 @@
+import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
@@ -64,6 +65,29 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   const [pendingFriends, setPendingFriends] = useState<
     { targetId: string; kind: "BORROW" | "ASSIST"; landId: number }[]
   >([]);
+  const farmerRequests = useRef(new Set<FarmLandId>());
+  const [farmerPending, setFarmerPending] = useState<ReadonlySet<FarmLandId>>(() => new Set());
+  const [farmerErrors, setFarmerErrors] = useState<Partial<Record<FarmLandId, boolean>>>({});
+  const configureFarmerLand = useCallback(async (id: FarmLandId, enabled: boolean) => {
+    if (!api || farmerRequests.current.has(id)) return;
+    farmerRequests.current.add(id);
+    setFarmerPending(new Set(farmerRequests.current));
+    setFarmerErrors(current => ({...current, [id]: false}));
+    try {
+      const result = await api.configureFarmer(id, enabled);
+      const confirmed = result?.farmer?.enabledByLand?.[id];
+      if (confirmed !== enabled) throw new Error("FARMER_PREFERENCE_NOT_CONFIRMED");
+      setData(current => current?.farmer ? {
+        ...current,
+        farmer: { ...current.farmer, enabledByLand: { ...current.farmer.enabledByLand, [id]: confirmed } },
+      } : current);
+    } catch {
+      setFarmerErrors(current => ({...current, [id]: true}));
+    } finally {
+      farmerRequests.current.delete(id);
+      setFarmerPending(new Set(farmerRequests.current));
+    }
+  }, [api]);
   const mutationInFlight = useRef(false);
   const readSequence = useRef(0);
 
@@ -291,6 +315,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     claimDailyActivity,
     inspectDailyActivity,
     firstPurchaseApi: api,
+    configureFarmerLand, farmerPending, farmerErrors,
     readSignIn: () => { if (!api) throw new Error("AUTH_REQUIRED"); return api.readSignIn(); },
     claimSignInToday: () => { if (!api) throw new Error("AUTH_REQUIRED"); return api.claimSignInToday(); },
     claimSignInMakeup: (day: number) => { if (!api) throw new Error("AUTH_REQUIRED"); return api.claimSignInMakeup(day); },
