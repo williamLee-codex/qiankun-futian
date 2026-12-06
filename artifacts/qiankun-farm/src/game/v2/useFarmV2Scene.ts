@@ -3,7 +3,7 @@ import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createFarmV2Api } from "./farmV2ApiClient";
+import { createFarmV2Api, FarmV2ApiError } from "./farmV2ApiClient";
 import { resolveFarmV2MutationSnapshot } from "./farmV2MutationSnapshot";
 import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
@@ -58,7 +58,9 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     null,
   );
   const [data, setData] = useState<SceneData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setError] = useState<string | FarmV2ApiError | null>(null);
+  const error = failure instanceof FarmV2ApiError ? failure.code : failure;
+  const errorDetails = failure instanceof FarmV2ApiError ? failure.details : undefined;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pendingWorkshop, setPendingWorkshop] = useState<WorkshopCommand[]>([]);
@@ -198,9 +200,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           code === "AUTH_REQUIRED";
         if (sessionInvalid) setData(null);
         setReauthenticateUrl(sessionInvalid ? api?.getReauthenticationUrl() ?? null : null);
-        setError(
-          cause instanceof Error ? cause.message : "FARM_V2_MUTATION_FAILED",
-        );
+        setError(cause instanceof FarmV2ApiError ? cause : code || "FARM_V2_MUTATION_FAILED");
         return false;
       } finally {
         mutationInFlight.current = false;
@@ -224,7 +224,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         setData(null);
         setReauthenticateUrl(api.getReauthenticationUrl());
       }
-      setError(code);
+      setError(cause instanceof FarmV2ApiError ? cause : code);
       return undefined;
     } finally {
       mutationInFlight.current = false;
@@ -358,6 +358,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     endSession,
     data,
     error,
+    errorDetails,
     loading,
     busy,
     refresh,

@@ -2,13 +2,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmCoinWallet } from "./FarmCoinWallet";
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const balances = { coins: 100, centralCoins: 200, localCoinsEnabled: true };
 it("does not enable a transfer before the wallet read is confirmed", () => {
   const read = vi.fn(() => new Promise<typeof balances>(() => {}));
   const transfer = vi.fn(async () => balances);
   render(<FarmCoinWallet read={read} transfer={transfer} pending={() => []} busy={false} />);
-  expect(screen.getByRole("button", { name: "轉入福田" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "確認轉換" }).hasAttribute("disabled")).toBe(true);
   expect(transfer).not.toHaveBeenCalled();
 });
 it("keeps transfers disabled if the backend says the farm ledger is off", async () => {
@@ -16,21 +16,25 @@ it("keeps transfers disabled if the backend says the farm ledger is off", async 
   const transfer = vi.fn(async () => balances);
   render(<FarmCoinWallet read={read} transfer={transfer} pending={() => []} busy={false} />);
   await waitFor(() => expect(screen.getByText(/福田金幣帳本尚未啟用/)).toBeTruthy());
-  expect(screen.getByRole("button", { name: "轉入福田" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "確認轉換" }).hasAttribute("disabled")).toBe(true);
   expect(transfer).not.toHaveBeenCalled();
 });
 it("enables transfer only after confirmed enabled balances", async () => {
   const read = vi.fn(async () => balances);
   const transfer = vi.fn(async () => balances);
   render(<FarmCoinWallet read={read} transfer={transfer} pending={() => []} busy={false} />);
-  await waitFor(() => expect(screen.getByRole("textbox", { name: "轉帳金額" })).toBeTruthy());
+  const choose = screen.getByRole("button", { name: /向下箭頭/ });
+  await waitFor(() => expect(choose).toHaveProperty("disabled", false));
+  fireEvent.click(choose);
   fireEvent.change(screen.getByRole("textbox", { name: "轉帳金額" }), { target: { value: "10" } });
   await waitFor(() => expect(screen.getByRole("button", { name: "轉入福田" }).hasAttribute("disabled")).toBe(false));
 });
 it("does not reuse a prior reader's verified balances while the replacement reader is pending", async () => {
   const transfer=vi.fn(async()=>balances);
   const view=render(<FarmCoinWallet read={async()=>balances} transfer={transfer} pending={()=>[]} busy={false}/>);
-  await waitFor(()=>expect(screen.getByRole("textbox",{name:"轉帳金額"})).toBeTruthy());
+  const choose = screen.getByRole("button", { name: /向下箭頭/ });
+  await waitFor(() => expect(choose).toHaveProperty("disabled", false));
+  fireEvent.click(choose);
   fireEvent.change(screen.getByRole("textbox",{name:"轉帳金額"}),{target:{value:"10"}});
   expect((screen.getByRole("button",{name:"轉入福田"}) as HTMLButtonElement).disabled).toBe(false);
   view.rerender(<FarmCoinWallet read={()=>new Promise(()=>{})} transfer={transfer} pending={()=>[]} busy={false}/>);
@@ -48,18 +52,21 @@ async function artWallet(overrides: Partial<typeof balances> = {}) {
   const value = { ...balances, ...overrides };
   const transfer = vi.fn(async () => value);
   render(<FarmCoinWallet read={async () => value} transfer={transfer} pending={() => []} busy={false} onClose={() => {}} />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "增加 1000 金幣" })).toBeTruthy());
+  const choice = await screen.findByRole("button", { name: "中央金幣轉入福田", exact: true });
+  await waitFor(() => expect(choice).toHaveProperty("disabled", false));
   return { transfer };
 }
 const amountInput = () => screen.getByRole("textbox", { name: "轉換金額" }) as HTMLInputElement;
 it("adds quick amounts cumulatively and never submits", async () => {
   const { transfer } = await artWallet({ centralCoins: 5000, coins: 5000 });
+  fireEvent.click(screen.getByRole("button", { name: "中央金幣轉入福田" }));
   for (const name of ["增加 1000 金幣", "增加 100 金幣", "增加 10 金幣", "增加 1 金幣"]) fireEvent.click(screen.getByRole("button", { name }));
   expect(amountInput().value).toBe("1111");
   expect(transfer).not.toHaveBeenCalled();
 });
 it("caps quick amounts at the source balance", async () => {
   await artWallet({ centralCoins: 150 });
+  fireEvent.click(screen.getByRole("button", { name: "中央金幣轉入福田" }));
   fireEvent.click(screen.getByRole("button", { name: "增加 1000 金幣" }));
   expect(amountInput().value).toBe("150");
   fireEvent.click(screen.getByRole("button", { name: "增加 100 金幣" }));
@@ -68,6 +75,7 @@ it("caps quick amounts at the source balance", async () => {
 });
 it("clears the amount when the transfer direction changes", async () => {
   await artWallet();
+  fireEvent.click(screen.getByRole("button", { name: "中央金幣轉入福田" }));
   fireEvent.click(screen.getByRole("button", { name: "增加 100 金幣" }));
   expect(amountInput().value).toBe("100");
   fireEvent.click(screen.getByRole("button", { name: "福田金幣回存中央" }));
@@ -81,4 +89,34 @@ it("keeps the approved art on screen while the balances are still loading", asyn
   expect(screen.getAllByText("讀取中…").length).toBeGreaterThan(0);
   expect((screen.getByRole("button", { name: "確認轉換" }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole("button", { name: "最大可轉換金額" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("leaves both approved-art directions unselected and the amount locked on manual open", async () => {
+  const { transfer } = await artWallet();
+  expect(screen.getByRole("button", { name: "中央金幣轉入福田" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole("button", { name: "福田金幣回存中央" }).getAttribute("aria-pressed")).toBe("false");
+  expect(amountInput().value).toBe("");
+  expect(amountInput().disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "增加 10 金幣" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "最大可轉換金額" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "確認轉換" })).toHaveProperty("disabled", true);
+  expect(transfer).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["in", "中央金幣轉入福田"],
+  ["out", "福田金幣回存中央"],
+] as const)("keeps amount blank until the player confirms a suggested %s transfer", async (direction, selection) => {
+  loadArt();
+  const transfer = vi.fn(async () => balances);
+  render(<FarmCoinWallet initialDirection={direction} read={async () => balances} transfer={transfer} pending={() => []} busy={false} onClose={() => {}} />);
+  const choice = await screen.findByRole("button", { name: selection, exact: true });
+  await waitFor(() => expect(choice).toHaveProperty("disabled", false));
+  expect(choice.getAttribute("aria-pressed")).toBe("true");
+  expect(amountInput().value).toBe("");
+  expect(screen.getByRole("button", { name: "確認轉換" })).toHaveProperty("disabled", true);
+  fireEvent.change(amountInput(), { target: { value: "10" } });
+  expect(transfer).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "確認轉換" }));
+  await waitFor(() => expect(transfer).toHaveBeenCalledExactlyOnceWith(direction, 10));
 });

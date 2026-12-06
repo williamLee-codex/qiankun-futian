@@ -9,7 +9,8 @@ const preloadedArt: HTMLImageElement | null =
   typeof window === "undefined" ? null : new Image();
 if (preloadedArt) preloadedArt.src = ART_SRC;
 const controlStyle = { background: "#f8f3e7", color: "#14221c", border: "1px solid #bda365", borderRadius: 8, padding: "10px 12px", width: "100%", font: "inherit" };
-type Transfer = { direction: "in" | "out"; amount: number };
+export type FarmWalletDirection = "in" | "out";
+type Transfer = { direction: FarmWalletDirection; amount: number };
 function validatedBalances(value: FarmCoinBalances): FarmCoinBalances {
   if (
     !value ||
@@ -32,11 +33,12 @@ export function FarmCoinWallet(props: {
   ) => Promise<FarmCoinBalances>;
   pending: () => Transfer[];
   busy: boolean;
+  initialDirection?: FarmWalletDirection;
   onClose?: () => void;
 }) {
   const [balances, setBalances] = useState<FarmCoinBalances | null>(null),
     [amount, setAmount] = useState(""),
-    [direction, setDirection] = useState<"in" | "out">("in");
+    [direction, setDirection] = useState<FarmWalletDirection | null>(props.initialDirection ?? null);
   const [artLoaded, setArtLoaded] = useState(
     () => preloadedArt?.complete === true && preloadedArt.naturalWidth > 0,
   );
@@ -89,6 +91,8 @@ export function FarmCoinWallet(props: {
       /^[1-9]\d*$/.test(amount) &&
       Number.isSafeInteger(number) &&
       number <= 2147483647;
+  const available = direction === "in" ? balances?.centralCoins ?? 0 : direction === "out" ? balances?.coins ?? 0 : 0;
+  const chooseDirection = (next: FarmWalletDirection) => { setDirection(next); setAmount(""); };
   // Transfers only exist once the Farm ledger is enabled server-side. Until
   // then the Central balance is read-only and no transfer may be created.
   const transferEnabled = balances?.localCoinsEnabled === true && !readError;
@@ -109,9 +113,9 @@ export function FarmCoinWallet(props: {
     }
   }
   async function submit() {
-    if (working || props.busy || (!pending && !valid) || !transferEnabled)
-      return;
-    const command = pending ?? { direction, amount: number };
+    if (working || props.busy || !transferEnabled) return;
+    const command = pending ?? (direction && valid && number <= available ? { direction, amount: number } : null);
+    if (!command) return;
     setWorking(true);
     setMessage("轉帳確認中…");
     try {
@@ -138,7 +142,6 @@ export function FarmCoinWallet(props: {
   if (artLoaded && !pending && !readError && props.onClose) {
     const locked = working || props.busy;
     const enabled = transferEnabled && !locked;
-    const available = balances ? (direction === "in" ? balances.centralCoins : balances.coins) : 0;
     const note =
       message ||
       (!balances
@@ -150,21 +153,22 @@ export function FarmCoinWallet(props: {
       centralBalance={balanceText(balances?.centralCoins)}
       farmBalance={balanceText(balances?.coins)}
       direction={direction}
-      onDirectionChange={(next)=>{ setDirection(next); setAmount(""); }}
+      onDirectionChange={chooseDirection}
       amount={amount}
       onAmountChange={setAmount}
-      onMax={() => setAmount(String(Math.min(available, 2147483647)))}
-      onAdd={(value) => setAmount((current) => {
+      onMax={() => { if (direction) setAmount(String(Math.min(available, 2147483647))); }}
+      onAdd={(value) => { if (direction) setAmount((current) => {
         const base = /^\d+$/.test(current) ? Number(current) : 0;
         return String(Math.min(base + value, available, 2147483647));
-      })}
+      }); }}
       onSubmit={() => void submit()}
       onClose={props.onClose}
       disabled={!enabled}
-      submitDisabled={!enabled || !valid || number > available}
+      submitDisabled={!enabled || !direction || !valid || number > available}
       message={note}
     />;
   }
+  const submitDisabled = working || props.busy || !transferEnabled || (!pending && (!direction || !valid || number > available));
   return (
     <div aria-label="福田金幣錢包" style={{ display: "grid", gap: 12 }}>
       <div aria-label="金幣餘額" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -203,10 +207,10 @@ export function FarmCoinWallet(props: {
       ) : (
         <>
           <div role="group" aria-label="金幣轉帳方向" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <button type="button" aria-label="向下箭頭，中央金幣轉入福田" aria-pressed={direction === "in"} disabled={working || props.busy || !transferEnabled} onClick={() => setDirection("in")} style={{ ...controlStyle, cursor: "pointer", fontWeight: 700, background: direction === "in" ? "#d6b76c" : "#f8f3e7", borderWidth: direction === "in" ? 2 : 1 }}>
+            <button type="button" aria-label="向下箭頭，中央金幣轉入福田" aria-pressed={direction === "in"} disabled={working || props.busy || !transferEnabled} onClick={() => chooseDirection("in")} style={{ ...controlStyle, cursor: "pointer", fontWeight: 700, background: direction === "in" ? "#d6b76c" : "#f8f3e7", borderWidth: direction === "in" ? 2 : 1 }}>
               <span aria-hidden="true" style={{ fontSize: 26, display: "block", lineHeight: 1.2 }}>↓</span>中央 → 福田
             </button>
-            <button type="button" aria-label="向上箭頭，福田金幣回存中央" aria-pressed={direction === "out"} disabled={working || props.busy || !transferEnabled} onClick={() => setDirection("out")} style={{ ...controlStyle, cursor: "pointer", fontWeight: 700, background: direction === "out" ? "#d6b76c" : "#f8f3e7", borderWidth: direction === "out" ? 2 : 1 }}>
+            <button type="button" aria-label="向上箭頭，福田金幣回存中央" aria-pressed={direction === "out"} disabled={working || props.busy || !transferEnabled} onClick={() => chooseDirection("out")} style={{ ...controlStyle, cursor: "pointer", fontWeight: 700, background: direction === "out" ? "#d6b76c" : "#f8f3e7", borderWidth: direction === "out" ? 2 : 1 }}>
               <span aria-hidden="true" style={{ fontSize: 26, display: "block", lineHeight: 1.2 }}>↑</span>福田 → 中央
             </button>
           </div>
@@ -218,15 +222,15 @@ export function FarmCoinWallet(props: {
               inputMode="numeric"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              disabled={working || props.busy || !transferEnabled}
+              disabled={working || props.busy || !transferEnabled || !direction}
             />
           </label>
         </>
       )}
       <button
-        style={{ ...controlStyle, background: "#d6b76c", fontWeight: 600, opacity: working || props.busy || (!pending && !valid) || !transferEnabled ? 0.55 : 1 }}
+        style={{ ...controlStyle, background: "#d6b76c", fontWeight: 600, opacity: submitDisabled ? 0.55 : 1 }}
         onClick={() => void submit()}
-        disabled={working || props.busy || (!pending && !valid) || !transferEnabled}
+        disabled={submitDisabled}
       >
         {working
           ? "確認中…"
@@ -234,7 +238,7 @@ export function FarmCoinWallet(props: {
             ? "重試原轉帳"
             : direction === "in"
               ? "轉入福田"
-              : "回存中央"}
+              : direction === "out" ? "回存中央" : "確認轉換"}
       </button>
       {message && <p role="status">{message}</p>}
     </div>

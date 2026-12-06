@@ -3,7 +3,8 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2Quic
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { treasureBagSlots } from "./treasureBagInventory";
 import { warehouseSlots } from "./warehousePanelInventory";
-import { FarmCoinWallet } from "./FarmCoinWallet";
+import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
+import { FarmCoinShortfallNotice, farmWalletShortfallScope } from "./FarmCoinShortfallNotice";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
 import { FarmNewbieBoost } from "./FarmNewbieBoost";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
@@ -56,6 +57,7 @@ export function FarmV2AuthenticatedView(props: {
   const {
     data,
     error,
+    errorDetails,
     loading,
     busy,
     refresh,
@@ -83,6 +85,8 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [walletDirection, setWalletDirection] = useState<FarmWalletDirection | undefined>();
+  const coinShortfall = farmWalletShortfallScope(error);
   // Radix locks the scroll container it finds, but the game shell also scrolls
   // documentElement on some browsers. Pin both while the art modal is open and
   // restore the exact previous values on close.
@@ -504,10 +508,14 @@ export function FarmV2AuthenticatedView(props: {
           {firstPurchaseApi && <FarmFirstPurchaseRewards api={firstPurchaseApi} />}
         </DialogContent>
       </Dialog>
-      <Dialog open={walletOpen} onOpenChange={setWalletOpen}>
+      <Dialog open={walletOpen} onOpenChange={(open) => {
+        if (!open) setWalletDirection(undefined);
+        setWalletOpen(open);
+      }}>
         <DialogContent className="farm-v2-wallet-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 112px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">福田金幣錢包</DialogTitle>
           <FarmCoinWallet
+            initialDirection={walletDirection}
             read={readWallet}
             transfer={async (direction, amount) => {
               const result = await transferCoins(direction, amount);
@@ -518,7 +526,7 @@ export function FarmV2AuthenticatedView(props: {
             }}
             pending={pendingTransfers}
             busy={busy}
-            onClose={() => setWalletOpen(false)}
+            onClose={() => { setWalletOpen(false); setWalletDirection(undefined); }}
           />
         </DialogContent>
       </Dialog>
@@ -574,7 +582,7 @@ export function FarmV2AuthenticatedView(props: {
         onSection={openPanel}
       />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
-        <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>setWalletOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion.png`} alt="金幣轉換" /></button>
+        <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion.png`} alt="金幣轉換" /></button>
         <button type="button" className="farm-v2-bag-launcher" aria-label="開啟乾坤寶囊" title="乾坤寶囊" disabled={busy||loading} onClick={()=>openPanel("乾坤寶囊")}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/qiankun-bag.webp`} alt="乾坤寶囊" /></button>
         <button type="button" className="farm-v2-signin-launcher" aria-label="開啟30日簽到" title="30日簽到" disabled={busy||loading} onClick={()=>void openSignIn()}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-icon.png`} alt="30日簽到" /></button>
         <button type="button" className="farm-v2-newcomer-launcher" aria-label="查看新手六倍公告" title="新手六倍" onClick={()=>setNewcomerNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/newcomer-6x-icon.png`} alt="新手六倍" /></button>
@@ -667,8 +675,9 @@ export function FarmV2AuthenticatedView(props: {
       >
         結束遊玩並登出
       </button>
-      {error && <p role="alert">{farmV2ErrorMessage(error)}</p>}
-      {error === "FARM_COIN_INSUFFICIENT" && <p role="status">金幣不足，請透過上方福田金幣錢包查看餘額與轉換狀態。</p>}
+      {error && !coinShortfall && <p role="alert">{farmV2ErrorMessage(error)}</p>}
+      {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
+        onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
       {notice && <p role="status">{notice}</p>}
       <button
         type="button"
