@@ -3,11 +3,6 @@ import { FarmCoinWalletArtLayout, FARM_COIN_ART_PATH } from "./FarmCoinWalletArt
 import type { FarmCoinBalances } from "./farmV2ApiClient";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 const ART_SRC = `${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`;
-// Start the download at module load so the first paint of the wallet is already
-// the approved art, never the plain fallback panel.
-const preloadedArt: HTMLImageElement | null =
-  typeof window === "undefined" ? null : new Image();
-if (preloadedArt) preloadedArt.src = ART_SRC;
 const controlStyle = { background: "#f8f3e7", color: "#14221c", border: "1px solid #bda365", borderRadius: 8, padding: "10px 12px", width: "100%", font: "inherit" };
 export type FarmWalletDirection = "in" | "out";
 type Transfer = { direction: FarmWalletDirection; amount: number };
@@ -39,21 +34,32 @@ export function FarmCoinWallet(props: {
   const [balances, setBalances] = useState<FarmCoinBalances | null>(null),
     [amount, setAmount] = useState(""),
     [direction, setDirection] = useState<FarmWalletDirection | null>(props.initialDirection ?? null);
-  const [artLoaded, setArtLoaded] = useState(
-    () => preloadedArt?.complete === true && preloadedArt.naturalWidth > 0,
-  );
+  // This component only requests the full artwork when the wallet dialog opens.
+  const loadArtwork = props.onClose !== undefined;
+  const [artLoaded, setArtLoaded] = useState(false);
+  const [waitingForArt, setWaitingForArt] = useState(loadArtwork);
   useEffect(() => {
-    if (artLoaded) return;
-    if (preloadedArt?.complete && preloadedArt.naturalWidth > 0) {
-      setArtLoaded(true);
-      return;
-    }
+    if (!loadArtwork) return;
     const art = new Image();
-    art.onload = () => setArtLoaded(true);
-    art.onerror = () => setArtLoaded(false);
+    let settled = false;
+    const finish = (loaded: boolean) => {
+      if (settled) return;
+      settled = true;
+      setArtLoaded(loaded);
+      setWaitingForArt(false);
+    };
+    // A blocked or slow image must not lock players out of the wallet.
+    const deadline = window.setTimeout(() => finish(false), 1500);
+    art.onload = () => { window.clearTimeout(deadline); finish(true); };
+    art.onerror = () => { window.clearTimeout(deadline); finish(false); };
     art.src = ART_SRC;
-    return () => { art.onload = null; art.onerror = null; };
-  }, [artLoaded]);
+    return () => {
+      window.clearTimeout(deadline);
+      settled = true;
+      art.onload = null;
+      art.onerror = null;
+    };
+  }, [loadArtwork]);
   const [working, setWorking] = useState(false),
     [message, setMessage] = useState(""),
     [readError, setReadError] = useState<string | null>(null),
@@ -135,10 +141,13 @@ export function FarmCoinWallet(props: {
       setWorking(false);
     }
   }
-  // Never replace the working wallet with an image that has not loaded.
-  // Keep pending transfers and ledger errors on the established recovery UI.
-  // The art stays on screen while balances load: only the values change, so the
-  // player never sees the plain fallback panel flash before the art.
+  // Pending transfers and ledger errors keep their existing recovery UI.
+  if (waitingForArt && !pending && !readError && props.onClose) {
+    return <div style={{display:"grid",gap:12,justifyItems:"center",padding:24,background:"#20362c",border:"1px solid #977b3e",borderRadius:8}}>
+      <p role="status">正在載入金幣轉換介面…</p>
+      <button type="button" aria-label="關閉金幣轉換" onClick={props.onClose}>關閉</button>
+    </div>;
+  }
   if (artLoaded && !pending && !readError && props.onClose) {
     const locked = working || props.busy;
     const enabled = transferEnabled && !locked;

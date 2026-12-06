@@ -120,3 +120,29 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "確認轉換" }));
   await waitFor(() => expect(transfer).toHaveBeenCalledExactlyOnceWith(direction, 10));
 });
+
+it("does not request approved wallet artwork for the standalone recovery form", async () => {
+  const requestArt = vi.fn();
+  vi.stubGlobal("Image", class { set src(value: string) { requestArt(value); } });
+  render(<FarmCoinWallet read={async () => balances} transfer={vi.fn()} pending={() => []} busy={false} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: /向下箭頭/ })).toHaveProperty("disabled", false));
+  expect(requestArt).not.toHaveBeenCalled();
+});
+
+it("keeps a slow opening closable, then exposes the existing form on image error", async () => {
+  let fail = () => {};
+  vi.stubGlobal("Image", class {
+    onerror: (() => void) | null = null;
+    set src(_value: string) { fail = () => this.onerror?.(); }
+  });
+  const close = vi.fn(), transfer = vi.fn();
+  render(<FarmCoinWallet read={async () => balances} transfer={transfer} pending={() => []} busy={false} onClose={close} />);
+  expect(screen.getByRole("status").textContent).toContain("正在載入金幣轉換介面");
+  fireEvent.click(screen.getByRole("button", { name: "關閉金幣轉換" }));
+  expect(close).toHaveBeenCalledOnce();
+  fail();
+  const choose = await screen.findByRole("button", { name: /向下箭頭/ });
+  await waitFor(() => expect(choose).toHaveProperty("disabled", false));
+  expect(screen.getByRole("button", { name: "確認轉換" })).toHaveProperty("disabled", true);
+  expect(transfer).not.toHaveBeenCalled();
+});

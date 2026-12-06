@@ -17,7 +17,7 @@ describe("Farm V2 wallet transfer controls", () => {
     expect(wallet).toContain("!transferEnabled} onClick={() => chooseDirection");
   });
   it("keeps the working wallet when approved artwork is missing or pending transfer needs recovery", () => {
-    expect(wallet).toContain("art.onerror = () => setArtLoaded(false);");
+    expect(wallet).toContain("art.onerror = () => { window.clearTimeout(deadline); finish(false); };");
     expect(wallet).toContain("if (artLoaded && !pending && !readError && props.onClose)");
     expect(wallet).toContain("const command = pending ?? (direction && valid && number <= available");
     expect(wallet).toContain("props.transfer(command.direction, command.amount)");
