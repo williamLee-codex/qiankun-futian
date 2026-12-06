@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Noto Sans TC";
-  src: url("/farm-v2/fonts/farm-v2-noto-sans-tc.woff2") format("woff2");
+  src: url("./farm-v2-noto-sans-tc.woff2") format("woff2");
   font-weight: 500 700;
   font-display: swap;
 }
