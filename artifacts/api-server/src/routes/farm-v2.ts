@@ -339,7 +339,10 @@ router.get(
     } catch (error) {
       next(error);
     }
-  }, true),
+  // A fresh app entry or the player's explicit refresh must observe newly
+  // paid Core receipts even while the ordinary gameplay cache is still warm.
+  // Only a yes/no flag is accepted; eligibility still comes from Core.
+  }, (req) => req.query.refreshPaid !== "1"),
 );
 
 router.get(

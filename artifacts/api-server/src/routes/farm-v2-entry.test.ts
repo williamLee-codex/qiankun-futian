@@ -296,9 +296,14 @@ it("seed purchase keeps wallet transaction authority even with recent paid quali
   expect(await response.json()).toEqual({ seedsAdded: 20 });
 });
 
-it.each([true, false])(
-  "state read uses six-hour qualification and returns post-settlement state (%s)",
-  async (recent) => {
+it.each([
+  { recent: true, refreshPaid: false },
+  { recent: false, refreshPaid: false },
+  { recent: true, refreshPaid: true },
+])(
+  "state returns settled data (recent=$recent explicit refresh=$refreshPaid)",
+  async ({ recent, refreshPaid }) => {
+    const refreshFromCore = !recent || refreshPaid;
     const { pool } = await import("@workspace/db");
     const { settleFarmV2Farmer } = await import("../lib/farm-v2-gameplay");
     const { reconcileFarmV2PaidAccessFromCore } =
@@ -323,30 +328,38 @@ it.each([true, false])(
         {
           userId,
           operationId: "00000000-0000-4000-8000-000000000003",
-          qualification: 600,
+          qualification: refreshPaid ? 1000 : 600,
         },
         run,
       ),
     );
+    let paid = recent ? 99 : 0;
+    vi.mocked(reconcileFarmV2PaidAccessFromCore).mockImplementation(async () => {
+      paid = farmAuthorityContext.getStore()?.qualification ?? paid;
+      return {} as never;
+    });
     let settled = false;
     vi.mocked(settleFarmV2Farmer).mockImplementation(async () => {
       settled = true;
       return {} as never;
     });
     initialize.mockImplementation(async () => ({
-      player: { crops: settled ? 20 : 0 },
+      player: { crops: settled ? 20 : 0, effectivePaidCrystals: paid },
       lands: [],
     }));
-    const response = await fetch(`${base}/api/farm/v2/state`, {
+    const response = await fetch(`${base}/api/farm/v2/state${refreshPaid ? "?refreshPaid=1" : ""}`, {
       headers: { authorization: "Bearer credential" },
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ player: { crops: 20 }, lands: [] });
-    expect(authority).toHaveBeenCalledTimes(recent ? 0 : 1);
+    expect(await response.json()).toEqual({
+      player: { crops: 20, effectivePaidCrystals: refreshPaid ? 1000 : recent ? 99 : 600 },
+      lands: [],
+    });
+    expect(authority).toHaveBeenCalledTimes(refreshFromCore ? 1 : 0);
     expect(reconcileFarmV2PaidAccessFromCore).toHaveBeenCalledTimes(
-      recent ? 0 : 1,
+      refreshFromCore ? 1 : 0,
     );
-    expect(initialize).toHaveBeenCalledTimes(recent ? 1 : 2);
+    expect(initialize).toHaveBeenCalledTimes(refreshFromCore ? 2 : 1);
   },
 );
 it.each([false, true])(
