@@ -9,12 +9,11 @@ import {
   highestOwnedFormation,
 } from "./formationCatalog";
 import { nextFarmMonthReset } from "./timeRuntime";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import {
   workshopState,
   workshopPublicState,
   type WorkshopWarehouse,
-  type WorkshopCommand,
 } from "./workshopRuntime";
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
@@ -63,7 +62,8 @@ export function FarmWorkshopPanel(props: {
     activeUntil: number | null;
   };
   busy: boolean;
-  transact: (c: WorkshopCommand) => Promise<boolean>;
+  transact: ComponentProps<typeof PotSynthesisGrid>["transact"];
+  refreshPotInventory?: () => Promise<boolean>;
 }) {
   const [friends, setFriends] = useState<{ id: string }[]>([]),
     [visit, setVisit] = useState<{
@@ -159,7 +159,7 @@ export function FarmWorkshopPanel(props: {
             )}
           </section>
         )}
-        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} />}
+        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} refreshFarm={props.refreshPotInventory} />}
         {tab === "洞府" && (
           <>
             <h3>洞府陳設管理</h3>

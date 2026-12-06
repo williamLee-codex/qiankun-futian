@@ -617,6 +617,7 @@ export function FarmV2AuthenticatedView(props: {
               pets={data.pets}
               busy={busy || loading}
               transact={workshop}
+              refreshPotInventory={refresh}
             />
         </DialogContent>
       </Dialog>
