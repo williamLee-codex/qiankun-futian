@@ -4,17 +4,17 @@ const MAIN_SCENE = /\/images\/farm\/farm-scene-(desktop|mobile)\.(png|webp)$/;
 const LOCAL_ASSET = /^(?:images\/(?:farm|plants)\/|first-purchase\/).+\.(?:png|webp|jpe?g|svg|avif)$/i;
 const UNUSED_ART = /(?:coin-conversion-approved\.legacy|coin-conversion-final-approved)\.png$/;
 const FEATURE_ART: Array<[RegExp, RegExp]> = [
-  [/金幣轉換/, /coin-(?:conversion|shortfall)/],
+  [/金幣轉換/, /\/coin-conversion\.png$/],
   [/簽到/, /30-day-signin/],
-  [/洞府|護陣/, /cave-scene|formations\//],
-  [/福田倉庫/, /inventory\/warehouse|items\/|images\/plants\//],
-  [/乾坤寶囊/, /inventory\/treasure-bag|qiankun-bag|items\//],
-  [/專屬農夫/, /farmer|characters\/農夫/],
-  [/福田耕作/, /cultivation|items\/seeds/],
+  [/洞府|護陣/, /cave-scene-.*\.webp$/],
+  [/福田倉庫/, /inventory\/warehouse-/],
+  [/乾坤寶囊/, /inventory\/treasure-bag-/],
+  [/專屬農夫/, /four-approved\/farmer(?:-mobile)?\.png$/],
+  [/福田耕作/, /four-approved\/cultivation(?:-mobile)?\.(?:webp|png)$/],
   [/尋星犬|辟邪狻猊|噬時諦聽|乾坤麒麟|靈獸/, /characters\/|pet-descriptions|four-approved\/(?:pets|pet-mobile|food|[^/]+\.webp)/],
-  [/盆栽/, /images\/plants\/|pot-synthesis|flower-pedestal/],
+  [/盆栽/, /pot-synthesis-sign\.webp$/],
   [/新手六倍/, /newcomer-6x/],
-  [/首儲獎勵/, /first-recharge|first-purchase\/|recharge-cta/],
+  [/首儲獎勵/, /first-recharge-panel\.png$/],
 ];
 
 export function farmWarmupPaths(files: object, wide: boolean) {
@@ -77,6 +77,7 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
       const priorityPath = featured ? pending.find((path) => featured?.test(path)) : undefined;
       if (!priorityPath && Date.now() < waitingUntil) return schedule(waitingUntil - Date.now());
       const path = priorityPath ?? pending[0];
+      if (priorityPath) featured = undefined;
       if (!path) return;
       const img = new Image();
       img.fetchPriority = priorityPath ? "high" : "low";
@@ -105,6 +106,7 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
       if (active && featured?.test(active.path)) {
         active.img.fetchPriority = "high";
         active.priority = true;
+        featured = undefined;
       } else if (active && !active.priority) {
         cancelActive();
       }
@@ -112,7 +114,7 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
     }
     function pauseOrResume() {
       if (isBlocked.current || document.hidden) {
-        if (active && !active.priority) cancelActive();
+        cancelActive();
         clearTimeout(timer);
       } else {
         schedule();
