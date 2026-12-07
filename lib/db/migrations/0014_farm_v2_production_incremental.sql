@@ -22,7 +22,8 @@ begin
     ('public.farm_v2_player_state'),
     ('public.core_wallets'),
     ('public.farm_v2_coin_compensation'),
-    ('public.farm_v2_recovery_task')
+    ('public.farm_v2_recovery_task'),
+    ('farm_v2_bank.ledger')
   ) as required(name)
   where to_regclass(name) is null;
   if missing is not null then
