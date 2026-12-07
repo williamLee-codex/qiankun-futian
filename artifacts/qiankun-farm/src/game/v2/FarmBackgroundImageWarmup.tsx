@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
+import { FARM_COIN_ART_PATH } from "./FarmCoinWalletArtLayout";
 
 const MAIN_SCENE = /\/images\/farm\/farm-scene-(desktop|mobile)\.(png|webp)$/;
 const LOCAL_ASSET = /^(?:images\/(?:farm|plants)\/|first-purchase\/).+\.(?:png|webp|jpe?g|svg|avif)$/i;
-const UNUSED_ART = /(?:\/(?:coin-conversion-approved\.legacy|coin-conversion-final-approved)\.png|\/formations\/(?:jiuxiao-zaohua\.png|xuanling-juyuan\.png|taixu-xinghe-formation\.webp))$/;
-const FEATURE_ART: Array<[RegExp, RegExp]> = [
-  [/金幣轉換/, /\/coin-conversion\.png$/],
+const UNUSED_ART = /(?:\/(?:coin-conversion-approved\.legacy|coin-conversion)\.png|\/formations\/(?:jiuxiao-zaohua\.png|xuanling-juyuan\.png|taixu-xinghe-formation\.webp))$/;
+const FEATURE_ART: Array<[RegExp, RegExp | string]> = [
+  [/金幣轉換/, FARM_COIN_ART_PATH],
   [/簽到/, /30-day-signin/],
   [/守護大陣|護陣/, /\/formations\/[^/]+-approved\.png$/],
   [/洞府/, /cave-scene-.*\.webp$/],
@@ -49,7 +50,8 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
     let loadingList = false;
     let timer = 0;
     let waitingUntil = 0;
-    let featured: RegExp | undefined;
+    let featured: RegExp | string | undefined;
+    const isFeatured = (path: string) => typeof featured === "string" ? path === featured : Boolean(featured?.test(path));
     let sceneUnderTest = "";
     let paths: string[] = [];
     let active: { img: HTMLImageElement; path: string; priority: boolean; deadline: number } | null = null;
@@ -75,7 +77,7 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
         if (!complete.has(path) && stats(path)) complete.add(path);
         return !complete.has(path);
       });
-      const priorityPath = featured ? pending.find((path) => featured?.test(path)) : undefined;
+      const priorityPath = featured ? pending.find(isFeatured) : undefined;
       if (!priorityPath && Date.now() < waitingUntil) return schedule(waitingUntil - Date.now());
       const path = priorityPath ?? pending[0];
       if (priorityPath) featured = undefined;
@@ -104,7 +106,7 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
       const element = e.target instanceof Element ? e.target.closest("button,[role=button],a") : null;
       const caption = element ? [element.getAttribute("aria-label"), element.getAttribute("title"), element.textContent].join(" ") : "";
       featured = FEATURE_ART.find(([control]) => control.test(caption))?.[1];
-      if (active && featured?.test(active.path)) {
+      if (active && isFeatured(active.path)) {
         active.img.fetchPriority = "high";
         active.priority = true;
         featured = undefined;
