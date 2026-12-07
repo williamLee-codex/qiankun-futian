@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 type Identity = { userId: string; appId: string; expiresAt?: string };
 /** Process-local only: cold instances revalidate; credentials are never stored. */
-export function createIdentityCache(now = Date.now, capacity = 2000) {
+export function createIdentityCache(now = () => Date.now(), capacity = 2000) {
   const entries = new Map<string, { identity: Identity; until: number }>();
   const pending = new Map<string, Promise<Identity>>();
   const key = (scope: string, token: string) =>
@@ -30,7 +30,7 @@ export function createIdentityCache(now = Date.now, capacity = 2000) {
           identity.appId === "qiankun-futian" &&
           Number.isFinite(expiry)
         ) {
-          const until = Math.min(started + 30 * 60 * 1000, expiry);
+          const until = Math.min(started + 300_000, expiry);
           if (until > now()) {
             while (entries.size >= capacity)
               entries.delete(entries.keys().next().value!);

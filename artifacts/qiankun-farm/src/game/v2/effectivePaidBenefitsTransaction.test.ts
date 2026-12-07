@@ -35,6 +35,28 @@ describe('Farm V2 effective paid benefits transaction', () => {
     expect(at999.warehouse.seeds[6]).toBe(1);
   });
 
+  it.each([99, 100, 299, 300, 599, 600, 798, 799, 998, 999, 1000])(
+    'reconciles all paid benefits at an effective Core amount of %i',
+    (amount) => {
+      const result = reconcileEffectivePaidBenefits({
+        access: createInitialFarmAccess(),
+        lands: createInitialLandEntities(),
+        warehouse: createEmptyFarmWarehouse(),
+        chaosState: null,
+        pets: createFarmPetState(),
+        farmer: createFarmerState(),
+        effectivePaidCrystals: amount,
+        now: 1000,
+      });
+      for (const [land, minimum] of [[4, 100], [5, 300], [6, 600]] as const) {
+        expect(result.access.accessActive.has(land)).toBe(amount >= minimum);
+        expect(result.lands.find((row) => row.landId === land)?.accessActive).toBe(amount >= minimum);
+      }
+      expect(result.pets.owned.has('乾坤麒麟')).toBe(amount >= 799);
+      expect(result.farmer.entitled).toBe(amount >= 999);
+    },
+  );
+
   it('refund below thresholds suspends paid land, reclaims milestone pets and farmer entitlement', () => {
     const unlocked = reconcileEffectivePaidBenefits({
       access: createInitialFarmAccess(),

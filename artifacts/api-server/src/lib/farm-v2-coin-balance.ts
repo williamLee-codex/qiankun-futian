@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { readFarmCoinBalances } from "./farm-v2-bank-http";
 
 /**
  * The two coin wallets are separate assets and must never be collapsed:
@@ -32,12 +33,10 @@ export async function readCrystalBalance(userId: string): Promise<number | null>
   return value == null ? null : Number(value);
 }
 
-export async function readFarmCoinBalance(userId: string): Promise<number | null> {
-  const found = await rows<{ balance: number | string | null }>(
-    sql`select balance from farm_v2_bank.wallets where user_id = ${userId}::uuid limit 1`,
-  );
-  const value = found[0]?.balance;
-  return value == null ? null : Number(value);
+async function readFarmCoinBalance(userId: string): Promise<number> {
+  const balances = await readFarmCoinBalances(userId);
+  if (!balances.localCoinsEnabled) throw new Error("FARM_WALLET_INVALID_BALANCES");
+  return balances.coins;
 }
 
 /** Balance of the wallet that will actually be debited for a farm purchase. */

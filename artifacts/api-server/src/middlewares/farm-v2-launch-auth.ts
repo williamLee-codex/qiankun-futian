@@ -1,8 +1,23 @@
+import { firstPurchaseAuthFailure } from "../lib/farm-v2-first-purchase-auth-diagnostic";
 import { farmV2PlatformFetch } from "../lib/farm-v2-platform-fetch";
 import type { Request, Response, NextFunction } from "express";
 import { farmV2PlatformConnection } from "../lib/farm-v2-platform";
 import { createIdentityCache } from "../lib/farm-v2-identity-cache";
 const identityCache = createIdentityCache();
+// Only ordinary Farm assets can tolerate the bounded cache. Never allow
+// legacy seed purchases through this path: they can debit the Core wallet.
+function isOrdinaryFarmAction(req: Request): boolean {
+  if (req.method !== "POST") return false;
+  if (/^\/lands\/[1-6]\/(sow|harvest)$/.test(req.path)) return true;
+  if (req.path === "/quick-actions") {
+    const action: unknown = req.body?.action;
+    return action === "harvest" || action === "sow" || action === "harvest-sow" ||
+      (action === "smart" && process.env.FARM_V2_LOCAL_COINS_ENABLED === "1");
+  }
+  return process.env.FARM_V2_LOCAL_COINS_ENABLED === "1" &&
+    /^\/seeds\/[1-5]\/purchase$/.test(req.path);
+}
+
 class IdentityFailure extends Error {
   constructor(
     readonly status: number,
@@ -16,6 +31,7 @@ export async function requireFarmV2LaunchIdentity(
   res: Response,
   next: NextFunction,
 ) {
+  const isFirstPurchase = req.path === "/first-purchase" || req.path === "/first-purchase/claim";
   try {
     const authorization = String(req.header("authorization") ?? "").trim();
     const launchToken = String(
@@ -24,6 +40,7 @@ export async function requireFarmV2LaunchIdentity(
         "",
     ).trim();
     if (!launchToken) {
+      if (isFirstPurchase) firstPurchaseAuthFailure(res, { local: "MISSING_LAUNCH_TOKEN" });
       res.status(401).json({ error: "MISSING_LAUNCH_TOKEN" });
       return;
     }
@@ -89,7 +106,7 @@ export async function requireFarmV2LaunchIdentity(
     // Only previously verified opaque sessions are cached. Launch JWTs always
     // execute the original bootstrap validation. No credential is stored/logged.
     const body =
-      isFarmSession && process.env.FARM_V2_IDENTITY_CACHE_ENABLED === "1"
+      isFarmSession && isOrdinaryFarmAction(req) && process.env.FARM_V2_IDENTITY_CACHE_ENABLED !== "0"
         ? await identityCache.get(
             JSON.stringify([platformBaseUrl, connection.sessionSecret]),
             launchToken,
@@ -102,6 +119,7 @@ export async function requireFarmV2LaunchIdentity(
     next();
   } catch (error) {
     if (error instanceof IdentityFailure) {
+      if (isFirstPurchase && error.status === 401) firstPurchaseAuthFailure(res, { local: "INVALID_LAUNCH_IDENTITY" });
       res.status(error.status).json({ error: error.message });
       return;
     }
