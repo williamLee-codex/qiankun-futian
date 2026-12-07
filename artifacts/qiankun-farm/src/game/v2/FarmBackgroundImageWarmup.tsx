@@ -110,10 +110,16 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
         active.img.fetchPriority = "high";
         active.priority = true;
         featured = undefined;
-      } else if (active && !active.priority) {
+      } else if (active && (!active.priority || featured)) {
         cancelActive();
       }
-      schedule(featured ? 0 : 850);
+      // Start the requested artwork in capture, before the panel mounts its own image.
+      if (featured && phaseReady) {
+        clearTimeout(timer);
+        pump();
+      } else {
+        schedule(850);
+      }
     }
     function pauseOrResume() {
       if (isBlocked.current || document.hidden) {
