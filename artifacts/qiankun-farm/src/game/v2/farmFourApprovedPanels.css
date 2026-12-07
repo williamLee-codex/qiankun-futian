@@ -177,9 +177,9 @@
   .farm-four-cultivation-row > .farm-four-pack:nth-of-type(4) { left:61% !important; width:7.6% !important; }
   .farm-four-cultivation-row .farm-four-price { left:70.4% !important; width:11% !important; font-size:clamp(7px,2.65cqw,13px); white-space:nowrap; }
   .farm-four-cultivation-row .farm-four-sow { left:83.2% !important; width:10.8% !important; }
-  .farm-four-quick-row > button { width:36% !important; height:6.2% !important; top:55.4% !important; left:12% !important; }
+  .farm-four-quick-row > button { width:36% !important; height:6.2% !important; top:72.1% !important; left:12% !important; }
   .farm-four-quick-row > button:nth-child(even) { left:52.4% !important; }
-  .farm-four-quick-row > button:nth-child(n+3) { top:62.8% !important; }
+  .farm-four-quick-row > button:nth-child(n+3) { top:79.4% !important; }
 
   .farm-v2-pet-dialog.farm-four-dialog > button.absolute {
     top:1.3%; right:7%; width:13%; height:9%; margin:0; padding:0; min-height:0;
