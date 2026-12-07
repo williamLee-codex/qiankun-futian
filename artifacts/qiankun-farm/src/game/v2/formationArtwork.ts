@@ -2,7 +2,8 @@ import { FORMATION_DEFINITIONS } from "./formationCatalog";
 
 /** Approved formation artwork, shipped with the farm build. */
 export function formationArtwork(id: string | null | undefined): string | null {
-  const base = import.meta.env.BASE_URL ?? "/";
+  // Also compiled by the api-server project, which has no Vite ImportMeta types.
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
   if (!id) return null;
   if (id === "FORMATION_XUANLING_188") return `${base}images/farm/formations/xuanling-juyuan.png`;
   if (id === "FORMATION_JIUXIAO_288") return `${base}images/farm/formations/jiuxiao-zaohua.png`;
