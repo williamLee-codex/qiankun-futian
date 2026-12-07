@@ -706,6 +706,7 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 
 /* Equipped formation at the cave entrance, visible without entering. */
 .farm-v2-formation-gate {
+  position: absolute;
   display: grid;
   place-items: center;
   pointer-events: none;
