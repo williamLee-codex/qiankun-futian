@@ -10,6 +10,7 @@ import { FarmNewbieBoost } from "./FarmNewbieBoost";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
+import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import { workshopState } from "./workshopRuntime";
@@ -67,6 +68,8 @@ export function FarmV2AuthenticatedView(props: {
     endSession,
     workshop,
     pendingWorkshop,
+    readSeedRecoveries,
+    resumeSeedPurchase,
     readFriends,
     readWallet,
     firstPurchaseApi,
@@ -85,6 +88,8 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
+  const [checkingSeeds, setCheckingSeeds] = useState(false);
   const [walletDirection, setWalletDirection] = useState<FarmWalletDirection | undefined>();
   const coinShortfall = farmWalletShortfallScope(error);
   // Radix locks the scroll container it finds, but the game shell also scrolls
@@ -641,6 +646,31 @@ export function FarmV2AuthenticatedView(props: {
           重試未確認交易
         </button>
       ))}
+      <button type="button" disabled={busy || loading || checkingSeeds} onClick={async () => {
+        setCheckingSeeds(true);
+        try {
+          const result = await readSeedRecoveries();
+          setSeedRecoveries(result.purchases);
+          setNotice(result.purchases.length ? "請接續原買種子交易，系統會先查核原扣款。" : "沒有待接續的買種子交易。");
+        } catch (cause) {
+          setNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE"));
+        } finally {
+          setCheckingSeeds(false);
+        }
+      }}>查核未完成買種子</button>
+      {seedRecoveries.length > 0 && (
+        <section aria-label="未完成的買種子">
+          <p>以下是原本尚未完成的訂單。接續時會沿用原交易，避免再次扣款。</p>
+          {seedRecoveries.map((original) => (
+            <button key={original.requestId} disabled={busy || loading} onClick={async () => {
+              if (await resumeSeedPurchase(original)) {
+                setSeedRecoveries((rows) => rows.filter((row) => row.requestId !== original.requestId));
+                setNotice("原買種子交易已接續完成。");
+              }
+            }}>接續第 {original.landId} 田原訂單（{original.packs} 包）</button>
+          ))}
+        </section>
+      )}
       {data.chaos && (
         <button
           disabled={

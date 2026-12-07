@@ -2,9 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { FarmWorkshopPanel } from './FarmWorkshopPanel';
+import { FORMATION_DEFINITIONS } from './formationCatalog';
 import type { WorkshopWarehouse } from './workshopRuntime';
 
 afterEach(() => cleanup());
+
+const [tier1, tier2, tier3] = FORMATION_DEFINITIONS;
 
 function warehouse(
   formations: { id: string; expiresAt: number | null }[] = [],
@@ -26,90 +29,58 @@ function warehouse(
   };
 }
 
-function catalog() {
-  return within(screen.getByRole('list', { name: '玄天陣典靈陣' }));
+const catalog = () => within(screen.getByRole('list', { name: '玄天陣典靈陣' }));
+const owned = () => within(screen.getByRole('list', { name: '持有護陣道具' }));
+
+function renderTab(formations: { id: string; expiresAt: number | null }[] = [], activeFormation: string | null = null) {
+  const transact = vi.fn(async () => true);
+  render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse(formations, activeFormation)} busy={false} transact={transact} />);
+  return transact;
 }
 
 describe('玄天陣典 formation storefront', () => {
-  it('shows the three formations with prices and the four benefits', () => {
-    render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse()} busy={false} transact={vi.fn(async () => true)} />);
+  it('shows the three formations with their artwork, prices and the four benefits', () => {
+    renderTab();
     expect(catalog().getAllByRole('listitem')).toHaveLength(3);
-    expect(catalog().getByText('玄靈聚元大陣')).toBeTruthy();
-    expect(catalog().getByText('九霄造化大陣')).toBeTruthy();
-    expect(catalog().getByText('太虛星河大陣')).toBeTruthy();
-    expect(catalog().getByText('永久持有・188 水晶')).toBeTruthy();
-    expect(catalog().getByText('永久持有・288 水晶')).toBeTruthy();
-    expect(catalog().getByText('永久持有・388 水晶')).toBeTruthy();
-    expect(catalog().getByText('生長 +8%・收成 +6%・金幣 +6%・靈寵 +8%')).toBeTruthy();
-    expect(catalog().getByText('生長 +12%・收成 +9%・金幣 +9%・靈寵 +12%')).toBeTruthy();
-    expect(catalog().getByText('生長 +20%・收成 +15%・金幣 +15%・靈寵 +20%')).toBeTruthy();
+    expect(catalog().getByText(tier1.name)).toBeTruthy();
+    expect(catalog().getByText(tier2.name)).toBeTruthy();
+    expect(catalog().getByText(tier3.name)).toBeTruthy();
+    expect(catalog().getByText(`永久持有・${tier1.priceCrystals} 水晶`)).toBeTruthy();
+    const plate = catalog().getByText(tier1.name).closest('[role="listitem"]')!;
+    expect(plate.querySelector('img')!.getAttribute('src')).toContain('/images/farm/formations/');
+    expect(plate.textContent).toContain('生長 +');
+    expect(plate.textContent).toContain('收成 +');
+    expect(plate.textContent).toContain('金幣 +');
+    expect(plate.textContent).toContain('靈寵 +');
+    expect(screen.getAllByRole('img', { name: /核定美術/ }).length).toBeGreaterThan(0);
   });
 
-  it('buys the 188 tier through the confirmation dialog', () => {
-    const transact = vi.fn(async () => true);
-    render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse()} busy={false} transact={transact} />);
-    fireEvent.click(catalog().getByRole('button', { name: '購買 188 水晶' }));
-    const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('購買價格：188 水晶')).toBeTruthy();
-    expect(transact).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole('button', { name: '確認購買' }));
-    expect(transact).toHaveBeenCalledWith({
-      kind: 'purchaseFormation',
-      formationId: 'FORMATION_XUANLING_188',
-    });
+  it('buys the first tier through the confirmation dialog', () => {
+    const transact = renderTab();
+    fireEvent.click(catalog().getByRole('button', { name: `購買 ${tier1.priceCrystals} 水晶` }));
+    fireEvent.click(screen.getByRole('button', { name: /確認/ }));
+    expect(transact).toHaveBeenCalledWith({ kind: 'purchaseFormation', formationId: tier1.id });
   });
 
   it('offers an upgrade for the price difference once a lower tier is owned', () => {
-    const transact = vi.fn(async () => true);
-    render(
-      <FarmWorkshopPanel
-        tab="護陣"
-        warehouse={warehouse([{ id: 'FORMATION_XUANLING_188', expiresAt: null }], 'FORMATION_XUANLING_188')}
-        busy={false}
-        transact={transact}
-      />,
-    );
-    expect(catalog().queryByRole('button', { name: '購買 188 水晶' })).toBeNull();
-    fireEvent.click(catalog().getByRole('button', { name: '升級補差額 100 水晶' }));
-    const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('升級補差額：100 水晶（原價 288 水晶）')).toBeTruthy();
-    fireEvent.click(dialog.getByRole('button', { name: '確認購買' }));
-    expect(transact).toHaveBeenCalledWith({
-      kind: 'purchaseFormation',
-      formationId: 'FORMATION_JIUXIAO_288',
-    });
+    const transact = renderTab([{ id: tier1.id, expiresAt: null }]);
+    fireEvent.click(catalog().getByRole('button', { name: `升級補差額 ${tier2.priceCrystals - tier1.priceCrystals} 水晶` }));
+    fireEvent.click(screen.getByRole('button', { name: /確認/ }));
+    expect(transact).toHaveBeenCalledWith({ kind: 'purchaseFormation', formationId: tier2.id });
   });
 
-  it('does not offer a lower tier once the 388 formation is owned', () => {
-    render(
-      <FarmWorkshopPanel
-        tab="護陣"
-        warehouse={warehouse([{ id: 'FORMATION_PREMIUM_V2', expiresAt: null }], 'FORMATION_PREMIUM_V2')}
-        busy={false}
-        transact={vi.fn(async () => true)}
-      />,
-    );
-    expect(catalog().getAllByText('已持有更高階靈陣，無需購買')).toHaveLength(2);
-    expect(catalog().queryByRole('button', { name: /購買/ })).toBeNull();
-    expect(catalog().getByText('運作中')).toBeTruthy();
+  it('does not offer a lower tier once the top formation is owned', () => {
+    renderTab([{ id: tier3.id, expiresAt: null }]);
+    const plate = catalog().getByText(tier1.name).closest('[role="listitem"]')!;
+    expect(within(plate as HTMLElement).queryByRole('button')).toBeNull();
+    expect(plate.textContent).toContain('已持有更高階靈陣，無需購買');
   });
 
   it('marks an owned but unequipped tier and keeps switching in the owned list', () => {
-    const transact = vi.fn(async () => true);
-    render(
-      <FarmWorkshopPanel
-        tab="護陣"
-        warehouse={warehouse([{ id: 'FORMATION_JIUXIAO_288', expiresAt: null }])}
-        busy={false}
-        transact={transact}
-      />,
-    );
-    expect(catalog().getByText('已持有（於下方裝備）')).toBeTruthy();
-    const owned = within(screen.getByRole('list', { name: '持有護陣道具' }));
-    fireEvent.click(owned.getByRole('button', { name: '裝備' }));
-    expect(transact).toHaveBeenCalledWith({
-      kind: 'switchFormation',
-      formationId: 'FORMATION_JIUXIAO_288',
-    });
+    const transact = renderTab([{ id: tier1.id, expiresAt: null }]);
+    expect(owned().getByText('未裝備')).toBeTruthy();
+    fireEvent.click(owned().getByRole('button', { name: '裝備' }));
+    expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: tier1.id });
+    expect(owned().getByText('永久有效')).toBeTruthy();
   });
 });

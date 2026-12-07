@@ -2,6 +2,7 @@ import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
+import { formationArtwork as formationArt } from "./formationArtwork";
 import {
   FORMATION_DEFINITIONS,
   formationPurchaseCost,
@@ -367,6 +368,7 @@ export function FarmWorkshopPanel(props: {
               領取已達成的成就護陣
             </button>
             <h3>洞府護陣</h3>
+            <img className="farm-formation-hero" alt={`${FORMATION_NAMES[state.activeFormation ?? FORMATION_DEFINITIONS[0].id] ?? "洞府護陣"}核定美術`} src={formationArt(state.activeFormation ?? FORMATION_DEFINITIONS[0].id) ?? undefined} />
             <p>同時最多裝備一個護陣；由乾坤寶囊持有的護陣道具中選取，裝備資格與期限由伺服器驗證。</p>
             <div role="list" aria-label="持有護陣道具" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 10, padding: "8px 0" }}>
               {(state.formations ?? [])
@@ -376,6 +378,7 @@ export function FarmWorkshopPanel(props: {
                   const expiry = f.expiresAt === null ? "永久有效" : `有效至 ${new Date(f.expiresAt).toLocaleString("zh-TW")}`;
                   return (
                     <div role="listitem" key={f.id} style={{ border: active ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: active ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
+                      <img className="farm-formation-thumb" src={formationArt(f.id) ?? undefined} alt="" />
                       <strong>{FORMATION_NAMES[f.id] ?? "洞府護陣"}</strong>
                       <span style={{ fontSize: 12, color: "#c6d3c9" }}>{expiry}</span>
                       <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>{active ? "裝備中" : "未裝備"}</span>
@@ -400,6 +403,7 @@ export function FarmWorkshopPanel(props: {
                 const upgrade = !owned && highest !== null && highest.priceCrystals < definition.priceCrystals;
                 return (
                   <div role="listitem" key={definition.id} style={{ border: equipped ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: equipped ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
+                    <img className="farm-formation-thumb" src={formationArt(definition.id) ?? undefined} alt={`${definition.name}核定美術`} />
                     <strong>{definition.name}</strong>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>永久持有・{definition.priceCrystals} 水晶</span>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>生長 +{formationPercent(definition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(definition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(definition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(definition.bonusRatios.petAssist)}%</span>

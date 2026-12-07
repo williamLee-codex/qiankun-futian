@@ -33,3 +33,28 @@ test("first-purchase renders the approved plan art, day art and both layouts", (
   expect(source).toContain('matchMedia("(min-width:900px)")');
   for (const id of ['id:"A"', 'id:"B"', 'id:"C"']) expect(source).toContain(id);
 });
+
+test("the cultivation panel prices every pack from the canonical seed table", () => {
+  const panel = read("game/v2/FarmFourApprovedPanels.tsx");
+  expect(panel).toContain("getSeedPack(id as FarmLandId)");
+  expect(panel).toContain("${n*seed.price} 金幣");
+  expect(panel).toContain("共 ${n*seed.quantity} 顆");
+  expect(panel).not.toContain("購買一包種子（1 金幣）");
+});
+
+test("the farmer panel shows the recharge hint only before qualification", () => {
+  const panel = read("game/v2/FarmFourApprovedPanels.tsx");
+  expect(panel).toContain("{!entitled && <p className=\"farm-four-mobile-eligibility\">儲值滿999水晶獲得</p>}");
+});
+
+test("the seven-stage sign-in rewards stay wired to the reward preview", () => {
+  const v21 = read("game/v2/FarmSignInV21Panel.tsx");
+  const preview = read("game/v2/FarmSignInRewardPreview.tsx");
+  const view = read("game/v2/FarmV2AuthenticatedView.tsx");
+  expect(v21).toContain("FarmSignInRewardPreview");
+  expect(v21).toContain("progress.rewardSnapshot.daily");
+  expect(preview).toContain('aria-label="每日獎勵"');
+  expect(preview).toContain("data.daily.map");
+  expect(preview).toContain("perfectKeys");
+  expect(view).toContain("signInRewards.map");
+});

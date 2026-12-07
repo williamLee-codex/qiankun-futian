@@ -703,3 +703,75 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   text-shadow:0 1px 3px #321306;
 }
 .farm-signin-mark.makeup { font-size:clamp(7px, 1.2cqw, 16px); color:#c6eeff; }
+
+/* Equipped formation at the cave entrance, visible without entering. */
+.farm-v2-formation-gate {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.farm-v2-formation-gate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 18px #7fd7ff);
+  animation: farm-v2-formation-breathe 4.5s ease-in-out infinite;
+}
+.farm-v2-cave-formation-aura {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(140, 224, 255, 0.32) 0%, rgba(96, 170, 255, 0.16) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: farm-v2-formation-breathe 4.5s ease-in-out infinite;
+  z-index: 2;
+}
+.farm-v2-cave-formation {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 46%;
+  max-width: 560px;
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: farm-v2-formation-breathe 5.5s ease-in-out infinite;
+  z-index: 2;
+}
+@keyframes farm-v2-formation-breathe {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 0.95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farm-v2-formation-gate img,
+  .farm-v2-cave-formation-aura,
+  .farm-v2-cave-formation { animation: none; opacity: 0.8; }
+}
+/* 護陣: no nested scrollbar inside the management dialog. */
+.farm-v2-formation-panel { overflow: visible; }
+.farm-v2-operation-dialog:has(.farm-v2-formation-panel) { scrollbar-width: none; }
+.farm-v2-operation-dialog:has(.farm-v2-formation-panel)::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* 護陣 artwork inside the workshop storefront. */
+.farm-formation-hero {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 22px #7fd7ff55);
+}
+.farm-formation-thumb {
+  display: block;
+  width: 100%;
+  max-height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px #7fd7ff44);
+}

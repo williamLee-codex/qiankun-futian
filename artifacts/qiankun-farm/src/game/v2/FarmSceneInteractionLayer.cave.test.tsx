@@ -31,3 +31,21 @@ it("keeps cave display read-only for visitors", () => {
   }
   expect(onSection).not.toHaveBeenCalled();
 });
+
+it("shows the equipped formation effect inside the cave", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [], activeFormation: "FORMATION_PREMIUM_V2", activeFormationExpiresAt: null }} ownerLabel="我的福田" busy={false} onSection={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "進入洞府" }));
+  expect(
+    screen.getByRole("status", { name: /洞府場景特效：太虛星河大陣運作中/ }),
+  ).toBeTruthy();
+  expect(document.querySelector("img.farm-v2-cave-formation")).toBeTruthy();
+});
+
+it("shows no formation effect when nothing is equipped", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [], activeFormation: null }} ownerLabel="我的福田" busy={false} onSection={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "進入洞府" }));
+  expect(screen.queryByRole("status", { name: /洞府場景特效/ })).toBeNull();
+  expect(document.querySelector("img.farm-v2-cave-formation")).toBeNull();
+});

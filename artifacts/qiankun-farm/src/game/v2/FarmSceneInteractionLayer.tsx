@@ -3,6 +3,7 @@ import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
+import { formationArtwork as formationArt } from "./formationArtwork";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
@@ -172,6 +173,22 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
+            {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
+              <>
+                <span
+                  className="farm-v2-cave-formation-aura"
+                  role="status"
+                  aria-label={`洞府場景特效：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}運作中`}
+                />
+                <img
+                  className="farm-v2-cave-formation"
+                  src={formationArt(props.state.activeFormation)!}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                />
+              </>
+            )}
             <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>返回農場</button>
             {decorSlots.map(([x, y], i) => {
               const decor = props.state.decor.find((item) => item.slot === i + 1);
@@ -195,6 +212,16 @@ export function FarmSceneInteractionLayer(props: {
                   aria-label="開啟福田倉庫" title="福田倉庫"
                   style={position(layout.warehouseAnnex)} onClick={() => section("福田倉庫")} />
               </>
+            )}
+            {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
+              <span
+                className="farm-v2-formation-gate"
+                style={position(layout.cave)}
+                role="status"
+                aria-label={`洞府入口護陣運作中：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}`}
+              >
+                <img src={formationArt(props.state.activeFormation)!} alt="" aria-hidden="true" draggable={false} />
+              </span>
             )}
             <button
               ref={caveEntry}

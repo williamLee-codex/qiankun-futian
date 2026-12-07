@@ -1,4 +1,6 @@
 import { localCoinTransaction, postLocalCoin } from "./farm-v2-local-coins";
+import { compensateFarmV2CoinTransaction } from "./farm-v2-coin-compensation";
+import { enqueueFarmV2RecoveryTask } from "./farm-v2-recovery-queue";
 import { and, eq, sql } from "drizzle-orm";
 import {
   db,
@@ -195,12 +197,69 @@ export async function runFarmV2RecoveryWithPostRollbackCompensation<T>(input: {
   try {
     return await input.recover();
   } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      error.message !== "PERMANENT_MUTATION_RECOVERY_FAILURE"
-    ) {
+    if (!(error instanceof Error)) throw error;
+    // A permanent recovery failure and a permanent precheck refusal both end
+    // the attempt. Only a journal that already posted the wallet effect is
+    // compensated; anything else keeps its original error.
+    const permanent =
+      error.message === "PERMANENT_MUTATION_RECOVERY_FAILURE" ||
+      isPermanentFarmV2RecoveryError(error);
+    if (!permanent) {
+      // An unresolved request is handed to the background recovery runner, so
+      // the player never has to retry or wait for an engineer.
+      await enqueueFarmV2RecoveryTask({
+        userId: input.userId,
+        requestId: input.requestId,
+        action: error.message,
+      });
       throw error;
     }
+    const [journalRow] = await db
+      .select({
+        state: farmV2MutationTable.transactionState,
+        walletTransaction: farmV2MutationTable.walletTransaction,
+      })
+      .from(farmV2MutationTable)
+      .where(mutationWhere(input.userId, input.requestId))
+      .limit(1);
+    const posted = ["COMPENSATING", "WALLET_APPLIED", "WALLET_PENDING"];
+    if (!journalRow || !posted.includes(journalRow.state as string)) throw error;
+    // A charge whose answer never arrived has no transaction id to reverse.
+    // The coin policy compensates it in full instead of leaving the player to
+    // wait, and closing the request blocks any late charge.
+    if (
+      journalRow.state === "WALLET_PENDING" &&
+      !(journalRow.walletTransaction as { result?: unknown } | null)?.result
+    ) {
+      const outcome = await compensateFarmV2CoinTransaction({
+        userId: input.userId,
+        requestId: input.requestId,
+      });
+      if (outcome.status === "not_due") throw error;
+      if (outcome.status === "failed") {
+        await enqueueFarmV2RecoveryTask({
+          userId: input.userId,
+          requestId: input.requestId,
+          action: "coin-compensation",
+        });
+        throw error;
+      }
+      await db
+        .update(farmV2MutationTable)
+        .set({
+          transactionState: "COMPENSATED",
+          failureCode: "FARM_CHARGE_OUTCOME_UNKNOWN",
+          updatedAt: new Date(),
+        })
+        .where(mutationWhere(input.userId, input.requestId));
+      throw new Error("FARM_MUTATION_COMPENSATED");
+    }
+    if (journalRow.state !== "COMPENSATING")
+      // Mark the intent first so a concurrent retry cannot finalize assets.
+      await db
+        .update(farmV2MutationTable)
+        .set({ transactionState: "COMPENSATING", updatedAt: new Date() })
+        .where(mutationWhere(input.userId, input.requestId));
     // Recovery transaction has already rolled back before compensation starts.
     await compensateFarmV2WalletStep({
       userId: input.userId,
