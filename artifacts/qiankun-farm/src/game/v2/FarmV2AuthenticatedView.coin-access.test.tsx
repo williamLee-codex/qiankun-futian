@@ -48,22 +48,25 @@ it("renders owned resting pets, an entitled farmer, and both inventory entrances
 
 
 it("uses the server claim day and dispatches both existing attendance actions", async () => {
-  const readSignIn = vi.fn().mockResolvedValue({
+  const initial = {
     status: "ok", cycleDay: 12, todayClaimDay: 11, todayClaimable: true,
     signedDays: [1], makeupDays: [2], makeupCreditsAvailable: 2,
     makeupClaimable: true, nextMakeupDay: 3,
-  });
+  };
+  const readSignIn = vi.fn().mockResolvedValueOnce(initial).mockResolvedValueOnce(initial)
+    .mockResolvedValue({ ...initial, makeupCreditsAvailable: 1 });
   const claimSignInToday = vi.fn().mockResolvedValue({ status: "claimed" });
   const claimSignInMakeup = vi.fn().mockResolvedValue({ status: "claimed" });
   showFarm(false, { readSignIn, claimSignInToday, claimSignInMakeup });
   fireEvent.click(screen.getByRole("button", { name: "開啟30日簽到" }));
-  expect(await screen.findByText("剩餘補簽 2 次")).toBeTruthy();
+  expect((await screen.findByLabelText("剩餘補簽次數")).textContent).toBe("2");
   expect(screen.getByRole("button", { name: /第11天：領取今日簽到/ })).toHaveProperty("disabled", false);
   fireEvent.click(screen.getByRole("button", { name: /^簽到$/ }));
   await waitFor(() => expect(claimSignInToday).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole("button", { name: /^補簽$/ })).toHaveProperty("disabled", false));
   fireEvent.click(screen.getByRole("button", { name: /^補簽$/ }));
   await waitFor(() => expect(claimSignInMakeup).toHaveBeenCalledWith(3));
+  await waitFor(() => expect(screen.getByLabelText("剩餘補簽次數").textContent).toBe("1"));
 });
 it("routes seed purchases from field details into the cultivation panel only", async () => {
   showFarm(true);
@@ -80,4 +83,29 @@ it("routes seed purchases from field details into the cultivation panel only", a
   const land = within(cultivation).getByRole("group", { name: "幽熒沃土" });
   fireEvent.click(within(land).getByRole("button", { name: "幽熒沃土 10 包" }));
   expect(within(land).getByRole("button", { name: /^幽熒沃土購買 10 包/ })).toBeTruthy();
+});
+
+
+it("shows zero in the makeup count even if an older successful snapshot omits it", async () => {
+  showFarm(false, { readSignIn: vi.fn().mockResolvedValue({ status: "ok", cycleDay: 10 }) });
+  fireEvent.click(screen.getByRole("button", { name: "開啟30日簽到" }));
+  expect((await screen.findByLabelText("剩餘補簽次數")).textContent).toBe("0");
+});
+it("shows elapsed chaos deliveries in the sixth row without enabling a shop purchase", async () => {
+  const warehouse = { seeds: {1:0,2:0,3:0,4:0,5:0,6:0}, crops: {1:0,2:0,3:0,4:0,5:0,6:0} };
+  const mutate = vi.fn().mockResolvedValue(true);
+  showFarm(false, { mutate, data: { warehouse, ...mapServerWarehouse(warehouse),
+    chaos: { anchorAt: Date.now() - 12 * 24 * 60 * 60 * 1000, processedCycle: 0, pending: 0 },
+    plots: mapServerLands([1,2,3,4,5,6].map(landId => ({
+      landId,lifecycle:"EMPTY",accessActive:true,plantedQuantity:0,plantedAt:null,maturesAt:null
+    }))),
+  } });
+  fireEvent.click(screen.getByRole("button", { name: "福田耕作" }));
+  const panel = within(await screen.findByRole("dialog", { name:"福田耕作" }));
+  const sixth = within(panel.getByRole("group", { name:"黑金晶土" }));
+  expect(sixth.getByLabelText("黑金晶土種子價格").textContent).toBe("待領 3 顆");
+  expect(sixth.queryByRole("button", {name:/購買/})).toBeNull();
+  expect(new Set(panel.getAllByRole("img").map(img => img.getAttribute("src"))).size).toBe(6);
+  fireEvent.click(sixth.getByRole("button", {name:"領取混沌種子"}));
+  await waitFor(() => expect(mutate).toHaveBeenCalledExactlyOnceWith("claimChaos", 6, undefined));
 });

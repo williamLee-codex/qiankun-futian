@@ -352,3 +352,55 @@
   /* The approved mobile illustration already contains the two characters. */
   .farm-four-pets .farm-four-pet-feed > span { color:transparent; }
 }
+
+/* Continue the native green row and gold rules through the price column. */
+.farm-four-cultivation-band.farm-four-price-column {
+  top:0; bottom:0; border:0; background:none;
+}
+.farm-four-price-column > div { width:1208.33%; left:-834.96%; }
+.farm-four-price-heading {
+  top:13.9%; height:5.4%; color:#fff2bf;
+  font-size:clamp(9px,1.62cqw,18px); text-shadow:0 1px 2px #092016;
+}
+.farm-four-seed-price {
+  height:6.1%; border:0; grid-auto-flow:column; gap:.45em; align-items:center;
+  font-size:clamp(8px,1.13cqw,13px); text-shadow:0 1px 2px #051911;
+}
+.farm-four-price-unit { color:#efda9e; }
+.farm-four-price-total { color:#fff2bb; }
+.farm-four-price-total strong { font-size:1.23em; }
+.farm-four-cultivation-row > .farm-four-seed {
+  display:grid; place-items:center;
+  background:radial-gradient(ellipse at center,#244d33,#08251c 76%);
+  border:1px solid #d8b868; border-radius:.72cqw;
+  box-sizing:border-box; box-shadow:inset 0 0 0 1px #142a1f,0 1px 2px #082417;
+  overflow:hidden;
+}
+.farm-four-seed img { width:94%; height:94%; object-fit:contain; display:block; }
+.farm-four-chaos-rule {
+  position:absolute; left:38.9%; width:18%; top:67%; height:6.7%;
+  display:grid; place-content:center;
+  background:linear-gradient(#062219,#103a26);
+  text-align:center; color:#ecdca6; white-space:nowrap;
+  font:600 clamp(9px,1.28cqw,15px)/1.1 "Noto Sans TC",sans-serif;
+}
+.farm-four-dialog .farm-four-chaos-claim,
+.farm-four-dialog .farm-four-cultivation-stage .farm-four-chaos-claim:disabled {
+  border:1px solid #bf9849; box-shadow:inset 0 0 0 1px #35280f;
+  background:linear-gradient(#9c6c27,#503615 48%,#63491e);
+  font:700 clamp(9px,1.48cqw,17px)/1 "Noto Sans TC",sans-serif;
+}
+.farm-four-dialog .farm-four-cultivation-stage .farm-four-chaos-claim:disabled {
+  background:#193326; opacity:1; color:#c0b184;
+}
+@media(max-width:767px) {
+  .farm-four-price-column > div { width:2087.5%; left:-1441.42%; }
+  .farm-four-price-heading { top:14.1%; height:4%; font-size:clamp(9px,2.55cqw,13px); }
+  .farm-four-seed-price { grid-auto-flow:row; gap:1px; height:5.05%; font-size:clamp(8px,2.36cqw,12px); }
+  .farm-four-cultivation-row > .farm-four-seed {
+    left:22.45% !important; width:6.05% !important; top:calc(20.3% + var(--mobile-row) * 8.33%) !important;
+    height:4.9% !important; border-radius:.85cqw;
+  }
+  .farm-four-chaos-rule { left:36.2%; width:20.15%; top:62.3%; height:5%; font-size:clamp(8px,2.36cqw,12px); }
+  .farm-four-dialog .farm-four-chaos-claim { font-size:clamp(8px,2.7cqw,13px); }
+}

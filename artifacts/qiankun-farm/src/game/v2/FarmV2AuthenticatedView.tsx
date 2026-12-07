@@ -24,6 +24,7 @@ import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
+import { settleChaosSeeds } from "./chaosSeedRuntime";
 import { getSeedPack } from "./canonicalEconomyData";
 
 function seedArt(landId: number) {
@@ -89,6 +90,9 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
+  const chaosPending = data?.chaos && chaosAccess
+    ? settleChaosSeeds({ state: data.chaos, accessActive: true, now: Date.now() }).pending : 0;
   const [walletOpen, setWalletOpen] = useState(false);
   const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
   const [checkingSeeds, setCheckingSeeds] = useState(false);
@@ -459,7 +463,7 @@ export function FarmV2AuthenticatedView(props: {
             <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-panel.png`} alt="30 日簽到正式美術，點選當日格子簽到或補簽" style={{display:"block",width:"100%",height:"auto"}} />
             <p className="sr-only">原簽與補簽合計完成 30 日即可領取全勤獎勵。</p>
             {signInData && <>
-              {signInData.makeupCreditsAvailable != null && <output className="farm-v2-makeup-credits">剩餘補簽 {signInData.makeupCreditsAvailable} 次</output>}
+              <output className="farm-v2-makeup-credits" aria-label="剩餘補簽次數" aria-live="polite">{signInData.makeupCreditsAvailable ?? 0}</output>
               <button type="button" aria-label="簽到" title={signInData.todayClaimable?"領取今日簽到":"今日已簽到或尚未開放"}
                 disabled={signInBusy||!signInData.todayClaimable}
                 onClick={()=>void runSignInAction(claimSignInToday)}
@@ -679,11 +683,11 @@ export function FarmV2AuthenticatedView(props: {
           disabled={
             busy ||
             loading ||
-            !data.plots.find((plot) => plot.id === 5)?.unlocked
+            !chaosAccess || chaosPending === 0
           }
           onClick={() => void execute("claimChaos", 6)}
         >
-          領取混沌種子（待領 {data.chaos.pending}）
+          領取混沌種子（待領 {chaosPending}）
         </button>
       )}
       <FarmerArtPanel open={farmerOpen} close={() => setFarmerOpen(false)} busy={busy || loading}
@@ -693,7 +697,8 @@ export function FarmV2AuthenticatedView(props: {
         failed={id => farmerErrors?.[id as FarmLandId] ?? false}
         configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
-        plots={data.plots} count={plot => data.seedInventory[plot.cropId] ?? 0}
+        plots={data.plots} chaosPending={chaosPending} claimChaos={() => { void execute("claimChaos", 6); }}
+        count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
         buy={(id, n) => { void execute("purchaseSeeds", id, n); }}

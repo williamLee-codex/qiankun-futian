@@ -50,7 +50,7 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
       <footer>
         <button type="button" disabled={busy || !snapshot.todayClaimable} onClick={onToday}>簽到</button>
         <button type="button" disabled={busy || nextDay == null || !snapshot.makeupClaimable || snapshot.nextMakeupRewardSupported === false}
-          onClick={() => { if (nextDay != null) onMakeup(nextDay); }}>補簽</button>
+          onClick={() => { if (nextDay != null) onMakeup(nextDay); }}>補簽 <output aria-label="剩餘補簽次數" aria-live="polite">{snapshot.makeupCreditsAvailable ?? 0}</output> 次</button>
         <button type="button" disabled={busy || !snapshot.perfectAttendanceReady} onClick={onPerfect}>領取全勤</button>
       </footer>
     </div>

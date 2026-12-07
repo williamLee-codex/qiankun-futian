@@ -23,7 +23,13 @@ describe("Farm V2 formation scene regression", () => {
       expect(display.y + display.h).toBeLessThan(Math.max(...frontPlatform.map((pot) => pot.y + pot.h)));
       expect(display.h).toBeLessThan(5);
     }
-    expect(scene).toContain('style={position(layout.formationDisplay)}');
+    expect(scene).toContain('layout.taixuPlatform : layout.formationDisplay');
+    for (const layout of Object.values(SCENE_LAYOUTS)) {
+      expect(layout.taixuPlatform.y).toBeGreaterThan(layout.cave.y + layout.cave.h);
+      expect(layout.taixuPlatform.w).toBeGreaterThan(layout.formationDisplay.w);
+      expect(layout.taixuPlatform.h).toBeGreaterThan(layout.formationDisplay.h);
+    }
+    expect(scene).toContain('>太虛星河大陣</span>');
     const hotspotStart = scene.indexOf('className="farm-v2-formation"');
     expect(scene.slice(hotspotStart, scene.indexOf("</button>", hotspotStart))).not.toContain("<img");
     expect(scene).toContain('onClick={() => section("護陣")}');
