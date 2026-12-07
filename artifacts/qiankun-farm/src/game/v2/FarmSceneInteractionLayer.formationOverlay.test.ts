@@ -1,31 +1,27 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SCENE_LAYOUTS } from "./sceneInteractionRuntime";
+import { formationArtwork } from "./formationArtwork";
 
 const scene = readFileSync(new URL("./FarmSceneInteractionLayer.tsx", import.meta.url), "utf8");
 
 describe("Farm V2 formation scene regression", () => {
-  it("keeps the formation management hotspot without painting the oversized fixed art", () => {
-    expect(scene).toContain('className="farm-v2-formation"');
-    expect(scene).toContain('onClick={() => section("護陣")}');
-    // The exterior hotspot stays artwork-free; the formation is only painted
-    // inside the cave, where the scene effect belongs.
-    const hotspotStart = scene.indexOf('className="farm-v2-formation"');
-    const hotspot = scene.slice(
-      hotspotStart,
-      scene.indexOf("</button>", hotspotStart),
-    );
-    expect(hotspot).not.toContain("<img");
-    // The equipped formation is painted at the cave entrance in the main scene
-    // and again inside the cave, both through the shared artwork module.
-    expect(scene).toContain('className="farm-v2-formation-gate"');
-    expect(scene).toContain('className="farm-v2-cave-formation"');
-    expect(scene).toContain('formationArt(props.state.activeFormation)');
-    expect(scene).not.toContain("taixu-xinghe-formation.webp");
+  it("uses each distinct approved original, without an unrelated fallback", () => {
+    expect(formationArtwork("FORMATION_JIUXIAO_288")).toMatch(/jiuxiao-eight-gates-approved\.png$/);
+    expect(formationArtwork("FORMATION_PREMIUM_V2")).toMatch(/taixu-red-galaxy-approved\.png$/);
+    expect(formationArtwork("FORMATION_XUANLING_188")).toMatch(/xuanling-purple-orb-approved\.png$/);
+    expect(formationArtwork("UNKNOWN")).toBeNull();
   });
 
-  it("only shows the cave formation effect while a formation is equipped", () => {
-    const effect = scene.slice(scene.indexOf("farm-v2-cave-formation-aura") - 400);
-    expect(effect).toContain("props.state.activeFormation && !formationExpired");
+  it("keeps the exterior guardian below the cave entry and separates its hotspot", () => {
+    for (const layout of Object.values(SCENE_LAYOUTS)) {
+      expect(layout.formationDisplay.y).toBeGreaterThan(layout.cave.y + layout.cave.h);
+    }
+    expect(scene).toContain('style={position(layout.formationDisplay)}');
+    const hotspotStart = scene.indexOf('className="farm-v2-formation"');
+    expect(scene.slice(hotspotStart, scene.indexOf("</button>", hotspotStart))).not.toContain("<img");
+    expect(scene).toContain('onClick={() => section("護陣")}');
+    expect(scene).not.toContain("farm-v2-cave-formation");
   });
 
   it("labels the hotspot using the equipped formation rather than a hard-coded tier", () => {

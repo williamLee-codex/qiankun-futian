@@ -173,22 +173,6 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
-            {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
-              <>
-                <span
-                  className="farm-v2-cave-formation-aura"
-                  role="status"
-                  aria-label={`洞府場景特效：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}運作中`}
-                />
-                <img
-                  className="farm-v2-cave-formation"
-                  src={formationArt(props.state.activeFormation)!}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-              </>
-            )}
             <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>返回農場</button>
             {decorSlots.map(([x, y], i) => {
               const decor = props.state.decor.find((item) => item.slot === i + 1);
@@ -216,7 +200,7 @@ export function FarmSceneInteractionLayer(props: {
             {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
               <span
                 className="farm-v2-formation-gate"
-                style={position(layout.cave)}
+                style={position(layout.formationDisplay)}
                 role="status"
                 aria-label={`洞府入口護陣運作中：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}`}
               >
