@@ -79,8 +79,9 @@ export function FarmCoinWalletArtLayout(props: {
   const balanceStyle: CSSProperties = {
     color: "#ffe5a0",
     fontFamily: '"Noto Sans TC", sans-serif',
-    fontWeight: 500,
-    fontSize: "clamp(6px, 1.7cqw, 22px)",
+    fontWeight: 600,
+    lineHeight: 1,
+    fontSize: "min(32px, 2.9cqw)",
     textAlign: "center",
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
@@ -88,7 +89,7 @@ export function FarmCoinWalletArtLayout(props: {
   };
   const balanceFontSize = (value: ReactNode) => {
     const length = typeof value === "string" || typeof value === "number" ? String(value).length : 8;
-    return `min(22px, ${Math.min(1.7, 14 / Math.max(1, length))}cqw)`;
+    return `min(32px, ${Math.min(2.9, 27 / Math.max(1, length))}cqw)`;
   };
   const artHost = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -158,8 +159,10 @@ export function FarmCoinWalletArtLayout(props: {
             outlineOffset: -2,
             background: "transparent",
             color: "#fff0be",
-            fontSize: "clamp(10px, 2vw, 25px)",
-            fontWeight: 700,
+            fontSize: `min(34px, ${Math.min(3.05, 66 / Math.max(1, props.amount.length))}cqw)`,
+            lineHeight: 1,
+            fontWeight: 600,
+            fontVariantNumeric: "tabular-nums",
             padding: "0 1%",
             boxSizing: "border-box",
           }}

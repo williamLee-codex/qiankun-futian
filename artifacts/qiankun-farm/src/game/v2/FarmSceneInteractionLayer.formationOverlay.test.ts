@@ -16,6 +16,12 @@ describe("Farm V2 formation scene regression", () => {
   it("keeps the exterior guardian below the cave entry and separates its hotspot", () => {
     for (const layout of Object.values(SCENE_LAYOUTS)) {
       expect(layout.formationDisplay.y).toBeGreaterThan(layout.cave.y + layout.cave.h);
+      const display = layout.formationDisplay;
+      const frontPlatform = layout.pots.slice(2, 4);
+      expect(display.x).toBeGreaterThan(frontPlatform[0].x - 2);
+      expect(display.x + display.w).toBeLessThan(frontPlatform[1].x + frontPlatform[1].w + 2);
+      expect(display.y + display.h).toBeLessThan(Math.max(...frontPlatform.map((pot) => pot.y + pot.h)));
+      expect(display.h).toBeLessThan(5);
     }
     expect(scene).toContain('style={position(layout.formationDisplay)}');
     const hotspotStart = scene.indexOf('className="farm-v2-formation"');

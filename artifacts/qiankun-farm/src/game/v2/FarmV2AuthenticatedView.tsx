@@ -1,3 +1,4 @@
+import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
@@ -478,12 +479,12 @@ export function FarmV2AuthenticatedView(props: {
               const milestone=day===15||day===30;
               const column=i%6,row=Math.floor(i/6);
               return <button type="button" key={day}
-                aria-label={`第${day}天：${signed?"已簽到":today?"領取今日簽到":canMakeup?"補簽":"尚未可領取"}，獎勵 ${reward}`}
+                aria-label={`第${day}天：${makeup?"已補簽":signed?"已簽到":today?"領取今日簽到":canMakeup?"補簽":"尚未可領取"}，獎勵 ${reward}`}
                 title={`第${day}天・${reward}`}
                 disabled={!active}
                 onClick={()=>void runSignInAction(today?claimSignInToday:()=>claimSignInMakeup(day))}
                 style={{position:"absolute",left:`${6.84+column*11.39}%`,top:`${13.87+row*13.96}%`,width:"9.77%",height:"11.33%",border:active?"2px solid #ffe17b":milestone?"1px solid #f0b34a":"none",borderRadius:6,background:active?"#ffd25b22":"transparent",cursor:active?"pointer":"default",padding:0}}>
-                {(signed||makeup)&&<span aria-hidden="true" className={makeup ? "farm-signin-mark makeup" : "farm-signin-mark"}>{makeup?"補":"✓"}</span>}
+                {(signed || makeup) && <FarmSignInDayBadge makeup={makeup} decorative />}
               </button>;
             })}
           </div>

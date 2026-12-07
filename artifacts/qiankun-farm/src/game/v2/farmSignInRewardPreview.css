@@ -1,5 +1,6 @@
 .farm-signin-reward-preview {
   display: grid;
+  container-type: inline-size;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   gap: 8px;
   padding: 12px;
@@ -31,7 +32,7 @@
   border: 1px solid #a37747;
   padding: 3px 1px;
 }
-.farm-signin-reward-preview li [aria-label] { position: absolute; top: 2px; right: 2px; }
+.farm-signin-reward-preview li .farm-signin-mark { position: absolute; top: 2px; right: 2px; transform: none; max-width:42%; }
 .farm-signin-reward-preview img { display: block; width: 22px; height: 22px; object-fit: contain; }
 @media (max-width: 600px) {
   .farm-signin-reward-preview { grid-template-columns: minmax(0, 1fr); }
@@ -58,3 +59,19 @@
   border-radius: 6px;
 }
 .farm-signin-v21-panel button:disabled { opacity: 0.5; }
+
+.farm-signin-mark {
+  position:absolute; top:0; right:-3%; z-index:1;
+  display:grid; place-items:center; box-sizing:border-box;
+  width:clamp(12px,2.45cqw,24px); aspect-ratio:1;
+  transform:translate(12%,-25%); border-radius:50%;
+  border:1px solid #fff1a5; background:#095638; color:#fff9dc;
+  box-shadow:0 1px 3px #231124;
+  font:700 clamp(9px,1.65cqw,17px)/1 "Noto Sans TC",sans-serif;
+  pointer-events:none;
+}
+.farm-signin-mark svg { width:70%; height:70%; }
+.farm-signin-mark.makeup { border-radius:25%; background:#6b235f; }
+@media (forced-colors:active) {
+  .farm-signin-mark { border-color:CanvasText; background:Canvas; color:CanvasText; }
+}

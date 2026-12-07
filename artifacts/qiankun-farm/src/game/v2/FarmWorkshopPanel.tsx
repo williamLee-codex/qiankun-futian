@@ -296,9 +296,9 @@ export function FarmWorkshopPanel(props: {
             <button type="button" className="farm-four-control" style={artBox(17,67,26.5,6)} disabled={props.busy}
               onClick={() => void props.transact({kind:"buyFood",quantity:foodQuantity})}>購買 {foodQuantity} 份</button></div>
             <div className="farm-four-pet-feed-row"><output className="farm-four-pet-value" style={artBox(31,74.2,5,4)}><span className="farm-four-mobile-label">每次餵食：</span>{pet.foodPerActivation}<span className="farm-four-mobile-label"> 份／24 小時</span></output>
-            {owned ? <button type="button" className="farm-four-control" style={artBox(17,78.7,26.5,6)}
+            {owned ? <button type="button" className="farm-four-control farm-four-pet-feed" style={artBox(17,78.7,26.5,6)}
               disabled={props.busy || (state.petFood ?? 0) < pet.foodPerActivation}
-              onClick={() => void props.transact({kind:"feedPet",petId:pet.id})}>餵食</button> :
+              onClick={() => void props.transact({kind:"feedPet",petId:pet.id})}><span>餵食</span></button> :
               directId ? <button type="button" className="farm-four-control farm-four-pet-acquire" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
                 onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
                 <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}</div>

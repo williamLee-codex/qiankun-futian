@@ -30,16 +30,6 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pe
     <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
       <DialogTitle className="sr-only">專屬農夫・各田自動耕作</DialogTitle>
       <div className="farm-four-stage farm-four-farmer-stage">
-        <svg className="farm-four-farmer-outlines" width="0" height="0" aria-hidden="true" focusable="false">
-          <defs>
-            <clipPath id="farm-four-farmer-desktop-outline" clipPathUnits="objectBoundingBox">
-              <path d="M.003 .005 C.09 .001 .14 .001 .203 .018 C.257 .04 .267 .059 .286 .047 C.307 .014 .35 .011 .407 .016 L.637 .014 C.68 .014 .703 .039 .725 .053 C.772 .043 .823 .051 .859 .038 C.898 .025 .94 .035 .965 .052 C.982 .068 .993 .095 .987 .12 C.982 .15 .983 .18 .983 .222 L.983 .679 C.983 .744 .982 .815 .974 .855 C.99 .88 .982 .92 .97 .941 C.955 .958 .93 .966 .901 .959 L.089 .958 C.057 .963 .035 .959 .019 .947 C.006 .93 .013 .897 .024 .882 C.021 .86 .009 .843 .009 .817 L.009 .738 C.019 .7 .026 .678 .024 .644 L.024 .283 C.024 .251 .014 .231 .018 .206 C.03 .179 .029 .156 .026 .132 C.014 .109 .001 .102 .003 .074 Z" />
-            </clipPath>
-            <clipPath id="farm-four-farmer-mobile-outline" clipPathUnits="objectBoundingBox">
-              <path d="M.004 .002 C.063 .002 .128 .003 .19 .021 C.223 .027 .247 .03 .274 .018 C.293 .006 .334 .008 .38 .009 L.686 .008 C.745 .008 .761 .024 .781 .034 C.814 .034 .843 .02 .875 .015 C.912 .009 .948 .01 .969 .028 C.991 .045 .986 .066 .978 .079 C.982 .102 .984 .128 .984 .15 L.982 .797 C.982 .844 .974 .881 .977 .906 C.988 .931 .986 .953 .968 .966 C.95 .98 .923 .987 .897 .98 L.106 .98 C.08 .983 .056 .98 .041 .968 C.027 .956 .03 .936 .043 .914 C.045 .886 .043 .851 .042 .824 L.041 .246 C.028 .229 .009 .213 .011 .189 C.02 .166 .033 .143 .034 .117 C.013 .103 .005 .093 .004 .075 Z" />
-            </clipPath>
-          </defs>
-        </svg>
         <PanelArtwork desktop="farmer.png" mobile="farmer-mobile.png" />
         <button className="farm-four-control" style={artBox(89.8,8.0,6.8,8.9)} aria-label="關閉農夫面板" onClick={close} />
         {plots.map(plot => {
@@ -52,7 +42,7 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pe
               aria-checked={entitled && enabled(id)} disabled={busy || !entitled || pending(id)} aria-busy={pending(id)}
               title={failed(id) ? "更新失敗，請重試" : undefined}
               style={artBox(83.12, top, 6.65, 4.75)}
-              onClick={() => configure(id, !enabled(id))}>{pending(id) ? "…" : entitled && enabled(id) ? "開" : "關"}</button>
+              onClick={() => configure(id, !enabled(id))}><span>{pending(id) ? "…" : entitled && enabled(id) ? "開" : "關"}</span></button>
             {failed(id) && <span className="sr-only" role="status">此田設定更新失敗，請重試</span>}
           </div>;
         })}
