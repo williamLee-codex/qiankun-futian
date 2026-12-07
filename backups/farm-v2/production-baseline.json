@@ -1,0 +1,46 @@
+{
+  "captured_at": "2026-12-07T11:45:06.808672+00:00",
+  "target_commit": "c6f3778124e15a5dc1777e5dec9c6542e6f7f405",
+  "endpoints": {
+    "GET /farm-v2/": {
+      "status": "HTTP/2 200",
+      "vercel_id": "cle1::sin1::gvcgk-1796643906919-0b6858094623",
+      "deployment": [
+        "dpl_8ufdKEyCrevDityXGcBnHgNrcsGW"
+      ],
+      "asset_count": 10,
+      "first_assets": [
+        "/_next/static/chunks/3616-5130ba463586ce9b.js",
+        "/_next/static/chunks/6266-65faa619060edf40.js",
+        "/_next/static/chunks/9591-08d3b52e59da8080.js",
+        "/_next/static/chunks/app/farm-v2-shell/page-20be4af6a3910ab0.js",
+        "/_next/static/chunks/app/page-7a72be782dc778a8.js",
+        "/_next/static/chunks/d085631e-d3bd2df381a5bb3f.js"
+      ]
+    },
+    "GET /api/farm-v2/state": {
+      "status": "HTTP/2 404",
+      "vercel_id": "cle1::sin1::hk6w7-1796643907289-c2f5ed20ce4a",
+      "cache": "MISS",
+      "body_head": "<!DOCTYPE html><html lang=\"zh-Hant\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, init"
+    },
+    "GET /api/farm-v2/entry": {
+      "status": "HTTP/2 404",
+      "vercel_id": "cle1::sin1::jg4m2-1796643907674-78796cbc4fec",
+      "cache": "MISS",
+      "body_head": "<!DOCTYPE html><html lang=\"zh-Hant\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, init"
+    },
+    "GET /api/isolation-check": {
+      "status": "HTTP/2 404",
+      "vercel_id": "cle1::sin1::fmwxp-1796643908075-d0b3d1d88898",
+      "cache": "MISS",
+      "body_head": "<!DOCTYPE html><html lang=\"zh-Hant\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, init"
+    },
+    "GET /": {
+      "status": "HTTP/2 200",
+      "vercel_id": "cle1::sin1::qtz9c-1796643908483-4d14fcf54c7e",
+      "cache": "MISS",
+      "body_head": "<!DOCTYPE html><html lang=\"zh-Hant\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, init"
+    }
+  }
+}

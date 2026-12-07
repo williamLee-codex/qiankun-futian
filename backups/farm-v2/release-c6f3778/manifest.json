@@ -1,0 +1,28 @@
+{
+  "commit": "c6f3778124e15a5dc1777e5dec9c6542e6f7f405",
+  "branch": "integrate/farm-v2-live-wallet-ui-20261207",
+  "built_at": "2026-12-07T11:46:03.838861+00:00",
+  "artifacts": {
+    "farm_frontend": "artifacts/qiankun-farm/dist/public",
+    "api_server": "artifacts/api-server/dist",
+    "file_count": 147,
+    "total_bytes": 135763835
+  },
+  "key_sha256": {
+    "artifacts/qiankun-farm/dist/public/index.html": "a163965f9083a17a6cb5703225b1b3d73093f803cb5d8bd7fc1bf942766e1013",
+    "artifacts/qiankun-farm/dist/public/assets/index-i07wvoo1.css": "078a89ac76bd34763a026188a29a21678a0266d31f720c0a54cfdb2b2406a677",
+    "artifacts/qiankun-farm/dist/public/assets/farm-v2-noto-sans-tc-BHurZY3-.woff2": "0089f0b7a76d6552998cc3abf7a337002bce5c7fff0d01cdd9199aee0d998b03",
+    "artifacts/qiankun-farm/dist/public/assets/index-BVosMrQT.js": "d9af762684b8b282671cffa1883e75e78ec45b30cf5ccd120bee2dc4d701e332"
+  },
+  "archive": {
+    "path": "backups/farm-v2/release-c6f3778/farm-v2-release-c6f3778.zip",
+    "sha256": "13b9d73e48dbb790014f3d248e7eadd616689e359c03f96c4990b7ad55bcd3c3",
+    "bytes": 135793967
+  },
+  "production_baseline_before_deploy": {
+    "main_site_deployment": "dpl_8ufdKEyCrevDityXGcBnHgNrcsGW",
+    "api_host": "qiankun-farm-v2-api.vercel.app",
+    "api_healthz": "ok",
+    "api_ready": "ready"
+  }
+}
