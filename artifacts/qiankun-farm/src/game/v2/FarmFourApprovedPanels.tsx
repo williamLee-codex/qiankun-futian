@@ -72,7 +72,12 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           <div><PanelArtwork desktop="cultivation.png" mobile="cultivation-mobile.webp" /></div>
         </div>
         <div className="farm-four-cultivation-band farm-four-price-column" aria-hidden="true">
-          <div><PanelArtwork desktop="cultivation.png" mobile="cultivation-mobile.webp" /></div>
+          <svg className="farm-four-price-art-desktop" viewBox="1062 0 17 1024" preserveAspectRatio="none">
+            <image href={verifiedArt + "cultivation.png"} width="1536" height="1024" />
+          </svg>
+          <svg className="farm-four-price-art-mobile" viewBox="708 0 8 1536" preserveAspectRatio="none">
+            <image href={verifiedArt + "cultivation-mobile.webp"} width="1024" height="1536" />
+          </svg>
         </div>
         <span className="farm-four-price-heading">種價（金幣）</span>
         <button className="farm-four-control" style={artBox(90,3,7,10)} aria-label="關閉耕作面板" onClick={close} />
@@ -87,18 +92,18 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
               style={artBox(7.82,top,16.32,6)} aria-label={`管理${name}`} disabled={busy} onClick={() => manage(id)}>
               <span className="farm-four-mobile-label">{name}</span>
             </button>
-            <span className="farm-four-seed" style={artBox(25.14, top - .25, 4.49, 6.5)}>
+            <span className="farm-four-seed" style={artBox(25.14, top - .25, 4.49, 7.2)}>
               <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/seeds/seed-${cultivationSeedArtwork[plot.id]}.png`} alt={FARM_V2_LANDS[plot.id]?.seedName ?? ""} />
             </span>
             <output className="farm-four-output" aria-label={`${name}種子庫存`} style={artBox(31.48, top, 5.71, 6)}>{count(plot)}</output>
-            {seed.purchasable ? packs.map((size,i) => <button key={size} className="farm-four-control" aria-label={`${name} ${size} 包`}
+            {seed.purchasable ? packs.map((size,i) => <button key={size} className="farm-four-control farm-four-pack" aria-label={`${name} ${size} 包`}
               aria-pressed={n === size} disabled={busy || !plot.unlocked || !seed.purchasable}
               style={artBox(39.07+i*6.24, top, 5.96, 6)} onClick={() => setQuantity(id,size)}><span className="farm-four-mobile-label">{size}包</span></button>) : <span className="farm-four-chaos-rule">每 72 小時可領</span>}
             {seed.purchasable ? <button className="farm-four-control farm-four-price" aria-label={`${name}購買 ${n} 包，共 ${n*seed.quantity} 顆，${n*seed.price} 金幣`}
               disabled={busy || !plot.unlocked || !seed.purchasable} style={artBox(73.43,top,9.28,6)}
               onClick={() => buy(id,n)} /> : <button className="farm-four-control farm-four-price farm-four-chaos-claim"
               type="button" aria-label="領取混沌種子" disabled={busy || !plot.unlocked || chaosPending === 0}
-              style={artBox(73.43,top,9.28,6)} onClick={claimChaos}>領取</button>}
+              style={artBox(73.43,top,9.28,6)} onClick={claimChaos}><span>領取</span></button>}
             <output className="farm-four-seed-price" aria-label={`${name}種子價格`} style={{ top: top + "%" }}>
               {seed.purchasable ? <>
                 <span className="farm-four-price-unit">單價 <strong>{seed.price}</strong><small>／包</small></span>
