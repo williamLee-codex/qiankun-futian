@@ -575,3 +575,98 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 /* Keep one scrollable dialog without a second visible scrollbar. */
 .farm-v2-first-purchase-dialog { overflow-x: hidden; scrollbar-width: none; }
 .farm-v2-first-purchase-dialog::-webkit-scrollbar { display: none; }
+
+/* 護陣: the panel owns no nested scrollbar; the page keeps a single one. */
+.farm-v2-formation-panel { overflow: visible; }
+.farm-v2-formation-panel [role="list"] { overflow: visible; }
+.farm-v2-operation-dialog:has(.farm-v2-formation-panel) {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.farm-v2-operation-dialog:has(.farm-v2-formation-panel)::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+.farm-v2-formation-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 132px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 45%, #21382d, #101d18);
+}
+
+/* Equipped formation effect inside the cave scene, bounded to the scene frame. */
+.farm-v2-cave-formation-aura {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(140, 224, 255, 0.32) 0%, rgba(96, 170, 255, 0.16) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: farm-v2-formation-breathe 4.5s ease-in-out infinite;
+  z-index: 2;
+}
+.farm-v2-cave-formation {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 46%;
+  max-width: 560px;
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: farm-v2-formation-breathe 5.5s ease-in-out infinite;
+  z-index: 2;
+}
+@keyframes farm-v2-formation-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farm-v2-cave-formation-aura, .farm-v2-cave-formation { animation: none; opacity: 0.75; }
+}
+
+/* Farmer panel: its own frame, no artwork behind or outside it. */
+.farm-v2-farmer-panel {
+  background: none;
+  border: 1px solid #a98c52;
+  border-radius: 12px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+.farm-v2-farmer-panel::before,
+.farm-v2-farmer-panel::after { content: none; }
+.farm-v2-farmer-title { margin: 0 0 8px; font-size: 18px; }
+.farm-v2-farmer-lock { margin: 0; font-size: 14px; color: #d9c79a; }
+
+/* 30-day sign-in marks: about twice the previous size. */
+.farm-v2-signin-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  pointer-events: none;
+}
+.farm-v2-signin-mark--check {
+  font-size: clamp(40px, 6vw, 84px);
+  font-weight: 900;
+  color: #e71923;
+  text-shadow: 1px 2px 0 #ffcf4c, -1px -1px 0 #ffcf4c;
+}
+.farm-v2-signin-mark--makeup {
+  font-size: clamp(26px, 3.8vw, 52px);
+  font-weight: 800;
+  color: #fff3c4;
+  text-shadow: 0 0 6px #b8452a, 1px 2px 0 #7d1f14;
+}
+
+.farm-v2-coin-icon { flex: none; }

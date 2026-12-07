@@ -7,7 +7,23 @@ describe("Farm V2 formation scene regression", () => {
   it("keeps the formation management hotspot without painting the oversized fixed art", () => {
     expect(scene).toContain('className="farm-v2-formation"');
     expect(scene).toContain('onClick={() => section("護陣")}');
-    expect(scene).not.toContain("taixu-xinghe-formation.webp");
+    // The exterior hotspot stays artwork-free; the formation is only painted
+    // inside the cave, where the scene effect belongs.
+    const hotspotStart = scene.indexOf('className="farm-v2-formation"');
+    const hotspot = scene.slice(
+      hotspotStart,
+      scene.indexOf("</button>", hotspotStart),
+    );
+    expect(hotspot).not.toContain("<img");
+    expect(scene.match(/taixu-xinghe-formation\.webp/g) ?? []).toHaveLength(1);
+    expect(scene).toMatch(
+      /className="farm-v2-cave-formation"[\s\S]{0,240}taixu-xinghe-formation\.webp/,
+    );
+  });
+
+  it("only shows the cave formation effect while a formation is equipped", () => {
+    const effect = scene.slice(scene.indexOf("farm-v2-cave-formation-aura") - 400);
+    expect(effect).toContain("props.state.activeFormation && !formationExpired");
   });
 
   it("labels the hotspot using the equipped formation rather than a hard-coded tier", () => {

@@ -3,6 +3,7 @@ import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
+import { PREMIUM_FORMATION_ID } from "./formationCatalog";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
@@ -165,6 +166,27 @@ export function FarmSceneInteractionLayer(props: {
               height={desktop ? 941 : 1672}
               draggable={false}
             />
+            {/* The equipped formation has to be visible in the cave itself. The
+                aura covers every formation; the approved illustration is only
+                drawn for the one formation that has artwork. */}
+            {props.state.activeFormation && !formationExpired && (
+              <>
+                <span
+                  className="farm-v2-cave-formation-aura"
+                  role="status"
+                  aria-label={`洞府場景特效：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}運作中`}
+                />
+                {props.state.activeFormation === PREMIUM_FORMATION_ID && (
+                  <img
+                    className="farm-v2-cave-formation"
+                    src={`${import.meta.env.BASE_URL ?? "/"}images/farm/formations/taixu-xinghe-formation.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                  />
+                )}
+              </>
+            )}
             {Array.from({ length: 6 }, (_, i) => {
               const decor = props.state.decor.find((item) => item.slot === i + 1);
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";

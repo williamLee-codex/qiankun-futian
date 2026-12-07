@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmCoinWallet } from "./FarmCoinWallet";
+import { FarmCoinWalletArtLayout } from "./FarmCoinWalletArtLayout";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const balances = { coins: 100, centralCoins: 200, localCoinsEnabled: true };
 it("does not enable a transfer before the wallet read is confirmed", () => {
@@ -36,4 +37,21 @@ it("does not reuse a prior reader's verified balances while the replacement read
   view.rerender(<FarmCoinWallet read={()=>new Promise(()=>{})} transfer={transfer} pending={()=>[]} busy={false}/>);
   expect((screen.getByRole("button",{name:"轉入福田"}) as HTMLButtonElement).disabled).toBe(true);
   expect(transfer).not.toHaveBeenCalled();
+});
+
+it("renders the held balances 50% larger at medium weight inside their cells", () => {
+  render(<FarmCoinWalletArtLayout
+    centralBalance="200" farmBalance="100" direction="in"
+    onDirectionChange={vi.fn()} amount="" onAmountChange={vi.fn()}
+    onMax={vi.fn()} onSubmit={vi.fn()} onClose={vi.fn()}
+    disabled={false} submitDisabled={false}
+  />);
+  const central = screen.getByLabelText("中央金幣餘額");
+  const farm = screen.getByLabelText("福田金幣餘額");
+  for (const cell of [central, farm]) {
+    expect(cell.style.fontSize).toBe("clamp(14px,3vw,38px)");
+    expect(cell.style.fontWeight).toBe("500");
+    expect(cell.style.textAlign).toBe("center");
+    expect(cell.style.lineHeight).toBe("1");
+  }
 });

@@ -3,6 +3,7 @@ const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Er
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
 import {
   FORMATION_DEFINITIONS,
+  PREMIUM_FORMATION_ID,
   formationPurchaseCost,
   getFormationDefinition,
   highestOwnedFormation,
@@ -18,6 +19,12 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
+/** The only approved formation artwork on hand is the premium 太虛星河 illustration. */
+function formationArt(id: string): string | null {
+  return id === PREMIUM_FORMATION_ID
+    ? `${import.meta.env.BASE_URL ?? "/"}images/farm/formations/taixu-xinghe-formation.webp`
+    : null;
+}
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -98,7 +105,7 @@ export function FarmWorkshopPanel(props: {
   // expired rewards while the server correctly rejects their claim.
   const missions = props.missions ? rollMissionPeriods(props.missions, Date.now()) : undefined;
   return (
-    <section aria-label="福田倉庫與洞府管理">
+    <section aria-label="福田倉庫與洞府管理" className={tab === "護陣" ? "farm-v2-formation-panel" : undefined}>
       {tab !== "乾坤寶囊" && <nav>
         {["盆栽", "洞府", "任務", "靈寵", "護陣", "好友"].map((t) => (
           <button
@@ -378,6 +385,7 @@ export function FarmWorkshopPanel(props: {
                   return (
                     <div role="listitem" key={f.id} style={{ border: active ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: active ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
                       <strong>{FORMATION_NAMES[f.id] ?? "洞府護陣"}</strong>
+                      {formationArt(f.id) && <img className="farm-v2-formation-art" src={formationArt(f.id)!} alt={`${FORMATION_NAMES[f.id] ?? "洞府護陣"}核定美術`} loading="lazy" draggable={false} />}
                       <span style={{ fontSize: 12, color: "#c6d3c9" }}>{expiry}</span>
                       <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>{active ? "裝備中" : "未裝備"}</span>
                       <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "switchFormation", formationId: active ? null : f.id })}>
@@ -402,6 +410,7 @@ export function FarmWorkshopPanel(props: {
                 return (
                   <div role="listitem" key={definition.id} style={{ border: equipped ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: equipped ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
                     <strong>{definition.name}</strong>
+                    {formationArt(definition.id) && <img className="farm-v2-formation-art" src={formationArt(definition.id)!} alt={`${definition.name}核定美術`} loading="lazy" draggable={false} />}
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>永久持有・{definition.priceCrystals} 水晶</span>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>生長 +{formationPercent(definition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(definition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(definition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(definition.bonusRatios.petAssist)}%</span>
                     <span style={{ fontSize: 12, color: equipped ? "#ffd76a" : "#9fb2a6" }}>{equipped ? "運作中" : owned ? "已持有（於下方裝備）" : "尚未持有"}</span>

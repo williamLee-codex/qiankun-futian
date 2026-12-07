@@ -1,5 +1,8 @@
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmCoinWallet } from "./FarmCoinWallet";
+import { FarmCoinIcon } from "./FarmCoinIcon";
+import { getSeedPack } from "./canonicalEconomyData";
+import type { FarmLandId } from "./canonicalLandData";
 import { CoinShortfallNotice } from "./coinShortfallNotice";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
 import { FarmNewbieBoost } from "./FarmNewbieBoost";
@@ -418,7 +421,8 @@ export function FarmV2AuthenticatedView(props: {
                 disabled={!active}
                 onClick={()=>void runSignInAction(today?claimSignInToday:()=>claimSignInMakeup(day))}
                 style={{position:"absolute",left:`${5.3+column*11.45}%`,top:`${12.8+row*12.8}%`,width:"11.2%",height:"11.8%",border:active?"2px solid #ffe17b":milestone?"1px solid #f0b34a":"none",borderRadius:4,background:active?"#ffd25b22":"transparent",cursor:active?"pointer":"default",padding:0}}>
-                {(signed||makeup)&&<span aria-hidden="true" style={{position:"absolute",inset:0,display:"grid",placeItems:"center",fontSize:"clamp(20px,3vw,42px)",fontWeight:900,color:"#e71923",textShadow:"1px 2px 0 #ffcf4c,-1px -1px 0 #ffcf4c"}}>✕</span>}
+                {signed&&<span className="farm-v2-signin-mark farm-v2-signin-mark--check" aria-hidden="true">✓</span>}
+                {makeup&&!signed&&<span className="farm-v2-signin-mark farm-v2-signin-mark--makeup" aria-hidden="true">補</span>}
               </button>;
             })}
           </div>
@@ -645,9 +649,12 @@ export function FarmV2AuthenticatedView(props: {
           領取混沌種子（待領 {data.chaos.pending}）
         </button>
       )}
-      {data.farmer?.entitled && (
+      {data.farmer && (
+        <section className="farm-v2-farmer-panel" aria-label="專屬農夫">
+          <h3 className="farm-v2-farmer-title">專屬農夫</h3>
+          {data.farmer.entitled ? (
         <fieldset disabled={busy || loading}>
-          <legend>專屬農夫・各田自動耕作</legend>
+          <legend>各田自動耕作</legend>
           {data.plots.map((plot) => (
             <label key={plot.id} style={{ display: "block" }}>
               <input
@@ -669,6 +676,10 @@ export function FarmV2AuthenticatedView(props: {
             </label>
           ))}
         </fieldset>
+          ) : (
+            <p className="farm-v2-farmer-lock">累積儲值達 999 水晶即可解鎖專屬農夫。</p>
+          )}
+        </section>
       )}
       <button
         type="button"
@@ -817,7 +828,7 @@ export function FarmV2AuthenticatedView(props: {
                       landFeedback.kind === "purchaseSeeds" &&
                       !landFeedback.confirmed
                         ? "購買種子確認中…"
-                        : "購買一包種子（1 金幣）"}
+                        : <>購買一包種子（總價 <FarmCoinIcon /> {getSeedPack((plot.id + 1) as FarmLandId).price} 金幣）</>}
                     </button>
                   )}
                   <button

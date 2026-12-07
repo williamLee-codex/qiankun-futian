@@ -31,3 +31,30 @@ test("first-purchase renders the three approved plan images, not a nine-card gri
   expect(source).toContain("first-purchase/${plan.id}.png");
   for (const id of ['id:"A"', 'id:"B"', 'id:"C"']) expect(source).toContain(id);
 });
+
+test("sign-in marks are the enlarged check and the makeup badge", () => {
+  const view = read("game/v2/FarmV2AuthenticatedView.tsx");
+  expect(view).toContain("farm-v2-signin-mark--check");
+  expect(view).toContain("farm-v2-signin-mark--makeup");
+  expect(view).toContain(">✓<");
+  expect(view).toContain(">補<");
+  const css = read("game/v2/farmSceneInteraction.css");
+  expect(css).toMatch(/farm-v2-signin-mark--check\s*\{[^}]*font-size:\s*clamp\(40px,\s*6vw,\s*84px\)/);
+  expect(css).toMatch(/farm-v2-signin-mark--makeup\s*\{[^}]*font-size:\s*clamp\(26px,\s*3\.8vw,\s*52px\)/);
+});
+
+test("the farmer panel hides the recharge hint once the farmer is qualified", () => {
+  const view = read("game/v2/FarmV2AuthenticatedView.tsx");
+  const panel = view.slice(view.indexOf('className="farm-v2-farmer-panel"'));
+  expect(panel).toContain("data.farmer.entitled ? (");
+  expect(panel.indexOf("累積儲值達 999 水晶")).toBeGreaterThan(
+    panel.indexOf(") : ("),
+  );
+});
+
+test("the seed button shows the canonical total price with a coin icon", () => {
+  const view = read("game/v2/FarmV2AuthenticatedView.tsx");
+  expect(view).toContain("getSeedPack((plot.id + 1) as FarmLandId).price");
+  expect(view).toContain("<FarmCoinIcon />");
+  expect(view).not.toContain("購買一包種子（1 金幣）");
+});
