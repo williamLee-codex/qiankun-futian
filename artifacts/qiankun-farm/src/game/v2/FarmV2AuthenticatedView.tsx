@@ -755,15 +755,7 @@ export function FarmV2AuthenticatedView(props: {
           className="farm-v2-operation-dialog farm-v2-field-dialog"
           aria-describedby={undefined}
         >
-          <DialogTitle className="farm-v2-field-title">農田操作</DialogTitle>
-          {<div className="flex flex-wrap gap-2">
-            {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
-              data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
-            ).map(action => <button key={action} type="button" disabled={busy} onClick={() => {
-              setSelectedLand(null);
-              void runQuick(action);
-            }}>{quickLabels[action]}</button>)}
-          </div>}
+          <div className="farm-v2-field-eyebrow" aria-hidden="true">福田 · 單田詳情</div>
           {data.plots
             .filter((plot) => selectedLand === plot.id + 1)
             .map((plot) => {
@@ -780,7 +772,13 @@ export function FarmV2AuthenticatedView(props: {
               const canPurchase = plot.unlocked && seedPack.purchasable;
               return (
                 <article key={plot.id} className="farm-v2-field-card">
-                  <header className="farm-v2-field-heading"><img src={seedArt(plot.id + 1)} alt="" width={56} height={56} /><h3>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</h3></header>
+                  <header className="farm-v2-field-heading">
+                    <img src={seedArt(plot.id + 1)} alt="" width={48} height={48} />
+                    <div>
+                      <DialogTitle>{FARM_V2_LANDS.find(land => land.id === plot.id + 1)?.landName ?? plot.name}</DialogTitle>
+                      <span className="farm-v2-field-state">{!plot.unlocked ? "尚未解鎖" : plot.state === "ready" ? "已成熟" : plot.state === "growing" ? "生長中" : "待播種"}</span>
+                    </div>
+                  </header>
                   {!plot.unlocked && (plot.id === 1 || plot.id === 2) && (
                     <>
                       <button
@@ -825,41 +823,18 @@ export function FarmV2AuthenticatedView(props: {
                           }[landFeedback.kind]}
                     </div>
                   )}
-                  <p>
-                    {!plot.unlocked
-                      ? "🔒 尚未解鎖"
-                      : plot.state === "ready"
-                        ? "已成熟"
-                        : plot.state === "growing"
-                          ? "生長中"
-                          : "待播種"}
-                  </p>
-                  <p>
-                    種子：{seeds}／整批 {plot.maxSeeds}；倉庫作物：{crops}
-                  </p>
+                  <dl className="farm-v2-field-metrics">
+                    <div><dt>持有種子</dt><dd>{seeds}</dd></div>
+                    <div><dt>整批所需</dt><dd>{plot.maxSeeds}</dd></div>
+                    <div><dt>倉庫作物</dt><dd>{crops}</dd></div>
+                  </dl>
                   {plot.unlocked &&
                     plot.state === "growing" &&
                     plot.growthEndTime && (
                       <MaturityCountdown end={plot.growthEndTime} />
                     )}
-                  <button
-                    type="button"
-                    disabled={busy || loading || !canSow}
-                    onClick={() => {
-                      void execute("sow", plot.id + 1);
-                    }}
-                  >
-                    整批播種
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || loading || !canHarvest}
-                    onClick={() => {
-                      void execute("harvest", plot.id + 1);
-                    }}
-                  >
-                    收成入庫
-                  </button>
+                  {plot.unlocked && plot.state === "empty" && <button type="button" disabled={busy || loading || !canSow} onClick={() => void execute("sow", plot.id + 1)}>整批播種</button>}
+                  {canHarvest && <button type="button" disabled={busy || loading} onClick={() => void execute("harvest", plot.id + 1)}>收成入庫</button>}
                   {plot.unlocked && plot.state === "empty" && seeds < plot.maxSeeds && (
                     <p>還差 {plot.maxSeeds - seeds} 顆種子才能整批播種。</p>
                   )}
@@ -872,7 +847,7 @@ export function FarmV2AuthenticatedView(props: {
                         setCultivationOpen(true);
                       }}
                     >
-                      到福田耕作購買種子
+                      購買種子
                     </button>
                   )}
                   <button
@@ -887,6 +862,21 @@ export function FarmV2AuthenticatedView(props: {
                 </article>
               );
             })}
+          {(Object.keys(quickLabels) as FarmV2QuickAction[]).some(action =>
+            data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
+          ) && (
+            <details className="farm-v2-field-shortcuts">
+              <summary>全田快捷操作</summary>
+              <div>
+                {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
+                  data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
+                ).map(action => <button key={action} type="button" disabled={busy} onClick={() => {
+                  setSelectedLand(null);
+                  void runQuick(action);
+                }}>{quickLabels[action]}</button>)}
+              </div>
+            </details>
+          )}
         </DialogContent>
       </Dialog>
     </section>

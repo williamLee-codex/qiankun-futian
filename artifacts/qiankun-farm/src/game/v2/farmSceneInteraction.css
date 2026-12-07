@@ -750,3 +750,71 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   box-shadow:0 1px 4px #1f0e16aa; text-shadow:0 1px 1px #2e1020;
   font:700 clamp(11px,2.45vw,20px)/1.15 "Noto Sans TC",sans-serif;
 }
+
+
+/* Single-plot details: one compact surface, without the retired nested operation card. */
+.farm-v2-field-dialog.farm-v2-operation-dialog {
+  width: min(28rem, calc(100vw - 24px));
+  max-width: none;
+  padding: clamp(13px, 3vw, 21px);
+  gap: 13px;
+  background: radial-gradient(ellipse at 12% 0%, #3e4b36, #1c3228 53%, #10231c);
+  border: 1px solid #bc9a54;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 3px #6a58333d, 0 10px 36px #0009;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.farm-v2-field-eyebrow {
+  color: #e5c47e;
+  font-size: .75rem;
+  letter-spacing: .12em;
+}
+.farm-v2-field-dialog .farm-v2-field-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.farm-v2-field-dialog .farm-v2-field-heading { flex-basis: 100%; gap: 10px; margin: 0 0 4px; }
+.farm-v2-field-dialog .farm-v2-field-heading h2 {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: #ffe6a3;
+  font-family: inherit;
+  font-size: clamp(1.15rem, 3vw, 1.35rem);
+  line-height: 1.22;
+  letter-spacing: .04em;
+}
+.farm-v2-field-state { color: #d4e7bb; font-size: .82rem; }
+.farm-v2-field-metrics {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 8px 0;
+  border-block: 1px solid #b292554d;
+}
+.farm-v2-field-metrics > div { padding-inline: 6px; text-align: center; }
+.farm-v2-field-metrics > div + div { border-left: 1px solid #b2925533; }
+.farm-v2-field-metrics dt { margin: 0 0 2px; color: #eee0b0; font-size: .78rem; }
+.farm-v2-field-metrics dd { margin: 0; color: #fff0bd; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.farm-v2-field-dialog .farm-v2-field-card > p,
+.farm-v2-field-dialog .farm-v2-land-feedback { flex-basis: 100%; margin: 1px 0; font-size: .9rem; }
+.farm-v2-field-dialog .farm-v2-field-card > button,
+.farm-v2-field-dialog .farm-v2-field-shortcuts button {
+  margin: 0;
+  padding: 5px 10px;
+  min-height: 36px;
+  font-size: .84rem;
+  border-radius: 7px;
+}
+.farm-v2-field-shortcuts { border-top: 1px solid #b292554d; color: #f1d896; }
+.farm-v2-field-shortcuts summary { width: fit-content; padding: 4px 8px 4px 0; cursor: pointer; font-size: .84rem; }
+.farm-v2-field-shortcuts > div { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.farm-v2-field-dialog :where(button, summary):focus-visible { outline: 2px solid #ffe29a; outline-offset: 2px; }

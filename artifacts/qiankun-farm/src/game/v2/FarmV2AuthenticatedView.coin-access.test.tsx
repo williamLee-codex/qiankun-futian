@@ -73,13 +73,13 @@ it("routes seed purchases from field details into the cultivation panel only", a
   fireEvent.click(screen.getByRole("button", { name: /^福田耕作$/ }));
   const initial = await screen.findByRole("dialog", { name: "福田耕作" });
   fireEvent.click(within(initial).getByRole("button", { name: "管理幽熒沃土" }));
-  const field = await screen.findByRole("dialog", { name: "農田操作" });
+  const field = await screen.findByRole("dialog", { name: "幽熒沃土" });
   expect(within(field).queryByRole("combobox", { name: "購買包數" })).toBeNull();
   expect(within(field).queryByRole("button", { name: /^購買 [0-9]+ 包/ })).toBeNull();
   expect(within(field).getByRole("button", { name: "整批播種" })).toBeTruthy();
-  fireEvent.click(within(field).getByRole("button", { name: "到福田耕作購買種子" }));
+  fireEvent.click(within(field).getByRole("button", { name: "購買種子" }));
   const cultivation = await screen.findByRole("dialog", { name: "福田耕作" });
-  expect(screen.queryByRole("dialog", { name: "農田操作" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "幽熒沃土" })).toBeNull();
   const land = within(cultivation).getByRole("group", { name: "幽熒沃土" });
   fireEvent.click(within(land).getByRole("button", { name: "幽熒沃土 10 包" }));
   expect(within(land).getByRole("button", { name: /^幽熒沃土購買 10 包/ })).toBeTruthy();
