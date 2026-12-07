@@ -2,8 +2,10 @@ import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
+import { FarmFormationPanel } from "./FarmFormationPanel";
 import {
   FORMATION_DEFINITIONS,
+  PREMIUM_FORMATION_ID,
   formationPurchaseCost,
   getFormationDefinition,
   highestOwnedFormation,
@@ -19,6 +21,12 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
+/** The only approved formation artwork on hand is the premium 太虛星河 illustration. */
+function formationArt(id: string): string | null {
+  return id === PREMIUM_FORMATION_ID
+    ? `${import.meta.env.BASE_URL ?? "/"}images/farm/formations/taixu-xinghe-formation.webp`
+    : null;
+}
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -64,6 +72,9 @@ export function FarmWorkshopPanel(props: {
   };
   busy: boolean;
   transact: (c: WorkshopCommand) => Promise<boolean>;
+  /** Short synthesis materials the server refused; a normal outcome. */
+  materialShortages?: import("./materialShortageNotice").MaterialShortage[];
+  clearMaterialShortages?: () => void;
 }) {
   const [friends, setFriends] = useState<{ id: string }[]>([]),
     [visit, setVisit] = useState<{
@@ -96,7 +107,7 @@ export function FarmWorkshopPanel(props: {
   // expired rewards while the server correctly rejects their claim.
   const missions = props.missions ? rollMissionPeriods(props.missions, Date.now()) : undefined;
   return (
-    <section aria-label="福田倉庫與洞府管理">
+    <section aria-label="福田倉庫與洞府管理" className={tab === "護陣" ? "farm-v2-formation-panel" : undefined}>
       {tab !== "乾坤寶囊" && <nav>
         {["盆栽", "洞府", "任務", "靈寵", "護陣", "好友"].map((t) => (
           <button
@@ -159,7 +170,7 @@ export function FarmWorkshopPanel(props: {
             )}
           </section>
         )}
-        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} />}
+        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} materialShortages={props.materialShortages} clearMaterialShortages={props.clearMaterialShortages} />}
         {tab === "洞府" && (
           <>
             <h3>洞府陳設管理</h3>
@@ -367,58 +378,15 @@ export function FarmWorkshopPanel(props: {
               領取已達成的成就護陣
             </button>
             <h3>洞府護陣</h3>
-            <p>同時最多裝備一個護陣；由乾坤寶囊持有的護陣道具中選取，裝備資格與期限由伺服器驗證。</p>
-            <div role="list" aria-label="持有護陣道具" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 10, padding: "8px 0" }}>
-              {(state.formations ?? [])
-                .filter((f) => f.expiresAt === null || f.expiresAt > clock)
-                .map((f) => {
-                  const active = state.activeFormation === f.id;
-                  const expiry = f.expiresAt === null ? "永久有效" : `有效至 ${new Date(f.expiresAt).toLocaleString("zh-TW")}`;
-                  return (
-                    <div role="listitem" key={f.id} style={{ border: active ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: active ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
-                      <strong>{FORMATION_NAMES[f.id] ?? "洞府護陣"}</strong>
-                      <span style={{ fontSize: 12, color: "#c6d3c9" }}>{expiry}</span>
-                      <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>{active ? "裝備中" : "未裝備"}</span>
-                      <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "switchFormation", formationId: active ? null : f.id })}>
-                        {active ? "卸下" : "裝備"}
-                      </button>
-                    </div>
-                  );
-                })}
-              {(state.formations ?? []).filter((f) => f.expiresAt === null || f.expiresAt > clock).length === 0 && <p style={{ gridColumn: "1/-1", margin: 0 }}>目前沒有持有任何護陣道具。</p>}
-            </div>
-            <h3>玄天陣典</h3>
-            <p>同時只能啟用一座靈陣；已購買靈陣永久保留，已擁有靈陣之間切換免費，升級只支付價格差額。</p>
-            <div role="list" aria-label="玄天陣典靈陣" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 10, padding: "8px 0" }}>
-              {FORMATION_DEFINITIONS.map((definition) => {
-                const owned = (state.formations ?? []).some(
-                  (f) => f.id === definition.id && (f.expiresAt === null || f.expiresAt > clock),
-                );
-                const equipped = state.activeFormation === definition.id;
-                const highest = highestOwnedFormation(state.formations, clock);
-                const cost = formationPurchaseCost(definition, highest);
-                const upgrade = !owned && highest !== null && highest.priceCrystals < definition.priceCrystals;
-                return (
-                  <div role="listitem" key={definition.id} style={{ border: equipped ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: equipped ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
-                    <strong>{definition.name}</strong>
-                    <span style={{ fontSize: 12, color: "#c6d3c9" }}>永久持有・{definition.priceCrystals} 水晶</span>
-                    <span style={{ fontSize: 12, color: "#c6d3c9" }}>生長 +{formationPercent(definition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(definition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(definition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(definition.bonusRatios.petAssist)}%</span>
-                    <span style={{ fontSize: 12, color: equipped ? "#ffd76a" : "#9fb2a6" }}>{equipped ? "運作中" : owned ? "已持有（於下方裝備）" : "尚未持有"}</span>
-                    {owned ? null : upgrade ? (
-                      <button type="button" disabled={props.busy} onClick={() => setFormationPurchase({ id: definition.id, cost, upgradeFrom: highest.id })}>
-                        升級補差額 {cost} 水晶
-                      </button>
-                    ) : highest && highest.priceCrystals >= definition.priceCrystals ? (
-                      <span style={{ fontSize: 12, color: "#9fb2a6" }}>已持有更高階靈陣，無需購買</span>
-                    ) : (
-                      <button type="button" disabled={props.busy} onClick={() => setFormationPurchase({ id: definition.id, cost, upgradeFrom: null })}>
-                        購買 {definition.priceCrystals} 水晶
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <p>同時最多裝備一個護陣；裝備資格、期限與加成一律由伺服器驗證，護陣效果會顯示在洞府入口與洞府內。</p>
+            <FarmFormationPanel
+              formations={state.formations ?? []}
+              activeFormation={state.activeFormation ?? null}
+              clock={clock}
+              busy={props.busy}
+              onSwitch={(formationId) => void props.transact({ kind: "switchFormation", formationId })}
+              onPurchase={(input) => setFormationPurchase(input)}
+            />
             {formationPurchase && (() => {
               const definition = getFormationDefinition(formationPurchase.id);
               if (!definition) return null;

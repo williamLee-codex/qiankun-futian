@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import {
   afterAll,
   beforeAll,
@@ -15,6 +16,80 @@ const enabled = Boolean(
   process.env.FARM_V2_TEST_DATABASE_URL &&
   process.env.FARM_V2_PLATFORM_CHECKOUT,
 );
+// The harness may already own an object a fixture file declares. Only
+// "already exists" is tolerated, and the object is then compared by the
+// assertions that follow; any other error fails the run.
+const DUPLICATE_OBJECT = new Set(["42P07", "42710"]);
+async function applyDdl(
+  runner: { query: (sql: string) => Promise<unknown> },
+  sql: string,
+) {
+  const seeded = (await runner.query(
+    "select 1 from public._harness_applied limit 1",
+  )) as { rows?: unknown[] };
+  if ((seeded.rows?.length ?? 0) > 0) return;
+  try {
+    await runner.query(sql);
+  } catch (error) {
+    if (DUPLICATE_OBJECT.has((error as { code?: string }).code ?? "")) return;
+    throw error;
+  }
+}
+
+// One shared contract with CI: a file recorded as applied is verified, never
+// applied twice. The harness writes that record; this helper honours it.
+async function applyOnce(
+  runner: { query: (sql: string, values?: unknown[]) => Promise<unknown> },
+  file: string,
+  sql: string,
+  options: { force?: boolean } = {},
+) {
+  // force runs the file even when the harness already built the schema, so a
+  // duplicate-application assertion sees the real SQL error instead of a skip.
+  if (options.force) {
+    await runner.query("begin");
+    await runner.query(sql);
+    await runner.query("rollback");
+    return true;
+  }
+  // When the harness has already built the schema, the suite never applies a
+  // file: it only asserts. The ledger is the single source of truth.
+  const seeded = (await runner.query(
+    "select 1 from public._harness_applied limit 1",
+  )) as { rows?: unknown[] };
+  if ((seeded.rows?.length ?? 0) > 0) return false;
+  // Claim and apply in one transaction: a failed DDL leaves no ledger row.
+  await runner.query("begin");
+  try {
+    const claimed = (await runner.query(
+      "insert into public._harness_applied(file) values ($1) on conflict do nothing returning file",
+      [file],
+    )) as { rows?: unknown[] };
+    if ((claimed.rows?.length ?? 0) === 0) {
+      await runner.query("rollback");
+      return false;
+    }
+    await runner.query(sql);
+    await runner.query("commit");
+    return true;
+  } catch (error) {
+    await runner.query("rollback");
+    throw error;
+  }
+}
+
+// The CI job builds the schema from the catalog extracts. When it has already
+// run, the suite must not create the same objects again: it verifies them.
+async function schemaExists(
+  runner: { query: (sql: string) => Promise<unknown> },
+  schema: string,
+) {
+  const result = (await runner.query(
+    `select 1 from information_schema.schemata where schema_name = '${schema}'`,
+  )) as { rows?: unknown[] };
+  return (result.rows?.length ?? 0) > 0;
+}
+
 describe.skipIf(!enabled)(
   "durable Farm/Core transaction integration on isolated PostgreSQL",
   () => {
@@ -41,30 +116,52 @@ describe.skipIf(!enabled)(
         .purchaseFarmV2SeedPacks;
       exchange = (await import("./farm-v2-crop-exchange")).exchangeFarmV2Crops;
       await storage.pool.query(
-        `create schema auth; create table auth.users(id uuid primary key,banned_until timestamptz,deleted_at timestamptz); create function auth.uid() returns uuid language sql as 'select null::uuid'; insert into auth.users(id) values ('${userId}');`,
+        `create schema if not exists auth; create table if not exists auth.users(id uuid primary key); alter table auth.users add column if not exists banned_until timestamptz; alter table auth.users add column if not exists deleted_at timestamptz; create or replace function auth.uid() returns uuid language sql as 'select null::uuid'; insert into auth.users(id) values ('${userId}') on conflict (id) do nothing;`,
       );
       const root = process.env.FARM_V2_PLATFORM_CHECKOUT!;
-      await storage.pool.query(
-        "CREATE TABLE platform_friendships(user_a_id uuid,user_b_id uuid,status text,PRIMARY KEY(user_a_id,user_b_id))",
+      await applyOnce(
+        storage.pool,
+        "platform-friendships-extract.sql",
+        "CREATE TABLE IF NOT EXISTS platform_friendships(user_a_id uuid,user_b_id uuid,status text,PRIMARY KEY(user_a_id,user_b_id))",
       );
-      await storage.pool.query(
-        readFileSync(
-          `${root}/supabase/migrations/0019_create_core_wallet_runtime.sql`,
-          "utf8",
-        ),
-      );
+      if (!(await applyOnce(storage.pool, "0019_create_core_wallet_runtime.sql", readFileSync(`${root}/supabase/migrations/0019_create_core_wallet_runtime.sql`, "utf8")))) {
+        const { rows } = (await storage.pool.query(
+          "select tablename from pg_tables where schemaname = 'public' and tablename in ('core_wallets','core_wallet_ledger')",
+        )) as { rows: { tablename: string }[] };
+        expect(rows.map((row) => row.tablename).sort()).toEqual([
+          "core_wallet_ledger",
+          "core_wallets",
+        ]);
+      } else if (false) {
+        const { rows } = (await storage.pool.query(
+          "select tablename from pg_tables where schemaname = 'public' and tablename in ('core_wallets','core_wallet_ledger')",
+        )) as { rows: { tablename: string }[] };
+        expect(rows.map((row) => row.tablename).sort()).toEqual([
+          "core_wallet_ledger",
+          "core_wallets",
+        ]);
+      } else {
+        await storage.pool.query(
+          readFileSync(
+            `${root}/supabase/migrations/0019_create_core_wallet_runtime.sql`,
+            "utf8",
+          ),
+        );
+      }
       const bridge = `${root}/supabase/migrations/0123_farm_v2_wallet_bridge.sql`;
       try {
-        await storage.pool.query(readFileSync(bridge, "utf8"));
+        await applyOnce(storage.pool, basename(bridge), readFileSync(bridge, "utf8"));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
-      await storage.pool.query("create schema core");
+      await storage.pool.query("create schema if not exists core");
       for (const file of [
         "0003_create_core_identity_tables.sql",
         "0006_create_core_wallet_tables.sql",
       ]) {
-        await storage.pool.query(
+        await applyOnce(
+          storage.pool,
+          file,
           readFileSync(
             `${root}/supabase/baseline/dev-canonical-0001-0010/${file}`,
             "utf8",
@@ -75,7 +172,7 @@ describe.skipIf(!enabled)(
         `insert into core.users(id,auth_user_id,status) values('10000000-0000-0000-0000-000000000001','${userId}','active');insert into core.wallets(id,user_id) values('${userId}','10000000-0000-0000-0000-000000000001');insert into core.wallet_ledgers(wallet_id,currency_type,entry_type,amount,reference_type,idempotency_key) values('${userId}','paid_crystal','credit',600,'payment','fixture-payment');`,
       );
       await storage.pool.query(
-        "create table launch_tokens(id uuid primary key default gen_random_uuid(),user_id uuid,app_id text,token_hash text unique,expires_at timestamptz,used_at timestamptz,revoked_at timestamptz)",
+        "CREATE TABLE IF NOT EXISTS launch_tokens(id uuid primary key default gen_random_uuid(),user_id uuid,app_id text,token_hash text unique,expires_at timestamptz,used_at timestamptz,revoked_at timestamptz)",
       );
       for (const file of [
         "0124_farm_v2_sessions.sql",
@@ -89,24 +186,28 @@ describe.skipIf(!enabled)(
         "0132_farm_v2_atomic_pot_settlement.sql",
         "0136_farm_v2_formation_tier_contract.sql",
       ]) {
-        await storage.pool.query(
-          readFileSync(`${root}/supabase/migrations/${file}`, "utf8"),
-        );
+        await applyOnce(storage.pool, file, readFileSync(`${root}/supabase/migrations/${file}`, "utf8"));
       }
-      await storage.pool.query(
-        readFileSync(
-          new URL(
-            "../../../../lib/db/migrations/0001_farm_v2_authority_reconciliation.sql",
-            import.meta.url,
+      for (const file of [
+        "0001_farm_v2_authority_reconciliation.sql",
+        "0004_farm_v2_local_coin_bank.sql",
+        "0006_farm_v2_coin_compensation.sql",
+        "0007_farm_v2_recovery_task.sql",
+        "0008_farm_v2_transaction_health.sql",
+      ])
+        await applyOnce(
+          storage.pool,
+          file,
+          readFileSync(
+            new URL(`../../../../lib/db/migrations/${file}`, import.meta.url),
+            "utf8",
           ),
-          "utf8",
-        ),
-      );
+        );
       await storage.pool.query(`
-      create table farm_v2_player_state(user_id text primary key, first_farm_entered_at timestamptz, effective_paid_crystals integer not null default 0, access_state jsonb not null, warehouse_state jsonb not null, mission_state jsonb not null, pet_state jsonb not null, farmer_state jsonb not null, chaos_seed_state jsonb, updated_at timestamptz default now());
-      create table farm_v2_land(user_id text,land_id integer,lifecycle text,access_active boolean,planted_quantity integer default 0,planted_at timestamptz,matures_at timestamptz,version bigint default 0,primary key(user_id,land_id));
-      create table farm_v2_mutation(user_id text,request_id text,action text not null,response jsonb,transaction_state text not null default 'PENDING',wallet_direction text,wallet_currency text,wallet_amount integer,wallet_transaction jsonb,failure_code text,updated_at timestamptz default now(),created_at timestamptz default now(),primary key(user_id,request_id));
-      create table farm_test_failures(flag boolean); create function fail_farm_commit() returns trigger language plpgsql as $$ begin if new.transaction_state='COMPLETED' and exists(select 1 from farm_test_failures) then raise exception 'TEST_FARM_COMMIT_FAILURE'; end if; return new; end $$; create trigger farm_test_failure before update on farm_v2_mutation for each row execute function fail_farm_commit();
+      CREATE TABLE IF NOT EXISTS farm_v2_player_state(user_id text primary key, first_farm_entered_at timestamptz, effective_paid_crystals integer not null default 0, access_state jsonb not null, warehouse_state jsonb not null, mission_state jsonb not null, pet_state jsonb not null, farmer_state jsonb not null, chaos_seed_state jsonb, updated_at timestamptz default now());
+      CREATE TABLE IF NOT EXISTS farm_v2_land(user_id text,land_id integer,lifecycle text,access_active boolean,planted_quantity integer default 0,planted_at timestamptz,matures_at timestamptz,version bigint default 0,primary key(user_id,land_id));
+      CREATE TABLE IF NOT EXISTS farm_v2_mutation(user_id text,request_id text,action text not null,response jsonb,transaction_state text not null default 'PENDING',wallet_direction text,wallet_currency text,wallet_amount integer,wallet_transaction jsonb,failure_code text,updated_at timestamptz default now(),created_at timestamptz default now(),primary key(user_id,request_id));
+      CREATE TABLE IF NOT EXISTS farm_test_failures(flag boolean); create function fail_farm_commit() returns trigger language plpgsql as $$ begin if new.transaction_state='COMPLETED' and exists(select 1 from farm_test_failures) then raise exception 'TEST_FARM_COMMIT_FAILURE'; end if; return new; end $$; create trigger farm_test_failure before update on farm_v2_mutation for each row execute function fail_farm_commit();
     `);
     });
     async function gameplayFixture() {
@@ -264,10 +365,15 @@ describe.skipIf(!enabled)(
     });
     async function authorizedPot(
       requestId: string,
-      command = {
-        kind: "synthesize" as const,
+      command: {
+        kind: "synthesize";
+        species: number;
+        grade: "黃" | "玄" | "地" | "天" | "仙" | "神";
+        useDisplayed: boolean;
+      } = {
+        kind: "synthesize",
         species: 1,
-        grade: "黃" as const,
+        grade: "黃",
         useDisplayed: false,
       },
     ) {
@@ -729,6 +835,1034 @@ describe.skipIf(!enabled)(
         ],
       );
     }
+    // Everything a refused synthesis must leave untouched, in one snapshot.
+    async function assetSnapshot() {
+      const query = async (sql: string) =>
+        (await storage.pool.query(sql, [userId])).rows;
+      return {
+        player: await query(
+          "SELECT warehouse_state, mission_state, pet_state FROM farm_v2_player_state WHERE user_id=$1",
+        ),
+        land: await query(
+          "SELECT land_id, lifecycle, planted_quantity FROM farm_v2_land WHERE user_id=$1 ORDER BY land_id",
+        ),
+        journal: await query(
+          "SELECT request_id, transaction_state, wallet_transaction FROM farm_v2_mutation WHERE user_id=$1 ORDER BY request_id",
+        ),
+        ledgers: (await storage.pool.query(
+          "SELECT count(*)::int AS rows FROM public.core_wallet_ledger",
+        )).rows[0],
+        wallets: (await storage.pool.query(
+          "SELECT count(*)::int AS rows, coalesce(sum(coin_balance),0)::int AS coins, coalesce(sum(crystal_balance),0)::int AS crystals FROM public.core_wallets",
+        )).rows[0],
+      };
+    }
+    it("40%/MATERIAL-PRECHECK: a short material refuses before journal, charge, consumption or reservation", async () => {
+      await workshopFixture();
+      await storage.pool.query(
+        "UPDATE farm_v2_player_state SET warehouse_state=jsonb_set(warehouse_state,'{workshop,materials}',$2) WHERE user_id=$1",
+        [userId, { 蘊靈砂: 4, 九霄玉髓: 1 }],
+      );
+      const before = await assetSnapshot();
+      // 天 grade needs 九霄玉髓 2 and the player holds 1.
+      const failure = await authorizedPot("material-short", {
+        kind: "synthesize",
+        species: 1,
+        grade: "天",
+        useDisplayed: false,
+      }).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toBe("FARM_MATERIALS_INSUFFICIENT");
+      expect((failure as Error).name).toBe("FarmV2PrecheckRefusal");
+      expect((failure as { details?: unknown }).details).toEqual({
+        materials: "九霄玉髓：需求 2、持有 1、不足 1",
+        shortages: [
+          { material: "九霄玉髓", name: "九霄玉髓", required: 2, held: 1, missing: 1 },
+        ],
+      });
+      expect(await assetSnapshot()).toEqual(before);
+    });
+    it("40%/MATERIAL-PRECHECK: a material the player never held counts as zero held", async () => {
+      await workshopFixture();
+      await storage.pool.query(
+        "UPDATE farm_v2_player_state SET warehouse_state=jsonb_set(warehouse_state,'{workshop,materials}',$2) WHERE user_id=$1",
+        [userId, {}],
+      );
+      const before = await assetSnapshot();
+      const failure = await authorizedPot("material-absent").catch(
+        (error: unknown) => error,
+      );
+      expect((failure as Error).message).toBe("FARM_MATERIALS_INSUFFICIENT");
+      expect((failure as { details?: unknown }).details).toEqual({
+        materials: "蘊靈砂：需求 1、持有 0、不足 1",
+        shortages: [
+          { material: "蘊靈砂", name: "蘊靈砂", required: 1, held: 0, missing: 1 },
+        ],
+      });
+      expect(await assetSnapshot()).toEqual(before);
+    });
+    it("40%/MATERIAL-PRECHECK: concurrent synthesis never over-consumes shared stock", async () => {
+      await workshopFixture();
+      vi.stubEnv("FARM_V2_ATOMIC_POT_ENABLED", "1");
+      await storage.pool.query(
+        "UPDATE farm_v2_player_state SET warehouse_state=jsonb_set(jsonb_set(warehouse_state,'{workshop,materials}',$2),'{crops}',$3) WHERE user_id=$1",
+        [userId, { 蘊靈砂: 1, 九霄玉髓: 0 }, { 1: 6, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }],
+      );
+      // 黃 grade needs 1 蘊靈砂 and 3 crops: the stock covers one synthesis only.
+      const results = await Promise.allSettled([
+        authorizedPot("material-race-a"),
+        authorizedPot("material-race-b"),
+      ]);
+      const refused = results.filter(
+        (result) =>
+          result.status === "rejected" &&
+          (result.reason as Error).message === "FARM_MATERIALS_INSUFFICIENT",
+      );
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(refused).toHaveLength(1);
+      const { warehouse_state: warehouse } = (
+        await storage.pool.query(
+          "SELECT warehouse_state FROM farm_v2_player_state WHERE user_id=$1",
+          [userId],
+        )
+      ).rows[0];
+      expect(warehouse.workshop.materials.蘊靈砂).toBe(0);
+      expect(warehouse.crops[1]).toBe(3);
+      expect(warehouse.workshop.pots).toHaveLength(1);
+      const journals = (
+        await storage.pool.query(
+          "SELECT request_id FROM farm_v2_mutation WHERE user_id=$1 AND request_id LIKE 'material-race-%'",
+          [userId],
+        )
+      ).rows;
+      expect(journals).toHaveLength(1);
+      vi.stubEnv("FARM_V2_ATOMIC_POT_ENABLED", "");
+    });
+    it("40%/MATERIAL-PRECHECK: an existing request keeps its original outcome and is never re-prechecked", async () => {
+      await workshopFixture();
+      vi.stubEnv("FARM_V2_ATOMIC_POT_ENABLED", "1");
+      await storage.pool.query(
+        "UPDATE farm_v2_player_state SET warehouse_state=jsonb_set(jsonb_set(warehouse_state,'{workshop,materials}',$2),'{crops}',$3) WHERE user_id=$1",
+        [userId, { 蘊靈砂: 1, 九霄玉髓: 0 }, { 1: 3, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }],
+      );
+      const first = await authorizedPot("material-replay");
+      const afterFirst = (
+        await storage.pool.query(
+          "SELECT warehouse_state FROM farm_v2_player_state WHERE user_id=$1",
+          [userId],
+        )
+      ).rows[0].warehouse_state;
+      expect(afterFirst.workshop.materials.蘊靈砂).toBe(0);
+      // Materials are now exhausted; the original request must still answer
+      // with its recorded result instead of a fresh material refusal.
+      const replay = await authorizedPot("material-replay");
+      expect(replay).toEqual(first);
+      expect(
+        (
+          await storage.pool.query(
+            "SELECT warehouse_state FROM farm_v2_player_state WHERE user_id=$1",
+            [userId],
+          )
+        ).rows[0].warehouse_state,
+      ).toEqual(afterFirst);
+      // A different request is a new transaction and is refused normally.
+      await expect(authorizedPot("material-replay-new")).rejects.toMatchObject({
+        message: "FARM_MATERIALS_INSUFFICIENT",
+      });
+      vi.stubEnv("FARM_V2_ATOMIC_POT_ENABLED", "");
+    });
+    it("40%/MATERIAL-PRECHECK: other resource shortages stay normal refusals without a journal", async () => {
+      await workshopFixture();
+      await storage.pool.query(
+        "UPDATE farm_v2_player_state SET warehouse_state=jsonb_set(warehouse_state,'{crops}',$2) WHERE user_id=$1",
+        [userId, { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }],
+      );
+      // An empty stock is the only crop refusal: the exchange settles what the
+      // stock allows, so a partial stock is a smaller settlement, not an error.
+      await expect(
+        exchange({
+          userId,
+          launchToken: "test",
+          requestId: "crop-short",
+          landId: 1,
+          cropQuantity: 5,
+        }),
+      ).rejects.toThrow(/INVALID_EXCHANGE_QUANTITY|INSUFFICIENT/);
+      expect(
+        (
+          await storage.pool.query(
+            "SELECT count(*)::int AS n FROM farm_v2_mutation WHERE user_id=$1 AND request_id='crop-short'",
+            [userId],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+      // A coin shortage is the same kind of normal refusal.
+      const wallets = (
+        await storage.pool.query("SELECT id, coin_balance FROM public.core_wallets")
+      ).rows;
+      const ledgerRows = (
+        await storage.pool.query("SELECT count(*)::int AS n FROM public.core_wallet_ledger")
+      ).rows[0].n;
+      await storage.pool.query("UPDATE public.core_wallets SET coin_balance=0");
+      try {
+        const failure = await purchase({
+          userId,
+          launchToken: "test",
+          requestId: "seed-short",
+          landId: 1,
+          packs: 2,
+        }).catch((error: Error) => error);
+        expect(failure).toMatchObject({
+          message: "insufficient_funds",
+          code: "CORE_COIN_INSUFFICIENT",
+        });
+      } finally {
+        for (const wallet of wallets)
+          await storage.pool.query(
+            "UPDATE public.core_wallets SET coin_balance=$2 WHERE id=$1",
+            [wallet.id, wallet.coin_balance],
+          );
+      }
+      expect(
+        (
+          await storage.pool.query(
+            "SELECT count(*)::int AS n FROM farm_v2_mutation WHERE user_id=$1 AND request_id='seed-short'",
+            [userId],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+      expect(
+        (
+          await storage.pool.query("SELECT count(*)::int AS n FROM public.core_wallet_ledger")
+        ).rows[0].n,
+      ).toBe(ledgerRows);
+    });
+    it("FIX/LEASE: an expired lease can never be finished by its old owner", async () => {
+      await storage.pool.query(
+        "INSERT INTO public.farm_v2_recovery_task(user_id,request_id,action) VALUES($1,'lease-expired','x')",
+        [userId],
+      );
+      const [task] = (
+        await storage.pool.query(
+          "SELECT id FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id='lease-expired'",
+          [userId],
+        )
+      ).rows;
+      await storage.pool.query(
+        "SELECT public.farm_v2_claim_recovery_tasks('owner-old',10,60)",
+      );
+      await storage.pool.query(
+        "UPDATE public.farm_v2_recovery_task SET lease_expires_at=now() - interval '1 second' WHERE id=$1",
+        [task.id],
+      );
+      // The owner's lease is over: its result must not be written.
+      await expect(
+        storage.pool.query(
+          "SELECT public.farm_v2_finish_recovery_task($1,'owner-old','done','compensated',null,null)",
+          [task.id],
+        ),
+      ).rejects.toThrow(/RECOVERY_LEASE_LOST/);
+      const [still] = (
+        await storage.pool.query(
+          "SELECT state FROM public.farm_v2_recovery_task WHERE id=$1",
+          [task.id],
+        )
+      ).rows;
+      expect(still.state).toBe("leased");
+      // A new owner takes over and can finish; the old owner still cannot.
+      await storage.pool.query(
+        "SELECT public.farm_v2_claim_recovery_tasks('owner-new',10,60)",
+      );
+      await expect(
+        storage.pool.query(
+          "SELECT public.farm_v2_finish_recovery_task($1,'owner-old','done','compensated',null,null)",
+          [task.id],
+        ),
+      ).rejects.toThrow(/RECOVERY_LEASE_LOST/);
+      const finished = (
+        await storage.pool.query(
+          "SELECT (public.farm_v2_finish_recovery_task($1,'owner-new','done','compensated',null,null)).state AS state",
+          [task.id],
+        )
+      ).rows[0].state;
+      expect(finished).toBe("done");
+    });
+
+    it("FIX/HEALTH: only posted compensation counts, and each wallet is reported separately", async () => {
+      const health = async (request: string) =>
+        (
+          await storage.pool.query(
+            "SELECT * FROM public.farm_v2_transaction_health(now() - interval '1 hour') WHERE request_id=$1",
+            [request],
+          )
+        ).rows[0];
+      const journal = async (request: string, amount: number) =>
+        storage.pool.query(
+          "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+          [userId, request, amount],
+        );
+
+      // In flight: no money has moved, so no compensated amount may be shown.
+      await journal("health-claimed", 30);
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts) VALUES($1,'health-claimed','central',30,'claimed','x',1)",
+        [userId],
+      );
+      const claimed = await health("health-claimed");
+      expect(claimed.compensated_amount).toBeNull();
+      expect(claimed.anomaly_type).toBe("COMPENSATING");
+      expect(claimed.severity).toBe("PENDING");
+
+      // Failed: still nothing refunded, and it is a major fault.
+      await journal("health-failed", 40);
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,failure_code) VALUES($1,'health-failed','central',40,'failed','x',1,'COIN_COMPENSATION_FAILED')",
+        [userId],
+      );
+      const failed = await health("health-failed");
+      expect(failed.compensated_amount).toBeNull();
+      expect(failed.anomaly_type).toBe("COMPENSATION_FAILED");
+      expect(failed.severity).toBe("MAJOR");
+
+      // Posted central: the amount is real and the scope is central.
+      await journal("health-central", 50);
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,posted_at) VALUES($1,'health-central','central',50,'posted','x',1,now())",
+        [userId],
+      );
+      const central = await health("health-central");
+      expect(central.compensated_amount).toBe(50);
+      expect(central.wallet_scope).toBe("central");
+      expect(central.anomaly_type).toBe("COMPENSATED");
+      expect(central.recovered_at).toBeTruthy();
+
+      // Posted farm: a farm refund is never reported as central.
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,'health-farm','land-unlock:2','WALLET_PENDING','debit','coin',60)",
+        [userId],
+      );
+      await storage.pool.query(
+        "UPDATE farm_v2_mutation SET wallet_transaction=jsonb_build_object('settlement','ATOMIC_FARM_COINS') WHERE user_id=$1 AND request_id='health-farm'",
+        [userId],
+      );
+      await storage.pool.query(
+        "SELECT farm_v2_bank.post_coin($1,'fund-health',500,'credit','farm_crop_exchange','ref')",
+        [userId],
+      );
+      await storage.pool.query(
+        "SELECT public.farm_v2_post_coin_compensation($1,'health-farm','farm',60,'farm-case')",
+        [userId],
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,posted_at) VALUES($1,'health-farm','farm',60,'posted','farm-case',1,now())",
+        [userId],
+      );
+      const farm = await health("health-farm");
+      expect(farm.wallet_scope).toBe("farm");
+      expect(farm.compensated_amount).toBe(60);
+
+      // The repeat counter only counts posted rows.
+      const central2 = await health("health-central");
+      expect(Number(central2.user_repeat_count)).toBe(2);
+    });
+
+    it("FIX/SWEEP-AUTH: GET with a bearer and POST with the recovery key both authorize", async () => {
+      process.env.FARM_V2_RECOVERY_CRON_SECRET = "sweep-test-secret";
+      delete process.env.FARM_V2_ENTRY_ENABLED;
+      const mod = (await import("../routes/farm-v2")) as unknown as {
+        default?: { stack?: unknown[] };
+      };
+      const router = mod.default as {
+        stack: { route?: { path: string; methods: Record<string, boolean>; stack: { handle: unknown }[] } }[];
+      };
+      expect(router).toBeTruthy();
+      const layers = router.stack.filter(
+        (layer) => layer.route?.path === "/farm/v2/recovery/sweep",
+      );
+      expect(layers).toHaveLength(2);
+      const methods = layers.map((layer) => Object.keys(layer.route!.methods));
+      expect(methods.flat()).toEqual(expect.arrayContaining(["get", "post"]));
+
+      const call = async (headers: Record<string, string>) =>
+        await new Promise<number>((resolve) => {
+          const res = {
+            statusCode: 200,
+            setHeader() {},
+            status(code: number) {
+              this.statusCode = code;
+              return this;
+            },
+            json() {
+              resolve(this.statusCode);
+            },
+          };
+          const req = {
+            method: "POST",
+            path: "/recovery/sweep",
+            query: {},
+            body: {},
+            header: (name: string) => headers[name.toLowerCase()],
+          };
+          const handle = layers[0].route!.stack[0].handle as (
+            req: unknown,
+            res: unknown,
+            next: (error?: unknown) => void,
+          ) => void;
+          handle(req, res, (error?: unknown) => resolve(error ? 500 : 200));
+        });
+
+      // GitHub Actions style: POST with x-farm-recovery-key.
+      expect(await call({ "x-farm-recovery-key": "sweep-test-secret" })).toBe(200);
+      // Vercel Cron style: bearer token (the same secret).
+      expect(await call({ authorization: "Bearer sweep-test-secret" })).toBe(200);
+      // No secret and a wrong secret are both refused.
+      expect(await call({})).toBe(403);
+      expect(await call({ "x-farm-recovery-key": "nope" })).toBe(403);
+      expect(await call({ authorization: "Bearer nope" })).toBe(403);
+    });
+
+    it("80%/MONITORING: a shortage is normal, an unconfirmed charge is pending, an abandoned task is major", async () => {
+      const { readFarmV2TransactionHealth } = await import(
+        "./farm-v2-transaction-health"
+      );
+      await storage.pool.query(
+        `INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,failure_code,wallet_direction,wallet_currency,wallet_amount)
+         VALUES($1,'health-short','WORKSHOP:{"kind":"synthesize"}','PENDING','FARM_MATERIALS_INSUFFICIENT','debit','coin',6),
+               ($1,'health-pending','seed-purchase:1:2','WALLET_PENDING','','debit','coin',12),
+               ($1,'health-major','seed-purchase:1:2','WALLET_APPLIED','','debit','coin',14)`,
+        [userId],
+      );
+      await storage.pool.query(
+        "INSERT INTO public.farm_v2_recovery_task(user_id,request_id,action,state,attempts,max_attempts) VALUES($1,'health-major','x','abandoned',4,4)",
+        [userId],
+      );
+      const health = await readFarmV2TransactionHealth({
+        since: new Date(Date.now() - 3600_000),
+      });
+      const byRequest = Object.fromEntries(
+        health.rows.map((row) => [row.request_id, row]),
+      );
+      expect(byRequest["health-short"]).toMatchObject({
+        anomaly_type: "RESOURCE_SHORTAGE",
+        severity: "NORMAL",
+      });
+      expect(byRequest["health-pending"]).toMatchObject({
+        anomaly_type: "AWAITING_CONFIRMATION",
+        severity: "PENDING",
+        wallet_scope: "central",
+        original_amount: 12,
+      });
+      expect(byRequest["health-major"]).toMatchObject({
+        anomaly_type: "UNRECOVERED",
+        severity: "MAJOR",
+        recovery_state: "abandoned",
+        retry_count: 4,
+      });
+      // The shortage is counted, but never as a fault.
+      expect(health.counts.normal).toBe(1);
+      expect(health.counts.major).toBe(1);
+      expect(health.counts.pending).toBe(1);
+    });
+
+    it("70%/ISOLATION: an unresolved request on one land never blocks another land", async () => {
+      await gameplayFixture();
+      const { enqueueFarmV2RecoveryTask } = await import("./farm-v2-recovery-queue");
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,'iso-land1','seed-purchase:1:1','WALLET_PENDING','debit','coin',3)",
+        [userId],
+      );
+      await enqueueFarmV2RecoveryTask({
+        userId,
+        requestId: "iso-land1",
+        action: "seed-purchase:1:1",
+      });
+      // A different land is untouched by the unresolved request.
+      await purchase({
+        userId,
+        launchToken: "test",
+        requestId: "iso-land2",
+        landId: 2,
+        packs: 1,
+      });
+      const states = (
+        await storage.pool.query(
+          "SELECT request_id, transaction_state FROM farm_v2_mutation WHERE user_id=$1 AND request_id IN ('iso-land1','iso-land2') ORDER BY request_id",
+          [userId],
+        )
+      ).rows;
+      expect(states).toEqual([
+        { request_id: "iso-land1", transaction_state: "WALLET_PENDING" },
+        { request_id: "iso-land2", transaction_state: "COMPLETED" },
+      ]);
+      // A new request on the affected land is also served normally.
+      await purchase({
+        userId,
+        launchToken: "test",
+        requestId: "iso-land1-new",
+        landId: 1,
+        packs: 1,
+      });
+    });
+
+    it("70%/ISOLATION: compensation releases the request and the land works again", async () => {
+      await gameplayFixture();
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,'iso-release','seed-purchase:1:1','WALLET_PENDING','debit','coin',3)",
+        [userId],
+      );
+      expect(
+        await compensateFarmV2CoinTransaction({
+          userId,
+          requestId: "iso-release",
+        }),
+      ).toMatchObject({ status: "posted" });
+      const [closed] = (
+        await storage.pool.query(
+          "SELECT transaction_state FROM farm_v2_mutation WHERE user_id=$1 AND request_id='iso-release'",
+          [userId],
+        )
+      ).rows;
+      expect(closed.transaction_state).toBe("WALLET_PENDING");
+      await purchase({
+        userId,
+        launchToken: "test",
+        requestId: "iso-land1-after",
+        landId: 1,
+        packs: 1,
+      });
+      const [after] = (
+        await storage.pool.query(
+          "SELECT transaction_state FROM farm_v2_mutation WHERE user_id=$1 AND request_id='iso-land1-after'",
+          [userId],
+        )
+      ).rows;
+      expect(after.transaction_state).toBe("COMPLETED");
+    });
+
+    it("FIX/COMPENSATION-TAKEOVER: a claim whose process died is taken over and credited once", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-takeover";
+      const amount = 21;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+        [userId, request, amount],
+      );
+      // A process claimed the row and died before posting.
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,claimed_at) VALUES($1,$2,'central',$3,'claimed','crash-before-post',1, now() - interval '10 minutes')",
+        [userId, request, amount],
+      );
+      const coins = async () =>
+        (
+          await storage.pool.query(
+            "SELECT coin_balance::int AS n FROM public.core_wallets WHERE owner_id=$1",
+            [userId],
+          )
+        ).rows[0].n as number;
+      const before = await coins();
+      const outcome = await compensateFarmV2CoinTransaction({
+        userId,
+        requestId: request,
+      });
+      expect(outcome.status).toBe("posted");
+      expect(await coins()).toBe(before + amount);
+      const [row] = (
+        await storage.pool.query(
+          "SELECT status, ledger_id, attempts FROM farm_v2_coin_compensation WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      // Never left in claimed, and the ledger is the record's evidence.
+      expect(row.status).toBe("posted");
+      expect(row.ledger_id).toBeTruthy();
+      expect(row.attempts).toBe(2);
+      const credits = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM core_wallet_ledger WHERE owner_id=$1 AND idempotency_key=$2",
+          [userId, `farm-v2:${request}:compensation`],
+        )
+      ).rows[0].n;
+      expect(credits).toBe(1);
+    });
+
+    it("FIX/COMPENSATION-TAKEOVER: a claim inside its lease is left alone", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-fresh-claim";
+      const amount = 12;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+        [userId, request, amount],
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts) VALUES($1,$2,'central',$3,'claimed','in-flight',1)",
+        [userId, request, amount],
+      );
+      const outcome = await compensateFarmV2CoinTransaction({
+        userId,
+        requestId: request,
+      });
+      expect(outcome.status).toBe("in_progress");
+      const credits = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM core_wallet_ledger WHERE owner_id=$1 AND idempotency_key LIKE $2",
+          [userId, `farm-v2:${request}:%`],
+        )
+      ).rows[0].n;
+      expect(credits).toBe(0);
+    });
+
+    it("FIX/COMPENSATION-LOST-RESPONSE: a credit that landed is recorded without a second credit", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-credit-then-crash";
+      const amount = 44;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+        [userId, request, amount],
+      );
+      // The credit reached the ledger, then the process died before recording it.
+      await storage.pool.query(
+        "SELECT public.farm_v2_post_coin_compensation($1,$2,'central',$3,'crash-after-post')",
+        [userId, request, amount],
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,claimed_at) VALUES($1,$2,'central',$3,'claimed','crash-after-post',1, now() - interval '10 minutes')",
+        [userId, request, amount],
+      );
+      const coins = async () =>
+        (
+          await storage.pool.query(
+            "SELECT coin_balance::int AS n FROM public.core_wallets WHERE owner_id=$1",
+            [userId],
+          )
+        ).rows[0].n as number;
+      const before = await coins();
+      const outcome = await compensateFarmV2CoinTransaction({
+        userId,
+        requestId: request,
+      });
+      // The duplicate is only accepted because the ledger proves the credit.
+      expect(outcome.status).toBe("duplicate");
+      expect(outcome).toHaveProperty("ledgerId");
+      expect(await coins()).toBe(before);
+      const [row] = (
+        await storage.pool.query(
+          "SELECT status, ledger_id FROM farm_v2_coin_compensation WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(row.status).toBe("posted");
+      expect(row.ledger_id).toBeTruthy();
+    });
+
+    it("FIX/COMPENSATION-CONCURRENT-TAKEOVER: many takers still credit exactly once", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-concurrent-takeover";
+      const amount = 19;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+        [userId, request, amount],
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_coin_compensation(user_id,request_id,wallet_scope,amount,status,evidence,attempts,claimed_at) VALUES($1,$2,'central',$3,'claimed','stale',1, now() - interval '10 minutes')",
+        [userId, request, amount],
+      );
+      const outcomes = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          compensateFarmV2CoinTransaction({ userId, requestId: request }),
+        ),
+      );
+      expect(outcomes.some((o) => o.status === "posted" || o.status === "duplicate")).toBe(true);
+      const credits = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM core_wallet_ledger WHERE owner_id=$1 AND idempotency_key=$2",
+          [userId, `farm-v2:${request}:compensation`],
+        )
+      ).rows[0].n;
+      expect(credits).toBe(1);
+      const [row] = (
+        await storage.pool.query(
+          "SELECT status FROM farm_v2_coin_compensation WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(row.status).toBe("posted");
+    });
+
+    it("FIX/COMPENSATION-CLOSURE: a late charge is refused on both wallets", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-late-charge";
+      const amount = 8;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3)",
+        [userId, request, amount],
+      );
+      await compensateFarmV2CoinTransaction({ userId, requestId: request });
+      // The delayed central charge and the delayed farm charge both fail.
+      await expect(
+        storage.pool.query(
+          "SELECT public.core_wallet_apply_transaction($1,$2,'coin','debit',$3,'farm_seed_purchase','1:1','farm_seed_pack',null)",
+          [userId, amount, `farm-v2:${request}:primary`],
+        ),
+      ).rejects.toThrow(/FARM_MUTATION_COMPENSATED/);
+      await expect(
+        storage.pool.query(
+          "INSERT INTO farm_v2_bank.ledger(user_id,request_key,amount,direction,reason,reference) VALUES($1,$2,$3,'debit','farm_seed_purchase','ref')",
+          [userId, `op:${request}`, amount],
+        ),
+      ).rejects.toThrow(/FARM_BANK_MUTATION_COMPENSATED/);
+    });
+
+    it("TSC/RUNTIME-BOUNDARY: forged coin compensation cannot credit without a journal", async () => {
+      const forged = await storage.pool.query(
+        "SELECT public.farm_v2_post_coin_compensation($1,'tsc-no-journal','central',999,'forged') AS r",
+        [userId],
+      );
+      expect(forged.rows[0].r.result_status).toBe("evidence_conflict");
+      const { rows: rights } = await storage.pool.query(`
+        SELECT has_function_privilege('farm_v2_runtime',
+          'public.farm_v2_post_coin_compensation(uuid,text,text,integer,text)','EXECUTE') AS can_compensate,
+          has_function_privilege('farm_v2_runtime',
+          'public.farm_v2_find_compensation_ledger_id(uuid,text,text,integer)','EXECUTE') AS can_verify,
+          has_table_privilege('farm_v2_runtime','public.core_wallet_ledger','SELECT') AS can_read_core,
+          has_table_privilege('farm_v2_runtime','farm_v2_bank.ledger','SELECT') AS can_read_farm
+      `);
+      expect(rights[0]).toMatchObject({
+        can_compensate: true,
+        can_verify: true,
+        can_read_core: false,
+        can_read_farm: false,
+      });
+    });
+
+    it("FIX/FARM-EVIDENCE: a farm compensation that does not match the bank debit is refused", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "fix-farm-evidence";
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'land-unlock:2','WALLET_PENDING','debit','coin',10)",
+        [userId, request],
+      );
+      await storage.pool.query(
+        "UPDATE farm_v2_mutation SET wallet_transaction=jsonb_build_object('settlement','ATOMIC_FARM_COINS') WHERE user_id=$1 AND request_id=$2",
+        [userId, request],
+      );
+      await storage.pool.query(
+        "SELECT farm_v2_bank.post_coin($1,'fund-farm',50,'credit','farm_crop_exchange','ref')",
+        [userId],
+      );
+      await storage.pool.query(
+        "SELECT farm_v2_bank.post_coin($1,$2,10,'debit','farm_v2_land_unlock','ref')",
+        [userId, request],
+      );
+      // The journal claims 10; a caller trying 25 must not be able to refund it.
+      const wrong = await storage.pool.query(
+        "SELECT public.farm_v2_post_coin_compensation($1,$2,'farm',25,'forged') AS r",
+        [userId, request],
+      );
+      expect(wrong.rows[0].r.result_status).toBe("evidence_conflict");
+    });
+
+    it("60%/RECOVERY-QUEUE: a lost charge is repaired by a later sweep, once", async () => {
+      const { enqueueFarmV2RecoveryTask, runFarmV2RecoverySweep } = await import(
+        "./farm-v2-recovery-queue"
+      );
+      const request = "queue-lost-charge";
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',21)",
+        [userId, request],
+      );
+      expect(
+        await enqueueFarmV2RecoveryTask({
+          userId,
+          requestId: request,
+          action: "FARM_WALLET_TIMEOUT",
+        }),
+      ).toBe(true);
+      // The same request is never queued twice.
+      expect(
+        await enqueueFarmV2RecoveryTask({
+          userId,
+          requestId: request,
+          action: "FARM_WALLET_TIMEOUT",
+        }),
+      ).toBe(false);
+      const sweep = await runFarmV2RecoverySweep({ limit: 10 });
+      expect(sweep.claimed).toBeGreaterThanOrEqual(1);
+      expect(sweep.done).toBeGreaterThanOrEqual(1);
+      const [task] = (
+        await storage.pool.query(
+          "SELECT state, attempts, outcome FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(task).toMatchObject({ state: "done", attempts: 1, outcome: "posted" });
+      const [mutation] = (
+        await storage.pool.query(
+          "SELECT transaction_state, failure_code FROM farm_v2_mutation WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(mutation).toMatchObject({
+        transaction_state: "COMPENSATED",
+        failure_code: "FARM_CHARGE_OUTCOME_UNKNOWN",
+      });
+      // A second sweep has nothing left to do for it.
+      const again = await runFarmV2RecoverySweep({ limit: 10 });
+      const [after] = (
+        await storage.pool.query(
+          "SELECT state, attempts FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(after).toMatchObject({ state: "done", attempts: 1 });
+      expect(again.done).toBe(0);
+    });
+
+    it("60%/RECOVERY-QUEUE: two runners never work the same task, and an expired lease is reclaimed", async () => {
+      const { enqueueFarmV2RecoveryTask, runFarmV2RecoverySweep } = await import(
+        "./farm-v2-recovery-queue"
+      );
+      const request = "queue-lease";
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',5)",
+        [userId, request],
+      );
+      await enqueueFarmV2RecoveryTask({ userId, requestId: request, action: "x" });
+      const [taskId] = (
+        await storage.pool.query(
+          "SELECT id FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      const held = (
+        await storage.pool.query(
+          "SELECT * FROM public.farm_v2_claim_recovery_tasks('runner-a',10,60)",
+        )
+      ).rows.filter((row: { request_id: string }) => row.request_id === request);
+      expect(held).toHaveLength(1);
+      const stolen = (
+        await storage.pool.query(
+          "SELECT * FROM public.farm_v2_claim_recovery_tasks('runner-b',10,60)",
+        )
+      ).rows.filter((row: { request_id: string }) => row.request_id === request);
+      expect(stolen).toHaveLength(0);
+      // The worker died: its lease expires and the next runner takes over.
+      await storage.pool.query(
+        "UPDATE public.farm_v2_recovery_task SET lease_expires_at=now()-interval '1 second' WHERE id=$1",
+        [taskId.id],
+      );
+      const sweep = await runFarmV2RecoverySweep({ owner: "runner-b", limit: 10 });
+      expect(sweep.done).toBeGreaterThanOrEqual(1);
+      const [task] = (
+        await storage.pool.query(
+          "SELECT state, attempts FROM public.farm_v2_recovery_task WHERE id=$1",
+          [taskId.id],
+        )
+      ).rows;
+      expect(task.state).toBe("done");
+      expect(task.attempts).toBe(2);
+    });
+
+    it("60%/RECOVERY-QUEUE: nothing owed resolves as done, conflicting evidence is abandoned", async () => {
+      const { runFarmV2RecoverySweep } = await import("./farm-v2-recovery-queue");
+      // No journal: nothing can be owed, so the task closes without a refund.
+      await storage.pool.query(
+        "INSERT INTO public.farm_v2_recovery_task(user_id,request_id,action) VALUES($1,'queue-no-journal','no-journal')",
+        [userId],
+      );
+      await runFarmV2RecoverySweep({ limit: 50 });
+      const [settled] = (
+        await storage.pool.query(
+          "SELECT state, outcome, completed_at FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id='queue-no-journal'",
+          [userId],
+        )
+      ).rows;
+      expect(settled.state).toBe("done");
+      expect(settled.outcome).toBe("not_due");
+      expect(settled.completed_at).toBeTruthy();
+
+      // The journal claims 5 but the ledger proves a charge of 99. Compensation
+      // must refuse to invent a refund, retry, and stop at its attempt limit.
+      const request = "queue-conflict";
+      await storage.pool.query(
+        "SELECT public.core_wallet_apply_transaction($1::uuid,99,'coin','debit','farm-v2:'||($2)::text||':primary','farm_seed_purchase','1:2','farm_seed_pack',null)",
+        [userId, request],
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_APPLIED','debit','coin',5)",
+        [userId, request],
+      );
+      await storage.pool.query(
+        "INSERT INTO public.farm_v2_recovery_task(user_id,request_id,action,max_attempts) VALUES($1,$2,'x',1)",
+        [userId, request],
+      );
+      await runFarmV2RecoverySweep({ limit: 50 });
+      const [task] = (
+        await storage.pool.query(
+          "SELECT state, attempts, outcome, last_error FROM public.farm_v2_recovery_task WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(task).toMatchObject({
+        state: "abandoned",
+        attempts: 1,
+        outcome: "failed",
+        last_error: "evidence_conflict",
+      });
+      // Nothing was credited for the conflicting request.
+      const credits = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM public.core_wallet_ledger WHERE owner_id=$1 AND idempotency_key=$2",
+          [userId, `farm-v2:${request}:compensation`],
+        )
+      ).rows[0].n;
+      expect(credits).toBe(0);
+    });
+
+    it("50%/COIN-COMPENSATION: a charge whose answer was lost is refunded in full, once", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "lost-charge-answer";
+      const amount = 37;
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount,wallet_transaction) VALUES($1,$2,'seed-purchase:1:2','WALLET_PENDING','debit','coin',$3,$4)",
+        [
+          userId,
+          request,
+          amount,
+          JSON.stringify({ command: { amount, currency: "coin" } }),
+        ],
+      );
+      const coins = async () =>
+        (
+          await storage.pool.query(
+            "SELECT coalesce(sum(coin_balance),0)::int AS n FROM public.core_wallets WHERE owner_id=$1",
+            [userId],
+          )
+        ).rows[0].n as number;
+      const credits = async () =>
+        (
+          await storage.pool.query(
+            "SELECT count(*)::int AS n FROM public.core_wallet_ledger WHERE owner_id=$1 AND idempotency_key=$2",
+            [userId, `farm-v2:${request}:compensation`],
+          )
+        ).rows[0].n as number;
+      const before = await coins();
+      const first = await compensateFarmV2CoinTransaction({
+        userId,
+        requestId: request,
+      });
+      expect(first).toMatchObject({ status: "posted", grace: true, amount });
+      expect(await coins()).toBe(before + amount);
+      const second = await compensateFarmV2CoinTransaction({
+        userId,
+        requestId: request,
+      });
+      expect(second.status).toBe("duplicate");
+      expect(await credits()).toBe(1);
+      expect(await coins()).toBe(before + amount);
+      // The request is closed, so a delayed charge can never be applied.
+      const [closure] = (
+        await storage.pool.query(
+          "SELECT outcome FROM public.farm_v2_wallet_closures WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows;
+      expect(closure?.outcome).toBe("COMPENSATED");
+      const late = await storage.pool.query(
+        "SELECT public.farm_v2_apply_wallet_transaction($1::uuid,$2,37,'coin','debit','farm_seed_purchase','1:2','farm_seed_pack',null) AS result",
+        [userId, request],
+      );
+      expect(late.rows[0].result.result_status).toBe("compensated");
+    });
+
+    it("50%/COIN-COMPENSATION: concurrent compensation credits the player once", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const request = "concurrent-compensation";
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,$2,'seed-purchase:1:2','WALLET_APPLIED','debit','coin',11)",
+        [userId, request],
+      );
+      const outcomes = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          compensateFarmV2CoinTransaction({ userId, requestId: request }),
+        ),
+      );
+      expect(
+        outcomes.filter((o) => o.status === "posted" || o.status === "duplicate"),
+      ).not.toHaveLength(0);
+      const rows = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM public.core_wallet_ledger WHERE owner_id=$1 AND idempotency_key=$2",
+          [userId, `farm-v2:${request}:compensation`],
+        )
+      ).rows[0].n;
+      expect(rows).toBe(1);
+      const claimed = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM public.farm_v2_coin_compensation WHERE user_id=$1 AND request_id=$2",
+          [userId, request],
+        )
+      ).rows[0].n;
+      expect(claimed).toBe(1);
+    });
+
+    it("50%/COIN-COMPENSATION: crystals and delivered requests are never refunded", async () => {
+      const { compensateFarmV2CoinTransaction } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      await storage.pool.query(
+        "INSERT INTO farm_v2_mutation(user_id,request_id,action,transaction_state,wallet_direction,wallet_currency,wallet_amount) VALUES($1,'crystal-refund','crop-exchange:6','WALLET_APPLIED','credit','crystal',4),($1,'delivered-ok','seed-purchase:1:2','COMPLETED','debit','coin',9)",
+        [userId],
+      );
+      expect(
+        await compensateFarmV2CoinTransaction({
+          userId,
+          requestId: "crystal-refund",
+        }),
+      ).toEqual({ status: "not_due", reason: "NOT_A_COIN_WALLET" });
+      expect(
+        await compensateFarmV2CoinTransaction({
+          userId,
+          requestId: "delivered-ok",
+        }),
+      ).toEqual({ status: "not_due", reason: "DELIVERED" });
+      const rows = (
+        await storage.pool.query(
+          "SELECT count(*)::int AS n FROM public.farm_v2_coin_compensation WHERE user_id=$1 AND request_id IN ('crystal-refund','delivered-ok')",
+          [userId],
+        )
+      ).rows[0].n;
+      expect(rows).toBe(0);
+    });
+
+    it("50%/COIN-COMPENSATION: frequent compensation is listed for review, never blocked", async () => {
+      const { listFarmV2CoinCompensationWatch } = await import(
+        "./farm-v2-coin-compensation"
+      );
+      const watch = await listFarmV2CoinCompensationWatch({ minimum: 1 });
+      const mine = watch.find((row) => row.user_id === userId);
+      expect(mine).toBeTruthy();
+      expect(Number(mine!.compensation_count)).toBeGreaterThanOrEqual(2);
+    });
+
     it("POT-GALLERY-004/TX-IDEMPOTENCY-001: concurrent synthesis grants first reward once; replay cannot copy assets", async () => {
       await workshopFixture();
       const { mutateLegacyFarmV2Workshop: mutateFarmV2Workshop } =
@@ -2323,7 +3457,7 @@ describe.skipIf(!enabled)(
       dropWalletResponse = false;
       dropFarmCommit = false;
       await storage.pool.query(
-        `truncate farm_v2_land, farm_v2_mutation, farm_v2_player_state, farm_test_failures, farm_v2_authorization_attempt, farm_v2_reconciliation_event, farm_v2_reconciliation_case; truncate farm_v2_friend_operations, farm_v2_paid_operations, farm_v2_wallet_closures, farm_v2_wallet_reconciliation_audit; truncate core.wallet_ledgers; insert into core.wallet_ledgers(wallet_id,currency_type,entry_type,amount,reference_type,idempotency_key) values('${userId}','paid_crystal','credit',600,'payment','fixture-payment'); truncate farm_v2_atomic_pot_receipts, core_wallet_ledger, core_wallets; select core_wallet_get_or_create('${userId}'); update core_wallets set coin_balance=100;`,
+        `truncate farm_v2_land, farm_v2_mutation, farm_v2_player_state, farm_test_failures, farm_v2_authorization_attempt, farm_v2_reconciliation_event, farm_v2_reconciliation_case cascade; truncate farm_v2_friend_operations, farm_v2_paid_operations, farm_v2_wallet_closures, farm_v2_wallet_reconciliation_audit cascade; truncate core.wallet_ledgers cascade; insert into core.wallet_ledgers(wallet_id,currency_type,entry_type,amount,reference_type,idempotency_key) values('${userId}','paid_crystal','credit',600,'payment','fixture-payment'); truncate farm_v2_atomic_pot_receipts, core_wallet_ledger, core_wallets cascade; select core_wallet_get_or_create('${userId}'); update core_wallets set coin_balance=100;`,
       );
       const warehouse = {
         seeds: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
@@ -2886,7 +4020,9 @@ describe.skipIf(!enabled)(
           ),
         ]) {
           await expect(
-            client.query(readFileSync(file, "utf8")),
+            applyOnce(client, basename(String(file)), readFileSync(file, "utf8"), {
+              force: true,
+            }),
           ).rejects.toThrow("already exists");
           await client.query("ROLLBACK");
         }

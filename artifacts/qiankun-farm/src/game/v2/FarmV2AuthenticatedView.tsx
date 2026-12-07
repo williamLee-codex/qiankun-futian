@@ -9,6 +9,8 @@ import { FarmNewbieBoost } from "./FarmNewbieBoost";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
+import { CoinShortfallNotice } from "./coinShortfallNotice";
+import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import { workshopState } from "./workshopRuntime";
@@ -65,6 +67,10 @@ export function FarmV2AuthenticatedView(props: {
     endSession,
     workshop,
     pendingWorkshop,
+    materialShortages,
+    clearMaterialShortages,
+    readSeedRecoveries,
+    resumeSeedPurchase,
     readFriends,
     readWallet,
     firstPurchaseApi,
@@ -83,6 +89,11 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [walletDirection, setWalletDirection] = useState<"in" | "out">("in");
+  const [walletBalances, setWalletBalances] = useState<{ centralCoins: number; coins: number } | null>(null);
+  const [coinDeficit, setCoinDeficit] = useState<number | undefined>(undefined);
+  const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
+  const [checkingSeeds, setCheckingSeeds] = useState(false);
   // Radix locks the scroll container it finds, but the game shell also scrolls
   // documentElement on some browsers. Pin both while the art modal is open and
   // restore the exact previous values on close.
@@ -146,6 +157,17 @@ export function FarmV2AuthenticatedView(props: {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
+  useEffect(() => {
+    if (error !== "FARM_COIN_INSUFFICIENT" && error !== "CORE_COIN_INSUFFICIENT") return;
+    let cancelled = false;
+    void readWallet()
+      .then((wallet) => { if (!cancelled) setWalletBalances({ centralCoins: wallet.centralCoins, coins: wallet.coins }); })
+      .catch(() => {});
+    if (selectedLand !== null) {
+      try { setCoinDeficit(getSeedPack(selectedLand as FarmLandId).price); } catch { setCoinDeficit(undefined); }
+    }
+    return () => { cancelled = true; };
+  }, [error, readWallet, selectedLand]);
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
@@ -610,6 +632,8 @@ export function FarmV2AuthenticatedView(props: {
               pets={data.pets}
               busy={busy || loading}
               transact={workshop}
+              materialShortages={materialShortages}
+              clearMaterialShortages={clearMaterialShortages}
             />
         </DialogContent>
       </Dialog>
@@ -633,6 +657,31 @@ export function FarmV2AuthenticatedView(props: {
           重試未確認交易
         </button>
       ))}
+      <button type="button" disabled={busy || loading || checkingSeeds} onClick={async () => {
+        setCheckingSeeds(true);
+        try {
+          const result = await readSeedRecoveries();
+          setSeedRecoveries(result.purchases);
+          setNotice(result.purchases.length ? "請接續原買種子交易，系統會先查核原扣款。" : "沒有待接續的買種子交易。");
+        } catch (cause) {
+          setNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE"));
+        } finally {
+          setCheckingSeeds(false);
+        }
+      }}>查核未完成買種子</button>
+      {seedRecoveries.length > 0 && (
+        <section aria-label="未完成的買種子">
+          <p>以下是原本尚未完成的訂單。接續時會沿用原交易，避免再次扣款。</p>
+          {seedRecoveries.map((original) => (
+            <button key={original.requestId} disabled={busy || loading} onClick={async () => {
+              if (await resumeSeedPurchase(original)) {
+                setSeedRecoveries((rows) => rows.filter((row) => row.requestId !== original.requestId));
+                setNotice("原買種子交易已接續完成。");
+              }
+            }}>接續第 {original.landId} 田原訂單（{original.packs} 包）</button>
+          ))}
+        </section>
+      )}
       {data.chaos && (
         <button
           disabled={
@@ -669,7 +718,12 @@ export function FarmV2AuthenticatedView(props: {
         結束遊玩並登出
       </button>
       {error && <p role="alert">{farmV2ErrorMessage(error)}</p>}
-      {error === "FARM_COIN_INSUFFICIENT" && <p role="status">金幣不足，請透過上方福田金幣錢包查看餘額與轉換狀態。</p>}
+      {error === "FARM_COIN_INSUFFICIENT" && (
+        <CoinShortfallNotice scope="farm" balances={walletBalances} deficit={coinDeficit} onConvert={(d) => { setWalletDirection(d); setWalletOpen(true); }} onCancel={() => setSelectedLand(null)} />
+      )}
+      {error === "CORE_COIN_INSUFFICIENT" && (
+        <CoinShortfallNotice scope="core" balances={walletBalances} deficit={coinDeficit} onConvert={(d) => { setWalletDirection(d); setWalletOpen(true); }} onCancel={() => setSelectedLand(null)} />
+      )}
       {notice && <p role="status">{notice}</p>}
       <button
         type="button"
