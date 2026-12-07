@@ -48,3 +48,5 @@ Thumbs.db
 .cache/
 .local/
 backups/farm-v2/**/*.zip
+backups/farm-v2/release-c6f3778/baseline-*.json
+!backups/farm-v2/release-c6f3778/baseline-*.json.keep
