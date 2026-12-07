@@ -2,7 +2,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmCoinWallet } from "./FarmCoinWallet";
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+import { FARM_COIN_ART_PATH } from "./FarmCoinWalletArtLayout";
+import { getFarmWalletArtwork } from "./farmWalletArtwork";
+const testImages: HTMLImageElement[] = [];
+afterEach(() => { cleanup(); for (const image of testImages.splice(0)) image.removeAttribute("src"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const balances = { coins: 100, centralCoins: 200, localCoinsEnabled: true };
 it("does not enable a transfer before the wallet read is confirmed", () => {
   const read = vi.fn(() => new Promise<typeof balances>(() => {}));
@@ -44,9 +47,34 @@ it("does not reuse a prior reader's verified balances while the replacement read
 
 // The approved art path only mounts once the art image loads; jsdom never
 // decodes images, so resolve the load synchronously.
-function loadArt() {
-  vi.stubGlobal("Image", class { onload: (() => void) | null = null; onerror: (() => void) | null = null; set src(_value: string) { queueMicrotask(() => this.onload?.()); } });
+function stubArt(onRequest: (finish: (loaded: boolean) => void) => void) {
+  vi.stubGlobal("Image", function MockImage() {
+    const image = document.createElement("img");
+    testImages.push(image);
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+    let complete = false;
+    let width = 0;
+    Object.defineProperties(image, {
+      complete: { get: () => complete },
+      naturalWidth: { get: () => width },
+      src: {
+        get: () => src.get!.call(image),
+        set: (url: string) => {
+          src.set!.call(image, url);
+          complete = false;
+          width = 0;
+          onRequest((loaded) => {
+            complete = true;
+            width = loaded ? 1536 : 0;
+            image.dispatchEvent(new Event(loaded ? "load" : "error"));
+          });
+        },
+      },
+    });
+    return image;
+  });
 }
+function loadArt() { stubArt((finish) => queueMicrotask(() => finish(true))); }
 async function artWallet(overrides: Partial<typeof balances> = {}) {
   loadArt();
   const value = { ...balances, ...overrides };
@@ -131,10 +159,7 @@ it("does not request approved wallet artwork for the standalone recovery form", 
 
 it("keeps a slow opening closable, then exposes the existing form on image error", async () => {
   let fail = () => {};
-  vi.stubGlobal("Image", class {
-    onerror: (() => void) | null = null;
-    set src(_value: string) { fail = () => this.onerror?.(); }
-  });
+  stubArt((finish) => { fail = () => finish(false); });
   const close = vi.fn(), transfer = vi.fn();
   render(<FarmCoinWallet read={async () => balances} transfer={transfer} pending={() => []} busy={false} onClose={close} />);
   expect(screen.getByRole("status").textContent).toContain("正在載入金幣轉換介面");
@@ -145,4 +170,20 @@ it("keeps a slow opening closable, then exposes the existing form on image error
   await waitFor(() => expect(choose).toHaveProperty("disabled", false));
   expect(screen.getByRole("button", { name: "確認轉換" })).toHaveProperty("disabled", true);
   expect(transfer).not.toHaveBeenCalled();
+});
+
+it("mounts the exact preloaded image on every wallet open without a new request", async () => {
+  const request = vi.fn((finish: (loaded: boolean) => void) => finish(true));
+  stubArt(request);
+  const src = `${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`;
+  const warmed = getFarmWalletArtwork(src, "low");
+  warmed.src = src;
+  const props = { read: async () => balances, transfer: vi.fn(), pending: () => [], busy: false, onClose: () => {} };
+  const first = render(<FarmCoinWallet {...props} />);
+  await waitFor(() => expect(first.container.querySelector("img")).toBe(warmed));
+  first.unmount();
+  const second = render(<FarmCoinWallet {...props} />);
+  await waitFor(() => expect(second.container.querySelector("img")).toBe(warmed));
+  expect(request).toHaveBeenCalledOnce();
+  expect(props.transfer).not.toHaveBeenCalled();
 });
