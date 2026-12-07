@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { FARM_COIN_ART_PATH } from "./FarmCoinWalletArtLayout";
+import { cancelFarmWalletArtwork, getFarmWalletArtwork } from "./farmWalletArtwork";
 
 const MAIN_SCENE = /\/images\/farm\/farm-scene-(desktop|mobile)\.(png|webp)$/;
 const LOCAL_ASSET = /^(?:images\/(?:farm|plants)\/|first-purchase\/).+\.(?:png|webp|jpe?g|svg|avif)$/i;
@@ -64,7 +65,8 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
       clearTimeout(active.deadline);
       active.img.onload = null;
       active.img.onerror = null;
-      active.img.removeAttribute("src");
+      if (active.path === FARM_COIN_ART_PATH) cancelFarmWalletArtwork(active.img);
+      else active.img.removeAttribute("src");
       active = null;
     }
     function schedule(delay = 120) {
@@ -82,8 +84,9 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
       const path = priorityPath ?? pending[0];
       if (priorityPath) featured = undefined;
       if (!path) return;
-      const img = new Image();
-      img.fetchPriority = priorityPath ? "high" : "low";
+      const priority = priorityPath ? "high" : "low";
+      const img = path === FARM_COIN_ART_PATH ? getFarmWalletArtwork(base + path, priority) : new Image();
+      if (path !== FARM_COIN_ART_PATH) img.fetchPriority = priority;
       const settle = () => {
         if (active?.img !== img) return;
         clearTimeout(active.deadline);
@@ -99,7 +102,8 @@ export function FarmBackgroundImageWarmup({ blocked }: { blocked: boolean }) {
         complete.add(path);
         schedule();
       }, 25000) };
-      img.src = base + path;
+      if (!img.getAttribute("src")) img.src = base + path;
+      if (img.complete && img.naturalWidth > 0) settle();
     }
     function waitAroundInput(e: Event) {
       waitingUntil = Date.now() + 850;

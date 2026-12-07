@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 const ART_W = 1536;
 const ART_H = 1024;
@@ -54,6 +54,7 @@ function position(name: Region): CSSProperties {
 }
 
 export function FarmCoinWalletArtLayout(props: {
+  artwork?: HTMLImageElement;
   centralBalance: ReactNode;
   farmBalance: ReactNode;
   direction: "in" | "out" | null;
@@ -89,15 +90,28 @@ export function FarmCoinWalletArtLayout(props: {
     const length = typeof value === "string" || typeof value === "number" ? String(value).length : 8;
     return `min(22px, ${Math.min(1.7, 14 / Math.max(1, length))}cqw)`;
   };
+  const artHost = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const image = props.artwork;
+    const host = artHost.current;
+    if (!image || !host) return;
+    image.alt = "";
+    image.setAttribute("aria-hidden", "true");
+    Object.assign(image.style, { width: "100%", height: "100%", display: "block" });
+    host.appendChild(image);
+    return () => { if (image.parentNode === host) host.removeChild(image); };
+  }, [props.artwork]);
   return (
     <section aria-label="金幣轉換" style={{...stageStyle, containerType: "inline-size"}}>
       <div style={{ position: "relative", width: "100%", aspectRatio: `${ART_W} / ${ART_H}` }}>
+        {props.artwork ? <span ref={artHost} style={{ display: "contents" }} /> : (
         <img
           src={`${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`}
           alt=""
           aria-hidden="true"
           style={{ width: "100%", height: "100%", display: "block" }}
         />
+        )}
         <output aria-label="中央金幣餘額" style={{ ...position("centralBalance"), ...balanceStyle, fontSize: balanceFontSize(props.centralBalance) }}>
           {props.centralBalance}
         </output>

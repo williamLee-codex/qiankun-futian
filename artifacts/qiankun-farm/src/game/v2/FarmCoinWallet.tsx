@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FarmCoinWalletArtLayout, FARM_COIN_ART_PATH } from "./FarmCoinWalletArtLayout";
+import { getFarmWalletArtwork } from "./farmWalletArtwork";
 import type { FarmCoinBalances } from "./farmV2ApiClient";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 const ART_SRC = `${import.meta.env.BASE_URL ?? "/"}${FARM_COIN_ART_PATH}`;
@@ -34,30 +35,33 @@ export function FarmCoinWallet(props: {
   const [balances, setBalances] = useState<FarmCoinBalances | null>(null),
     [amount, setAmount] = useState(""),
     [direction, setDirection] = useState<FarmWalletDirection | null>(props.initialDirection ?? null);
-  // This component only requests the full artwork when the wallet dialog opens.
+  // Reuse the approved panel image if phase 3 has already started loading it.
   const loadArtwork = props.onClose !== undefined;
-  const [artLoaded, setArtLoaded] = useState(false);
+  const [artLoaded, setArtLoaded] = useState<HTMLImageElement | null>(null);
   const [waitingForArt, setWaitingForArt] = useState(loadArtwork);
   useEffect(() => {
     if (!loadArtwork) return;
-    const art = new Image();
+    const art = getFarmWalletArtwork(ART_SRC, "high");
     let settled = false;
     const finish = (loaded: boolean) => {
       if (settled) return;
       settled = true;
-      setArtLoaded(loaded);
+      setArtLoaded(loaded ? art : null);
       setWaitingForArt(false);
     };
     // A blocked or slow image must not lock players out of the wallet.
     const deadline = window.setTimeout(() => finish(false), 1500);
-    art.onload = () => { window.clearTimeout(deadline); finish(true); };
-    art.onerror = () => { window.clearTimeout(deadline); finish(false); };
-    art.src = ART_SRC;
+    const ready = () => { window.clearTimeout(deadline); finish(true); };
+    const failed = () => { window.clearTimeout(deadline); finish(false); };
+    art.addEventListener("load", ready);
+    art.addEventListener("error", failed);
+    if (!art.getAttribute("src")) art.src = ART_SRC;
+    if (art.complete && art.naturalWidth > 0) ready();
     return () => {
       window.clearTimeout(deadline);
       settled = true;
-      art.onload = null;
-      art.onerror = null;
+      art.removeEventListener("load", ready);
+      art.removeEventListener("error", failed);
     };
   }, [loadArtwork]);
   const [working, setWorking] = useState(false),
@@ -159,6 +163,7 @@ export function FarmCoinWallet(props: {
           ? "福田金幣帳本尚未啟用，目前僅顯示中央金幣餘額；啟用後即可手動轉入或回存。"
           : "");
     return <FarmCoinWalletArtLayout
+      artwork={artLoaded}
       centralBalance={balanceText(balances?.centralCoins)}
       farmBalance={balanceText(balances?.coins)}
       direction={direction}
