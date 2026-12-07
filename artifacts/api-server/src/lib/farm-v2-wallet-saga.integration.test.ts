@@ -3103,7 +3103,7 @@ describe.skipIf(!enabled)(
             // Hotspots must hit the expected existing panel, never an adjacent plot.
             for (const selector of [
               ".farm-v2-formation",
-              ".farm-v2-pet",
+              ".farm-v2-pet > button",
               ".farm-v2-pot",
             ]) {
               for (const target of await page.locator(selector).all()) {

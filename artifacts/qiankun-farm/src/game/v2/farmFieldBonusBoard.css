@@ -1,0 +1,39 @@
+.farm-v2-canvas .farm-v2-field-bonus-trigger {
+  position:absolute; z-index:1; display:grid; place-items:center;
+  transform:translate(-50%,-50%); width:clamp(26px,3.1vw,54px); min-height:26px;
+  padding:0; border:1px solid transparent; border-radius:50%;
+  background:transparent; box-shadow:none;
+}
+.farm-v2-canvas .farm-v2-field-bonus-trigger span {
+  color:#fff2b7; text-shadow:1px 1px 2px #302619, -1px 0 2px #302619, 0 -1px 2px #302619;
+  font:700 clamp(10px,1.1vw,17px)/1 "Noto Sans TC", sans-serif;
+  white-space:nowrap; pointer-events:none;
+}
+.farm-v2-canvas .farm-v2-field-bonus-trigger:hover,
+.farm-v2-canvas .farm-v2-field-bonus-trigger:focus-visible {
+  background:#262e185c; outline:1px solid #f5ce71; outline-offset:1px;
+}
+.farm-v2-canvas:has(.farm-v2-field-bonus-trigger) .farm-v2-land { z-index:2; }
+
+.farm-bonus-board {
+  animation:none; width:min(94vw, 650px); max-width:none; box-sizing:border-box;
+  border:1px solid #bd9753; border-radius:14px;
+  background:linear-gradient(158deg,#173528,#091c16);
+  color:#fff1c7; padding:clamp(12px,3vw,24px); gap:clamp(6px,1.2vw,12px);
+  font:500 clamp(11px,2.95vw,15px)/1.3 "Noto Sans TC", sans-serif;
+}
+.farm-bonus-board h2 { margin:0; color:#ffe4a2; font:700 clamp(19px,4.8vw,26px)/1.2 "Noto Sans TC",sans-serif; }
+.farm-bonus-sources { margin:0; }
+.farm-bonus-sources > div, .farm-bonus-total {
+  display:grid; grid-template-columns:5.7em 1fr; gap:.4em; align-items:start;
+  padding:.3em .2em; border-bottom:1px solid #85754647;
+}
+.farm-bonus-sources :is(dt,dd) { margin:0; }
+.farm-bonus-sources dt, .farm-bonus-total strong { color:#ffdfa0; font-weight:700; }
+.farm-bonus-board small { display:block; color:#d8c9a1; font-size:.86em; }
+.farm-bonus-total { margin:0; background:#224235; border-radius:5px; padding:.4em; }
+.farm-bonus-table { width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; }
+.farm-bonus-table :is(th,td) { padding:.34em .22em; border-bottom:1px solid #85754647; }
+.farm-bonus-table th > span { display:block; font-size:.8em; color:#e2c995; font-weight:500; }
+.farm-bonus-table td strong { color:#ffdf85; }
+.farm-bonus-board p#farm-bonus-notes { color:#d8c9a1; margin:0; font-size:.85em; }

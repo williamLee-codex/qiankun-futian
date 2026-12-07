@@ -4,6 +4,7 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2Quic
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { treasureBagSlots } from "./treasureBagInventory";
 import { warehouseSlots } from "./warehousePanelInventory";
+import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
 import { FarmCoinShortfallNotice, farmWalletShortfallScope } from "./FarmCoinShortfallNotice";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
@@ -162,6 +163,8 @@ export function FarmV2AuthenticatedView(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
   const [cultivationOpen, setCultivationOpen] = useState(false);
+  const [bonusOpen, setBonusOpen] = useState(false);
+  const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
 
@@ -559,6 +562,7 @@ export function FarmV2AuthenticatedView(props: {
       <FarmSceneInteractionLayer
         onFarmerOpen={() => setFarmerOpen(true)}
         onCultivationOpen={() => setCultivationOpen(true)}
+        onBonusOpen={() => setBonusOpen(true)} bonusTargetRef={bonusTarget}
         warehouseTargetRef={warehouseButton}
         flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
@@ -602,6 +606,8 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
+      {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
+        plots={data.plots} firstEntered={data.firstFarmEnteredAt} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>

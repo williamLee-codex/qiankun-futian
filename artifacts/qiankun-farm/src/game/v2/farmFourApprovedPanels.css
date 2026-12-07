@@ -102,14 +102,14 @@
 .farm-v2-canvas.exterior .farm-four-farmer-entry { left: 57%; top: 45%; }
 .farm-v2-interaction.mobile .farm-four-cultivation-entry { left: 37%; top: 48%; }
 .farm-v2-interaction.mobile .farm-four-farmer-entry { left: 56%; top: 51%; }
-.farm-v2-interaction .farm-v2-canvas.exterior button.farm-v2-pet:has(img) { scale: none; }
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet { pointer-events:none; }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-pet-character {
-  position: absolute; inset: auto 0 40% 0; height: 175%; width: 100%; pointer-events: none;
+  position: absolute; inset: auto 0 40% 0; height: 175%; width: 100%; pointer-events:auto;
 }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-pet-character img { object-position: center bottom; }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-hotspot-label {
   position: absolute; top: 64%; left: 50%; transform: translateX(-50%);
-  width: max-content; color: #ffe18d; text-align: center; font-size: clamp(8px,1.15vw,14px);
+  pointer-events:none; width: max-content; color: #ffe18d; text-align: center; font-size: clamp(8px,1.15vw,14px);
 }
 .farm-four-seed { position:absolute; object-fit:contain; pointer-events:none; }
 
@@ -118,7 +118,7 @@
 .farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="3"] .farm-v2-pet-character { height: 150%; }
 .farm-four-mobile-label { display: none; }
 
-/* Align each sprite's baseline to its existing stone platform. The hotspot is unchanged. */
+/* Align the clickable sprite baseline to the existing stone platform. */
 .farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="1"] { --pet-foot: 46%; --pet-shift: -3%; }
 .farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="2"] { --pet-foot: 46%; --pet-shift: 4%; }
 .farm-v2-interaction.desktop .farm-v2-canvas.exterior [data-pet-position="3"] { --pet-foot: 46%; }
@@ -410,4 +410,30 @@
   }
   .farm-four-chaos-rule { left:35.9%; width:20.6%; top:62.25%; height:5.2%; font-size:clamp(8px,2.36cqw,12px); }
   .farm-four-dialog .farm-four-chaos-claim { font-size:clamp(8px,2.7cqw,13px); }
+}
+
+
+/* Only the visible sprite or its empty stone platform receives clicks. */
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet :is(button.farm-v2-pet-character,button.farm-v2-pet-platform-target) {
+  box-sizing:border-box; position:absolute; margin:0; padding:0; min-width:0; min-height:0;
+  border:0; border-radius:8px; background:transparent; box-shadow:none;
+  pointer-events:auto; cursor:pointer;
+}
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet button:disabled {
+  cursor:default; opacity:1;
+}
+.farm-v2-pet-character > span { display:block; width:100%; height:100%; pointer-events:none; }
+.farm-v2-pet-character:not(:disabled):hover img { filter:brightness(1.12); }
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet button.farm-v2-pet-platform-target {
+  left:50%; top:calc(100% - var(--pet-foot, 40%)); transform:translate(-50%,-65%);
+  width:83%; height:50%; min-height:24px; border-radius:50%;
+}
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet button.farm-v2-pet-platform-target:hover:not(:disabled) {
+  outline:1px solid #ffdf9566;
+}
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-pet[data-owned="true"] .farm-v2-hotspot-label {
+  top:max(64%, calc(103% - var(--pet-foot, 40%)));
+}
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet[data-owned="false"] .farm-v2-hotspot-label {
+  top:max(64%, calc(100% - var(--pet-foot, 40%) + 11px));
 }
