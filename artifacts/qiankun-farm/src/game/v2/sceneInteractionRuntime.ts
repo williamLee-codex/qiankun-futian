@@ -38,7 +38,7 @@ export const SCENE_LAYOUTS = {
       region(64.6, 64.3, 18.5, 7.2),
     ],
     cave: region(43.5, 24, 21.0, 10.5),
-    pots: [region(34, 36.5, 6, 4.8), region(38, 37.1, 6, 4.8), region(42, 37.5, 6, 4.8), region(60, 37.5, 6, 4.8), region(64, 37.1, 6, 4.8), region(68, 36.5, 6, 4.8)],
+    pots: [region(34, 36.5, 6, 4.8), region(38, 37.1, 6, 4.8), region(42, 37.5, 6, 4.8), region(60, 37.5, 6, 4.8), region(63.2, 37.1, 6, 4.8), region(68, 36.5, 6, 4.8)],
     potEntry: region(52, 37.5, 9, 5),
     pets: [
       region(3, 43.7, 13.5, 3.5),
@@ -49,6 +49,7 @@ export const SCENE_LAYOUTS = {
     formation: region(35, 36.2, 32, 12),
     formationDisplay: region(42, 36.85, 23.5, 4.85),
     taixuPlatform: region(38.15, 36.3, 31.2, 6.15),
+    taixuLabelCenterX: 52.3,
     bonusCircle: region(40.05, 62.8, 0, 0),
     warehouse: region(63, 42.8, 31, 10.1),
     warehouseAnnex: region(88, 50.5, 11, 9.2),
@@ -74,7 +75,7 @@ export const SCENE_LAYOUTS = {
       region(62.6, 60.5, 18.4, 10.3),
     ],
     cave: region(44.8, 12.4, 21.8, 12.2),
-    pots: [region(34.5, 28.5, 4.5, 5), region(40.3, 29.7, 4.5, 5), region(45.7, 30.7, 4.5, 5), region(61.8, 30.7, 4.5, 5), region(66.5, 29.7, 4.5, 5), region(71.5, 28.5, 4.5, 5)],
+    pots: [region(34.5, 28.5, 4.5, 5), region(40.3, 29.7, 4.5, 5), region(45.7, 30.7, 4.5, 5), region(61.8, 30.7, 4.5, 5), region(65.8, 29.7, 4.5, 5), region(71.5, 28.5, 4.5, 5)],
     potEntry: region(68.4, 23.7, 6.2, 5.8),
     pets: [
       region(5.5, 35.7, 10.5, 4.3),
@@ -85,6 +86,7 @@ export const SCENE_LAYOUTS = {
     formation: region(38, 25, 28, 17.5),
     formationDisplay: region(44.4, 24.95, 22.6, 4.8),
     taixuPlatform: region(39.45, 24.65, 32.5, 6.75),
+    taixuLabelCenterX: 53.6,
     bonusCircle: region(42.6, 60.05, 0, 0),
     warehouse: region(67.2, 35.8, 26.5, 12.0),
     warehouseAnnex: region(88.7, 45.8, 10.8, 10.1),
