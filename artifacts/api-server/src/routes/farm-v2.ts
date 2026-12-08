@@ -1,5 +1,5 @@
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
-import { recurringTasksOpen } from "../rewards/recurringTaskRelease";
+import { farmTaskRelease, recurringTasksOpen } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
@@ -354,6 +354,8 @@ router.get(
     res.json(await readFarmV2Friends(String(res.locals.launchToken)));
   }),
 );
+const taskRelease = () => farmTaskRelease(process.env.FARM_V2_DAILY_TASKS_START_AT, process.env.FARM_V2_TASKS_START_AT);
+
 router.get(
   "/farm/v2/friends/:targetId/cave",
   authorizedRoute(async (req, res) => {
@@ -362,9 +364,9 @@ router.get(
         launchToken: String(res.locals.launchToken),
         targetId: String(req.params.targetId),
       });
-    const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
+    const { daily, weekly } = taskRelease();
     let activityRecorded = false;
-    if (!recurring) try {
+    if (!daily) try {
       const recorded = await pool.query(
         "select farm_v2_rewards.activity_visit($1,$2) as result",
         [String(res.locals.authenticatedUserId), String(req.params.targetId)],
@@ -372,7 +374,7 @@ router.get(
       activityRecorded = recorded.rows[0]?.result?.status === "ready";
     } catch { console.warn("FARM_ACTIVITY_VISIT_RECORD_FAILED"); }
     const visitId = req.query.taskVisit;
-    if (recurring && typeof visitId === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(visitId)) {
+    if (weekly && typeof visitId === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(visitId)) {
       try {
         await pool.query("select farm_v2_rewards.recurring_task_visit($1,$2,$3) as result",
           [String(res.locals.authenticatedUserId), String(req.params.targetId), visitId]);
@@ -385,7 +387,7 @@ router.post(
   "/farm/v2/workshop",
   authorizedRoute(async (req, res) => {
     const missionId = String(req.body?.missionId ?? "");
-    const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
+    const recurring = taskRelease().weekly;
     if (req.body?.kind === "claimMission" && (/^MISSION_D/.test(missionId) || (recurring && /^MISSION_W/.test(missionId)))) {
       const original = await pool.query(
         "select 1 from public.farm_v2_mutation where user_id=$1 and request_id=$2 and action=$3 limit 1",
@@ -758,19 +760,26 @@ router.get("/farm/v2/consumables", async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+function taskVisibility<T extends { daily?: { eligible?: boolean }[] }>(snapshot: T, weekly: boolean) {
+  if (weekly) return snapshot;
+  return { ...snapshot, weekly: [], weeklyLegacy: true,
+    hasUnclaimed: Array.isArray(snapshot.daily) && snapshot.daily.some(task => task.eligible === true) };
+}
+
 router.get("/farm/v2/tasks", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
-    if (!recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) { res.json({ status: "legacy" }); return; }
+    const { daily, weekly } = taskRelease();
+    if (!daily) { res.json({ status: "legacy" }); return; }
     const lookup = await pool.query("select farm_v2_rewards.recurring_tasks($1) as result", [String(res.locals.authenticatedUserId)]);
     const data = lookup.rows[0]?.result ?? {status: "not_initialized"};
-    res.status(data.status === "unverified_identity" ? 409 : 200).json(data);
+    res.status(data.status === "unverified_identity" ? 409 : 200).json(taskVisibility(data, weekly));
   } catch (error) { next(error); }
 });
 router.post("/farm/v2/tasks/claim", async (req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
-    if (!recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) { res.status(409).json({ status: "legacy" }); return; }
+    const release = taskRelease();
     const {period, taskId, periodKey} = req.body ?? {};
     const parsed = typeof periodKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(periodKey)
       ? new Date(periodKey + "T00:00:00Z") : null;
@@ -779,9 +788,10 @@ router.post("/farm/v2/tasks/claim", async (req, res, next) => {
         !parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== periodKey) {
       res.status(400).json({status: "invalid_claim"}); return;
     }
+    if (!release[period]) { res.status(409).json({ status: "legacy" }); return; }
     const lookup = await pool.query("select farm_v2_rewards.recurring_tasks($1,$2,$3,$4::date) as result",
       [String(res.locals.authenticatedUserId), period, taskId, periodKey]);
-    res.json(lookup.rows[0]?.result ?? {status: "not_initialized"});
+    res.json(taskVisibility(lookup.rows[0]?.result ?? {status: "not_initialized"}, release.weekly));
   } catch (error) { next(error); }
 });
 
@@ -795,7 +805,7 @@ router.get("/farm/v2/activity", async (_req, res, next) => {
 });
 router.post("/farm/v2/activity/claim", async (req, res, next) => {
   try {
-    if (recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) {
+    if (taskRelease().daily) {
       res.status(409).json({status: "replaced_by_farm_tasks"}); return;
     }
     const milestone = req.body?.milestone;
@@ -809,7 +819,7 @@ router.post("/farm/v2/activity/claim", async (req, res, next) => {
 });
 router.post("/farm/v2/activity/inspect", async (req, res, next) => {
   try {
-    if (recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) {
+    if (taskRelease().daily) {
       res.status(409).json({status: "replaced_by_farm_tasks"}); return;
     }
     const kind = req.body?.kind;

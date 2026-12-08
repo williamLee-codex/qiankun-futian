@@ -15,13 +15,14 @@ export function createHandler(env, connect) {
    url.search = '';
    client = await connect({connectionString:url.toString(),ssl:{rejectUnauthorized:true},enableChannelBinding,connectionTimeoutMillis:5000,query_timeout:10000,application_name:'farm_isolated_acceptance',options:'-c statement_timeout=15000 -c lock_timeout=3000 -c idle_in_transaction_session_timeout=8000'});
    const talismanSQL=`SELECT current_user AS role,
-    (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,
     to_regclass('public.farm_v2_talisman_protection') IS NOT NULL AS protection,
     has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.consume_talisman(text,text,text,integer)'),'EXECUTE') AS debit_rpc,
     has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_consumables(text)'),'EXECUTE') AS balance_rpc,
     NOT has_table_privilege(current_user,'public.farm_v2_consumable_ledger','INSERT,UPDATE,DELETE') AS direct_debit_denied`;
    const {rows:[row]}=await client.query(talismanSQL);
-   const checks={...row,role:row.role==='farm_v2_runtime'};
+   // Neon terminates the verified client TLS connection at its proxy.
+   const stream = client.connection?.stream;
+   const checks={...row,tls:stream?.encrypted===true && stream?.authorized===true,role:row.role==='farm_v2_runtime'};
    const passed=Object.values(checks).every(v=>v===true);
    return res.status(passed?200:503).json({status:passed?'pass':'not_ready',checks});
   }catch(error){
