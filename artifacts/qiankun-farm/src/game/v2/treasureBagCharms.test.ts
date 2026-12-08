@@ -38,3 +38,11 @@ it("uses the exact approved framed reward images with the deployment base path",
   ]);
   expect(result.items.every(item=>!item.symbol)).toBe(true);
 });
+
+it("shows granted upgrade charms as owned but unavailable independently from the farm charm gate", () => {
+  const result=treasureBagSlots(warehouse,"/",{farm_protection_1h:0,double_harvest:0,instant_harvest:0,usable:true,yellow_upgrade:2,mystic_upgrade:1});
+  expect(result.items.map(({id,quantity,description})=>({id,quantity,description}))).toEqual([
+    {id:"yellow_upgrade",quantity:2,description:"尚未開放使用。已領取的數量保留。"},
+    {id:"mystic_upgrade",quantity:1,description:"尚未開放使用。已領取的數量保留。"},
+  ]);
+});

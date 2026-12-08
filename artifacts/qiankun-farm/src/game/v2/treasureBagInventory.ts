@@ -11,7 +11,7 @@ const formationIcons: Record<string, string> = {
 
 export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
 
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & { usable?: boolean; activeEffects?: FarmActiveTalismanEffects };
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade", number>> & { usable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp" },
@@ -43,6 +43,16 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
     const quantity = charms?.[charm.id];
     if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
       items.push({id:charm.id, name:charm.name, icon:base + "images/farm/items/" + charm.file, quantity, category:"道具", description:charms?.usable ? "點擊可使用符咒。" : "數量來自福田道具庫存；使用功能尚未開放。"});
+    }
+  }
+  // Sign-in grants these balances, but the server has no activation transaction yet.
+  for (const upgrade of [
+    { id: "yellow_upgrade", name: "黃級盆栽升級符", file: "yellow-upgrade.webp" },
+    { id: "mystic_upgrade", name: "玄級盆栽升級符", file: "mystic-upgrade.webp" },
+  ] as const) {
+    const quantity = charms?.[upgrade.id];
+    if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
+      items.push({id:upgrade.id, name:upgrade.name, icon:base + "images/farm/items/" + upgrade.file, quantity, category:"道具", description:"尚未開放使用。已領取的數量保留。"});
     }
   }
   return {items, unavailable: charms === null || state.petFood === undefined || state.formations === undefined};

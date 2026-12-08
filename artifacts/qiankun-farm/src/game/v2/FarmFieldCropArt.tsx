@@ -72,20 +72,22 @@ export function getFarmCropImageStyle(landId: number, visibleHeight: number, sce
   };
 }
 
-export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: ScenePoint, box: ScenePoint, landId = 0) {
+export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: ScenePoint, box: ScenePoint, landId = 0, foreground = 0) {
   const columns = Math.max(...rows);
   const [backLeft, backRight, frontRight, frontLeft] = soil;
+  const middleDepth = (frontLeft[1] + frontRight[1] - backLeft[1] - backRight[1]) / 2;
+  const singleAnchor: ScenePoint = [center[0], center[1] + middleDepth * foreground];
   const at = (a: ScenePoint, b: ScenePoint, v: number): ScenePoint =>
     [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v];
   return rows.map((cells, row) => {
     // All rows share a pitch on the soil plane. Incomplete rows stay centred.
     const spread = landId === 1;
     const canopyRows = (landId === 3 || landId === 5) && rows.length === 2;
-    const v = rows.length === 1 ? .5 : (spread ? .17 : canopyRows ? .34 : .26) + (spread ? .62 : canopyRows ? .46 : .48) * row / (rows.length - 1);
+    const v = foreground + (rows.length === 1 ? .5 : (spread ? .17 : canopyRows ? .34 : .26) + (spread ? .62 : canopyRows ? .46 : .48) * row / (rows.length - 1));
     const left = at(backLeft, frontLeft, v);
     const right = at(backRight, frontRight, v);
     return Array.from({ length: cells }, (_, item) => {
-      const point = columns === 1 ? center : at(left, right, .5 + (item - (cells - 1) / 2) * .89 / columns);
+      const point = columns === 1 ? singleAnchor : at(left, right, .5 + (item - (cells - 1) / 2) * .89 / columns);
       return {
         x: 50 + (point[0] - center[0]) / box[0] * 100,
         y: 50 + (point[1] - center[1]) / box[1] * 100,
@@ -118,7 +120,7 @@ export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box, s
   const rows = getFarmCropRows(quantity, landId);
   if (!rows.length) return null;
   const [shade,glow,leaf] = cropPalette[landId - 1] ?? cropPalette[0];
-  const positions = getFarmCropPositions(rows, soil, center, box, landId);
+  const positions = getFarmCropPositions(rows, soil, center, box, landId, stage === 0 ? 0 : .10);
   const [sceneWidth] = sceneSize;
   const visibleHeight = getFarmCropVisibleHeight(stage);
   const art = (import.meta.env.BASE_URL ?? "/") + "images/plants/" + landId + "-0.webp";

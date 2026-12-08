@@ -498,4 +498,9 @@
   .farm-four-pets .farm-four-pet-info > output:nth-child(3) {
     left:41% !important; width:31% !important; font-size:clamp(10px,3.35cqw,15px);
   }
+}\n\n/* Unlike hotspots painted into the background, the cultivation entry owns its face. */
+.farm-v2-canvas.exterior button.farm-four-cultivation-entry:is(:hover, :focus-visible) {
+  background: linear-gradient(#8d5d35,#49301d);
+  border: 1px solid #d7ac6b;
+  box-shadow: 0 2px 4px #160b08;
 }

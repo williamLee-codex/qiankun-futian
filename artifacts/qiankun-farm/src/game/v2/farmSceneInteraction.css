@@ -346,7 +346,7 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 
 /* Sixth display pot stands in front of the synthesis sign. */
-.farm-v2-canvas.exterior .farm-v2-platform-pot-front{z-index:3}
+.farm-v2-canvas.exterior .farm-v2-platform-pot-front:has(img){z-index:5}
 
 .farm-v2-land-feedback {
   display: flex;
@@ -891,23 +891,25 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 /* Size crop artwork from the full scene, not from a button's touch target. */
 .farm-v2-canvas.exterior { container-type: inline-size; }
 
-/* Keep the artwork centre fixed; the label owns a separate horizontal anchor below it. */
+/* Crop artwork uses the original field coordinate plane. */
 .farm-v2-canvas .farm-v2-plot-art-center {
   display:block; width:100%; height:100%;
 }
-.farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-land-caption {
-  position:absolute; left:50%; width:max-content; max-width:100%; margin-top:1px;
-  transform:translateX(-50%); pointer-events:none; gap:1px;
-  text-shadow:0 1px 3px #151107,0 0 4px #151107,1px 1px 2px #151107;
+/* Labels sit above every plot, including the tall canopy in the next row. */
+.farm-v2-land-label-layer {
+  position:absolute; inset:0; z-index:7; pointer-events:none;
 }
-.farm-v2-interaction .farm-v2-land .farm-v2-land-caption > strong {
-  font-size:clamp(8px,2.4vw,10px);
+.farm-v2-land-label-layer > .farm-v2-land-caption {
+  position:absolute; transform:translateX(-50%); width:max-content; max-width:24%;
+  gap:1px; padding:.12em .48em .2em; border-radius:.32em;
+  background-color:rgba(17,28,25,.91); color:#fff4d5;
+  line-height:1.15; text-align:center; white-space:nowrap; margin-top:1px;
+  pointer-events:none; text-shadow:0 1px 2px #0a100f;
 }
-.farm-v2-interaction .farm-v2-land .farm-v2-land-caption > span {
-  font-size:clamp(7px,2.1vw,9px); font-variant-numeric:tabular-nums; white-space:nowrap;
-}
-.farm-v2-interaction.desktop .farm-v2-land .farm-v2-land-caption > strong { font-size:clamp(13px,1.05vw,18px); }
-.farm-v2-interaction.desktop .farm-v2-land .farm-v2-land-caption > span { font-size:clamp(11px,.9vw,15px); }
+.farm-v2-land-label-layer > .farm-v2-land-caption > strong {font-size:clamp(9px,2.4vw,11px);font-weight:800}
+.farm-v2-land-label-layer > .farm-v2-land-caption > span {color:#dcf4ff;font-size:clamp(8px,2.1vw,10px);font-weight:750;font-variant-numeric:tabular-nums}
+.farm-v2-interaction.desktop .farm-v2-land-label-layer > .farm-v2-land-caption > strong {font-size:clamp(13px,1.05vw,18px)}
+.farm-v2-interaction.desktop .farm-v2-land-label-layer > .farm-v2-land-caption > span {font-size:clamp(11px,.9vw,15px)}
 .farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-crop-bed {
   position:absolute; inset:0; width:100%; height:100%; display:block;
   transform:none; scale:none; translate:none; margin:0;
@@ -984,6 +986,8 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   width: 100%;
   height: 85%;
   object-position: center bottom;
+  scale: 1.5;
+  transform-origin: 50% calc(100% - var(--farm-pot-transparent-foot, 10%));
 }
 .farm-v2-canvas.exterior .farm-v2-platform-pot small {
   position: absolute;
@@ -991,6 +995,3 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   left: 12.5%;
   translate: -50% 0;
 }
-
-/* The larger front crop canopy must not hide the back-row field names. */
-.farm-v2-canvas .farm-v2-land[data-plot-row="back"] { z-index:1; }

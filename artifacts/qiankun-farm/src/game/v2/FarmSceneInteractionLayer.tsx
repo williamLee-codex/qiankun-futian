@@ -155,6 +155,9 @@ export function FarmSceneInteractionLayer(props: {
           <button onClick={props.onReturnHome}>返回我的福田</button>
         )}
       </header>
+        {!interior && !props.readOnly && <FarmActiveTalismans clock={clock} effects={props.activeTalismans}
+          art={{protection: import.meta.env.BASE_URL+"images/farm/items/farm-protection-1h.png",
+            double: import.meta.env.BASE_URL+"images/farm/items/double-harvest.png"}} />}
       <div className={interior ? "farm-v2-cave-viewport" : "farm-v2-exterior-viewport"}>
       <div
         className={"farm-v2-canvas " + (interior ? "interior" : "exterior")}
@@ -176,9 +179,6 @@ export function FarmSceneInteractionLayer(props: {
             />
           </picture>
         )}
-        {!interior && !props.readOnly && <FarmActiveTalismans clock={clock} effects={props.activeTalismans}
-          art={{protection: import.meta.env.BASE_URL+"images/farm/items/farm-protection-1h.png",
-            double: import.meta.env.BASE_URL+"images/farm/items/double-harvest.png"}} />}
         {interior ? (
           <>
             <picture>
@@ -277,9 +277,6 @@ export function FarmSceneInteractionLayer(props: {
               const plotBox = layout.lands[i];
               const artLeft = (artX / artWidth * 100 - plotBox.x) / plotBox.w * 100;
               const artTop = (artY / artHeight * 100 - plotBox.y) / plotBox.h * 100;
-              const [, , frontRight, frontLeft] = layout.plotSoil[i];
-              const frontY = (frontRight[1] + frontLeft[1]) / 2;
-              const captionTop = 50 + (frontY - artY) / (plotBox.h * artHeight / 100) * 100;
               const stage = getFarmCropStage(progress, p.state === "ready");
 
               return (
@@ -302,23 +299,6 @@ export function FarmSceneInteractionLayer(props: {
                         soil={layout.plotSoil[i]} center={layout.plotArtCenters[i]} sceneSize={layout.plotArtSize}
                         box={[plotBox.w * artWidth / 100, plotBox.h * artHeight / 100]} />
                     )}
-                    <span className="farm-v2-land-caption" data-land-id={land.id} style={{ top: captionTop + "%" }}><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
-                    {p.unlocked && <span>
-                      {props.pendingLandAction?.landId === land.id
-                          ? props.pendingLandAction.kind === "sow" ? "播種確認中…" : "收成確認中…"
-                          : p.state === "ready"
-                          ? "成熟・" + p.plantCount + "株"
-                          : p.state === "growing"
-                            ? "生長中・" +
-                              Math.max(
-                                0,
-                                Math.ceil(
-                                  ((p.growthEndTime ?? clock) - clock) / 60000,
-                                ),
-                              ) +
-                              "分"
-                            : "待播種"}
-                    </span>}</span>
                     </span>
                   </button>
                   {props.readOnly &&
@@ -348,6 +328,26 @@ export function FarmSceneInteractionLayer(props: {
                 </div>
               );
             })}
+            <div className="farm-v2-land-label-layer" aria-label="各田名稱與狀態">
+              {FARM_V2_LANDS.map((land,i) => {
+                const plot = plots.find(p => p.id === i);
+                if (!plot) return null;
+                const [artWidth, artHeight] = layout.plotArtSize;
+                const [, , frontRight, frontLeft] = layout.plotSoil[i];
+                const frontY = (frontRight[1] + frontLeft[1]) / 2;
+                const [artX] = layout.plotArtCenters[i];
+                const action = props.pendingLandAction?.landId === land.id ? props.pendingLandAction.kind : undefined;
+                const status = action === "sow" ? "播種確認中…" : action === "harvest" ? "收成確認中…"
+                  : plot.state === "ready" ? "成熟・" + plot.plantCount + "株"
+                  : plot.state === "growing" ? "生長中・" + Math.max(0, Math.ceil(((plot.growthEndTime ?? clock) - clock) / 60_000)) + "分"
+                  : "待播種";
+                return <span key={land.id} className="farm-v2-land-caption" data-land-id={land.id}
+                  style={{left: artX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
+                  <strong>{land.landName}{!plot.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
+                  {plot.unlocked && <span>{status}</span>}
+                </span>;
+              })}
+            </div>
             {/* Six visible display positions flank the cave platform. Each opens synthesis. */}
             {FARM_V2_LANDS.map((land, i) => {
               const pot = props.state.pots.find(p => p.species === land.id);

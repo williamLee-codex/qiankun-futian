@@ -123,3 +123,25 @@ it("supplies visible artwork for field two before its growing crop image decodes
     expect(html).toContain('stroke="#14252a"');
   }
 });
+
+it("moves all six growing canopies ten percent toward the foreground without moving seeds or leaving the soil", () => {
+  for (const layout of Object.values(SCENE_LAYOUTS)) {
+    for (const [i, soil] of layout.plotSoil.entries()) {
+      const r = layout.lands[i], center = layout.plotArtCenters[i];
+      const box = [r.w * layout.plotArtSize[0] / 100, r.h * layout.plotArtSize[1] / 100] as const;
+      const [tl,tr,br,bl] = soil;
+      for (const count of [1,2,3,4,6,10,15,20]) {
+        const rows = getFarmCropRows(count, i+1);
+        const original = getFarmCropPositions(rows,soil,center,box,i+1).flat();
+        const lowered = getFarmCropPositions(rows,soil,center,box,i+1,0.10).flat();
+        expect(lowered).toHaveLength(count);
+        lowered.forEach((p,index) => {
+          expect(p.y).toBeGreaterThan(original[index].y);
+          const x=center[0]+(p.x-50)*box[0]/100, y=center[1]+(p.y-50)*box[1]/100;
+          const cross=(a:readonly number[],b:readonly number[])=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+          expect([cross(tl,tr),cross(tr,br),cross(br,bl),cross(bl,tl)].every(k=>k>0)).toBe(true);
+        });
+      }
+    }
+  }
+});
