@@ -114,7 +114,10 @@
 .farm-four-seed { position:absolute; object-fit:contain; pointer-events:none; }
 
 
-.farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="2"] .farm-v2-hotspot-label { left: 105%; }
+/* The second pet's caption shares its sprite's horizontal anchor. */
+.farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="2"][data-owned="true"] .farm-v2-hotspot-label {
+  left: calc(50% + var(--pet-shift, 0%));
+}
 .farm-v2-interaction .farm-v2-canvas.exterior [data-pet-position="3"] .farm-v2-pet-character { height: 150%; }
 .farm-four-mobile-label { display: none; }
 
@@ -131,7 +134,6 @@
   bottom: var(--pet-foot, 40%);
   translate: var(--pet-shift, 0%) 0;
 }
-.farm-v2-interaction.mobile .farm-v2-canvas.exterior [data-pet-position="2"] .farm-v2-hotspot-label { left: 73%; }
 
 .farm-four-mobile-eligibility, .farm-four-mobile-pet-profile { display:none; }
 

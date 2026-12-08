@@ -1,10 +1,11 @@
 .farm-reward-task-overlay {
-  position: fixed; inset: 0; z-index: 80; overflow-y: auto; overscroll-behavior: contain;
-  background: #000b; padding: clamp(.65rem, 3vw, 2rem); scrollbar-width: none;
+  position: fixed; inset: 0; z-index: 80; overflow: clip;
+  background: #000b; scrollbar-width: none;
 }
 .farm-reward-task-overlay::-webkit-scrollbar { display: none; }
 .farm-reward-task-dialog {
-  position: relative; margin: auto; width: min(100%, 65rem); min-width: 0; padding: clamp(.7rem, 2vw, 1.25rem);
+  position: absolute; left: 50%; top: 50%; width: min(calc(100% - 16px), 65rem);
+  transform: translate(-50%, -50%) scale(var(--farm-reward-fit, 1)); transform-origin: center; box-sizing: border-box; min-width: 0; padding: clamp(.7rem, 2vw, 1.25rem);
   border: 1px solid #957044; border-radius: 10px; color: #faecc9; background: #14271e;
   box-shadow: 0 1rem 4rem #0009; font: 500 .9rem/1.35 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
@@ -55,4 +56,38 @@
   .farm-reward-task-icon { width: 24px; height: 24px; }
   .farm-recurring-reward { font-size: .70rem; }
   .farm-reward-task-dialog button:not(.farm-reward-task-close) { font-size: .69rem; }
+}
+
+/* Compress unused space first; the content observer handles unusually short views or zoom last. */
+.farm-reward-task-daily h4 { margin: .3rem 0 .2rem; line-height: 1.2; }
+.farm-reward-task-milestones article > span { display: flex; align-items: center; min-width: 0; }
+@media (max-width: 700px), (max-height: 650px) {
+  .farm-reward-task-dialog { padding: .45rem; line-height: 1.2; }
+  .farm-reward-task-dialog h2 { margin-bottom: .25rem; }
+  .farm-reward-task-dialog h3 { margin-bottom: .18rem; }
+  .farm-reward-task-close { width: 34px; height: 34px; top: .1rem; right: .1rem; }
+  .farm-reward-task-columns, .farm-recurring-list, .farm-reward-task-daily-list,
+  .farm-reward-task-milestones, .farm-recurring-panel { gap: .2rem; }
+  .farm-recurring-list li { min-height: 32px; padding-block: .06rem; }
+  .farm-reward-task-dialog button:not(.farm-reward-task-close) { min-height: 30px; padding-block: .08rem; }
+  .farm-reward-task-icon { width: 23px; height: 23px; }
+  .farm-reward-task-daily-list li { padding: .18rem .23rem; }
+  .farm-reward-task-milestones { margin: .2rem 0; }
+}
+@media (max-width: 700px) {
+  .farm-recurring-panel { padding-top: .25rem; }
+  .farm-reward-task-daily-list { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .farm-reward-task-daily-list li { display: grid; gap: 0; }
+}
+@media (max-width: 360px) {
+  .farm-reward-task-dialog { font-size: .72rem; line-height: 1.13; }
+  .farm-reward-task-dialog h2 { font-size: 1.05rem; }
+  .farm-reward-task-dialog h3 { font-size: .9rem; }
+  .farm-reward-task-dialog h4 { margin-block: .14rem; }
+  .farm-recurring-detail small, .farm-recurring-reset, .farm-reward-task-daily p { font-size: .68rem; line-height: 1.15; }
+  .farm-reward-task-daily-list li { padding: .13rem .2rem; }
+  .farm-reward-task-milestones article, .farm-recurring-list li { padding-block: 0; }
+  .farm-recurring-list li { min-height: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr) max-content; gap: .2rem; }
+  .farm-reward-task-dialog button:not(.farm-reward-task-close) { min-height: 25px; padding-block: 0; }
+  .farm-reward-task-icon { width: 20px; height: 20px; }
 }

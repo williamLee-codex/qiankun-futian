@@ -44,3 +44,15 @@ describe("Farm V2 formation scene regression", () => {
     expect(scene).not.toContain('aria-label={`太虛星河大陣，');
   });
 });
+
+it("keeps all six previously approved pedestals and the synthesis sign at their original anchors", () => {
+  const coords = (r: typeof SCENE_LAYOUTS.mobile.potEntry) => [r.x,r.y,r.w,r.h];
+  expect(SCENE_LAYOUTS.mobile.pots.map(coords)).toEqual([
+    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[60,37.5,6,4.8],[64,37.1,6,4.8],[68,36.5,6,4.8],
+  ]);
+  expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
+    [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[61.8,30.7,4.5,5],[66.5,29.7,4.5,5],[71.5,28.5,4.5,5],
+  ]);
+  expect(coords(SCENE_LAYOUTS.mobile.potEntry)).toEqual([52,37.5,9,5]);
+  expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);
+});

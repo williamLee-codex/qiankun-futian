@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
@@ -10,6 +11,16 @@ import { formationArtwork as formationArt } from "./formationArtwork";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
+// Percentage of hotspot height occupied by transparent pixels under each pot.
+const POT_TRANSPARENT_FEET = [
+  [10.182, 9.297, 8.411, 7.747, 6.862, 6.862],
+  [9.518, 6.419, 6.419, 7.305, 6.198, 6.641],
+  [8.633, 8.19, 7.747, 7.969, 7.526, 7.747],
+  [6.198, 6.862, 6.641, 6.198, 6.641, 6.419],
+  [10.404, 9.518, 10.404, 9.076, 5.313, 8.411],
+  [10.846, 9.518, 9.74, 8.633, 8.633, 5.313],
+] as const;
+
 export function FarmSceneInteractionLayer(props: {
   plots: Plot[];
   state: ScenePublicState;
@@ -349,7 +360,8 @@ export function FarmSceneInteractionLayer(props: {
                 disabled={props.busy || props.readOnly}
                 onClick={() => section("盆栽")}>
                 <span className="farm-v2-approved-pedestal" style={{ backgroundImage: `url("${import.meta.env.BASE_URL ?? "/"}images/farm/flower-pedestal.png")` }} aria-hidden="true" />
-                {pot && level > 0 && <img src={`${import.meta.env.BASE_URL ?? "/"}images/plants/${land.id}-${level}.webp`} alt="" />}
+                {pot && level > 0 && <img src={`${import.meta.env.BASE_URL ?? "/"}images/plants/${land.id}-${level}.webp`} alt=""
+                  style={{ "--farm-pot-transparent-foot": `${POT_TRANSPARENT_FEET[land.id - 1]?.[level - 1] ?? 10}%` } as CSSProperties} />}
                 {pot && <small>{land.cropName}</small>}
               </button>;
             })}

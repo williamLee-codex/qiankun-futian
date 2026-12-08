@@ -985,26 +985,23 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 .farm-v2-canvas .farm-v2-crop-sprout { transform-origin: center bottom; }
 
-/* Each pot sits on the pedestal's centre line; the caption is not part of its alignment. */
-.farm-v2-canvas.exterior .farm-v2-platform-pot .farm-v2-approved-pedestal {
-  inset: 45% -12% 0;
-  width: auto;
-  height: auto;
-  background-position: center;
-}
+/* Preserve the approved pedestal and hit-area geometry. Move the pot sprite only.
+   Old pedestal: left -20%, width 65%; the top face centre is just above
+   the button's top. Each pot file has a slightly different transparent foot. */
 .farm-v2-canvas.exterior .farm-v2-platform-pot img {
   position: absolute;
-  inset: auto 0 27.5%;
+  bottom: calc(105% - var(--farm-pot-transparent-foot, 10%));
+  left: 12.5%;
+  translate: -50% 0;
   width: 100%;
-  height: 84%;
+  height: 85%;
   object-position: center bottom;
 }
 .farm-v2-canvas.exterior .farm-v2-platform-pot small {
   position: absolute;
-  top: 82%;
-  left: 50%;
+  top: 22%;
+  left: 12.5%;
   translate: -50% 0;
-  font-size: clamp(7px, .82vw, 12px);
 }
 
 /* The larger front crop canopy must not hide the back-row field names. */
