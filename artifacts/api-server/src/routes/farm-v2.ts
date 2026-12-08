@@ -1,3 +1,4 @@
+import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { recurringTasksOpen } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
@@ -717,6 +718,46 @@ router.post(
 
 // Sign-in actions share the established farm launch identity middleware above.
 // The player identity and cycle are always resolved on the server.
+router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => {
+  res.setHeader("Cache-Control","no-store");
+  if (process.env.FARM_V2_TALISMAN_ENABLED !== "1") { res.status(404).json({error:"FARM_TALISMAN_NOT_OPEN"}); return; }
+  const item=req.body?.item;
+  const landId=req.body?.landId ?? null;
+  if ((item !== "farm_protection_1h" && item !== "double_harvest" && item !== "instant_harvest") ||
+      (item === "farm_protection_1h" ? landId !== null : !Number.isInteger(landId) || landId < 1 || landId > 6)) {
+    res.status(400).json({error:"INVALID_FARM_TALISMAN"}); return;
+  }
+  const requestId=String(req.header("x-request-id") ?? "").trim();
+  if(!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)){res.status(400).json({error:"REQUEST_ID_REQUIRED"});return;}
+  const userId=String(res.locals.authenticatedUserId);
+  try {
+    if (landId !== null && farmAuthorityContext.getStore()) {
+      await reconcileFarmV2PaidAccessFromCore({userId,launchToken:String(res.locals.launchToken),requestId:paidRefreshRequestId});
+    }
+    const result=await useFarmV2Talisman({userId,requestId,item,landId});
+    res.json(result);
+  } catch(error) {
+    const cause=error as {message?:string; cause?:{message?:string}};
+    const reason=cause.cause?.message ?? cause.message;
+    if(reason && ["FARM_TALISMAN_NO_STOCK","LAND_NOT_HARVESTABLE","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
+      res.status(409).json({error:reason}); return;
+    }
+    next(error);
+  }
+},true));
+
+router.get("/farm/v2/consumables", async (_req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result", [String(res.locals.authenticatedUserId)]);
+    const data = read.rows[0]?.result;
+    if (data?.status !== "ready") {
+      res.status(409).json({status:"unverified_identity"}); return;
+    }
+    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1"});
+  } catch (error) { next(error); }
+});
+
 router.get("/farm/v2/tasks", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");

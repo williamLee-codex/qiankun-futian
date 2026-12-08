@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { assertOwnerAssetsFree } from "./farm-v2-reservation-guard";
@@ -67,6 +67,10 @@ export function mutateFarmV2Friend(input: {
         .from(farmV2PlayerStateTable)
         .where(eq(farmV2PlayerStateTable.userId, input.targetId));
       if (!actor || !target) throw new Error("FARM_PLAYER_STATE_NOT_FOUND");
+      if(input.kind==="BORROW" && process.env.FARM_V2_TALISMAN_ENABLED==="1"){
+        const guard=await tx.execute(sql`select farm_v2_rewards.talisman_protection_active(${input.targetId}) as protected`);
+        if((guard.rows[0] as {protected?:boolean})?.protected===true) throw new Error("FARM_TALISMAN_PROTECTED");
+      }
       const now = Date.now(),
         ownerWarehouse = target.warehouseState as WorkshopWarehouse,
         actorWarehouse = actor.warehouseState as WorkshopWarehouse;

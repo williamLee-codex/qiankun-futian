@@ -25,6 +25,7 @@ vi.mock("../lib/farm-v2-coin-land-unlock", () => ({
   purchaseFarmV2CoinLand: vi.fn(),
 }));
 vi.mock("../lib/farm-v2-harvest", () => ({ harvestFarmV2Land: vi.fn() }));
+vi.mock("../lib/farm-v2-talisman", () => ({ useFarmV2Talisman: vi.fn() }));
 vi.mock("../lib/farm-v2-seed-purchase", () => ({
   purchaseFarmV2SeedPacks: vi.fn(),
 }));
@@ -91,6 +92,7 @@ const paths = [
   "lands/6/harvest",
   "seeds/6/purchase",
   "crops/6/exchange",
+  "consumables/use",
   "internal/effective-paid/reconcile",
 ];
 it.each(paths)(
@@ -120,7 +122,7 @@ it.each([undefined, "", "true"])("flag %s defaults to closed", async (flag) => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "FARM_V2_ENTRY_DISABLED" });
 });
-it.each(["state", "session"])(
+it.each(["state", "session", "consumables", "consumables/use"])(
   "enabled entry still rejects unauthenticated %s",
   async (path) => {
     vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
