@@ -50,7 +50,24 @@ router.get("/healthz/ready", async (_req, res) => {
       AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.activity(text,text,integer)'),'EXECUTE')
       AND farm_v2_rewards.activity(NULL,'status',NULL)->>'status'='unverified_identity'
       AS ready`);
-    const ready = result.rows[0]?.ready === true;
+    let tasksReady = true;
+    if (process.env.FARM_V2_TASKS_START_AT) {
+      const expectedRef = process.env.FARM_V2_TASKS_EXPECTED_DB_REF;
+      const binding = new URL(process.env.DATABASE_URL ?? "");
+      const sameProject = Boolean(expectedRef && /^[a-z]{20}$/.test(expectedRef) && (
+        (binding.hostname.endsWith(".pooler.supabase.com") && binding.username === "farm_v2_runtime." + expectedRef) ||
+        (binding.hostname === "db." + expectedRef + ".supabase.co" && binding.username === "farm_v2_runtime")
+      ));
+      const installed = sameProject ? await pool.query(`SELECT
+        to_regclass('public.farm_v2_task_event') IS NOT NULL
+        AND to_regclass('public.farm_v2_task_claim') IS NOT NULL
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.recurring_tasks(text,text,text,date)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.recurring_task_visit(text,text,uuid)'),'EXECUTE')
+        AND NOT has_table_privilege(current_user,to_regclass('public.farm_v2_task_claim'),'INSERT,UPDATE,DELETE')
+        AS ready`) : null;
+      tasksReady = installed?.rows[0]?.ready === true;
+    }
+    const ready = result.rows[0]?.ready === true && tasksReady;
     if (!ready) console.warn("FARM_READINESS_DATABASE_REQUIREMENTS_FAILED");
     res
       .status(ready ? 200 : 503)
