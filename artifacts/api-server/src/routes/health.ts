@@ -76,6 +76,9 @@ router.get("/healthz/ready", async (_req, res) => {
         AND to_regclass('public.farm_v2_talisman_protection') IS NOT NULL
         AND to_regclass('public.farm_v2_double_harvest_arm') IS NOT NULL
         AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.arm_double_harvest(text,text,integer)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.arm_double_harvest_all(text,text)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.consume_instant_harvest_all(text,text)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.finish_instant_harvest_double(text,text,integer,timestamptz)'),'EXECUTE')
         AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.finish_double_harvest(text,text,text,integer)'),'EXECUTE')
         AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_active_talismans(text)'),'EXECUTE') AS ready`);
     const ready = result.rows[0]?.ready === true && tasksReady && (talisman === null || talisman.rows[0]?.ready === true);

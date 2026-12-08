@@ -726,22 +726,20 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
   const item=req.body?.item;
   const landId=req.body?.landId ?? null;
   if ((item !== "farm_protection_1h" && item !== "double_harvest" && item !== "instant_harvest") ||
-      (item === "farm_protection_1h" ? landId !== null : !Number.isInteger(landId) || landId < 1 || landId > 6)) {
+      (item === "farm_protection_1h" ? landId !== null :
+       landId !== null && (!Number.isInteger(landId) || landId < 1 || landId > 6))) {
     res.status(400).json({error:"INVALID_FARM_TALISMAN"}); return;
   }
   const requestId=String(req.header("x-request-id") ?? "").trim();
   if(!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)){res.status(400).json({error:"REQUEST_ID_REQUIRED"});return;}
   const userId=String(res.locals.authenticatedUserId);
   try {
-    if (landId !== null && farmAuthorityContext.getStore()) {
-      await reconcileFarmV2PaidAccessFromCore({userId,launchToken:String(res.locals.launchToken),requestId:paidRefreshRequestId});
-    }
     const result=await useFarmV2Talisman({userId,requestId,item,landId});
     res.json(result);
   } catch(error) {
     const cause=error as {message?:string; cause?:{message?:string}};
     const reason=cause.cause?.message ?? cause.message;
-    if(reason && ["FARM_TALISMAN_NO_STOCK","FARM_TALISMAN_LAND_ALREADY_ARMED","LAND_NOT_HARVESTABLE","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
+    if(reason && ["FARM_TALISMAN_NO_STOCK","FARM_TALISMAN_LAND_ALREADY_ARMED","FARM_TALISMAN_NO_ELIGIBLE_LANDS","FARM_TALISMAN_REFRESH_REQUIRED","LAND_NOT_HARVESTABLE","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
       res.status(409).json({error:reason}); return;
     }
     next(error);
