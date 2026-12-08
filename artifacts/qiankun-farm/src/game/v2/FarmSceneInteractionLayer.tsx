@@ -224,7 +224,11 @@ export function FarmSceneInteractionLayer(props: {
                 aria-label={`洞府入口護陣運作中：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}`}
               >
                 <img src={formationArt(props.state.activeFormation)!} alt="" aria-hidden="true" draggable={false} />
-                <span className="farm-v2-hotspot-label farm-v2-formation-scene-label" aria-hidden="true">{FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}激活</span>
+                <span className="farm-v2-hotspot-label farm-v2-formation-scene-label"
+                  style={props.state.activeFormation === "FORMATION_PREMIUM_V2"
+                    ? { left: `${(layout.taixuLabelCenterX - layout.taixuPlatform.x) / layout.taixuPlatform.w * 100}%` }
+                    : undefined}
+                  aria-hidden="true">{FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}激活</span>
               </span>
             )}
             <button
@@ -335,14 +339,14 @@ export function FarmSceneInteractionLayer(props: {
                 const [artWidth, artHeight] = layout.plotArtSize;
                 const [, , frontRight, frontLeft] = layout.plotSoil[i];
                 const frontY = (frontRight[1] + frontLeft[1]) / 2;
-                const [artX] = layout.plotArtCenters[i];
+                const frontX = (frontRight[0] + frontLeft[0]) / 2;
                 const action = props.pendingLandAction?.landId === land.id ? props.pendingLandAction.kind : undefined;
                 const status = action === "sow" ? "播種確認中…" : action === "harvest" ? "收成確認中…"
                   : plot.state === "ready" ? "成熟・" + plot.plantCount + "株"
                   : plot.state === "growing" ? "生長中・" + Math.max(0, Math.ceil(((plot.growthEndTime ?? clock) - clock) / 60_000)) + "分"
                   : "待播種";
                 return <span key={land.id} className="farm-v2-land-caption" data-land-id={land.id}
-                  style={{left: artX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
+                  style={{left: frontX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
                   <strong>{land.landName}{!plot.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                   {plot.unlocked && <span>{status}</span>}
                 </span>;

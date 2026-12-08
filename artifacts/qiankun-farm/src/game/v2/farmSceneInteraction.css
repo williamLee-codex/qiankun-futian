@@ -903,10 +903,10 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 .farm-v2-land-label-layer > .farm-v2-land-caption {
   position:absolute; transform:translateX(-50%); width:max-content; max-width:24%;
-  gap:1px; padding:.12em .48em .2em; border-radius:.32em;
-  background-color:rgba(17,28,25,.91); color:#fff4d5;
+  gap:2px; padding:0;
+  background:none; color:#fff4d5;
   line-height:1.15; text-align:center; white-space:nowrap; margin-top:1px;
-  pointer-events:none; text-shadow:0 1px 2px #0a100f;
+  pointer-events:none; text-shadow:1px 0 #17221d,-1px 0 #17221d,0 1px #17221d,0 -1px #17221d,0 2px 3px #111816df;
 }
 .farm-v2-land-label-layer > .farm-v2-land-caption > strong {font-size:clamp(9px,2.4vw,11px);font-weight:800}
 .farm-v2-land-label-layer > .farm-v2-land-caption > span {color:#dcf4ff;font-size:clamp(8px,2.1vw,10px);font-weight:750;font-variant-numeric:tabular-nums}

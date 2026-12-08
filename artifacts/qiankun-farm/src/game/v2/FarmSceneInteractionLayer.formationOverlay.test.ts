@@ -45,14 +45,22 @@ describe("Farm V2 formation scene regression", () => {
   });
 });
 
-it("keeps all six previously approved pedestals and the synthesis sign at their original anchors", () => {
+it("moves only the fifth pedestal left and preserves the other pedestals and synthesis sign", () => {
   const coords = (r: typeof SCENE_LAYOUTS.mobile.potEntry) => [r.x,r.y,r.w,r.h];
   expect(SCENE_LAYOUTS.mobile.pots.map(coords)).toEqual([
-    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[60,37.5,6,4.8],[64,37.1,6,4.8],[68,36.5,6,4.8],
+    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[60,37.5,6,4.8],[63.2,37.1,6,4.8],[68,36.5,6,4.8],
   ]);
   expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
-    [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[61.8,30.7,4.5,5],[66.5,29.7,4.5,5],[71.5,28.5,4.5,5],
+    [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[61.8,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
   ]);
   expect(coords(SCENE_LAYOUTS.mobile.potEntry)).toEqual([52,37.5,9,5]);
   expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);
+});
+
+it("centers only the Taixu label on the staircase and keeps the effect art fixed", () => {
+  expect(SCENE_LAYOUTS.mobile.taixuLabelCenterX).toBe(52.3);
+  expect(SCENE_LAYOUTS.desktop.taixuLabelCenterX).toBe(53.6);
+  expect(SCENE_LAYOUTS.mobile.taixuPlatform).toEqual({x:38.15,y:36.3,w:31.2,h:6.15});
+  expect(SCENE_LAYOUTS.desktop.taixuPlatform).toEqual({x:39.45,y:24.65,w:32.5,h:6.75});
+  expect(scene).toContain('style={props.state.activeFormation === "FORMATION_PREMIUM_V2"');
 });
