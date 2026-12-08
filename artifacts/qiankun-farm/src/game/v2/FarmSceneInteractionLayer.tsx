@@ -255,6 +255,11 @@ export function FarmSceneInteractionLayer(props: {
                 ? p.growthEndTime - p.plantedAt
                 : p.growthHours * 3_600_000;
               const progress = duration > 0 ? 1 - remaining / duration : 0;
+              const [artX, artY] = layout.plotArtCenters[i];
+              const [artWidth, artHeight] = layout.plotArtSize;
+              const plotBox = layout.lands[i];
+              const artLeft = (artX / artWidth * 100 - plotBox.x) / plotBox.w * 100;
+              const artTop = (artY / artHeight * 100 - plotBox.y) / plotBox.h * 100;
               const stage = p.state === "ready" ? 100 : progress >= 0.75 ? 75 : progress >= 0.5 ? 50 : progress >= 0.25 ? 25 : 0;
 
               return (
@@ -270,6 +275,7 @@ export function FarmSceneInteractionLayer(props: {
                     onClick={(event) => props.onPlotClick ? props.onPlotClick(p, event.detail > 0 ? { x: event.clientX, y: event.clientY } : undefined) : props.onLandSelect?.(land.id)}
                   >
                     
+                    <span className="farm-v2-plot-art-center" style={{ left: artLeft + "%", top: artTop + "%" }}>
                     {p.unlocked && p.state !== "empty" && props.flyingSowLand !== land.id && (
                       <span className="farm-v2-crop-stage" data-stage={stage} aria-label={`生長階段 ${stage}%`}>
                         <span aria-hidden="true">{stage === 0 ? "🫘" : stage === 25 ? "🌱" : stage === 50 ? "🌿" : stage === 75 ? "🪴" : p.cropEmoji}</span>
@@ -292,6 +298,7 @@ export function FarmSceneInteractionLayer(props: {
                               "分"
                             : "待播種"}
                     </span>}</span>
+                    </span>
                   </button>
                   {props.readOnly &&
                     props.onFriendAction &&

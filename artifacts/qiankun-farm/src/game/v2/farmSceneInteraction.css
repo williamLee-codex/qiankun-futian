@@ -342,7 +342,6 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-canvas .farm-v2-land>button:first-child{position:relative}
 .farm-v2-land-caption{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;pointer-events:none}
 @media(min-width:768px){
-.farm-v2-interaction.desktop .farm-v2-land-caption{position:absolute;left:0;bottom:-14px}
 .farm-v2-interaction.desktop .farm-v2-platform-pot small{font-size:12px}
 }
 
@@ -605,9 +604,6 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 
 .farm-v2-farmer-single span { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: clamp(9px, 1.2vw, 14px); color: #fff5ca; text-shadow: 0 1px 3px #000, 0 0 4px #000; }
 .farm-v2-makeup-credits { position: absolute; z-index: 1; left: 92%; top: 92.4%; transform: translate(-50%, -50%); color: #fff5ca; background: #322013; padding-inline: .4em; font-size: clamp(8px, 1.3vw, 17px); pointer-events: none; }
-.farm-v2-land-caption[data-land-id="3"] { translate: 4% 0; }
-.farm-v2-land-caption[data-land-id="4"] { translate: -4% 0; }
-.farm-v2-land-caption[data-land-id="6"] { translate: 10% 0; }
 
 .farm-v2-farmer-layout {display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);align-items:center;gap:16px;}
 .farm-v2-farmer-layout > img {width:100%;max-height:220px;object-fit:contain;}
@@ -818,3 +814,22 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-field-shortcuts summary { width: fit-content; padding: 4px 8px 4px 0; cursor: pointer; font-size: .84rem; }
 .farm-v2-field-shortcuts > div { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .farm-v2-field-dialog :where(button, summary):focus-visible { outline: 2px solid #ffe29a; outline-offset: 2px; }
+
+
+.farm-v2-canvas .farm-v2-plot-art-center {
+  position:absolute; display:flex; flex-direction:column; align-items:center;
+  gap:2px; transform:translate(-50%,-50%); pointer-events:none;
+  width:max-content; max-width:100%; line-height:1.1; text-align:center;
+}
+.farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-land-caption {
+  position:static; translate:none; width:auto; line-height:1.08; gap:2px; text-align:center;
+}
+.farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-crop-stage {
+  position:static; display:block; translate:none; line-height:1; margin:0 0 2px;
+}
+.farm-v2-canvas .farm-v2-plot-art-center .farm-v2-land-caption strong { line-height:1.08; }
+@media(max-width:767px) {
+  .farm-v2-canvas .farm-v2-plot-art-center { gap:1px; }
+  .farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-land-caption { gap:1px; }
+  .farm-v2-canvas .farm-v2-plot-art-center .farm-v2-land-caption > span { white-space:nowrap; font-size:clamp(8px,2.42vw,11px); font-variant-numeric:tabular-nums; }
+}

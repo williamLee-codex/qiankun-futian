@@ -15,6 +15,8 @@ const region = (x: number, y: number, w: number, h: number): SceneRegion => ({
 export const SCENE_LAYOUTS = {
   mobile: {
     aspectRatio: "941 / 1672",
+    plotArtSize: [941, 1672],
+    plotArtCenters: [[288,979],[477,979],[665,979],[252,1130],[479,1130],[710,1130]],
     lands: [
       region(22.2, 55.7, 18.0, 6.6),
       region(42.3, 55.7, 18.0, 6.6),
@@ -41,6 +43,8 @@ export const SCENE_LAYOUTS = {
   },
   desktop: {
     aspectRatio: "1215 / 1295",
+    plotArtSize: [1215, 1295],
+    plotArtCenters: [[421,702],[634,702],[849,702],[384,847],[639,847],[898,847]],
     lands: [
       region(25.6, 49.9, 18.1, 8.6),
       region(45.5, 49.9, 16.0, 8.6),
