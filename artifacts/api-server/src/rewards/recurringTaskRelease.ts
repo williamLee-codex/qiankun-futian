@@ -13,3 +13,20 @@ export function farmTaskRelease(dailyAt: string | undefined, weeklyAt: string | 
   const dailyStart = parseReset(dailyAt);
   return { daily: weekly || (!!dailyStart && now >= dailyStart.getTime()), weekly };
 }
+
+/** Farm V2 keeps the six-activity daily system. Weekly preview never unlocks claims or talismans. */
+export function farmRewardTaskRelease(weeklyAt: string | undefined, now = Date.now()) {
+  const start = parseReset(weeklyAt);
+  const weeklyVisible = !!start && start.getUTCDay() === 0;
+  return { daily: false, weekly: weeklyVisible && now >= start!.getTime(), weeklyVisible };
+}
+
+export function rewardTaskVisibility<T extends { weekly?: { eligible?: boolean }[] }>(
+  snapshot: T, release: ReturnType<typeof farmRewardTaskRelease>,
+) {
+  const weekly = release.weeklyVisible && Array.isArray(snapshot.weekly)
+    ? snapshot.weekly.map(row => release.weekly ? row : { ...row, eligible: false })
+    : [];
+  return { ...snapshot, daily: [], weekly, weeklyLegacy: !release.weekly, weeklyClaimOpen: release.weekly,
+    hasUnclaimed: release.weekly && weekly.some(row => row.eligible === true) };
+}
