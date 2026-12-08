@@ -39,7 +39,6 @@ export function FarmSceneInteractionLayer(props: {
   onFarmerOpen?: () => void;
   onPetSelect?: (petId: string) => void;
   warehouseTargetRef?: Ref<HTMLButtonElement>;
-  flyingSowLand?: number;
   onReturnHome?: () => void;
   onRefresh?: () => unknown;
 }) {
@@ -298,7 +297,7 @@ export function FarmSceneInteractionLayer(props: {
                   >
                     
                     <span className="farm-v2-plot-art-center" style={{ left: artLeft + "%", top: artTop + "%" }}>
-                    {p.unlocked && p.state !== "empty" && props.flyingSowLand !== land.id && (
+                    {p.unlocked && p.state !== "empty" && (
                       <FarmFieldCropArt landId={land.id} stage={stage} quantity={p.plantCount}
                         soil={layout.plotSoil[i]} center={layout.plotArtCenters[i]} sceneSize={layout.plotArtSize}
                         box={[plotBox.w * artWidth / 100, plotBox.h * artHeight / 100]} />

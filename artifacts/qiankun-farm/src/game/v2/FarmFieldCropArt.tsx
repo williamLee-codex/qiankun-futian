@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { SoilQuad, ScenePoint } from "./sceneInteractionRuntime";
 
 export type FarmCropStage = 0 | 25 | 50 | 75 | 100;
@@ -54,8 +54,10 @@ const cropBounds = [
   [20,29,236,357], [19,55,236,340], [20,47,234,337],
 ] as const;
 /** Use the same scene-relative height in all plots; quantity controls only arrangement. */
-export function getFarmCropVisibleHeight(stage: FarmCropStage, sceneHeight: number) {
-  const mature = sceneHeight * .024;
+export function getFarmCropVisibleHeight(stage: FarmCropStage) {
+  // Two thirds of the shallowest approved soil bed (81 source pixels).
+  // The scene width scales the composition; count does not affect height.
+  const mature = 54;
   return mature * (stage === 0 ? .20 : stage / 100);
 }
 
@@ -95,33 +97,49 @@ export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: Sce
   });
 }
 
+function FarmVisibleSprout({ style, compact }: { style: CSSProperties; compact: boolean }) {
+  return <svg className="farm-v2-crop-fallback" viewBox="0 0 24 32" style={style}
+    aria-hidden="true" focusable="false">
+    <path d="M10 32C12 23 12 16 11 8L14 8C15 18 15 25 14 32Z" fill="var(--farm-crop-leaf)" />
+    {!compact && <path d="M12 24C6 24 3 21 1 16C7 16 11 18 12 22C16 17 20 16 23 16C21 22 18 24 13 25Z"
+      fill="var(--farm-crop-leaf)" />}
+    <path d="M13 15C5 15 2 10 1 5C8 5 12 9 13 13C14 5 18 2 23 0C23 8 19 14 13 15Z"
+      fill="var(--farm-crop-shade)" />
+    <path d="M13 14C15 9 18 6 21 4C19 9 16 13 13 14ZM11 13C9 12 5 10 4 7C8 8 10 10 11 13Z"
+      fill="var(--farm-crop-glow)" />
+  </svg>;
+}
+
 export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box, sceneSize }: {
   landId: number; stage: FarmCropStage; quantity: number; soil: SoilQuad; center: ScenePoint; box: ScenePoint; sceneSize: ScenePoint;
 }) {
+  const [loadedArt, setLoadedArt] = useState<string>();
   const rows = getFarmCropRows(quantity, landId);
   if (!rows.length) return null;
   const [shade,glow,leaf] = cropPalette[landId - 1] ?? cropPalette[0];
   const positions = getFarmCropPositions(rows, soil, center, box, landId);
-  const [sceneWidth, sceneHeight] = sceneSize;
-  const visibleHeight = getFarmCropVisibleHeight(stage, sceneHeight);
+  const [sceneWidth] = sceneSize;
+  const visibleHeight = getFarmCropVisibleHeight(stage);
   const art = (import.meta.env.BASE_URL ?? "/") + "images/plants/" + landId + "-0.webp";
+  const artLoaded = stage > 25 && loadedArt === art;
   const style = { "--farm-crop-shade":shade, "--farm-crop-glow":glow, "--farm-crop-leaf":leaf } as CSSProperties;
   return <span className="farm-v2-crop-stage farm-v2-crop-bed" data-stage={stage} data-quantity={quantity}
+    data-crop-art={artLoaded ? "loaded" : "fallback"}
     role="img" aria-label={quantity + " 株 · " + (stage === 0 ? "種子" : stage === 100 ? "成熟" : "生長 " + stage + "%")} style={style}>
     {positions.map((cells,row)=><span key={row} className="farm-v2-crop-row" aria-hidden="true">
       {cells.map(({ x, y, w, h }, item) => {
-        // Preserve the small silhouettes and compensate for transparent padding.
-        const sprite = stage === 0 ? visibleHeight * 24 / 20 : visibleHeight / .88;
-        const smallPlantStyle = {
-          width: (stage === 0 ? sprite : sprite * .80) / sceneWidth * 100 + "cqw",
-          height: sprite / sceneWidth * 100 + "cqw",
-        };
+        // The fallback has no vertical transparent margins. Preserve the distinct seeds.
+        const sprite = (stage === 0 ? visibleHeight * 24 / 20 : visibleHeight) / sceneWidth * 100;
+        const smallPlantStyle = { width: (stage === 0 ? sprite : sprite * .75) + "cqw", height: sprite + "cqw" };
         return <span key={item} className="farm-v2-crop-unit" data-crop-visible-height={visibleHeight}
           style={{ left: x + "%", top: y + "%", width: w + "%", height: h + "%" }}>
-          {stage !== 0 && stage !== 25 && <img src={art} alt="" draggable={false} decoding="async"
+          {stage > 25 && <img src={art} alt="" draggable={false} decoding="async"
+            onLoad={(event) => { if (event.currentTarget.naturalWidth > 0) setLoadedArt(art); }}
+            onError={() => setLoadedArt(previous => previous === art ? undefined : previous)}
             style={getFarmCropImageStyle(landId, visibleHeight, sceneWidth).style} />}
-          {stage === 0 && <FarmSeedSprite landId={landId} style={smallPlantStyle} />}
-          {stage === 25 && <span className="farm-v2-crop-sprout" style={smallPlantStyle} />}
+          {stage === 0
+            ? <FarmSeedSprite landId={landId} style={smallPlantStyle} />
+            : <FarmVisibleSprout style={smallPlantStyle} compact={stage === 25} />}
         </span>;
       })}
     </span>)}

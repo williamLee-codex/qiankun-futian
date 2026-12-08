@@ -33,7 +33,7 @@ export function FarmDailyActivityPanel(props: {
   }, [props.read, props.onSnapshot]);
   useEffect(() => { void refresh(); return () => { sequence.current += 1; }; }, [refresh]);
   const claim = async (milestone: number) => {
-    if (busy) return;
+    if (busy || !snapshot?.milestones.some(tier => tier.activity === milestone && tier.eligible && !tier.claimed)) return;
     const current = ++sequence.current;
     setBusy(true);
     try {
@@ -64,13 +64,17 @@ export function FarmDailyActivityPanel(props: {
       </ul>
       <h4>三階段活躍獎勵</h4>
       <div aria-label="每日活躍獎勵" className="farm-reward-task-milestones">
-        {snapshot.milestones.map(milestone => <article key={milestone.activity}>
-          <span><FarmTaskRewardArt item={milestone.activity === 30 ? "coins" : milestone.activity === 60 ? "random_yellow_pot" : "spirit_sand"} />
-            {milestone.activity} 活躍 · {milestone.reward}</span>
-          <button type="button" disabled={busy || !milestone.eligible || milestone.claimed}
-            aria-label={milestone.claimed ? `${milestone.activity} 活躍獎勵已領取` : `領取 ${milestone.activity} 活躍獎勵`}
-            onClick={() => void claim(milestone.activity)}>{milestone.claimed ? "已領取" : "領取獎勵"}</button>
-        </article>)}
+        {snapshot.milestones.map(milestone => {
+          const state = milestone.claimed ? "claimed" : milestone.eligible ? "eligible" : "unmet";
+          const label = state === "claimed" ? "已領取" : state === "eligible" ? "領取獎勵" : "未達成";
+          return <article key={milestone.activity}>
+            <span><FarmTaskRewardArt item={milestone.activity === 30 ? "coins" : milestone.activity === 60 ? "random_yellow_pot" : "spirit_sand"} />
+              {milestone.activity} 活躍 · {milestone.reward}</span>
+            <button type="button" data-claim-state={state} disabled={busy || state !== "eligible"}
+              aria-label={state === "eligible" ? "領取 " + milestone.activity + " 活躍獎勵" : milestone.activity + " 活躍獎勵" + label}
+              onClick={() => void claim(milestone.activity)}>{label}</button>
+          </article>;
+        })}
       </div>
     </>}
     {busy && !snapshot && <p role="status">正在讀取每日活躍…</p>}

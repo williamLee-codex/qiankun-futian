@@ -646,7 +646,6 @@ export function FarmV2AuthenticatedView(props: {
         onCultivationOpen={() => setCultivationOpen(true)}
         onBonusOpen={() => setBonusOpen(true)} bonusTargetRef={bonusTarget}
         warehouseTargetRef={warehouseButton}
-        flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
         state={{

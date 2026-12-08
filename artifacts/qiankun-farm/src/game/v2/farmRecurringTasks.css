@@ -40,6 +40,9 @@
 .farm-reward-task-daily-list li small { flex: none; color: #d6c9a0; }
 .farm-reward-task-milestones { display: grid; gap: .27rem; margin: .5rem 0; }
 .farm-reward-task-milestones article { display: flex; justify-content: space-between; align-items: center; gap: .3rem; padding: .1rem .25rem; border: 1px solid #82633a; border-radius: 6px; }
+.farm-reward-task-dialog .farm-reward-task-milestones button:is([data-claim-state="claimed"], [data-claim-state="unmet"]) {
+  background: #313330; color: #d4d5cf; border-color: #676a63; cursor: default; opacity: 1;
+}
 .farm-reward-task-milestones .farm-reward-task-icon { vertical-align: middle; margin-inline-end: .25rem; }
 .farm-v2-daily-activity-launcher:has(.farm-recurring-dot) { isolation: isolate; }
 .farm-v2-daily-activity-launcher > .farm-recurring-dot {

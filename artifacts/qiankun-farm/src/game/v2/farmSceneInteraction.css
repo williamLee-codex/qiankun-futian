@@ -926,18 +926,12 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   display:block;
   overflow:visible; filter:drop-shadow(0 1px 1px #120b08b8);
 }
-.farm-v2-crop-sprout {
+.farm-v2-crop-fallback {
   display:block; position:absolute; left:50%; bottom:50%; translate:-50% 0;
-  background:linear-gradient(var(--farm-crop-leaf),#274521) center bottom / 12% 65% no-repeat;
   filter:drop-shadow(0 1px 1px #141004);
 }
-.farm-v2-crop-sprout::before,.farm-v2-crop-sprout::after {
-  content:""; position:absolute; top:13%; width:46%; height:47%;
-  background:linear-gradient(155deg,var(--farm-crop-glow),var(--farm-crop-leaf));
-  border-radius:80% 10% 75% 20%;
-}
-.farm-v2-crop-sprout::before { left:6%; transform:rotate(52deg); }
-.farm-v2-crop-sprout::after { right:4%; transform:rotate(-18deg); }
+.farm-v2-crop-bed[data-crop-art="fallback"] .farm-v2-crop-unit > img,
+.farm-v2-crop-bed[data-crop-art="loaded"] .farm-v2-crop-fallback { visibility:hidden; }
 
 
 .farm-v2-scene-tools-anchor .farm-v2-corner-tools > .farm-v2-daily-activity-launcher {
