@@ -278,7 +278,9 @@ export function FarmSceneInteractionLayer(props: {
                     
                     <span className="farm-v2-plot-art-center" style={{ left: artLeft + "%", top: artTop + "%" }}>
                     {p.unlocked && p.state !== "empty" && props.flyingSowLand !== land.id && (
-                      <FarmFieldCropArt landId={land.id} stage={stage} quantity={p.plantCount} />
+                      <FarmFieldCropArt landId={land.id} stage={stage} quantity={p.plantCount}
+                        soil={layout.plotSoil[i]} center={layout.plotArtCenters[i]}
+                        box={[plotBox.w * artWidth / 100, plotBox.h * artHeight / 100]} />
                     )}
                     <span className="farm-v2-land-caption" data-land-id={land.id}><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                     {p.unlocked && <span>

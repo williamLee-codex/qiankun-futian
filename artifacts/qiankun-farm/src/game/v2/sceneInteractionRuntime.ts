@@ -1,3 +1,6 @@
+export type ScenePoint = readonly [x: number, y: number];
+export type SoilQuad = readonly [backLeft: ScenePoint, backRight: ScenePoint, frontRight: ScenePoint, frontLeft: ScenePoint];
+
 export interface SceneRegion {
   x: number;
   y: number;
@@ -17,6 +20,15 @@ export const SCENE_LAYOUTS = {
     aspectRatio: "941 / 1672",
     plotArtSize: [941, 1672],
     plotArtCenters: [[288,979],[477,979],[665,979],[252,1130],[479,1130],[710,1130]],
+    // Inner soil corners in source pixels: back-left, back-right, front-right, front-left.
+    plotSoil: [
+      [[246,936],[361,933],[346,1018],[218,1017]],
+      [[418,932],[542,930],[551,1016],[407,1019]],
+      [[591,934],[725,935],[753,1017],[602,1017]],
+      [[193,1075],[345,1074],[321,1187],[152,1185]],
+      [[407,1075],[560,1074],[568,1188],[394,1188]],
+      [[625,1077],[774,1075],[805,1187],[644,1187]],
+    ],
     lands: [
       region(22.2, 55.7, 18.0, 6.6),
       region(42.3, 55.7, 18.0, 6.6),
@@ -45,6 +57,14 @@ export const SCENE_LAYOUTS = {
     aspectRatio: "1215 / 1295",
     plotArtSize: [1215, 1295],
     plotArtCenters: [[421,702],[634,702],[849,702],[384,847],[639,847],[898,847]],
+    plotSoil: [
+      [[357,661],[506,661],[493,742],[327,742]],
+      [[564,660],[707,659],[716,745],[549,746]],
+      [[754,660],[917,659],[953,743],[769,744]],
+      [[309,794],[489,794],[460,899],[263,899]],
+      [[552,794],[724,794],[739,898],[538,898]],
+      [[799,794],[981,794],[1013,900],[819,899]],
+    ],
     lands: [
       region(25.6, 49.9, 18.1, 8.6),
       region(45.5, 49.9, 16.0, 8.6),
