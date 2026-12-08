@@ -7,8 +7,8 @@ export const FARM_COIN_ART_PATH = "images/farm/coin-conversion-final-approved.pn
 // Hotspots are measured on the approved 1536x1024 art. Every control is an
 // invisible region over the painted element, so nothing is drawn twice.
 const regions = {
-  centralBalance: [335, 288, 310, 60],
-  farmBalance: [1090, 288, 310, 60],
+  centralBalance: [335, 277, 310, 60],
+  farmBalance: [1090, 277, 310, 60],
   directionIn: [395, 435, 455, 70],
   directionOut: [928, 435, 480, 70],
   amountInput: [398, 548, 780, 77],

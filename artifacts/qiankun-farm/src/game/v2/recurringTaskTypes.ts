@@ -16,6 +16,7 @@ export type FarmRecurringTaskSnapshot = {
   dailyKey: string;
   weeklyKey: string;
   weeklyLegacy?: boolean;
+  weeklyClaimOpen?: boolean;
   daily: FarmRecurringTask[];
   weekly: FarmRecurringTask[];
   hasUnclaimed: boolean;

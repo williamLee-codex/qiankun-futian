@@ -57,12 +57,14 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   const selected = items.filter(item => item.quantity > 0 && (category === "全部" || category === item.category));
   const last = Math.max(0, Math.ceil(selected.length / capacity) - 1);
   const current = Math.min(page, last);
-  const tabs = kind === "warehouse" ? ["全部","種子","作物","材料"] : ["全部","靈物","道具","寶箱"];
+  const tabs = kind === "warehouse" ? ["全部","種子","作物","材料"] : ["全部","洞府","道具","寶箱"];
   return <dialog ref={dialog} className="farm-art-inventory" aria-label={kind === "warehouse" ? "乾坤倉庫" : "乾坤寶囊"} onPointerDown={event => { if (!(event.target as HTMLElement).closest(".farm-inventory-item")) setDetailId(null); }} onCancel={event => {event.preventDefault(); if (detail) setDetailId(null); else onClose();}}
     style={{width: `min(calc(100vw - 12px), calc((100dvh - 12px) * ${w / h}), ${w}px)`, aspectRatio: `${w} / ${h}`}}>
     <img className="farm-inventory-art" src={base + key + ".png"} alt="" draggable={false} />
     {tabs.map((name,i) => <button key={name} type="button" className="farm-inventory-hotspot" aria-label={name} aria-pressed={category === name} style={box(controls[key][i])}
-      onClick={() => {setCategory(name); setPage(0); setDetailId(null);}} />)}
+      onClick={() => {setCategory(name); setPage(0); setDetailId(null);}}>
+      {kind === "treasure-bag" && i === 1 && <span aria-hidden="true" style={{position:"absolute", inset:"12% 12%", display:"grid", placeItems:"center", borderRadius:"12%", color:"#f8e5a3", background:"radial-gradient(ellipse at center, #13091d 0 64%, #180b24e8 74%, transparent 100%)", fontFamily:"Noto Sans TC, Microsoft JhengHei, sans-serif", fontSize:mobile ? "5.1cqw" : "3.1cqw", fontWeight:750, textShadow:"0 .07em .08em #000", lineHeight:1, whiteSpace:"nowrap"}}>{name}</span>}
+    </button>)}
     <button type="button" autoFocus aria-label="關閉" className="farm-inventory-hotspot" style={box(controls[key][4])} onClick={onClose} />
     {[-1,1].map((direction,i) => <button key={direction} type="button" aria-label={i ? "下一頁" : "上一頁"} className="farm-inventory-hotspot" style={box(controls[key][5+i])}
       disabled={i ? current === last : current === 0} onClick={() => {setPage(current + direction); setDetailId(null);}} />)}

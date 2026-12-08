@@ -1,20 +1,24 @@
 import "./farmRecurringTasks.css";
-import { useId, useRef, useState } from "react";
-import { Check, Coins, Leaf, Shield, Sprout, Zap } from "lucide-react";
-import type { FarmRecurringTaskClaim, FarmRecurringTaskSnapshot, FarmTaskId, FarmTaskPeriod, FarmTaskRewardItem } from "./recurringTaskTypes";
+import { useRef, useState } from "react";
+import { Check } from "lucide-react";
+import type { FarmRecurringTaskClaim, FarmRecurringTaskSnapshot, FarmTaskId, FarmTaskRewardItem } from "./recurringTaskTypes";
 
-const labels: Record<FarmTaskId, [string, string]> = {
-  plant: ["播種", "播種 1 次"], harvest: ["收成", "本人收成 1 次"], trade: ["福田交易", "作物成功兌換 1 次"],
-  all: ["全部完成", ""], visit: ["仙緣相會", "拜訪好友福田 10 次"], borrow: ["借運求福", "成功借運 5 次"],
-  feed: ["靈獸相伴", "餵食靈獸 5 次"], talisman: ["靈符妙用", "使用功能符咒 3 次"],
-  synthesize: ["靈植培育", "合成盆栽 1 次"], assist: ["仙友互助", "協助好友收成 10 次"],
+const labels = {
+  visit: ["仙緣相會", "拜訪好友福田"], borrow: ["借運求福", "借運"],
+  feed: ["靈獸相伴", "餵食靈獸"], talisman: ["靈符妙用", "使用功能符咒"],
+  synthesize: ["靈植培育", "合成盆栽"], assist: ["仙友互助", "協助好友收成"],
+  all: ["每週全完成", "完成全部六項"],
+} as const;
+const rewards: Record<FarmTaskRewardItem, [string, string]> = {
+  coins: ["金幣", "reward-coins.webp"], farm_protection_1h: ["農田1小時保護符", "farm-protection-1h.webp"],
+  double_harvest: ["收成雙倍符", "double-harvest.webp"], instant_harvest: ["靈田瞬收符", "instant-harvest.webp"],
+  random_yellow_pot: ["隨機黃級盆栽", "random-yellow-pot.webp"], spirit_sand: ["蘊靈砂", "spirit-sand.webp"],
+  jade_marrow: ["九霄玉髓", "jade-marrow.webp"],
 };
-const names: Record<FarmTaskRewardItem, string> = {
-  coins: "金幣", farm_protection_1h: "農田 1 小時保護符", double_harvest: "收成雙倍符",
-  instant_harvest: "靈田瞬收符", random_yellow_pot: "隨機黃級盆栽", spirit_sand: "蘊靈砂", jade_marrow: "九霄玉髓",
-};
-const icons = { coins: Coins, farm_protection_1h: Shield, double_harvest: Leaf, instant_harvest: Zap, random_yellow_pot: Sprout };
-const allPeriods = ["daily", "weekly"] as const;
+export function FarmTaskRewardArt({ item }: { item: FarmTaskRewardItem }) {
+  return <img className="farm-reward-task-icon" src={`${import.meta.env.BASE_URL}images/farm/items/${rewards[item][1]}`}
+    alt="" width={30} height={30} draggable={false} />;
+}
 
 export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh, onReward }: {
   snapshot: FarmRecurringTaskSnapshot | null;
@@ -23,79 +27,60 @@ export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh
   onRefresh: () => void;
   onReward?: () => Promise<unknown>;
 }) {
-  const id = useId();
-  const [selectedPeriod, setPeriod] = useState<FarmTaskPeriod>("daily");
   const [claiming, setClaiming] = useState(false);
   const running = useRef(false);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [notice, setNotice] = useState("");
-  const periods: readonly FarmTaskPeriod[] = snapshot?.weeklyLegacy ? ["daily"] : allPeriods;
-  const period = periods.includes(selectedPeriod) ? selectedPeriod : "daily";
-  const valid = snapshot && Array.isArray(snapshot.daily) && Array.isArray(snapshot.weekly) ? snapshot : null;
-
+  const rows = snapshot?.weekly?.filter(t => Object.hasOwn(labels,t.id)) ?? [];
+  const ordered = [...rows.filter(t => t.id !== "all"), ...rows.filter(t => t.id === "all")];
+  const claimOpen = snapshot?.weeklyClaimOpen ?? (snapshot?.weeklyLegacy === false);
   async function submit(task: FarmTaskId) {
-    if (!valid || running.current) return;
+    if (!snapshot?.weeklyKey || !claimOpen || running.current || !rows.some(t => t.id === task && t.eligible && !t.claimed)) return;
     running.current = true;
     setClaiming(true);
     try {
-      const result = await claim(period, task, period === "daily" ? valid.dailyKey : valid.weeklyKey);
-      onSnapshot(result);
+      const result = await claim("weekly", task, snapshot.weeklyKey);
+      if (Array.isArray(result.weekly) && result.weekly.length) onSnapshot(result);
+      else onRefresh();
       if (result.status === "claimed") {
         setNotice("獎勵已領取。");
         void onReward?.().catch(() => {});
-      } else if (result.status === "already_claimed") setNotice("這項獎勵已領取。");
-      else if (result.status === "period_changed") setNotice("任務週期已更新，請確認新的進度。");
-      else if (result.status === "recovery_required") setNotice("有交易待確認，請先完成原交易再領取。");
-      else if (result.status === "inventory_overflow") setNotice("獎勵尚未入庫，請確認可用庫存。");
-      else setNotice("目前無法領取這項獎勵。");
+      } else if (result.status === "already_claimed") setNotice("這份獎勵已領取。");
+      else if (result.status === "period_changed") setNotice("週期已更新，請確認新的進度。");
+      else if (result.status === "recovery_required") setNotice("結果仍待確認，請重新讀取任務。");
+      else if (result.status === "inventory_overflow") setNotice("獎勵未入庫，請先確認庫存容量。");
+      else setNotice("目前無法領取這份獎勵。");
     } catch {
-      setNotice("目前無法確認領取結果，請先更新任務狀態。");
+      setNotice("目前無法確認領取結果，請重新讀取任務。");
     } finally {
       running.current = false;
       setClaiming(false);
     }
   }
 
-  return <section className="farm-recurring-panel">
-    <div className="farm-recurring-tabs" role="tablist" aria-label="任務週期">
-      {periods.map((p, index) => <button type="button" key={p} ref={(node) => { tabs.current[index] = node; }}
-        id={id + p} role="tab" aria-selected={period === p} aria-controls={id + "-content"}
-        tabIndex={period === p ? 0 : -1} onClick={() => setPeriod(p)}
-        onKeyDown={(event) => {
-          if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? 0 : event.key === "End" ? periods.length - 1 : (index + periods.length + (event.key === "ArrowRight" ? 1 : -1)) % periods.length;
-          setPeriod(periods[next]!);
-          tabs.current[next]?.focus();
-        }}>{p === "daily" ? "每日任務" : "每週任務"}</button>)}
-    </div>
-    <div role="tabpanel" id={id + "-content"} aria-labelledby={id + period}>
-      <p className="farm-recurring-reset">{period === "daily" ? "每天 05:00 更新・每日最多 15 金幣" : "每週一 05:00 更新"}</p>
-      {!valid ? <p>目前沒有任務資料。</p> : <ul className="farm-recurring-list">
-        {valid[period].map(t => {
-          const [label, detail] = labels[t.id];
-          const material = t.reward.item === "spirit_sand" || t.reward.item === "jade_marrow";
-          const Icon = icons[t.reward.item as keyof typeof icons];
-          return <li key={t.id}>
-            <div className="farm-recurring-detail">
-              <strong>{t.complete && <Check size={15} aria-label="已完成" />}{label}</strong>
-              <small>{t.id === "all" ? `完成本${period === "daily" ? "日" : "週"}所有任務` : detail}{t.id === "all" && !t.available && "（待靈符妙用開放）"}</small>
-            </div>
-            <span className="farm-recurring-count">{t.available || t.id === "all" ? `${t.progress} / ${t.target}` : "功能尚未開放"}</span>
-            <span className="farm-recurring-reward" title={names[t.reward.item]}>
-              {material ? <img alt="" src={`${import.meta.env.BASE_URL}images/farm/items/${names[t.reward.item]}.png`} /> : Icon ? <Icon size={18} aria-hidden="true" /> : null}
-              <span>{names[t.reward.item]} ×{t.reward.quantity}</span>
-            </span>
-            <button className="farm-recurring-claim" type="button" disabled={claiming || !t.eligible}
-              aria-label={t.eligible ? `領取${label}獎勵` : undefined}
-              onClick={() => void submit(t.id)}>{t.claimed ? "已領取" : !t.available ? "尚未開放" : "領取"}</button>
-          </li>;
-        })}
-      </ul>}
-    </div>
+  return <section className="farm-recurring-panel" aria-label="每週任務">
+    <h3>每週任務</h3>
+    <p className="farm-recurring-reset">每週一 05:00 更新</p>
+    {ordered.length > 0 && !claimOpen && <p className="farm-recurring-reset">本週進度已顯示，新版獎勵將於開放後可領。</p>}
+    {!ordered.length ? <p role="status">暫時無法讀取每週進度，請重新讀取。</p> : <ul className="farm-recurring-list">
+      {ordered.map(t => {
+        const [label, detail] = labels[t.id as keyof typeof labels];
+        const action = t.claimed ? "已領取" : !claimOpen || !t.available ? "尚未開放" : t.eligible ? "領取" : "未達成";
+        return <li key={t.id} data-final={t.id === "all" || undefined}>
+          <div className="farm-recurring-detail">
+            <strong>{t.complete && <Check size={15} aria-label="已完成" />}{label}</strong>
+            <small>{detail} · <span className="farm-recurring-count" aria-label={`完成 ${t.progress}／${t.target}`}>{t.progress}/{t.target}</span></small>
+          </div>
+          <span className="farm-recurring-reward" title={rewards[t.reward.item][0]}>
+            <FarmTaskRewardArt item={t.reward.item} /><span>{rewards[t.reward.item][0]} ×{t.reward.quantity}</span>
+          </span>
+          <button className="farm-recurring-claim" type="button" disabled={claiming || !claimOpen || !t.eligible || t.claimed}
+            aria-label={action === "領取" ? `領取${label}獎勵` : undefined} onClick={() => void submit(t.id)}>{action}</button>
+        </li>;
+      })}
+    </ul>}
     <footer className="farm-recurring-foot">
       <span role="status">{notice}</span>
-      <button type="button" disabled={claiming} onClick={onRefresh}>更新任務</button>
+      <button type="button" disabled={claiming} onClick={onRefresh}>重新讀取</button>
     </footer>
   </section>;
 }

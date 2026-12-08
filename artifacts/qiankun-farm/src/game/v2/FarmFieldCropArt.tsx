@@ -63,6 +63,7 @@ export function getFarmCropImageStyle(landId: number, stage: 50 | 75 | 100, cano
     visibleHeight,
     visibleWidth: (x2 - x1 + 1) * drawScale,
     style: {
+      transformOrigin: `${(x1+x2+1)/512*100}% ${100-(383-y2+(y2-y1+1)*.15)/384*100}%`,
       width: 256 * drawScale / container[0] * 100 + "%",
       maxHeight: 384 * drawScale / container[1] * 100 + "%",
       translate: `-${(x1+x2+1)/512*100}% ${(383-y2 + (y2-y1+1)*.15)/384*100}%`,

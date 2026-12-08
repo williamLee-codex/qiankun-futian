@@ -1,36 +1,40 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { FarmRecurringTasksPanel } from "./FarmRecurringTasksPanel";
 import type { FarmRecurringTaskSnapshot } from "./recurringTaskTypes";
 
-it("shows both periods, disables unavailable mechanics, and submits the displayed period key", async () => {
-  const snapshot: FarmRecurringTaskSnapshot = {
-    status: "ready", dailyKey: "2026-12-08", weeklyKey: "2026-12-07", hasUnclaimed: true,
-    daily: [{ id: "plant", target: 1, progress: 1, available: true, complete: true, claimed: false, eligible: true, reward: { item: "coins", quantity: 3 } }],
-    weekly: [{ id: "talisman", target: 3, progress: 0, available: false, complete: false, claimed: false, eligible: false, reward: { item: "random_yellow_pot", quantity: 2 } }],
-  };
-  const claim = vi.fn(async () => ({ ...snapshot, status: "period_changed" as const }));
-  render(<FarmRecurringTasksPanel snapshot={snapshot} claim={claim} onSnapshot={vi.fn()} onRefresh={vi.fn()} />);
-  const weekly = screen.getByRole("tab", { name: "每週任務" });
-  fireEvent.click(weekly);
-  expect(within(screen.getByRole("tabpanel")).getByText("功能尚未開放")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "尚未開放" })).toHaveProperty("disabled", true);
-  fireEvent.click(screen.getByRole("tab", { name: "每日任務" }));
-  fireEvent.click(screen.getByRole("button", { name: "領取播種獎勵" }));
-  expect(await screen.findByText("任務週期已更新，請確認新的進度。")).toBeTruthy();
-  expect(claim).toHaveBeenCalledWith("daily", "plant", "2026-12-08");
+afterEach(cleanup);
+const snapshot: FarmRecurringTaskSnapshot = {
+  status:"ready", dailyKey:"2026-12-08", weeklyKey:"2026-12-07", hasUnclaimed:true, weeklyClaimOpen:true,
+  daily:[], weekly:[
+    {id:"all",target:6,progress:6,available:true,complete:true,claimed:false,eligible:true,reward:{item:"coins",quantity:50}},
+    {id:"visit",target:10,progress:10,available:true,complete:true,claimed:true,eligible:false,reward:{item:"farm_protection_1h",quantity:8}},
+  ],
+};
+
+it("shows original rewards and verified progress, with 50 coins as the last weekly reward", async () => {
+  const claim = vi.fn(async () => ({ ...snapshot, status:"period_changed" as const }));
+  const updated=vi.fn();
+  render(<FarmRecurringTasksPanel snapshot={snapshot} claim={claim} onSnapshot={updated} onRefresh={vi.fn()} />);
+  const weekly=screen.getByRole("region",{name:"每週任務"});
+  const rows=within(weekly).getAllByRole("listitem");
+  expect(within(rows[0]!).getByText("農田1小時保護符 ×8")).toBeTruthy();
+  expect(within(rows[0]!).getByLabelText("完成 10／10")).toBeTruthy();
+  expect(within(rows[0]!).getByRole("button",{name:"已領取"})).toHaveProperty("disabled",true);
+  expect(within(rows.at(-1)!).getByText("金幣 ×50")).toBeTruthy();
+  expect(rows.at(-1)!.querySelector("img")?.src).toMatch(/reward-coins.webp$/);
+  fireEvent.click(screen.getByRole("button",{name:"領取每週全完成獎勵"}));
+  expect(await screen.findByText("週期已更新，請確認新的進度。")).toBeTruthy();
+  expect(claim).toHaveBeenCalledWith("weekly","all","2026-12-07");
+  expect(updated).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
-it("keeps the modern daily panel usable without exposing the new weekly claims during transition", () => {
-  const snapshot: FarmRecurringTaskSnapshot = {
-    status: "ready", dailyKey: "2026-12-09", weeklyKey: "2026-12-07",
-    weeklyLegacy: true, hasUnclaimed: false, daily: [], weekly: [],
-  };
-  const harness = render(<FarmRecurringTasksPanel snapshot={snapshot} claim={vi.fn()} onSnapshot={vi.fn()} onRefresh={vi.fn()} />);
-  const tabs = within(within(harness.container).getByRole("tablist")).getAllByRole("tab");
-  expect(tabs).toHaveLength(1);
-  fireEvent.keyDown(tabs[0]!, {key: "ArrowRight"});
-  expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-  expect(within(harness.container).getByRole("tabpanel")).toBeTruthy();
+it("displays this week's live progress before scheduled claim opening", () => {
+  const claim=vi.fn();
+  render(<FarmRecurringTasksPanel snapshot={{...snapshot,weeklyClaimOpen:false}} claim={claim} onSnapshot={vi.fn()} onRefresh={vi.fn()} />);
+  expect(screen.getByLabelText("完成 10／10")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"尚未開放"})).toHaveProperty("disabled",true);
+  expect(claim).not.toHaveBeenCalled();
 });

@@ -275,6 +275,7 @@ export function FarmSceneInteractionLayer(props: {
               return (
                 <div
                   className={"farm-v2-land " + p.state}
+                  data-plot-row={i < 3 ? 'back' : 'front'}
                   style={position(layout.lands[i])}
                   key={land.id}
                 >

@@ -978,3 +978,34 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 @media (max-width: 480px) {
   .farm-v2-daily-activity-dialog { font-size: 12px !important; }
 }
+
+/* Grow the artwork, not its field anchor, labels or clickable footprint. */
+.farm-v2-canvas .farm-v2-crop-unit > :is(img, .farm-v2-crop-seed, .farm-v2-crop-sprout) {
+  scale: 2;
+}
+.farm-v2-canvas .farm-v2-crop-sprout { transform-origin: center bottom; }
+
+/* Each pot sits on the pedestal's centre line; the caption is not part of its alignment. */
+.farm-v2-canvas.exterior .farm-v2-platform-pot .farm-v2-approved-pedestal {
+  inset: 45% -12% 0;
+  width: auto;
+  height: auto;
+  background-position: center;
+}
+.farm-v2-canvas.exterior .farm-v2-platform-pot img {
+  position: absolute;
+  inset: auto 0 27.5%;
+  width: 100%;
+  height: 84%;
+  object-position: center bottom;
+}
+.farm-v2-canvas.exterior .farm-v2-platform-pot small {
+  position: absolute;
+  top: 82%;
+  left: 50%;
+  translate: -50% 0;
+  font-size: clamp(7px, .82vw, 12px);
+}
+
+/* The larger front crop canopy must not hide the back-row field names. */
+.farm-v2-canvas .farm-v2-land[data-plot-row="back"] { z-index:1; }

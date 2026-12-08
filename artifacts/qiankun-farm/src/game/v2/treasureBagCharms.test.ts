@@ -17,3 +17,24 @@ it("does not turn an unverified balance into an empty bag or show invalid quanti
   expect(treasureBagSlots(warehouse,"/",null).unavailable).toBe(true);
   expect(treasureBagSlots(warehouse,"/",{farm_protection_1h:-1,double_harvest:1.5,instant_harvest:0}).items).toEqual([]);
 });
+
+it("keeps workshop materials in the warehouse and leaves the reserved cave category empty", () => {
+  const materials={"蘊靈砂":3,"九霄玉髓":2};
+  const source={workshop:{...warehouse.workshop,materials,formations:[{id:"FORMATION_PREMIUM_V2"}]}} as unknown as WorkshopWarehouse;
+  const result=treasureBagSlots(source,"/",{farm_protection_1h:8,double_harvest:5,instant_harvest:3});
+  expect(result.items.filter(item=>item.category==="洞府")).toEqual([]);
+  expect(result.items.map(item=>item.name)).not.toContain("蘊靈砂");
+  expect(result.items.map(item=>item.name)).not.toContain("九霄玉髓");
+  expect(result.items.find(item=>item.id==="formation-FORMATION_PREMIUM_V2")?.category).toBe("道具");
+  expect(source.workshop?.materials).toEqual(materials);
+});
+
+it("uses the exact approved framed reward images with the deployment base path", () => {
+  const result=treasureBagSlots(warehouse,"/farm-v2/",{farm_protection_1h:8,double_harvest:5,instant_harvest:3});
+  expect(result.items.map(item=>item.icon)).toEqual([
+    "/farm-v2/images/farm/items/farm-protection-1h.webp",
+    "/farm-v2/images/farm/items/double-harvest.webp",
+    "/farm-v2/images/farm/items/instant-harvest.webp",
+  ]);
+  expect(result.items.every(item=>!item.symbol)).toBe(true);
+});

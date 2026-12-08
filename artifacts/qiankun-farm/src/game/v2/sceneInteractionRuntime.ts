@@ -38,8 +38,8 @@ export const SCENE_LAYOUTS = {
       region(64.6, 64.3, 18.5, 7.2),
     ],
     cave: region(43.5, 24, 21.0, 10.5),
-    pots: [region(34, 36.5, 6, 4.8), region(38, 37.1, 6, 4.8), region(42, 37.5, 6, 4.8), region(60, 37.5, 6, 4.8), region(64, 37.1, 6, 4.8), region(68, 36.5, 6, 4.8)],
-    potEntry: region(52, 37.5, 9, 5),
+    pots: [region(41, 36.9, 5, 4.8), region(46, 37.2, 5, 4.8), region(51, 37.35, 5, 4.8), region(56, 37.35, 5, 4.8), region(61, 37.2, 5, 4.8), region(66, 36.9, 5, 4.8)],
+    potEntry: region(70, 36.8, 9, 5),
     pets: [
       region(3, 43.7, 13.5, 3.5),
       region(23, 43.1, 13.5, 3.5),
@@ -74,7 +74,7 @@ export const SCENE_LAYOUTS = {
       region(62.6, 60.5, 18.4, 10.3),
     ],
     cave: region(44.8, 12.4, 21.8, 12.2),
-    pots: [region(34.5, 28.5, 4.5, 5), region(40.3, 29.7, 4.5, 5), region(45.7, 30.7, 4.5, 5), region(61.8, 30.7, 4.5, 5), region(66.5, 29.7, 4.5, 5), region(71.5, 28.5, 4.5, 5)],
+    pots: [region(40, 24.5, 4.5, 5), region(45, 24.85, 4.5, 5), region(50, 25, 4.5, 5), region(55, 25, 4.5, 5), region(60, 24.85, 4.5, 5), region(65, 24.5, 4.5, 5)],
     potEntry: region(68.4, 23.7, 6.2, 5.8),
     pets: [
       region(5.5, 35.7, 10.5, 4.3),
