@@ -691,12 +691,13 @@ export function FarmV2AuthenticatedView(props: {
           <DialogTitle>{selectedCharm.name}</DialogTitle>
           <p>{selectedCharm.id==="farm_protection_1h" ? "使用 1 張，六田防借運 1 小時。尚未到期時再用，時間會累加。"
             : selectedCharm.id==="instant_harvest" ? "立即收成所選田地，作物直接進入福田倉庫。"
-            : "收成所選已成熟田地，正常入庫之外，再加一份未加成的原始產量。"}</p>
+            : "選好有作物的農田後，該田下次成功收成會多入庫一份原始產量，不影響成熟時間。"}</p>
           {selectedCharm.id!=="farm_protection_1h" && <label>選擇農田
             <select value={charmLand ?? ""} disabled={charmBusy} onChange={event=>setCharmLand(event.target.value?Number(event.target.value):null)}>
               <option value="">請選擇</option>
               {data.plots.filter(plot=>plot.unlocked && plot.plantCount>0 &&
-                (plot.state==="ready" || selectedCharm.id==="instant_harvest" && plot.state==="growing"))
+                (plot.state==="ready" || plot.state==="growing") &&
+                (selectedCharm.id!=="double_harvest" || !charmInventory?.activeEffects?.doubleLandIds.includes(plot.id+1)))
                 .map(plot=><option key={plot.id} value={plot.id+1}>第 {plot.id+1} 田</option>)}
             </select>
           </label>}
@@ -709,7 +710,7 @@ export function FarmV2AuthenticatedView(props: {
                 const result=await useTalisman(selectedCharm.id,selectedCharm.id==="farm_protection_1h"?null:charmLand);
                 if(!result.successful)throw new Error("FARM_TALISMAN_NOT_CONFIRMED");
                 setSelectedCharm(null);
-                setNotice(result.creditedQuantity ? `已收成 ${result.creditedQuantity} 株作物並入庫。` : "全田保護已生效。");
+                setNotice(result.creditedQuantity ? `已收成 ${result.creditedQuantity} 株作物並入庫。` : selectedCharm.id === "double_harvest" ? "雙倍符已生效，下次成功收成時套用。" : "全田保護已生效。");
                 await refreshTasks();
                 await refresh();
               } catch(error) {
