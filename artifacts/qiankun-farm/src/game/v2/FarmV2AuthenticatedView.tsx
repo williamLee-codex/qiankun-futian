@@ -4,6 +4,7 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2Quic
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
+import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
 import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
@@ -193,7 +194,6 @@ export function FarmV2AuthenticatedView(props: {
   const [panelOpen, setPanelOpen] = useState(false);
   const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
-  const [charmLand, setCharmLand] = useState<number|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
@@ -703,40 +703,45 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => charmInventory?.usable === true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
-        onUse={item => {setPanelOpen(false);setCharmLand(null);setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});}} />}
+        onUse={item => {setPanelOpen(false);setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});}} />}
       <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
         {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>{selectedCharm.name}</DialogTitle>
           <p>{selectedCharm.id==="farm_protection_1h" ? "使用 1 張，六田防借運 1 小時。尚未到期時再用，時間會累加。"
-            : selectedCharm.id==="instant_harvest" ? "立即收成所選田地，作物直接進入福田倉庫。"
-            : "選好有作物的農田後，該田下次成功收成會多入庫一份原始產量，不影響成熟時間。"}</p>
-          {selectedCharm.id!=="farm_protection_1h" && <label>選擇農田
-            <select value={charmLand ?? ""} disabled={charmBusy} onChange={event=>setCharmLand(event.target.value?Number(event.target.value):null)}>
-              <option value="">請選擇</option>
-              {data.plots.filter(plot=>plot.unlocked && plot.plantCount>0 &&
-                (plot.state==="ready" || plot.state==="growing") &&
-                (selectedCharm.id!=="double_harvest" || !charmInventory?.activeEffects?.doubleLandIds.includes(plot.id+1)))
-                .map(plot=><option key={plot.id} value={plot.id+1}>第 {plot.id+1} 田</option>)}
-            </select>
-          </label>}
+            : selectedCharm.id==="instant_harvest" ? "使用 1 張，作用於六田所有仍在生長的作物，以使用當下的剩餘時間為準。剩餘 4 小時內（含）立即收成入庫；超過 4 小時縮短 4 小時。已成熟或空田不受影響。"
+            : "使用 1 張，同時作用於第一至第五田中現有作物、且尚未套用雙倍符的田。每田下次成功收成多入庫一份原始產量，不影響成熟時間；第六田不適用。"}</p>
+          {selectedCharm.id==="double_harvest" && <p>本次作用田：{farmDoubleHarvestEligibleLandIds(data.plots,charmInventory?.activeEffects?.doubleLandIds)
+            .map(id=>data.plots.find(plot=>plot.id===id-1)?.name ?? ("第 " + id + " 田")).join("、") || "目前沒有可套用的新作物"}</p>}
           {charmNotice && <p role="alert">{charmNotice}</p>}
-          <button type="button" disabled={charmBusy || selectedCharm.id!=="farm_protection_1h"&&charmLand===null}
+          <button type="button" disabled={charmBusy ||
+            (selectedCharm.id==="instant_harvest" && !data.plots.some(plot=>plot.unlocked && plot.plantCount>0 && plot.state==="growing")) ||
+            (selectedCharm.id==="double_harvest" && farmDoubleHarvestEligibleLandIds(data.plots,charmInventory?.activeEffects?.doubleLandIds).length===0)}
             onClick={async()=>{
               if(charmSubmitting.current)return;
               charmSubmitting.current=true;setCharmBusy(true);setCharmNotice("");
               try {
-                const result=await useTalisman(selectedCharm.id,selectedCharm.id==="farm_protection_1h"?null:charmLand);
+                const result=await useTalisman(selectedCharm.id,null);
                 if(!result.successful)throw new Error("FARM_TALISMAN_NOT_CONFIRMED");
                 setSelectedCharm(null);
-                setNotice(result.creditedQuantity ? `已收成 ${result.creditedQuantity} 株作物並入庫。` : selectedCharm.id === "double_harvest" ? "雙倍符已生效，下次成功收成時套用。" : "全田保護已生效。");
+                if(selectedCharm.id==="instant_harvest") {
+                    const harvested=result.harvestedLandIds?.length ?? 0;
+                    const accelerated=result.acceleratedLandIds?.length ?? 0;
+                    const details=[
+                      harvested ? `已收成 ${harvested} 田，共 ${result.creditedQuantity ?? 0} 株入庫` : "",
+                      accelerated ? `${accelerated} 田縮短 4 小時` : "",
+                    ].filter(Boolean);
+                    setNotice(details.length ? details.join("；")+"。" : "靈田瞬收符已生效。");
+                  } else setNotice(selectedCharm.id === "double_harvest" ? "雙倍符已生效，下次成功收成時套用。" : "全田保護已生效。");
                 await refreshTasks();
                 await refresh();
               } catch(error) {
                 const code=error instanceof Error?error.message:"";
                 setCharmNotice(code==="FARM_TALISMAN_NO_STOCK"?"沒有可用的符咒。":
-                  code==="FARM_TALISMAN_LAND_ALREADY_ARMED"?"這一田已有生效中的雙倍符，未扣除道具。":code==="LAND_NOT_HARVESTABLE"?"這塊田目前無法使用此符咒，未扣除。":"暫時無法確認使用結果。重試同一操作不會重複扣除。");
+                  (code==="FARM_TALISMAN_LAND_ALREADY_ARMED" || code==="FARM_TALISMAN_NO_ELIGIBLE_LANDS")?"目前沒有可套用的新作物，未扣除道具。":
+                  code==="FARM_TALISMAN_REFRESH_REQUIRED"?"請重新整理福田後再使用，未扣除道具。":
+                  code==="WORKSHOP_RECOVERY_REQUIRED"?"仍有操作待結算，未扣除道具。":code==="LAND_NOT_HARVESTABLE"?"目前沒有可套用的作物，未扣除道具。":"暫時無法確認使用結果。重試同一操作不會重複扣除。");
               } finally {charmSubmitting.current=false;setCharmBusy(false);}
-            }}>使用 1 張</button>
+            }}>使用 1 張{selectedCharm.id==="instant_harvest" ? selectedCharm.name : ""}</button>
         </DialogContent>}
       </Dialog>
       <FarmRewardTasksDialog open={panelOpen && panelTab === "獎勵任務"} onOpenChange={setPanelOpen}

@@ -135,6 +135,24 @@
   translate: var(--pet-shift, 0%) 0;
 }
 
+/* Active guarding pet halo */
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet.active[data-owned="true"]::before {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--pet-shift, 0%));
+  top: calc(100% - var(--pet-foot, 40%));
+  transform: translate(-50%, -50%);
+  width: 77%;
+  height: clamp(10px, 31%, 20px);
+  box-sizing: border-box;
+  border: clamp(2px, .22vw, 3px) solid #ffe188;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffda7633 0%, #ffc44d1a 59%, #ffd06266 100%);
+  box-shadow: 0 0 0 1px #653710, 0 0 6px #ffbd38dc, inset 0 0 5px #fff1a1bd;
+  pointer-events: none;
+}
+/* End guarding pet halo */
+
 .farm-four-mobile-eligibility, .farm-four-mobile-pet-profile { display:none; }
 
 @media (max-width:767px) {
