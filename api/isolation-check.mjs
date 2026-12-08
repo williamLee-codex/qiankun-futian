@@ -16,6 +16,11 @@ export function createHandler(env, connect) {
    client = await connect({connectionString:url.toString(),ssl:{rejectUnauthorized:true},enableChannelBinding,connectionTimeoutMillis:5000,query_timeout:10000,application_name:'farm_isolated_acceptance',options:'-c statement_timeout=15000 -c lock_timeout=3000 -c idle_in_transaction_session_timeout=8000'});
    const talismanSQL=`SELECT current_user AS role,
     to_regclass('public.farm_v2_talisman_protection') IS NOT NULL AS protection,
+    to_regclass('public.farm_v2_double_harvest_arm') IS NOT NULL AS double_arm,
+    has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.arm_double_harvest(text,text,integer)'),'EXECUTE') AS arm_rpc,
+    has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.finish_double_harvest(text,text,text,integer)'),'EXECUTE') AS harvest_rpc,
+    has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_active_talismans(text)'),'EXECUTE') AS active_effects_rpc,
+    NOT has_table_privilege(current_user,'public.farm_v2_double_harvest_arm','INSERT,UPDATE,DELETE') AS direct_arm_denied,
     has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.consume_talisman(text,text,text,integer)'),'EXECUTE') AS debit_rpc,
     has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_consumables(text)'),'EXECUTE') AS balance_rpc,
     NOT has_table_privilege(current_user,'public.farm_v2_consumable_ledger','INSERT,UPDATE,DELETE') AS direct_debit_denied`;

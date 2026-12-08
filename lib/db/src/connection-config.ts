@@ -24,7 +24,7 @@ export function farmDatabaseConfig(env: NodeJS.ProcessEnv): PoolConfig {
   const max = Number(env.FARM_DB_POOL_MAX ?? (production ? "1" : "10"));
   if (!Number.isInteger(max) || max < 1 || max > (production ? 1 : 20))
     throw new Error("INVALID_FARM_POOL_LIMIT");
-  const config: PoolConfig = {
+  const config: PoolConfig & { enableChannelBinding?: boolean } = {
     connectionString: url.toString(),
     max,
     connectionTimeoutMillis: 5000,

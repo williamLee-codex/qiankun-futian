@@ -1,3 +1,4 @@
+import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
@@ -39,6 +40,7 @@ export async function harvestFarmV2Land(input: {
         now: now.getTime(),
       });
 
+      const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: result.land.landId, warehouse: result.warehouse});
       const persistedLand = farmV2LandEntityToPersistence(result.land);
       const updated = await tx.update(farmV2LandTable).set({
         ...persistedLand,
@@ -48,16 +50,16 @@ export async function harvestFarmV2Land(input: {
       if (updated.length !== 1) throw new Error("FARM_LAND_CONCURRENT_MODIFICATION");
 
       await tx.update(farmV2PlayerStateTable).set({
-        warehouseState: result.warehouse,
+        warehouseState: doubled.warehouse,
         missionState: result.missions,
         updatedAt: now,
       }).where(sql`user_id = ${input.userId}`);
 
       return {
         land: result.land,
-        warehouse: result.warehouse,
+        warehouse: doubled.warehouse,
         missions: result.missions,
-        creditedQuantity: result.creditedQuantity,
+        creditedQuantity: result.creditedQuantity + doubled.bonus,
       };
     },
   });

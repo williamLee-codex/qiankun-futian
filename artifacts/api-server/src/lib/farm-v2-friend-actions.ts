@@ -1,3 +1,4 @@
+import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { randomInt } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
@@ -186,7 +187,7 @@ export function mutateFarmV2Friend(input: {
           ownerFirstFarmEnteredAt: target.firstFarmEnteredAt.getTime(),
         });
         actorNext = result.helperWarehouse;
-        ownerNext = result.ownerWarehouse;
+        ownerNext = result.successful ? (await redeemArmedDouble(tx, {actorId: input.userId, ownerId: input.targetId,requestId: input.requestId,landId: main.landId,warehouse: result.ownerWarehouse})).warehouse : result.ownerWarehouse;
         nextInteractions = result.interactionState;
         changedLands = [result.land];
         successful = result.successful;

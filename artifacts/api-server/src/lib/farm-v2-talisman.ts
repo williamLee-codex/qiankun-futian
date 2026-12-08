@@ -1,3 +1,4 @@
+import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { and, eq, sql } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeTalismanHarvest, type FarmTalisman } from "../../../qiankun-farm/src/game/v2/talismanEffects";
@@ -28,6 +29,12 @@ export function useFarmV2Talisman(input: {userId:string;requestId:string;item:Fa
         if(!debit.protectionExpiresAt) throw new Error("FARM_TALISMAN_PROTECTION_FAILED");
         return {successful:true,protectionExpiresAt:debit.protectionExpiresAt};
       }
+      if (item === 'double_harvest') {
+        if(landId===null) throw new Error('INVALID_FARM_TALISMAN');
+        await assertLandAssetsFree(tx as never,userId,requestId,landId,'WORKSHOP_RECOVERY_REQUIRED');
+        await tx.execute(sql`select farm_v2_rewards.arm_double_harvest(${userId},${requestId},${landId})`);
+        return {successful:true,armedLandId:landId};
+      }
       if(landId===null || !player.firstFarmEnteredAt) throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
       await assertLandAssetsFree(tx as never,userId,requestId,landId,"WORKSHOP_RECOVERY_REQUIRED");
       const [row]=await tx.select().from(farmV2LandTable)
@@ -38,14 +45,15 @@ export function useFarmV2Talisman(input: {userId:string;requestId:string;item:Fa
         firstFarmEnteredAt:player.firstFarmEnteredAt.getTime(),now:now.getTime(),kind:item,
       });
       await consume();
+      const doubled = await redeemArmedDouble(tx,{actorId:userId,requestId,landId:result.land.landId,warehouse:result.warehouse});
       const updated=await tx.update(farmV2LandTable)
         .set({...farmV2LandEntityToPersistence(result.land),version:row.version+1})
         .where(and(eq(farmV2LandTable.userId,userId),eq(farmV2LandTable.landId,landId),eq(farmV2LandTable.version,row.version)))
         .returning({version:farmV2LandTable.version});
       if(updated.length!==1) throw new Error("FARM_LAND_CONCURRENT_MODIFICATION");
-      await tx.update(farmV2PlayerStateTable).set({warehouseState:result.warehouse,missionState:result.missions,updatedAt:now})
+      await tx.update(farmV2PlayerStateTable).set({warehouseState:doubled.warehouse,missionState:result.missions,updatedAt:now})
         .where(eq(farmV2PlayerStateTable.userId,userId));
-      return {successful:true,land:result.land,creditedQuantity:result.creditedQuantity,warehouse:result.warehouse,missions:result.missions};
+      return {successful:true,land:result.land,creditedQuantity:result.creditedQuantity+doubled.bonus,warehouse:doubled.warehouse,missions:result.missions};
     },
   });
 }

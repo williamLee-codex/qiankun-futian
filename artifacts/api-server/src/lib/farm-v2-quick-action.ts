@@ -1,3 +1,4 @@
+import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeOwnerHarvestTransaction, executeSowTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
@@ -51,7 +52,7 @@ export async function runFarmV2QuickAction(input: Input) {
           now,
         });
         lands.set(landId, result.land);
-        warehouse = result.warehouse;
+        warehouse = (await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId, warehouse: result.warehouse})).warehouse;
         missions = result.missions;
         changed.add(landId);
       }

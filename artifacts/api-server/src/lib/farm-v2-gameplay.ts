@@ -1,3 +1,4 @@
+import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { recordFarmAttendance } from "../../../qiankun-farm/src/game/v2/formationSourcesRuntime";
 import { and, eq } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
@@ -141,6 +142,11 @@ export function settleFarmV2Farmer(input: Input) {
         });
         warehouse = result.warehouse;
         creditedQuantity += result.creditedHarvestQuantity;
+        if (result.creditedHarvestQuantity > 0) {
+          const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: land.landId, warehouse});
+          warehouse = doubled.warehouse;
+          creditedQuantity += doubled.bonus;
+        }
         if (JSON.stringify(land) === JSON.stringify(result.land)) continue;
         await tx
           .update(farmV2LandTable)

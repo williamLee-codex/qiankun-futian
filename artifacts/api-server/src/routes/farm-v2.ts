@@ -741,7 +741,7 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
   } catch(error) {
     const cause=error as {message?:string; cause?:{message?:string}};
     const reason=cause.cause?.message ?? cause.message;
-    if(reason && ["FARM_TALISMAN_NO_STOCK","LAND_NOT_HARVESTABLE","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
+    if(reason && ["FARM_TALISMAN_NO_STOCK","FARM_TALISMAN_LAND_ALREADY_ARMED","LAND_NOT_HARVESTABLE","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
       res.status(409).json({error:reason}); return;
     }
     next(error);
@@ -756,7 +756,10 @@ router.get("/farm/v2/consumables", async (_req, res, next) => {
     if (data?.status !== "ready") {
       res.status(409).json({status:"unverified_identity"}); return;
     }
-    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1" && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)});
+    const enabled = process.env.FARM_V2_TALISMAN_ENABLED === "1";
+    const result = enabled ? await pool.query("select farm_v2_rewards.read_active_talismans($1) as active", [String(res.locals.authenticatedUserId)]) : null;
+    res.json({...data.items,usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+      activeEffects: result?.rows[0]?.active ?? {protectionExpiresAt:null,doubleLandIds:[]} });
   } catch (error) { next(error); }
 });
 
@@ -788,7 +791,7 @@ router.post("/farm/v2/tasks/claim", async (req, res, next) => {
         !parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== periodKey) {
       res.status(400).json({status: "invalid_claim"}); return;
     }
-    if (!release[period]) { res.status(409).json({ status: "legacy" }); return; }
+    if (!(period === "daily" ? release.daily : release.weekly)) { res.status(409).json({ status: "legacy" }); return; }
     const lookup = await pool.query("select farm_v2_rewards.recurring_tasks($1,$2,$3,$4::date) as result",
       [String(res.locals.authenticatedUserId), period, taskId, periodKey]);
     res.json(taskVisibility(lookup.rows[0]?.result ?? {status: "not_initialized"}, release.weekly));
