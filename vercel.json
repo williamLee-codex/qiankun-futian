@@ -32,7 +32,10 @@
     }
   ],
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "integration/farm-v2-charm-cohorts-weekly-20261209": true
+    }
   },
   "regions": [
     "sin1"
