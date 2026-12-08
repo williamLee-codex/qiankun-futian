@@ -938,3 +938,43 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 .farm-v2-crop-sprout::before { left:6%; transform:rotate(52deg); }
 .farm-v2-crop-sprout::after { right:4%; transform:rotate(-18deg); }
+
+
+.farm-v2-scene-tools-anchor .farm-v2-corner-tools > .farm-v2-daily-activity-launcher {
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid #a58244;
+  border-radius: 16%;
+  background: radial-gradient(ellipse at 50% 15%, #535435, #192d26 72%);
+  color: #ffe4a7;
+  font-family: system-ui, "Noto Sans TC", sans-serif;
+  font-size: clamp(10px, 1.1vw, 16px);
+  font-weight: 800;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+.farm-v2-daily-activity-launcher svg { width: 38%; height: 38%; }
+.farm-v2-operation-dialog.farm-v2-daily-activity-dialog {
+  width: min(94vw, 530px);
+  padding: clamp(12px, 3vw, 22px);
+  gap: 5px;
+  font-family: system-ui, "Noto Sans TC", sans-serif;
+}
+.farm-v2-daily-activity-dialog > h2 { min-height: 39px; padding-right: 44px; }
+.farm-v2-daily-activity-dialog > button:has(.sr-only) { top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+.farm-v2-daily-activity-dialog section { display: grid; gap: 4px; }
+.farm-v2-daily-activity-dialog section > h3 { display: none; }
+.farm-v2-daily-activity-dialog section > p,
+.farm-v2-daily-activity-dialog section ul,
+.farm-v2-daily-activity-dialog [aria-label="每日活躍獎勵"] article p { margin: 0; }
+.farm-v2-daily-activity-dialog section li { padding-block: 3px !important; }
+.farm-v2-daily-activity-dialog [aria-label="每日活躍獎勵"] {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px !important;
+}
+.farm-v2-daily-activity-dialog [aria-label="每日活躍獎勵"] article {
+  display: flex; flex-direction: column; justify-content: space-between; padding: 4px !important;
+}
+.farm-v2-daily-activity-dialog button { font: inherit; }
+@media (max-width: 480px) {
+  .farm-v2-daily-activity-dialog { font-size: 12px !important; }
+}

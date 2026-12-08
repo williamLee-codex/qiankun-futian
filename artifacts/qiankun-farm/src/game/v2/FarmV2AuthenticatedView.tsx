@@ -121,6 +121,7 @@ export function FarmV2AuthenticatedView(props: {
   const [signInError, setSignInError] = useState<string | null>(null);
   const [visited, setVisited] = useState<FarmV2PublicCave | null>(null);
   const [panelTab, setPanelTab] = useState("盆栽");
+  const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
   const [focusedPetId, setFocusedPetId] = useState<string | null>(null);
   function openPanel(tab: string, petId: string | null = null) {
@@ -603,6 +604,14 @@ export function FarmV2AuthenticatedView(props: {
         <button type="button" className="farm-v2-signin-launcher" aria-label="開啟30日簽到" title="30日簽到" disabled={busy||loading} onClick={()=>void openSignIn()}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-icon.png`} alt="30日簽到" /></button>
         <button type="button" className="farm-v2-newcomer-launcher" aria-label="查看新手六倍公告" title="新手六倍" onClick={()=>setNewcomerNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/newcomer-6x-icon.png`} alt="新手六倍" /></button>
         <button type="button" className="farm-v2-first-recharge-launcher" aria-label="查看首儲獎勵公告" title="首儲獎勵" onClick={()=>setFirstRechargeNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/first-recharge-icon.png`} alt="首儲獎勵" /></button>
+        <button ref={dailyActivityTarget} type="button" className="farm-v2-daily-activity-launcher" aria-haspopup="dialog"
+          disabled={busy||loading} onClick={()=>openPanel("每日任務")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 4h13a1 1 0 0 1 1 1v3h-4V5a1 1 0 0 1 1-1M17 8v11H5v-3H2V6a2 2 0 0 1 2-2h3m1 5h5m-5 4h5"/>
+            <path d="M5 16h8v3"/>
+          </svg>
+          <span>每日任務</span>
+        </button>
       </div>
       </div>
       {friendRetries}
@@ -612,10 +621,17 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
-          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : "farm-v2-operation-dialog"}
+          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : panelTab === "每日任務" ? "farm-v2-operation-dialog farm-v2-daily-activity-dialog" : "farm-v2-operation-dialog"}
+          onCloseAutoFocus={panelTab === "每日任務" ? (event) => {
+            event.preventDefault();
+            dailyActivityTarget.current?.focus({preventScroll:true});
+          } : undefined}
           aria-describedby={undefined}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
+          {panelTab === "每日任務" ? (
+            <FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} />
+          ) : (
             <FarmWorkshopPanel
               key={focusedPetId ?? panelTab}
               tab={panelTab}
@@ -637,6 +653,7 @@ export function FarmV2AuthenticatedView(props: {
               transact={workshop}
               refreshPotInventory={refresh}
             />
+          )}
         </DialogContent>
       </Dialog>
       <nav aria-label="農場操作">
