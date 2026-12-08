@@ -347,6 +347,8 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 
 /* Sixth display pot stands in front of the synthesis sign. */
 .farm-v2-canvas.exterior .farm-v2-platform-pot-front:has(img){z-index:5}
+/* Leave the original pedestal in place; lift only the nearby desktop sign clear of both pots. */
+.farm-v2-interaction.desktop .farm-v2-canvas.exterior button.farm-v2-pot-entry { translate:0 -62%; }
 
 .farm-v2-land-feedback {
   display: flex;
