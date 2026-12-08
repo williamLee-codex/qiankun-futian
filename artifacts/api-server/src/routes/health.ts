@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
-import { pool } from "@workspace/db";
+import { pool, farmPreviewBinding } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -53,8 +53,9 @@ router.get("/healthz/ready", async (_req, res) => {
     let tasksReady = true;
     if (process.env.FARM_V2_TASKS_START_AT) {
       const expectedRef = process.env.FARM_V2_TASKS_EXPECTED_DB_REF;
-      const binding = new URL(process.env.DATABASE_URL ?? "");
-      const sameProject = Boolean(expectedRef && /^[a-z]{20}$/.test(expectedRef) && (
+      const preview = process.env.VERCEL_ENV === "preview";
+      const binding = preview ? farmPreviewBinding(process.env) : new URL(process.env.DATABASE_URL ?? "");
+      const sameProject = preview ? binding !== null : Boolean(binding && expectedRef && /^[a-z]{20}$/.test(expectedRef) && (
         (binding.hostname.endsWith(".pooler.supabase.com") && binding.username === "farm_v2_runtime." + expectedRef) ||
         (binding.hostname === "db." + expectedRef + ".supabase.co" && binding.username === "farm_v2_runtime")
       ));

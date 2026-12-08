@@ -1,12 +1,15 @@
 import type { PoolConfig } from "pg";
 import { readFileSync } from "node:fs";
+import { farmPreviewBinding } from "./preview-binding.mjs";
 
 /** Runtime only; migrations use a separate operator connection. Never log URLs. */
 export function farmDatabaseConfig(env: NodeJS.ProcessEnv): PoolConfig {
-  if (!env.DATABASE_URL) throw new Error("FARM_DATABASE_URL_REQUIRED");
+  const preview = env.VERCEL_ENV === "preview";
+  const connection = preview ? farmPreviewBinding(env)?.toString() : env.DATABASE_URL;
+  if (!connection) throw new Error(preview ? "FARM_PREVIEW_DATABASE_ISOLATION_REQUIRED" : "FARM_DATABASE_URL_REQUIRED");
   let url: URL;
   try {
-    url = new URL(env.DATABASE_URL);
+    url = new URL(connection);
   } catch {
     throw new Error("INVALID_FARM_DATABASE_CONFIG");
   }
@@ -34,7 +37,12 @@ export function farmDatabaseConfig(env: NodeJS.ProcessEnv): PoolConfig {
     options:
       "-c statement_timeout=15000 -c lock_timeout=3000 -c idle_in_transaction_session_timeout=8000",
   };
-  if (production) {
+  if (preview) {
+    config.enableChannelBinding = url.searchParams.get("channel_binding") === "require";
+    url.search = "";
+    config.connectionString = url.toString();
+    config.ssl = { rejectUnauthorized: true };
+  } else if (production) {
     if (!["session", "direct"].includes(env.FARM_DB_CONNECTION_MODE ?? ""))
       throw new Error("FARM_SESSION_CONNECTION_REQUIRED");
     if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
