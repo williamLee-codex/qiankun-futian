@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FarmFieldCropArt, getFarmCropPositions, getFarmCropImageStyle, getFarmCropRows, getFarmCropStage, type FarmCropStage } from "./FarmFieldCropArt";
+import { FarmFieldCropArt, getFarmCropPositions, getFarmCropImageStyle, getFarmCropRows, getFarmCropStage, getFarmCropVisibleHeight, type FarmCropStage } from "./FarmFieldCropArt";
 import { SCENE_LAYOUTS } from "./sceneInteractionRuntime";
 
 it("draws precisely the persisted number of plants in balanced centred rows", () => {
@@ -58,7 +58,7 @@ it("renders six unique seed silhouettes only at the seed stage", () => {
   const center = [50, 50] as const;
   const box = [30, 20] as const;
   const markupFor = (landId: number, stage: FarmCropStage, quantity = 1) =>
-    renderToStaticMarkup(createElement(FarmFieldCropArt, { landId, stage, quantity, soil, center, box }));
+    renderToStaticMarkup(createElement(FarmFieldCropArt, { landId, stage, quantity, soil, center, box, sceneSize: [1215,1295] as const }));
   const silhouettes = Array.from({length: 6}, (_, i) => {
     const html = markupFor(i + 1, 0);
     expect(html).toContain('data-seed-kind="' + (i + 1) + '"');
@@ -84,22 +84,28 @@ it("moves the first field's first planted row back while retaining an orderly ce
   }
 });
 
-it("sizes visible plant crowns without stretching or inflating the younger stages", () => {
+it("gives all six fields the same visible mature height, regardless of planting count", () => {
   for (const layout of Object.values(SCENE_LAYOUTS)) {
-    for (const [i, count] of [20, 10, 6, 4, 3, 1].entries()) {
-      const land = layout.lands[i];
-      const box = [land.w * layout.plotArtSize[0] / 100, land.h * layout.plotArtSize[1] / 100] as const;
-      const positions = getFarmCropPositions(getFarmCropRows(count, i + 1), layout.plotSoil[i], layout.plotArtCenters[i], box, i + 1);
-      for (const { canopy, pitch } of positions.flat()) {
-        const middle = getFarmCropImageStyle(i + 1, 50, canopy, box);
-        const later = getFarmCropImageStyle(i + 1, 75, canopy, box);
-        const mature = getFarmCropImageStyle(i + 1, 100, canopy, box);
-        expect(middle.visibleHeight / mature.visibleHeight).toBeCloseTo(.47);
-        expect(later.visibleHeight / mature.visibleHeight).toBeCloseTo(.77);
-        expect(mature.visibleWidth).toBeLessThanOrEqual(pitch);
-        expect(parseFloat(mature.style.maxHeight as string) / parseFloat(mature.style.width as string) * box[1] / box[0]).toBeCloseTo(1.5);
-        if (i === 2 || i === 4) expect(mature.visibleHeight).toBeGreaterThan(31);
+    const sceneHeight = layout.plotArtSize[1];
+    const target = getFarmCropVisibleHeight(100, sceneHeight);
+    expect(target / sceneHeight).toBeCloseTo(.024);
+    for (const [i, plot] of layout.lands.entries()) {
+      const landId = i + 1;
+      const box = [plot.w * layout.plotArtSize[0] / 100, plot.h * sceneHeight / 100] as const;
+      for (const quantity of [1, 3, 6, 10, 20]) {
+        for (const stage of [25, 50, 75, 100] as const) {
+          const html = renderToStaticMarkup(createElement(FarmFieldCropArt, {
+            landId, quantity, stage, sceneSize: layout.plotArtSize, box,
+            soil: layout.plotSoil[i], center: layout.plotArtCenters[i],
+          }));
+          const heights = [...html.matchAll(/data-crop-visible-height="([^"]+)"/g)].map(m => Number(m[1]));
+          expect(heights).toHaveLength(quantity);
+          for (const height of heights) expect(height/target).toBeCloseTo(stage/100);
+        }
       }
+      const plant = getFarmCropImageStyle(landId, target, layout.plotArtSize[0]);
+      expect(plant.style.height).toMatch(/cqw$/); expect(parseFloat(plant.style.height as string) / parseFloat(plant.style.width as string)).toBeCloseTo(1.5);
     }
+    expect(getFarmCropVisibleHeight(0, sceneHeight)).toBeLessThan(getFarmCropVisibleHeight(25, sceneHeight));
   }
 });
