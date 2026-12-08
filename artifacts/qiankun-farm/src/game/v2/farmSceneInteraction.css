@@ -739,12 +739,11 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   filter: drop-shadow(0 0 12px #7fd7ff44);
 }
 
-.farm-v2-taixu-label {
-  position:absolute; top:74%; left:50%; transform:translateX(-50%);
-  padding:.16em .65em; border-radius:999px; white-space:nowrap;
-  background:#251016d9; border:1px solid #f7c883aa; color:#ffefc7;
-  box-shadow:0 1px 4px #1f0e16aa; text-shadow:0 1px 1px #2e1020;
-  font:700 clamp(11px,2.45vw,20px)/1.15 "Noto Sans TC",sans-serif;
+.farm-v2-formation-scene-label {
+  position:absolute; top:92%; left:50%; transform:translateX(-50%);
+  width:max-content; white-space:nowrap; text-align:center;
+  color:#ffe18d; text-shadow:0 2px 3px #16130d,0 0 5px #16130d;
+  font:700 clamp(11px,1.25vw,16px)/1.3 "Noto Sans TC","Microsoft JhengHei",sans-serif;
 }
 
 

@@ -464,3 +464,36 @@
   .farm-four-pets .farm-four-pet-food-row > output:last-child { width:7% !important; left:79.5% !important; }
   .farm-four-pets .farm-four-pet-unit-currency { display:none; }
 }
+
+/* Portrait navigation uses the painted frame, not the ability text or action buttons. */
+.farm-four-pets .farm-four-pet-pager { display: contents; }
+.farm-four-pets .farm-four-pet-arrow {
+  position:absolute; z-index:2; top:36%; margin:0; padding:0; border:0;
+  display:grid; place-items:center; width:44px; height:44px;
+  transform:translate(-50%,-50%); border-radius:50%; cursor:pointer; touch-action:manipulation;
+  background:none; color:#fff1bc;
+}
+.farm-four-pets .farm-four-pet-arrow::before {
+  content:""; grid-area:1 / 1; width:76%; aspect-ratio:1; border-radius:50%;
+  border:1px solid #d4a951; background:#192d21ef; box-shadow:0 1px 4px #1e120c;
+}
+.farm-four-pets .farm-four-pet-arrow > svg {
+  grid-area:1 / 1; width:18px; position:relative; fill:none; stroke:currentColor; stroke-width:2.5;
+  stroke-linecap:round; stroke-linejoin:round; pointer-events:none;
+}
+.farm-four-pets .farm-four-pet-arrow:is(:hover,:focus-visible)::before { background:#3e5134; }
+.farm-four-pets .farm-four-pet-arrow:focus-visible { outline:2px solid #fff0b2; outline-offset:0; }
+.farm-four-pets .farm-four-pet-arrow.is-prev { left:53.6%; }
+.farm-four-pets .farm-four-pet-arrow.is-next { left:84.5%; }
+.farm-four-pets .farm-four-pet-info > output { white-space:nowrap; }
+.farm-four-pets .farm-four-pet-info > output:nth-child(3) { font-size:clamp(12px,2cqw,20px); }
+@media(max-width:767px) {
+  .farm-four-pets .farm-four-pet-arrow { top:78.3%; }
+  .farm-four-pets .farm-four-pet-arrow.is-prev { left:18%; }
+  .farm-four-pets .farm-four-pet-arrow.is-next { left:38.8%; }
+  .farm-four-pets .farm-four-pet-arrow::before { width:58%; }
+  .farm-four-pets .farm-four-pet-arrow > svg { width:15px; }
+  .farm-four-pets .farm-four-pet-info > output:nth-child(3) {
+    left:41% !important; width:31% !important; font-size:clamp(10px,3.35cqw,15px);
+  }
+}

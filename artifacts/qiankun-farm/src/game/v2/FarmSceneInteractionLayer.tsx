@@ -208,7 +208,7 @@ export function FarmSceneInteractionLayer(props: {
                 aria-label={`洞府入口護陣運作中：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}`}
               >
                 <img src={formationArt(props.state.activeFormation)!} alt="" aria-hidden="true" draggable={false} />
-                {props.state.activeFormation === "FORMATION_PREMIUM_V2" && <span className="farm-v2-taixu-label" aria-hidden="true">太虛星河大陣</span>}
+                <span className="farm-v2-hotspot-label farm-v2-formation-scene-label" aria-hidden="true">{FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}激活</span>
               </span>
             )}
             <button

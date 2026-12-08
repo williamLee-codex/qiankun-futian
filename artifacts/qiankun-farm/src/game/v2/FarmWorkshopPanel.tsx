@@ -270,7 +270,12 @@ export function FarmWorkshopPanel(props: {
           </>
         )}
         {tab === "靈寵" && (() => {
-          const pet = FARM_V2_PETS.find(candidate => candidate.id === selectedPet) ?? FARM_V2_PETS[0];
+          const petIndex = Math.max(0, FARM_V2_PETS.findIndex(candidate => candidate.id === selectedPet));
+          const pet = FARM_V2_PETS[petIndex];
+          const movePet = (step: -1 | 1) => setSelectedPet(current => {
+            const index = Math.max(0, FARM_V2_PETS.findIndex(candidate => candidate.id === current));
+            return FARM_V2_PETS[(index + step + FARM_V2_PETS.length) % FARM_V2_PETS.length].id;
+          });
           const owned = props.pets?.owned.includes(pet.id) ?? false;
           const remaining = props.pets?.activePetId === pet.id ? Math.max(0, (props.pets.activeUntil ?? 0) - clock) : 0;
           const minutes = Math.ceil(remaining / 60_000);
@@ -285,9 +290,9 @@ export function FarmWorkshopPanel(props: {
               style={artBox(12.5 + i * 8.8, 11.1, 8.5, 11.4)} aria-label={entry.id} aria-pressed={pet.id === entry.id}
               onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}</div>
             <div className="farm-four-pet-info">
-            <output className="farm-four-pet-value" style={artBox(25,29,21,4.3)}>{pet.id}</output>
-            <output className="farm-four-pet-value" style={artBox(28,32.8,15.5,4.2)}>{!owned ? "尚未取得" : remaining ? "守護中" : "休息中"}</output>
-            <output className="farm-four-pet-value" style={artBox(30,37.3,17,4)}>{remaining ? `${Math.floor(minutes / 60)} 時 ${minutes % 60} 分` : "—"}</output>
+            <output className="farm-four-pet-value" style={artBox(27,27.8,17.5,4.3)}>{pet.id}</output>
+            <output className="farm-four-pet-value" style={artBox(28,32.4,15.5,4.2)}>{!owned ? "尚未取得" : remaining ? "守護中" : "休息中"}</output>
+            <output className="farm-four-pet-value" style={artBox(28,36.3,15.5,4)}>{remaining ? `${Math.floor(minutes / 60)} 時 ${minutes % 60} 分` : "—"}</output>
             </div>
             <div className="farm-four-pet-food-row"><img className="farm-four-pet-food-art" style={artBox(14.5,43,8,10)} src={verifiedArt + "food.png"} alt="" />
             <output className="farm-four-pet-value" style={artBox(31,46,4,4)}><span className="farm-four-mobile-label">百味糧：</span>{state.petFood ?? 0}</output>
@@ -295,7 +300,7 @@ export function FarmWorkshopPanel(props: {
             <div className="farm-four-pet-buy-row">{[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control farm-four-pack"
               style={artBox(15.4+i*10.4,58.2,10.2,5)} aria-pressed={foodQuantity===n} disabled={props.busy}
               onClick={() => setFoodQuantity(n)}>{n} 份</button>)}
-            <output className="farm-four-pet-value" style={artBox(36,63,9,4)}>{foodQuantity * 2} 金幣</output>
+            <output className="farm-four-pet-value" style={artBox(35.6,62.7,12,4)}>{foodQuantity * 2} 金幣</output>
             <button type="button" className="farm-four-control" style={artBox(17,67,26.5,6)} disabled={props.busy}
               onClick={() => void props.transact({kind:"buyFood",quantity:foodQuantity})}>購買 {foodQuantity} 份</button></div>
             <div className="farm-four-pet-feed-row"><output className="farm-four-pet-value" style={artBox(31,74.2,5,4)}><span className="farm-four-mobile-label">每次餵食：</span>{pet.foodPerActivation}<span className="farm-four-mobile-label"> 份／24 小時</span></output>
@@ -317,6 +322,14 @@ export function FarmWorkshopPanel(props: {
             </div>
             <img aria-label={`${pet.id}靈獸說明`} className="farm-four-pet-description" style={artBox(50.5,11,37,79)} src={verifiedArt + pet.id + "-description.webp"}
               alt={`${pet.id}正式能力說明圖`} width={1024} height={1536} />
+            <div className="farm-four-pet-pager" role="group" aria-label="切換靈獸">
+              <button type="button" className="farm-four-pet-arrow is-prev" aria-label="上一隻靈獸" onClick={() => movePet(-1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+              </button>
+              <button type="button" className="farm-four-pet-arrow is-next" aria-label="下一隻靈獸" onClick={() => movePet(1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+              </button>
+            </div>
             </div>
           </div>;
         })()}
