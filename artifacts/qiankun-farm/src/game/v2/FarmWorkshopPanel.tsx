@@ -57,6 +57,7 @@ export function FarmWorkshopPanel(props: {
   warehouse: WorkshopWarehouse;
   missions?: MissionState;
   dailyActivity?: ReactNode;
+  weeklyOnly?: boolean;
   pets?: {
     owned: string[];
     activePetId: string | null;
@@ -231,8 +232,8 @@ export function FarmWorkshopPanel(props: {
         {tab === "任務" && (
           <>
             {props.dailyActivity}
-            <h3>{props.dailyActivity ? "每週任務・主動領取" : "任務・主動領取"}</h3>
-            {FARM_V2_MISSIONS.filter(m => !props.dailyActivity || m.period === "WEEKLY").map((m) => (
+            <h3>{props.dailyActivity || props.weeklyOnly ? "每週任務・主動領取" : "任務・主動領取"}</h3>
+            {FARM_V2_MISSIONS.filter(m => (!props.dailyActivity && !props.weeklyOnly) || m.period === "WEEKLY").map((m) => (
               <article key={m.id}>
                 {
                   (
