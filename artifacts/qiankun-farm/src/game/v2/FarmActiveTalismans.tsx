@@ -21,11 +21,11 @@ export function FarmActiveTalismans({ effects, clock, art }: {
 
   return <aside className="farm-active-talismans" aria-label="生效中的符咒">
     {remaining > 0 && <div className="farm-active-talisman" data-charm="protection">
-      <img src={art.protection} alt="農田1小時保護符" width={64} height={64} draggable={false} />
+      <img src={art.protection} style={{ WebkitMaskImage: `url("${art.protection.replace(/\.png$/, "-mask.svg")}")`, maskImage: `url("${art.protection.replace(/\.png$/, "-mask.svg")}")` }} alt="農田1小時保護符" width={64} height={64} draggable={false} />
       <time aria-label="保護符剩餘時間">{duration}</time>
     </div>}
     {fieldIds.length > 0 && <div className="farm-active-talisman" data-charm="double-harvest">
-      <img src={art.double} alt="收成雙倍符" width={64} height={64} draggable={false} />
+      <img src={art.double} style={{ WebkitMaskImage: `url("${art.double.replace(/\.png$/, "-mask.svg")}")`, maskImage: `url("${art.double.replace(/\.png$/, "-mask.svg")}")` }} alt="收成雙倍符" width={64} height={64} draggable={false} />
       <span>作用田</span>
       <ul aria-label="雙倍符作用田">{fieldIds.map(id => <li key={id}>{lands[id - 1]}</li>)}</ul>
     </div>}
