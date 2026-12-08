@@ -317,7 +317,17 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.inspectDailyActivity(kind);
   }, [api]);
+  const readRecurringTasks = useCallback(() => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.readRecurringTasks();
+  }, [api]);
+  const claimRecurringTask = useCallback((period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.claimRecurringTask(period, taskId, periodKey);
+  }, [api]);
   return {
+    readRecurringTasks,
+    claimRecurringTask,
     readDailyActivity,
     claimDailyActivity,
     inspectDailyActivity,

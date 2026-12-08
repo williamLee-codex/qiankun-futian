@@ -360,6 +360,9 @@ export function createFarmV2Api(input: {
       revoked = true;
       sessionPromise = null;
     },
+    readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
+    claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
+      request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
     readDailyActivity: () => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity", "GET"),
     claimDailyActivity: (milestone: number) => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/claim", "POST", {milestone}),
     inspectDailyActivity: (kind: "warehouse" | "pet") => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/inspect", "POST", {kind}),
@@ -398,7 +401,7 @@ export function createFarmV2Api(input: {
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     visitCave: (id: string) =>
       request<import("./publicCave").FarmV2PublicCave & {activityRecorded?: boolean}>(
-        `farm/v2/friends/${encodeURIComponent(id)}/cave`,
+        `farm/v2/friends/${encodeURIComponent(id)}/cave?taskVisit=${crypto.randomUUID()}`,
         "GET",
       ),
     friendAction: (

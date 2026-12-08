@@ -14,12 +14,14 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
+import { FarmRecurringTasksPanel } from "./FarmRecurringTasksPanel";
+import type { FarmRecurringTaskSnapshot } from "./recurringTaskTypes";
 import { FarmBackgroundImageWarmup } from "./FarmBackgroundImageWarmup";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import { workshopState } from "./workshopRuntime";
 import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { useFarmV2Scene } from "./useFarmV2Scene";
@@ -82,6 +84,8 @@ export function FarmV2AuthenticatedView(props: {
     readDailyActivity,
     claimDailyActivity,
     inspectDailyActivity,
+    readRecurringTasks,
+    claimRecurringTask,
     claimSignInToday,
     claimSignInMakeup,
     claimSignInPerfect,
@@ -123,13 +127,43 @@ export function FarmV2AuthenticatedView(props: {
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
+  const [taskSnapshot, setTaskSnapshot] = useState<FarmRecurringTaskSnapshot | null>(null);
+  const taskReadSequence = useRef(0);
+  const refreshTasks = useCallback(async () => {
+    const sequence = ++taskReadSequence.current;
+    try {
+      const snapshot = await readRecurringTasks();
+      if (sequence === taskReadSequence.current) setTaskSnapshot(snapshot);
+    } catch { /* Preserve the previous badge if a refresh fails. */ }
+  }, [readRecurringTasks]);
+  const canReadRecurring = typeof readRecurringTasks === "function";
+  const showRecurring = taskSnapshot !== null && taskSnapshot.status !== "legacy";
+  useEffect(() => {
+    if (!data || !canReadRecurring) return;
+    const sync = () => { if (document.visibilityState === "visible") void refreshTasks(); };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    const timer = window.setInterval(sync, 120_000);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [data, refreshTasks, canReadRecurring]);
+  const publishTaskSnapshot = (snapshot: FarmRecurringTaskSnapshot) => {
+    ++taskReadSequence.current;
+    setTaskSnapshot(snapshot);
+  };
   const [focusedPetId, setFocusedPetId] = useState<string | null>(null);
   function openPanel(tab: string, petId: string | null = null) {
     setFocusedPetId(petId);
-    setPanelTab(tab);
+    const destination = showRecurring && (tab === "任務" || tab === "每日任務") ? "福田任務" : tab;
+    setPanelTab(destination);
+    if (destination === "福田任務") void refreshTasks();
     setPanelOpen(true);
     const inspection = tab === "福田倉庫" ? "warehouse" : tab === "靈寵" ? "pet" : null;
-    if (inspection && inspectDailyActivity) {
+    if (!showRecurring && inspection && inspectDailyActivity) {
       void inspectDailyActivity(inspection).then(result => setActivityNotice(result.status === "ready" ? "" : "尚未符合這項活躍任務條件"), () => setActivityNotice("每日活躍紀錄未更新，請重新開啟視窗重試"));
     }
   }
@@ -610,7 +644,8 @@ export function FarmV2AuthenticatedView(props: {
             <path d="M7 4h13a1 1 0 0 1 1 1v3h-4V5a1 1 0 0 1 1-1M17 8v11H5v-3H2V6a2 2 0 0 1 2-2h3m1 5h5m-5 4h5"/>
             <path d="M5 16h8v3"/>
           </svg>
-          <span>每日任務</span>
+          <span>{showRecurring ? "福田任務" : "每日任務"}</span>
+          {showRecurring && taskSnapshot?.hasUnclaimed && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
       </div>
@@ -621,15 +656,18 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
-          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : panelTab === "每日任務" ? "farm-v2-operation-dialog farm-v2-daily-activity-dialog" : "farm-v2-operation-dialog"}
-          onCloseAutoFocus={panelTab === "每日任務" ? (event) => {
+          className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : panelTab === "福田任務" ? "farm-v2-operation-dialog farm-recurring-dialog" : panelTab === "每日任務" ? "farm-v2-operation-dialog farm-v2-daily-activity-dialog" : "farm-v2-operation-dialog"}
+          onCloseAutoFocus={panelTab === "每日任務" || panelTab === "福田任務" ? (event) => {
             event.preventDefault();
             dailyActivityTarget.current?.focus({preventScroll:true});
           } : undefined}
           aria-describedby={undefined}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
-          {panelTab === "每日任務" ? (
+          {panelTab === "福田任務" ? (
+            <FarmRecurringTasksPanel snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
+              onRefresh={() => void refreshTasks()} onReward={refresh} />
+          ) : panelTab === "每日任務" ? (
             <FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} />
           ) : (
             <FarmWorkshopPanel
@@ -640,7 +678,8 @@ export function FarmV2AuthenticatedView(props: {
               readFriends={readFriends}
               visitCave={async (id) => {
                 const view = await visitCave(id);
-                if (view.activityRecorded === false) setActivityNotice("好友拜訪已完成，但活躍紀錄未更新，請重新拜訪重試");
+                if (showRecurring) void refreshTasks();
+                if (!showRecurring && view.activityRecorded === false) setActivityNotice("好友拜訪已完成，但活躍紀錄未更新，請重新拜訪重試");
                 setVisited(view);
                 return view;
               }}
@@ -657,7 +696,7 @@ export function FarmV2AuthenticatedView(props: {
         </DialogContent>
       </Dialog>
       <nav aria-label="農場操作">
-        {["任務", "好友"].map((tab) => (
+        {[showRecurring ? "福田任務" : "任務", "好友"].map((tab) => (
           <button
             key={tab}
             onClick={() => openPanel(tab)}
