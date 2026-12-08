@@ -1,5 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { getFarmCropPositions, getFarmCropRows, getFarmCropStage } from "./FarmFieldCropArt";
+import { FarmFieldCropArt, getFarmCropPositions, getFarmCropRows, getFarmCropStage, type FarmCropStage } from "./FarmFieldCropArt";
 import { SCENE_LAYOUTS } from "./sceneInteractionRuntime";
 
 it("draws precisely the persisted number of plants in balanced centred rows", () => {
@@ -47,5 +49,24 @@ it("follows the painted soil quadrilateral, with wider foreground rows and centr
       expect(back[0].y).toBeLessThan(front[0].y);
       expect(getFarmCropPositions([1],soil,center,box)[0][0]).toMatchObject({x:50,y:50});
     }
+  }
+});
+
+it("renders six unique seed silhouettes only at the seed stage", () => {
+  const soil = Object.values(SCENE_LAYOUTS)[0].plotSoil[0];
+  const center = [50, 50] as const;
+  const box = [30, 20] as const;
+  const markupFor = (landId: number, stage: FarmCropStage, quantity = 1) =>
+    renderToStaticMarkup(createElement(FarmFieldCropArt, { landId, stage, quantity, soil, center, box }));
+  const silhouettes = Array.from({length: 6}, (_, i) => {
+    const html = markupFor(i + 1, 0);
+    expect(html).toContain('data-seed-kind="' + (i + 1) + '"');
+    return html.match(/<path d="([^"]+)"/)?.[1];
+  });
+  expect(silhouettes.every(Boolean)).toBe(true);
+  expect(new Set(silhouettes).size).toBe(6);
+  expect(markupFor(6, 0, 2).match(/data-seed-kind="6"/g)).toHaveLength(2);
+  for (const stage of [25, 50, 75, 100] as const) {
+    expect(markupFor(6, stage)).not.toContain("data-seed-kind");
   }
 });

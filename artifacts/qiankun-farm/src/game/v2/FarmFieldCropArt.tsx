@@ -27,6 +27,26 @@ const cropPalette = [
   ["#9c78d2","#ecd5ff","#b78add"],
 ];
 
+// Small field sprites, not the warehouse bag art. Broad color facets survive at phone size.
+const seedArt = [
+  { outline:"M3 18Q4 9 12 7L21 4 18 11Q15 19 7 21Z",shell:"#d49128",light:"#ffe491",rim:"#67360f",facet:"M5 17Q9 10 18 7L13 14 6 19Z",mark:"M8 17L15 11" },
+  { outline:"M16 3Q9 9 13 14Q16 17 22 15Q19 21 12 21Q5 21 4 15Q3 8 16 3Z",shell:"#4eb9dc",light:"#c8f8ff",rim:"#14425a",facet:"M13 6Q5 12 7 16Q9 19 14 19L10 15Q8 11 13 6Z",mark:"M6 14Q6 18 10 19" },
+  { outline:"M3 11Q5 5 11 6L15 6Q21 7 21 13Q20 20 13 21Q7 22 4 18Q2 16 3 11Z",shell:"#be4a46",light:"#ffb295",rim:"#651b28",facet:"M5 11Q8 7 15 8L18 10Q12 9 7 15Z",mark:"M9 8Q8 11 9 13" },
+  { outline:"M12 2 18 8 19 15 15 20 9 22 5 16 6 9Z",shell:"#9558c9",light:"#efbbff",rim:"#49296a",facet:"M12 4 15 9 12 16 8 18 8 10Z",mark:"M12 6L10 11 9 16" },
+  { outline:"M4 18Q1 7 22 5Q22 12 17 17Q12 22 4 18Z",shell:"#52a065",light:"#c7f29b",rim:"#235638",facet:"M5 17Q10 9 19 7Q15 12 11 14L7 18Z",mark:"M6 17Q12 11 17 9" },
+  { outline:"M14 2 18 7 17 13 12 21 6 22 7 16 9 8Z",shell:"#33274b",light:"#b69ddb",rim:"#ebca7b",facet:"M14 4 16 8 11 17 8 20 10 12Z",mark:"M13 8L10 15" },
+] as const;
+
+function FarmSeedSprite({ landId }: { landId: number }) {
+  const { outline, shell, light, rim, facet, mark } = seedArt[landId - 1] ?? seedArt[0];
+  return <svg className="farm-v2-crop-seed" data-seed-kind={landId} viewBox="0 0 24 24"
+    focusable="false" aria-hidden="true">
+    <path d={outline} fill={shell} stroke={rim} strokeWidth="1.45" strokeLinejoin="round" />
+    <path d={facet} fill={light} />
+    <path d={mark} fill="none" stroke={light} strokeWidth="1.2" strokeLinecap="round" />
+  </svg>;
+}
+
 export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: ScenePoint, box: ScenePoint) {
   const columns = Math.max(...rows);
   const [backLeft, backRight, frontRight, frontLeft] = soil;
@@ -64,7 +84,8 @@ export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box }:
       {cells.map(({ x, y, w, h },item)=><span key={item} className="farm-v2-crop-unit"
         style={{ left: x + "%", top: y + "%", width: w + "%", height: h + "%" }}>
         {stage >= 50 && <img src={art} alt="" draggable={false} decoding="async" />}
-        {stage < 50 && <span className={stage === 0 ? "farm-v2-crop-seed" : "farm-v2-crop-sprout"} />}
+        {stage === 0 && <FarmSeedSprite landId={landId} />}
+        {stage === 25 && <span className="farm-v2-crop-sprout" />}
       </span>)}
     </span>)}
   </span>;

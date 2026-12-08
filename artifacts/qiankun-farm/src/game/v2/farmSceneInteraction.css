@@ -914,10 +914,11 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-crop-bed[data-stage="50"] .farm-v2-crop-unit > img { height:90%; width:88%; clip-path:inset(22% 0 0); align-self:end; }
 .farm-v2-crop-bed[data-stage="75"] .farm-v2-crop-unit > img { height:100%; width:94%; align-self:end; }
 .farm-v2-crop-seed {
-  width:28%; height:34%; min-width:3px; min-height:2px;
-  border-radius:58% 45% 59% 42%; rotate:-18deg;
-  background:radial-gradient(ellipse at 65% 31%,var(--farm-crop-glow),var(--farm-crop-shade) 64%,#291a11 100%);
-  box-shadow:0 1px 3px #151005; display:block;
+  display:block; width:clamp(5px, 40%, 14px); height:clamp(4px, 48%, 16px);
+  overflow:visible; filter:drop-shadow(0 1px 1px #120b08b8);
+}
+.farm-v2-crop-seed[data-seed-kind="6"] {
+  width:clamp(6px, 25%, 11px); height:clamp(7px, 35%, 13px);
 }
 .farm-v2-crop-sprout {
   display:block; position:relative; width:44%; height:52%; min-width:5px; min-height:4px;
