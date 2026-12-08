@@ -324,7 +324,7 @@
 .farm-four-pets .farm-four-pet-value,
 .farm-four-pets .farm-four-pet-acquire,
 .farm-four-pets .farm-four-pet-feed {
-  font-family:"Noto Serif TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-family:"Noto Sans TC","Microsoft JhengHei UI","Microsoft JhengHei",sans-serif;
   font-weight:700;
   font-variant-numeric:tabular-nums;
 }
@@ -441,4 +441,26 @@
 }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet[data-owned="false"] .farm-v2-hotspot-label {
   top:max(64%, calc(100% - var(--pet-foot, 40%) + 11px));
+}
+
+
+/* Keep the pet artwork intact; strengthen only the text drawn by the interface. */
+.farm-four-pets .farm-four-pet-value,
+.farm-four-pets .farm-four-pet-acquire,
+.farm-four-pets .farm-four-pet-buy-row > button,
+.farm-four-pets .farm-four-pet-feed > span,
+.farm-four-mobile-pet-profile > p {
+  font-family:"Noto Sans TC","Microsoft JhengHei UI","Microsoft JhengHei",sans-serif;
+  font-weight:800; font-variant-numeric:tabular-nums;
+}
+.farm-four-pets .farm-four-pet-value { font-size:clamp(14px,2.24cqw,23px); }
+.farm-four-pets .farm-four-pet-info > output { font-size:clamp(15px,2.38cqw,24px); }
+.farm-four-pets .farm-four-pet-buy-row > output { width:12% !important; }
+.farm-four-pets .farm-four-pet-food-row > output:last-child { width:10% !important; }
+@media(max-width:767px) {
+  .farm-four-pets .farm-four-pet-value { font-size:clamp(12px,3.7cqw,17px); }
+  .farm-four-pets .farm-four-pet-info > output { font-size:clamp(13px,3.92cqw,18px); }
+  .farm-four-pets .farm-four-pet-buy-row > output { width:29% !important; }
+  .farm-four-pets .farm-four-pet-food-row > output:last-child { width:7% !important; left:79.5% !important; }
+  .farm-four-pets .farm-four-pet-unit-currency { display:none; }
 }

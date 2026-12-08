@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
 import { FARM_V2_PETS } from "./petRuntime";
 import type { WorkshopWarehouse } from "./workshopRuntime";
@@ -78,13 +78,16 @@ describe("Formation item cards", () => {
     const transact = vi.fn(async () => true);
     render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse} busy={false} transact={transact} />);
     const list = screen.getByRole("list", { name: "持有護陣道具" });
-    expect(list.querySelectorAll('[role="listitem"]')).toHaveLength(2);
-    expect(screen.getByText("永久有效")).toBeTruthy();
-    expect(screen.getByText(/有效至/)).toBeTruthy();
-    expect(screen.getByText("裝備中")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "卸下" }));
+    const picker = screen.getByRole("combobox", { name: "選擇持有護陣" });
+    expect(within(picker).getAllByRole("option")).toHaveLength(2);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("永久有效")).toBeTruthy();
+    expect(within(list).getByText("裝備中")).toBeTruthy();
+    fireEvent.click(within(list).getByRole("button", { name: "卸下" }));
     expect(transact).toHaveBeenCalledWith({ kind: "switchFormation", formationId: null });
-    fireEvent.click(screen.getByRole("button", { name: "裝備" }));
+    fireEvent.change(picker, { target: { value: "FORMATION_ACHIEVEMENT_01" } });
+    expect(within(list).getByText(/有效至/)).toBeTruthy();
+    fireEvent.click(within(list).getByRole("button", { name: "裝備" }));
     expect(transact).toHaveBeenCalledWith({ kind: "switchFormation", formationId: "FORMATION_ACHIEVEMENT_01" });
     cleanup();
   });

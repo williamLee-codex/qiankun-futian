@@ -75,6 +75,9 @@ export function FarmWorkshopPanel(props: {
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");
   const [festivalCode, setFestivalCode] = useState("");
+  const [formationView, setFormationView] = useState<"裝備" | "玄天陣典" | "領取與兌換">("裝備");
+  const [previewOwned, setPreviewOwned] = useState("");
+  const [previewCatalog, setPreviewCatalog] = useState<string>(FORMATION_DEFINITIONS[0].id);
   const [foodQuantity, setFoodQuantity] = useState(1);
   const [selectedPet, setSelectedPet] = useState<string>(() => props.petId ?? props.pets?.activePetId ?? props.pets?.owned[0] ?? FARM_V2_PETS[0].id);
   const [formationPurchase, setFormationPurchase] = useState<{
@@ -97,7 +100,7 @@ export function FarmWorkshopPanel(props: {
   // expired rewards while the server correctly rejects their claim.
   const missions = props.missions ? rollMissionPeriods(props.missions, Date.now()) : undefined;
   return (
-    <section aria-label="福田倉庫與洞府管理">
+    <section aria-label="福田倉庫與洞府管理" className={tab === "護陣" ? "farm-formation-workshop" : undefined}>
       {tab !== "乾坤寶囊" && <nav>
         {["盆栽", "洞府", "任務", "靈寵", "護陣", "好友"].map((t) => (
           <button
@@ -288,8 +291,8 @@ export function FarmWorkshopPanel(props: {
             </div>
             <div className="farm-four-pet-food-row"><img className="farm-four-pet-food-art" style={artBox(14.5,43,8,10)} src={verifiedArt + "food.png"} alt="" />
             <output className="farm-four-pet-value" style={artBox(31,46,4,4)}><span className="farm-four-mobile-label">百味糧：</span>{state.petFood ?? 0}</output>
-            <output className="farm-four-pet-value" style={artBox(38,50,7,3)}>2 金幣</output></div>
-            <div className="farm-four-pet-buy-row">{[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control"
+            <output className="farm-four-pet-value" style={artBox(38,50,7,3)} aria-label="每包價格 2 金幣"><span>2<span className="farm-four-pet-unit-currency"> 金幣</span></span></output></div>
+            <div className="farm-four-pet-buy-row">{[1, 10, 100].map((n,i) => <button type="button" key={n} className="farm-four-control farm-four-pack"
               style={artBox(15.4+i*10.4,58.2,10.2,5)} aria-pressed={foodQuantity===n} disabled={props.busy}
               onClick={() => setFoodQuantity(n)}>{n} 份</button>)}
             <output className="farm-four-pet-value" style={artBox(36,63,9,4)}>{foodQuantity * 2} 金幣</output>
@@ -317,8 +320,14 @@ export function FarmWorkshopPanel(props: {
             </div>
           </div>;
         })()}
-        {tab === "護陣" && (
-          <>
+        {tab === "護陣" && (() => {
+          const stored = (state.formations ?? []).filter(f => f.expiresAt === null || f.expiresAt > clock);
+          const current = stored.find(f => f.id === previewOwned) ?? stored.find(f => f.id === state.activeFormation) ?? stored[0];
+          return <div className="farm-formation-panel">
+            <div className="farm-formation-switches" role="group" aria-label="護陣分類">
+              {(["裝備", "玄天陣典", "領取與兌換"] as const).map(view => <button key={view} type="button" aria-pressed={formationView === view} onClick={() => setFormationView(view)}>{view}</button>)}
+            </div>
+            {formationView === "領取與兌換" && <section className="farm-formation-claim">
             <p>
               當月登入 {state.attendance?.days.length ?? 0} 天・門檻{" "}
               {state.attendance
@@ -367,33 +376,38 @@ export function FarmWorkshopPanel(props: {
             >
               領取已達成的成就護陣
             </button>
-            <h3>洞府護陣</h3>
-            <img className="farm-formation-hero" alt={`${FORMATION_NAMES[state.activeFormation ?? FORMATION_DEFINITIONS[0].id] ?? "洞府護陣"}核定美術`} src={formationArt(state.activeFormation ?? FORMATION_DEFINITIONS[0].id) ?? undefined} />
-            <p>同時最多裝備一個護陣；由乾坤寶囊持有的護陣道具中選取，裝備資格與期限由伺服器驗證。</p>
-            <div role="list" aria-label="持有護陣道具" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 10, padding: "8px 0" }}>
-              {(state.formations ?? [])
-                .filter((f) => f.expiresAt === null || f.expiresAt > clock)
-                .map((f) => {
-                  const active = state.activeFormation === f.id;
-                  const expiry = f.expiresAt === null ? "永久有效" : `有效至 ${new Date(f.expiresAt).toLocaleString("zh-TW")}`;
-                  return (
-                    <div role="listitem" key={f.id} style={{ border: active ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: active ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
-                      <img className="farm-formation-thumb" src={formationArt(f.id) ?? undefined} alt="" />
-                      <strong>{FORMATION_NAMES[f.id] ?? "洞府護陣"}</strong>
-                      <span style={{ fontSize: 12, color: "#c6d3c9" }}>{expiry}</span>
-                      <span style={{ fontSize: 12, color: active ? "#ffd76a" : "#9fb2a6" }}>{active ? "裝備中" : "未裝備"}</span>
-                      <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "switchFormation", formationId: active ? null : f.id })}>
-                        {active ? "卸下" : "裝備"}
-                      </button>
-                    </div>
-                  );
-                })}
-              {(state.formations ?? []).filter((f) => f.expiresAt === null || f.expiresAt > clock).length === 0 && <p style={{ gridColumn: "1/-1", margin: 0 }}>目前沒有持有任何護陣道具。</p>}
-            </div>
+            </section>}
+            {formationView === "裝備" && <section className="farm-formation-owned">
+              <div className="farm-formation-summary">
+                <div>
+                  <span>目前裝備</span>
+                  <h3>{state.activeFormation ? FORMATION_NAMES[state.activeFormation] ?? "洞府護陣" : "未裝備護陣"}</h3>
+                  <p>同時只能裝備一座護陣。裝備資格與期限由伺服器驗證。</p>
+                </div>
+                {state.activeFormation && <img className="farm-formation-hero" alt="" src={formationArt(state.activeFormation) ?? undefined} />}
+              </div>
+              {stored.length > 1 && <label>選擇持有護陣<select value={current?.id ?? ""} onChange={(event) => setPreviewOwned(event.target.value)}>
+                {stored.map(f => <option value={f.id} key={f.id}>{FORMATION_NAMES[f.id] ?? "洞府護陣"}</option>)}
+              </select></label>}
+              <div role="list" aria-label="持有護陣道具">
+                {current ? <div role="listitem" className="farm-formation-card">
+                  <strong>{FORMATION_NAMES[current.id] ?? "洞府護陣"}</strong>
+                  <span>{current.expiresAt === null ? "永久有效" : "有效至 " + new Date(current.expiresAt).toLocaleString("zh-TW")}</span>
+                  <span>{state.activeFormation === current.id ? "裝備中" : "未裝備"}</span>
+                  <button type="button" disabled={props.busy} onClick={() => void props.transact({ kind: "switchFormation", formationId: state.activeFormation === current.id ? null : current.id })}>
+                    {state.activeFormation === current.id ? "卸下" : "裝備"}
+                  </button>
+                </div> : <p>目前沒有持有任何護陣道具。</p>}
+              </div>
+            </section>}
+            {formationView === "玄天陣典" && <section className="farm-formation-catalog">
             <h3>玄天陣典</h3>
             <p>同時只能啟用一座靈陣；已購買靈陣永久保留，已擁有靈陣之間切換免費，升級只支付價格差額。</p>
-            <div role="list" aria-label="玄天陣典靈陣" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))", gap: 10, padding: "8px 0" }}>
-              {FORMATION_DEFINITIONS.map((definition) => {
+            <label>選擇靈陣<select value={previewCatalog} onChange={(event) => setPreviewCatalog(event.target.value)}>
+              {FORMATION_DEFINITIONS.map(definition => <option value={definition.id} key={definition.id}>{definition.name}</option>)}
+            </select></label>
+            <div role="list" aria-label="玄天陣典靈陣">
+              {FORMATION_DEFINITIONS.filter(definition => definition.id === previewCatalog).map((definition) => {
                 const owned = (state.formations ?? []).some(
                   (f) => f.id === definition.id && (f.expiresAt === null || f.expiresAt > clock),
                 );
@@ -402,12 +416,12 @@ export function FarmWorkshopPanel(props: {
                 const cost = formationPurchaseCost(definition, highest);
                 const upgrade = !owned && highest !== null && highest.priceCrystals < definition.priceCrystals;
                 return (
-                  <div role="listitem" key={definition.id} style={{ border: equipped ? "2px solid #ffe17b" : "1px solid #a98c52", borderRadius: 10, padding: 10, background: equipped ? "#2c4030" : "#1b332a", display: "grid", gap: 6 }}>
+                  <div role="listitem" key={definition.id} className="farm-formation-card">
                     <img className="farm-formation-thumb" src={formationArt(definition.id) ?? undefined} alt={`${definition.name}核定美術`} />
                     <strong>{definition.name}</strong>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>永久持有・{definition.priceCrystals} 水晶</span>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>生長 +{formationPercent(definition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(definition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(definition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(definition.bonusRatios.petAssist)}%</span>
-                    <span style={{ fontSize: 12, color: equipped ? "#ffd76a" : "#9fb2a6" }}>{equipped ? "運作中" : owned ? "已持有（於下方裝備）" : "尚未持有"}</span>
+                    <span style={{ fontSize: 12, color: equipped ? "#ffd76a" : "#9fb2a6" }}>{equipped ? "運作中" : owned ? "已持有（於裝備頁切換）" : "尚未持有"}</span>
                     {owned ? null : upgrade ? (
                       <button type="button" disabled={props.busy} onClick={() => setFormationPurchase({ id: definition.id, cost, upgradeFrom: highest.id })}>
                         升級補差額 {cost} 水晶
@@ -423,6 +437,7 @@ export function FarmWorkshopPanel(props: {
                 );
               })}
             </div>
+            </section>}
             {formationPurchase && (() => {
               const definition = getFormationDefinition(formationPurchase.id);
               if (!definition) return null;
@@ -446,8 +461,8 @@ export function FarmWorkshopPanel(props: {
                 </div>
               );
             })()}
-          </>
-        )}
+          </div>;
+        })()}
         {tab === "好友" && (
           <>
             <h3>雙向好友與洞府唯讀參觀</h3>

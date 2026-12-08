@@ -31,6 +31,10 @@ function warehouse(
 
 const catalog = () => within(screen.getByRole('list', { name: '玄天陣典靈陣' }));
 const owned = () => within(screen.getByRole('list', { name: '持有護陣道具' }));
+const selectCatalog = (id = tier1.id) => {
+  fireEvent.click(screen.getByRole('button', { name: '玄天陣典' }));
+  fireEvent.change(screen.getByRole('combobox', { name: '選擇靈陣' }), { target: { value: id } });
+};
 
 function renderTab(formations: { id: string; expiresAt: number | null }[] = [], activeFormation: string | null = null) {
   const transact = vi.fn(async () => true);
@@ -41,10 +45,12 @@ function renderTab(formations: { id: string; expiresAt: number | null }[] = [], 
 describe('玄天陣典 formation storefront', () => {
   it('shows the three formations with their artwork, prices and the four benefits', () => {
     renderTab();
-    expect(catalog().getAllByRole('listitem')).toHaveLength(3);
-    expect(catalog().getByText(tier1.name)).toBeTruthy();
-    expect(catalog().getByText(tier2.name)).toBeTruthy();
-    expect(catalog().getByText(tier3.name)).toBeTruthy();
+    for (const item of [tier1, tier2, tier3]) {
+      selectCatalog(item.id);
+      expect(catalog().getAllByRole('listitem')).toHaveLength(1);
+      expect(catalog().getByText(item.name)).toBeTruthy();
+    }
+    selectCatalog();
     expect(catalog().getByText(`永久持有・${tier1.priceCrystals} 水晶`)).toBeTruthy();
     const plate = catalog().getByText(tier1.name).closest('[role="listitem"]')!;
     expect(plate.querySelector('img')!.getAttribute('src')).toContain('/images/farm/formations/');
@@ -57,6 +63,7 @@ describe('玄天陣典 formation storefront', () => {
 
   it('buys the first tier through the confirmation dialog', () => {
     const transact = renderTab();
+    selectCatalog();
     fireEvent.click(catalog().getByRole('button', { name: `購買 ${tier1.priceCrystals} 水晶` }));
     fireEvent.click(screen.getByRole('button', { name: /確認/ }));
     expect(transact).toHaveBeenCalledWith({ kind: 'purchaseFormation', formationId: tier1.id });
@@ -64,6 +71,7 @@ describe('玄天陣典 formation storefront', () => {
 
   it('offers an upgrade for the price difference once a lower tier is owned', () => {
     const transact = renderTab([{ id: tier1.id, expiresAt: null }]);
+    selectCatalog(tier2.id);
     fireEvent.click(catalog().getByRole('button', { name: `升級補差額 ${tier2.priceCrystals - tier1.priceCrystals} 水晶` }));
     fireEvent.click(screen.getByRole('button', { name: /確認/ }));
     expect(transact).toHaveBeenCalledWith({ kind: 'purchaseFormation', formationId: tier2.id });
@@ -71,6 +79,7 @@ describe('玄天陣典 formation storefront', () => {
 
   it('does not offer a lower tier once the top formation is owned', () => {
     renderTab([{ id: tier3.id, expiresAt: null }]);
+    selectCatalog();
     const plate = catalog().getByText(tier1.name).closest('[role="listitem"]')!;
     expect(within(plate as HTMLElement).queryByRole('button')).toBeNull();
     expect(plate.textContent).toContain('已持有更高階靈陣，無需購買');

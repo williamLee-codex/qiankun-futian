@@ -37,3 +37,32 @@
 .farm-bonus-table th > span { display:block; font-size:.8em; color:#e2c995; font-weight:500; }
 .farm-bonus-table td strong { color:#ffdf85; }
 .farm-bonus-board p#farm-bonus-notes { color:#d8c9a1; margin:0; font-size:.85em; }
+
+
+/* At desktop zoom and short viewports, put the sources beside the six rows. */
+.farm-bonus-board {
+  width:min(96vw, 860px); max-width:none; overflow:visible; align-content:start;
+  box-shadow:inset 0 0 0 3px #b4945530,0 14px 42px #000a;
+}
+.farm-bonus-board h2 { padding-right:26px; }
+.farm-bonus-table { table-layout:fixed; }
+.farm-bonus-table th:first-child { width:24%; }
+.farm-bonus-table :is(th,td):nth-child(2) { width:48%; }
+@media (min-width:700px) {
+  .farm-bonus-board {
+    grid-template-columns:minmax(210px,.9fr) minmax(0,1.6fr);
+    grid-template-areas:"title title" "sources rows" "total rows" "notes notes";
+    grid-template-rows:auto auto 1fr auto; align-items:start;
+  }
+  .farm-bonus-board h2 { grid-area:title; }
+  .farm-bonus-sources { grid-area:sources; }
+  .farm-bonus-total { grid-area:total; }
+  .farm-bonus-table { grid-area:rows; }
+  .farm-bonus-board p#farm-bonus-notes { grid-area:notes; }
+}
+@media (max-width:699px),(max-height:550px) {
+  .farm-bonus-board { padding:10px; gap:5px; font-size:clamp(10px,2.8vw,13px); line-height:1.17; }
+  .farm-bonus-board h2 { font-size:18px; }
+  .farm-bonus-sources > div,.farm-bonus-total { padding:.22em; }
+  .farm-bonus-table :is(th,td) { padding:.22em .16em; }
+}
