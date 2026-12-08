@@ -360,6 +360,7 @@ export function createFarmV2Api(input: {
       revoked = true;
       sessionPromise = null;
     },
+    readCharmInventory: () => request<import("./treasureBagInventory").FarmCharmInventory>("farm/v2/consumables", "GET"),
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),

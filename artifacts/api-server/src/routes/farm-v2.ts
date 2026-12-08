@@ -717,6 +717,18 @@ router.post(
 
 // Sign-in actions share the established farm launch identity middleware above.
 // The player identity and cycle are always resolved on the server.
+router.get("/farm/v2/consumables", async (_req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result", [String(res.locals.authenticatedUserId)]);
+    const data = read.rows[0]?.result;
+    if (data?.status !== "ready") {
+      res.status(409).json({status:"unverified_identity"}); return;
+    }
+    res.json(data.items);
+  } catch (error) { next(error); }
+});
+
 router.get("/farm/v2/tasks", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");

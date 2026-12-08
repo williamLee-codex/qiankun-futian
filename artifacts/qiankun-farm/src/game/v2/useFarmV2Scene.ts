@@ -325,7 +325,12 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.claimRecurringTask(period, taskId, periodKey);
   }, [api]);
+  const readCharmInventory = useCallback(() => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.readCharmInventory();
+  }, [api]);
   return {
+    readCharmInventory,
     readRecurringTasks,
     claimRecurringTask,
     readDailyActivity,

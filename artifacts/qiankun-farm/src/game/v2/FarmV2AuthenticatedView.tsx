@@ -2,7 +2,7 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
-import { treasureBagSlots } from "./treasureBagInventory";
+import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
@@ -85,6 +85,7 @@ export function FarmV2AuthenticatedView(props: {
     claimDailyActivity,
     inspectDailyActivity,
     readRecurringTasks,
+    readCharmInventory,
     claimRecurringTask,
     claimSignInToday,
     claimSignInMakeup,
@@ -168,6 +169,17 @@ export function FarmV2AuthenticatedView(props: {
     }
   }
   const [panelOpen, setPanelOpen] = useState(false);
+  const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
+  useEffect(() => {
+    if (!panelOpen || panelTab !== "乾坤寶囊" || !readCharmInventory) return;
+    let current = true;
+    setCharmInventory(undefined);
+    void readCharmInventory().then(
+      value => { if (current) setCharmInventory(value); },
+      () => { if (current) setCharmInventory(null); },
+    );
+    return () => { current = false; };
+  }, [panelOpen, panelTab, readCharmInventory]);
   const sceneToolsAnchor = useRef<HTMLDivElement>(null);
   const hasOwnScene = Boolean(data && !visited);
   useEffect(() => {
@@ -653,7 +665,7 @@ export function FarmV2AuthenticatedView(props: {
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
-      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
+      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)} onClose={() => setPanelOpen(false)} />}
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
           className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : panelTab === "福田任務" ? "farm-v2-operation-dialog farm-recurring-dialog" : panelTab === "每日任務" ? "farm-v2-operation-dialog farm-v2-daily-activity-dialog" : "farm-v2-operation-dialog"}
