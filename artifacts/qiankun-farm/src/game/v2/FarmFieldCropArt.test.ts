@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { FarmFieldCropArt, getFarmCropPositions, getFarmCropRows, getFarmCropStage, type FarmCropStage } from "./FarmFieldCropArt";
+import { FarmFieldCropArt, getFarmCropPositions, getFarmCropImageStyle, getFarmCropRows, getFarmCropStage, type FarmCropStage } from "./FarmFieldCropArt";
 import { SCENE_LAYOUTS } from "./sceneInteractionRuntime";
 
 it("draws precisely the persisted number of plants in balanced centred rows", () => {
@@ -14,6 +14,7 @@ it("draws precisely the persisted number of plants in balanced centred rows", ()
   expect(getFarmCropRows(10)).toEqual([5,5]);
   expect(getFarmCropRows(15)).toEqual([5,5,5]);
   expect(getFarmCropRows(20)).toEqual([5,5,5,5]);
+  expect(getFarmCropRows(3, 5)).toEqual([2, 1]);
   expect(getFarmCropRows(0)).toEqual([]);
   expect(getFarmCropRows(21)).toEqual([]);
 });
@@ -68,5 +69,37 @@ it("renders six unique seed silhouettes only at the seed stage", () => {
   expect(markupFor(6, 0, 2).match(/data-seed-kind="6"/g)).toHaveLength(2);
   for (const stage of [25, 50, 75, 100] as const) {
     expect(markupFor(6, stage)).not.toContain("data-seed-kind");
+  }
+});
+
+it("moves the first field's first planted row back while retaining an orderly centred layout", () => {
+  for (const layout of Object.values(SCENE_LAYOUTS)) {
+    const soil = layout.plotSoil[0], center = layout.plotArtCenters[0];
+    const box = [layout.lands[0].w * layout.plotArtSize[0] / 100, layout.lands[0].h * layout.plotArtSize[1] / 100] as const;
+    const ordinary = getFarmCropPositions([5, 5, 5, 5], soil, center, box);
+    const first = getFarmCropPositions([5, 5, 5, 5], soil, center, box, 1);
+    expect(first[0][2].y).toBeLessThan(ordinary[0][2].y - 4);
+    expect(first[3][2].y).toBeGreaterThan(ordinary[3][2].y);
+    expect(getFarmCropPositions([1], soil, center, box, 1)[0][0]).toMatchObject({ x: 50, y: 50 });
+  }
+});
+
+it("sizes visible plant crowns without stretching or inflating the younger stages", () => {
+  for (const layout of Object.values(SCENE_LAYOUTS)) {
+    for (const [i, count] of [20, 10, 6, 4, 3, 1].entries()) {
+      const land = layout.lands[i];
+      const box = [land.w * layout.plotArtSize[0] / 100, land.h * layout.plotArtSize[1] / 100] as const;
+      const positions = getFarmCropPositions(getFarmCropRows(count, i + 1), layout.plotSoil[i], layout.plotArtCenters[i], box, i + 1);
+      for (const { canopy, pitch } of positions.flat()) {
+        const middle = getFarmCropImageStyle(i + 1, 50, canopy, box);
+        const later = getFarmCropImageStyle(i + 1, 75, canopy, box);
+        const mature = getFarmCropImageStyle(i + 1, 100, canopy, box);
+        expect(middle.visibleHeight / mature.visibleHeight).toBeCloseTo(.47);
+        expect(later.visibleHeight / mature.visibleHeight).toBeCloseTo(.77);
+        expect(mature.visibleWidth).toBeLessThanOrEqual(pitch);
+        expect(parseFloat(mature.style.maxHeight as string) / parseFloat(mature.style.width as string) * box[1] / box[0]).toBeCloseTo(1.5);
+        if (i === 2 || i === 4) expect(mature.visibleHeight).toBeGreaterThan(31);
+      }
+    }
   }
 });

@@ -893,10 +893,18 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   display:block; width:100%; height:100%;
 }
 .farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-land-caption {
-  position:absolute; left:50%; top:83%; width:max-content; max-width:100%;
-  transform:translate(-50%,-28%); pointer-events:none;
+  position:absolute; left:50%; width:max-content; max-width:100%; margin-top:1px;
+  transform:translateX(-50%); pointer-events:none; gap:1px;
   text-shadow:0 1px 3px #151107,0 0 4px #151107,1px 1px 2px #151107;
 }
+.farm-v2-interaction .farm-v2-land .farm-v2-land-caption > strong {
+  font-size:clamp(8px,2.4vw,10px);
+}
+.farm-v2-interaction .farm-v2-land .farm-v2-land-caption > span {
+  font-size:clamp(7px,2.1vw,9px); font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.farm-v2-interaction.desktop .farm-v2-land .farm-v2-land-caption > strong { font-size:clamp(13px,1.05vw,18px); }
+.farm-v2-interaction.desktop .farm-v2-land .farm-v2-land-caption > span { font-size:clamp(11px,.9vw,15px); }
 .farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-crop-bed {
   position:absolute; inset:0; width:100%; height:100%; display:block;
   transform:none; scale:none; translate:none; margin:0;
@@ -908,11 +916,9 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   transform:translate(-50%,-50%); min-width:0; min-height:0;
 }
 .farm-v2-crop-unit > img {
-  position:absolute; bottom:0; left:50%; translate:-50% 0; height:100%; width:100%; object-fit:contain; display:block;
+  position:absolute; bottom:50%; left:50%; height:auto; max-width:none; object-fit:contain; display:block;
   filter:drop-shadow(0 1px 1px #080803b0);
 }
-.farm-v2-crop-bed[data-stage="50"] .farm-v2-crop-unit > img { height:90%; width:88%; clip-path:inset(22% 0 0); align-self:end; }
-.farm-v2-crop-bed[data-stage="75"] .farm-v2-crop-unit > img { height:100%; width:94%; align-self:end; }
 .farm-v2-crop-seed {
   display:block; width:clamp(5px, 40%, 14px); height:clamp(4px, 48%, 16px);
   overflow:visible; filter:drop-shadow(0 1px 1px #120b08b8);
@@ -932,6 +938,3 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 .farm-v2-crop-sprout::before { left:6%; transform:rotate(52deg); }
 .farm-v2-crop-sprout::after { right:4%; transform:rotate(-18deg); }
-@media(max-width:767px) {
-  .farm-v2-canvas .farm-v2-plot-art-center > .farm-v2-land-caption { top:79%; }
-}

@@ -7,8 +7,9 @@ export function getFarmCropStage(progress: number, ready: boolean): FarmCropStag
   return ready ? 100 : progress >= .75 ? 75 : progress >= .5 ? 50 : progress >= .25 ? 25 : 0;
 }
 
-export function getFarmCropRows(count: number): number[] {
+export function getFarmCropRows(count: number, landId = 0): number[] {
   if (!Number.isSafeInteger(count) || count < 1 || count > 20) return [];
+  if (landId === 5 && count === 3) return [2, 1];
   const target = Math.max(1, Math.ceil(count / Math.ceil(Math.sqrt(count * 1.45))));
   // Prefer a complete rectangle at common quantities (e.g. 10 = 5 × 2).
   const completeRows = [2, 3, 4].filter(n => count % n === 0 && count / n >= n && count / n <= 6);
@@ -47,19 +48,53 @@ function FarmSeedSprite({ landId }: { landId: number }) {
   </svg>;
 }
 
-export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: ScenePoint, box: ScenePoint) {
+// Visible alpha bounds of the six 256x384 approved sprites; compensate for their different margins.
+const cropBounds = [
+  [22,27,236,349], [20,74,235,310], [21,47,235,346],
+  [20,29,236,357], [19,55,236,340], [20,47,234,337],
+] as const;
+const matureDepth = [.53, .56, .67, .55, .48, .59] as const;
+
+export function getFarmCropImageStyle(landId: number, stage: 50 | 75 | 100, canopy: number, container: ScenePoint) {
+  const [x1,y1,x2,y2] = cropBounds[landId - 1] ?? cropBounds[0];
+  const visibleHeight = canopy * (stage === 50 ? .47 : stage === 75 ? .77 : 1);
+  const drawScale = visibleHeight / (y2 - y1 + 1);
+  return {
+    visibleHeight,
+    visibleWidth: (x2 - x1 + 1) * drawScale,
+    style: {
+      width: 256 * drawScale / container[0] * 100 + "%",
+      maxHeight: 384 * drawScale / container[1] * 100 + "%",
+      translate: `-${(x1+x2+1)/512*100}% ${(383-y2 + (y2-y1+1)*.15)/384*100}%`,
+    } as CSSProperties,
+  };
+}
+
+export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: ScenePoint, box: ScenePoint, landId = 0) {
   const columns = Math.max(...rows);
   const [backLeft, backRight, frontRight, frontLeft] = soil;
   const at = (a: ScenePoint, b: ScenePoint, v: number): ScenePoint =>
     [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v];
+  const depth = (frontLeft[1] + frontRight[1] - backLeft[1] - backRight[1]) / 2;
+  const [x1,y1,x2,y2] = cropBounds[landId - 1] ?? cropBounds[0];
+  const aspect = (x2-x1+1)/(y2-y1+1);
   return rows.map((cells, row) => {
     // All rows share a pitch on the soil plane. Incomplete rows stay centred.
-    const v = rows.length === 1 ? .5 : .26 + .48 * row / (rows.length - 1);
+    const spread = landId === 1;
+    const canopyRows = (landId === 3 || landId === 5) && rows.length === 2;
+    const v = rows.length === 1 ? .5 : (spread ? .17 : canopyRows ? .34 : .26) + (spread ? .62 : canopyRows ? .46 : .48) * row / (rows.length - 1);
     const left = at(backLeft, frontLeft, v);
     const right = at(backRight, frontRight, v);
+    const pitch = (right[0] - left[0]) * .89 / columns;
+    // Dense plots retain legible rows; sparse plots use more of their allotted soil.
+    const canopy = Math.min(pitch * .94 / aspect,
+      depth * (matureDepth[landId - 1] ?? matureDepth[0]) * (.88 + .22 * v)
+        / (1 + Math.max(0, rows.length - 1) * .135),
+      depth * (v + .14) / .85);
     return Array.from({ length: cells }, (_, item) => {
       const point = columns === 1 ? center : at(left, right, .5 + (item - (cells - 1) / 2) * .89 / columns);
       return {
+        pitch, canopy,
         x: 50 + (point[0] - center[0]) / box[0] * 100,
         y: 50 + (point[1] - center[1]) / box[1] * 100,
         w: Math.min(.88, (right[0] - left[0]) / box[0] * .75 / columns) * 100,
@@ -72,18 +107,19 @@ export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: Sce
 export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box }: {
   landId: number; stage: FarmCropStage; quantity: number; soil: SoilQuad; center: ScenePoint; box: ScenePoint;
 }) {
-  const rows = getFarmCropRows(quantity);
+  const rows = getFarmCropRows(quantity, landId);
   if (!rows.length) return null;
   const [shade,glow,leaf] = cropPalette[landId - 1] ?? cropPalette[0];
-  const positions = getFarmCropPositions(rows, soil, center, box);
+  const positions = getFarmCropPositions(rows, soil, center, box, landId);
   const art = (import.meta.env.BASE_URL ?? "/") + "images/plants/" + landId + "-0.webp";
   const style = { "--farm-crop-shade":shade, "--farm-crop-glow":glow, "--farm-crop-leaf":leaf } as CSSProperties;
   return <span className="farm-v2-crop-stage farm-v2-crop-bed" data-stage={stage} data-quantity={quantity}
     role="img" aria-label={quantity + " 株 · " + (stage === 0 ? "種子" : stage === 100 ? "成熟" : "生長 " + stage + "%")} style={style}>
     {positions.map((cells,row)=><span key={row} className="farm-v2-crop-row" aria-hidden="true">
-      {cells.map(({ x, y, w, h },item)=><span key={item} className="farm-v2-crop-unit"
+      {cells.map(({ x, y, w, h, canopy },item)=><span key={item} className="farm-v2-crop-unit"
         style={{ left: x + "%", top: y + "%", width: w + "%", height: h + "%" }}>
-        {stage >= 50 && <img src={art} alt="" draggable={false} decoding="async" />}
+        {stage !== 0 && stage !== 25 && <img src={art} alt="" draggable={false} decoding="async"
+          style={getFarmCropImageStyle(landId, stage, canopy, [w * box[0] / 100, h * box[1] / 100]).style} />}
         {stage === 0 && <FarmSeedSprite landId={landId} />}
         {stage === 25 && <span className="farm-v2-crop-sprout" />}
       </span>)}

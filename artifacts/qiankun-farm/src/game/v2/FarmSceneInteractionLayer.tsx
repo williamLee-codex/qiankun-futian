@@ -261,6 +261,9 @@ export function FarmSceneInteractionLayer(props: {
               const plotBox = layout.lands[i];
               const artLeft = (artX / artWidth * 100 - plotBox.x) / plotBox.w * 100;
               const artTop = (artY / artHeight * 100 - plotBox.y) / plotBox.h * 100;
+              const [, , frontRight, frontLeft] = layout.plotSoil[i];
+              const frontY = (frontRight[1] + frontLeft[1]) / 2;
+              const captionTop = 50 + (frontY - artY) / (plotBox.h * artHeight / 100) * 100;
               const stage = getFarmCropStage(progress, p.state === "ready");
 
               return (
@@ -282,7 +285,7 @@ export function FarmSceneInteractionLayer(props: {
                         soil={layout.plotSoil[i]} center={layout.plotArtCenters[i]}
                         box={[plotBox.w * artWidth / 100, plotBox.h * artHeight / 100]} />
                     )}
-                    <span className="farm-v2-land-caption" data-land-id={land.id}><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
+                    <span className="farm-v2-land-caption" data-land-id={land.id} style={{ top: captionTop + "%" }}><strong>{land.landName}{!p.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                     {p.unlocked && <span>
                       {props.pendingLandAction?.landId === land.id
                           ? props.pendingLandAction.kind === "sow" ? "播種確認中…" : "收成確認中…"
