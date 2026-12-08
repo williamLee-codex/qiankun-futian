@@ -16,3 +16,7 @@ test('never includes overdue, mature, empty or locked plots',()=>{
  for(const p of [{maturesAt:now},{maturesAt:now-1},{maturesAt:null},{lifecycle:'MATURE'},{lifecycle:'EMPTY'},{plantedAt:null},{plantedQuantity:0},{accessActive:false}])
   assert.equal(planFarmInstantHarvest({...land,...p},now),null);
 });
+test('uses authoritative sub-millisecond database timing instead of rounded JS dates',()=>{
+ assert.equal(planFarmInstantHarvest(land,now,fourHours+0.001)?.kind,'accelerate');
+ assert.equal(planFarmInstantHarvest({...land,maturesAt:now},now,0.001)?.kind,'harvest');
+});
