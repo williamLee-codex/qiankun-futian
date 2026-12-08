@@ -21,7 +21,7 @@ export function getFarmCropRows(count: number, landId = 0): number[] {
 
 const cropPalette = [
   ["#a5c951","#f3d763","#6dba43"],
-  ["#6bcaff","#c7f4fd","#37a7c7"],
+  ["#e6f9bb","#fffbea","#bce392"],
   ["#d186ed","#ffe1fa","#9661da"],
   ["#e8bb48","#fff0b9","#9bc641"],
   ["#e78b90","#ffc5a1","#ab595f"],
@@ -31,7 +31,7 @@ const cropPalette = [
 // Small field sprites, not the warehouse bag art. Broad color facets survive at phone size.
 const seedArt = [
   { outline:"M3 18Q4 9 12 7L21 4 18 11Q15 19 7 21Z",shell:"#d49128",light:"#ffe491",rim:"#67360f",facet:"M5 17Q9 10 18 7L13 14 6 19Z",mark:"M8 17L15 11" },
-  { outline:"M16 3Q9 9 13 14Q16 17 22 15Q19 21 12 21Q5 21 4 15Q3 8 16 3Z",shell:"#4eb9dc",light:"#c8f8ff",rim:"#14425a",facet:"M13 6Q5 12 7 16Q9 19 14 19L10 15Q8 11 13 6Z",mark:"M6 14Q6 18 10 19" },
+  { outline:"M16 3Q9 9 13 14Q16 17 22 15Q19 21 12 21Q5 21 4 15Q3 8 16 3Z",shell:"#6599a7",light:"#f6f2ce",rim:"#14252a",facet:"M13 6Q5 12 7 16Q9 19 14 19L10 15Q8 11 13 6Z",mark:"M6 14Q6 18 10 19" },
   { outline:"M3 11Q5 5 11 6L15 6Q21 7 21 13Q20 20 13 21Q7 22 4 18Q2 16 3 11Z",shell:"#be4a46",light:"#ffb295",rim:"#651b28",facet:"M5 11Q8 7 15 8L18 10Q12 9 7 15Z",mark:"M9 8Q8 11 9 13" },
   { outline:"M12 2 18 8 19 15 15 20 9 22 5 16 6 9Z",shell:"#9558c9",light:"#efbbff",rim:"#49296a",facet:"M12 4 15 9 12 16 8 18 8 10Z",mark:"M12 6L10 11 9 16" },
   { outline:"M4 18Q1 7 22 5Q22 12 17 17Q12 22 4 18Z",shell:"#52a065",light:"#c7f29b",rim:"#235638",facet:"M5 17Q10 9 19 7Q15 12 11 14L7 18Z",mark:"M6 17Q12 11 17 9" },
@@ -55,10 +55,9 @@ const cropBounds = [
 ] as const;
 /** Use the same scene-relative height in all plots; quantity controls only arrangement. */
 export function getFarmCropVisibleHeight(stage: FarmCropStage) {
-  // Two thirds of the shallowest approved soil bed (81 source pixels).
+  // Approved 25% lift for all four growth stages. Seeds keep their existing height.
   // The scene width scales the composition; count does not affect height.
-  const mature = 54;
-  return mature * (stage === 0 ? .20 : stage / 100);
+  return stage === 0 ? 10.8 : 67.5 * stage / 100;
 }
 
 export function getFarmCropImageStyle(landId: number, visibleHeight: number, sceneWidth: number) {
@@ -97,14 +96,16 @@ export function getFarmCropPositions(rows: number[], soil: SoilQuad, center: Sce
   });
 }
 
-function FarmVisibleSprout({ style, compact }: { style: CSSProperties; compact: boolean }) {
+function FarmVisibleSprout({ style, compact, contrasting }: { style: CSSProperties; compact: boolean; contrasting: boolean }) {
+  const outline = contrasting ? { stroke: "#14252a", strokeWidth: 1.65, strokeLinejoin: "round" as const, paintOrder: "stroke" } : {};
   return <svg className="farm-v2-crop-fallback" viewBox="0 0 24 32" style={style}
+    data-sprout-contrast={contrasting ? "light-on-blue" : undefined}
     aria-hidden="true" focusable="false">
-    <path d="M10 32C12 23 12 16 11 8L14 8C15 18 15 25 14 32Z" fill="var(--farm-crop-leaf)" />
+    <path d="M10 32C12 23 12 16 11 8L14 8C15 18 15 25 14 32Z" fill="var(--farm-crop-leaf)" {...outline} />
     {!compact && <path d="M12 24C6 24 3 21 1 16C7 16 11 18 12 22C16 17 20 16 23 16C21 22 18 24 13 25Z"
-      fill="var(--farm-crop-leaf)" />}
+      fill="var(--farm-crop-leaf)" {...outline} />}
     <path d="M13 15C5 15 2 10 1 5C8 5 12 9 13 13C14 5 18 2 23 0C23 8 19 14 13 15Z"
-      fill="var(--farm-crop-shade)" />
+      fill="var(--farm-crop-shade)" {...outline} />
     <path d="M13 14C15 9 18 6 21 4C19 9 16 13 13 14ZM11 13C9 12 5 10 4 7C8 8 10 10 11 13Z"
       fill="var(--farm-crop-glow)" />
   </svg>;
@@ -139,7 +140,7 @@ export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box, s
             style={getFarmCropImageStyle(landId, visibleHeight, sceneWidth).style} />}
           {stage === 0
             ? <FarmSeedSprite landId={landId} style={smallPlantStyle} />
-            : <FarmVisibleSprout style={smallPlantStyle} compact={stage === 25} />}
+            : <FarmVisibleSprout style={smallPlantStyle} compact={stage === 25} contrasting={landId === 2} />}
         </span>;
       })}
     </span>)}

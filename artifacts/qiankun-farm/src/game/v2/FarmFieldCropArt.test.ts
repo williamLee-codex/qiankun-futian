@@ -88,8 +88,7 @@ it("gives all six fields the same visible mature height, regardless of planting 
   for (const layout of Object.values(SCENE_LAYOUTS)) {
     const sceneHeight = layout.plotArtSize[1];
     const target = getFarmCropVisibleHeight(100);
-    // Mature height uses two thirds of the shallowest approved soil depth, not a global image scale.
-    expect(target).toBe(54);
+    expect(target).toBe(67.5);
     for (const [i, plot] of layout.lands.entries()) {
       const landId = i + 1;
       const box = [plot.w * layout.plotArtSize[0] / 100, plot.h * sceneHeight / 100] as const;
@@ -112,6 +111,7 @@ it("gives all six fields the same visible mature height, regardless of planting 
 });
 it("supplies visible artwork for field two before its growing crop image decodes or if it fails", () => {
   const layout = SCENE_LAYOUTS.mobile;
+  expect(getFarmCropVisibleHeight(0)).toBeCloseTo(10.8);
   for (const stage of [25, 50, 75, 100] as const) {
     const html = renderToStaticMarkup(createElement(FarmFieldCropArt, {
       landId: 2, stage, quantity: 1, soil: layout.plotSoil[1],
@@ -119,5 +119,7 @@ it("supplies visible artwork for field two before its growing crop image decodes
     }));
     expect(html).toContain('class="farm-v2-crop-fallback"');
     expect(html).toContain('data-crop-art="fallback"');
+    expect(html).toContain('data-sprout-contrast="light-on-blue"');
+    expect(html).toContain('stroke="#14252a"');
   }
 });
