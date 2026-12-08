@@ -14,14 +14,16 @@ describe("Farm V2 formation scene regression", () => {
   });
 
   it("keeps the exterior guardian below the cave entry and separates its hotspot", () => {
-    for (const layout of Object.values(SCENE_LAYOUTS)) {
-      expect(layout.formationDisplay.y).toBeGreaterThan(layout.cave.y + layout.cave.h);
+    const guardianAnchors = [[42,36.85,23.5,4.85],[44.4,24.95,22.6,4.8]];
+    for (const [i,layout] of Object.values(SCENE_LAYOUTS).entries()) {
       const display = layout.formationDisplay;
-      const frontPlatform = layout.pots.slice(2, 4);
-      expect(display.x).toBeGreaterThan(frontPlatform[0].x - 2);
-      expect(display.x + display.w).toBeLessThan(frontPlatform[1].x + frontPlatform[1].w + 2);
-      expect(display.y + display.h).toBeLessThan(Math.max(...frontPlatform.map((pot) => pot.y + pot.h)));
-      expect(display.h).toBeLessThan(5);
+      const platform = layout.taixuPlatform;
+      // The approved guardian is anchored to the scene, not to the movable pots.
+      expect([display.x,display.y,display.w,display.h]).toEqual(guardianAnchors[i]);
+      expect(display.y).toBeGreaterThan(layout.cave.y + layout.cave.h);
+      expect(display.x).toBeGreaterThan(platform.x);
+      expect(display.x + display.w).toBeLessThan(platform.x + platform.w);
+      expect(display.y + display.h).toBeLessThan(platform.y + platform.h);
     }
     expect(scene).toContain('layout.taixuPlatform : layout.formationDisplay');
     for (const layout of Object.values(SCENE_LAYOUTS)) {
