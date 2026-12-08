@@ -141,6 +141,7 @@ export function FarmV2AuthenticatedView(props: {
   }, [readRecurringTasks]);
   const canReadRecurring = typeof readRecurringTasks === "function";
   const showRecurring = taskSnapshot !== null && taskSnapshot.status !== "legacy";
+  const showLegacyWeekly = showRecurring && taskSnapshot?.weeklyLegacy === true;
   useEffect(() => {
     if (!data || !canReadRecurring) return;
     const sync = () => { if (document.visibilityState === "visible") void refreshTasks(); };
@@ -161,7 +162,7 @@ export function FarmV2AuthenticatedView(props: {
   const [focusedPetId, setFocusedPetId] = useState<string | null>(null);
   function openPanel(tab: string, petId: string | null = null) {
     setFocusedPetId(petId);
-    const destination = showRecurring && (tab === "任務" || tab === "每日任務") ? "福田任務" : tab;
+    const destination = showRecurring && (tab === "每日任務" || (tab === "任務" && !showLegacyWeekly)) ? "福田任務" : tab;
     setPanelTab(destination);
     if (destination === "福田任務") void refreshTasks();
     setPanelOpen(true);
@@ -742,7 +743,8 @@ export function FarmV2AuthenticatedView(props: {
               readWallet={readWallet}
               warehouse={data.warehouse}
               missions={data.missions}
-              dailyActivity={<FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} />}
+              weeklyOnly={showLegacyWeekly}
+              dailyActivity={showLegacyWeekly ? undefined : <FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} />}
               pets={data.pets}
               busy={busy || loading}
               transact={workshop}
@@ -752,7 +754,7 @@ export function FarmV2AuthenticatedView(props: {
         </DialogContent>
       </Dialog>
       <nav aria-label="農場操作">
-        {[showRecurring ? "福田任務" : "任務", "好友"].map((tab) => (
+        {[showRecurring && !showLegacyWeekly ? "福田任務" : "任務", "好友"].map((tab) => (
           <button
             key={tab}
             onClick={() => openPanel(tab)}

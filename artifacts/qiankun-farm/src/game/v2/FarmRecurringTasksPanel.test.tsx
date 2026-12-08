@@ -22,3 +22,15 @@ it("shows both periods, disables unavailable mechanics, and submits the displaye
   expect(claim).toHaveBeenCalledWith("daily", "plant", "2026-12-08");
   expect(screen.queryByRole("progressbar")).toBeNull();
 });
+it("keeps the modern daily panel usable without exposing the new weekly claims during transition", () => {
+  const snapshot: FarmRecurringTaskSnapshot = {
+    status: "ready", dailyKey: "2026-12-09", weeklyKey: "2026-12-07",
+    weeklyLegacy: true, hasUnclaimed: false, daily: [], weekly: [],
+  };
+  const harness = render(<FarmRecurringTasksPanel snapshot={snapshot} claim={vi.fn()} onSnapshot={vi.fn()} onRefresh={vi.fn()} />);
+  const tabs = within(within(harness.container).getByRole("tablist")).getAllByRole("tab");
+  expect(tabs).toHaveLength(1);
+  fireEvent.keyDown(tabs[0]!, {key: "ArrowRight"});
+  expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+  expect(within(harness.container).getByRole("tabpanel")).toBeTruthy();
+});

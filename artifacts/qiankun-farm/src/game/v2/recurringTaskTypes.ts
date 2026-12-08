@@ -15,6 +15,7 @@ export type FarmRecurringTaskSnapshot = {
   status: "legacy" | "ready" | "claimed" | "already_claimed" | "locked" | "period_changed" | "unverified_identity" | "not_initialized" | "recovery_required" | "invalid_claim" | "inventory_overflow";
   dailyKey: string;
   weeklyKey: string;
+  weeklyLegacy?: boolean;
   daily: FarmRecurringTask[];
   weekly: FarmRecurringTask[];
   hasUnclaimed: boolean;

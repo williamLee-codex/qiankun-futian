@@ -14,7 +14,7 @@ const names: Record<FarmTaskRewardItem, string> = {
   instant_harvest: "靈田瞬收符", random_yellow_pot: "隨機黃級盆栽", spirit_sand: "蘊靈砂", jade_marrow: "九霄玉髓",
 };
 const icons = { coins: Coins, farm_protection_1h: Shield, double_harvest: Leaf, instant_harvest: Zap, random_yellow_pot: Sprout };
-const periods = ["daily", "weekly"] as const;
+const allPeriods = ["daily", "weekly"] as const;
 
 export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh, onReward }: {
   snapshot: FarmRecurringTaskSnapshot | null;
@@ -24,11 +24,13 @@ export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh
   onReward?: () => Promise<unknown>;
 }) {
   const id = useId();
-  const [period, setPeriod] = useState<FarmTaskPeriod>("daily");
+  const [selectedPeriod, setPeriod] = useState<FarmTaskPeriod>("daily");
   const [claiming, setClaiming] = useState(false);
   const running = useRef(false);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [notice, setNotice] = useState("");
+  const periods: readonly FarmTaskPeriod[] = snapshot?.weeklyLegacy ? ["daily"] : allPeriods;
+  const period = periods.includes(selectedPeriod) ? selectedPeriod : "daily";
   const valid = snapshot && Array.isArray(snapshot.daily) && Array.isArray(snapshot.weekly) ? snapshot : null;
 
   async function submit(task: FarmTaskId) {
@@ -62,7 +64,7 @@ export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh
         onKeyDown={(event) => {
           if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
           event.preventDefault();
-          const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? periods.length - 1 : (index + periods.length + (event.key === "ArrowRight" ? 1 : -1)) % periods.length;
           setPeriod(periods[next]!);
           tabs.current[next]?.focus();
         }}>{p === "daily" ? "每日任務" : "每週任務"}</button>)}
