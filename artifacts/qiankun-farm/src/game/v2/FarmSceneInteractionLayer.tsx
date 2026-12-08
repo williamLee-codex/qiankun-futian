@@ -1,3 +1,5 @@
+import { FarmActiveTalismans } from "./FarmActiveTalismans";
+import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
 import { useEffect, useState, useRef, type Ref } from "react";
 import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
@@ -13,6 +15,7 @@ export function FarmSceneInteractionLayer(props: {
   state: ScenePublicState;
   ownerLabel: string;
   readOnly?: boolean;
+  activeTalismans?: FarmActiveTalismanEffects;
   busy: boolean;
   onLandSelect?: (id: number) => void;
   pendingLandAction?: { landId: number; kind: "sow" | "harvest" | "purchaseSeeds" };
@@ -163,6 +166,9 @@ export function FarmSceneInteractionLayer(props: {
             />
           </picture>
         )}
+        {!interior && !props.readOnly && <FarmActiveTalismans clock={clock} effects={props.activeTalismans}
+          art={{protection: import.meta.env.BASE_URL+"images/farm/items/farm-protection-1h.png",
+            double: import.meta.env.BASE_URL+"images/farm/items/double-harvest.png"}} />}
         {interior ? (
           <>
             <picture>

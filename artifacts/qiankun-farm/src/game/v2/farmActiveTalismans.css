@@ -1,0 +1,37 @@
+.farm-v2-canvas.exterior > .farm-active-talismans {
+  position: absolute;
+  inset-block-start: clamp(12px, 3.15%, 36px);
+  inset-inline-start: clamp(12px, 4%, 50px);
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(9px, 1.6vw, 22px);
+  pointer-events: none;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #fff6d9;
+  font-size: clamp(12px, 1.15vw, 17px);
+  font-weight: 750;
+  line-height: 1.25;
+  text-shadow: 0 1px 3px #1c201a, 0 0 8px #242411;
+}
+.farm-active-talisman {
+  display: grid;
+  justify-items: center;
+  row-gap: 2px;
+  white-space: nowrap;
+}
+.farm-active-talisman img {
+  display: block;
+  width: clamp(34px, 5.5vw, 66px);
+  height: clamp(34px, 5.5vw, 66px);
+  object-fit: contain;
+  background: transparent;
+}
+.farm-active-talisman time { font-variant-numeric: tabular-nums; }
+.farm-active-talisman ul { margin: 0; padding: 0; list-style: none; text-align: center; }
+@media (max-width: 767px) {
+  .farm-v2-canvas.exterior > .farm-active-talismans {
+    inset-block-start: 3%;
+    inset-inline-start: 4.5%;
+  }
+}

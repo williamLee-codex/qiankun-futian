@@ -178,16 +178,24 @@ export function FarmV2AuthenticatedView(props: {
   const [charmBusy, setCharmBusy] = useState(false);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
+  const ownActivePlots = visited ? null : data?.plots;
   useEffect(() => {
-    if (!panelOpen || panelTab !== "乾坤寶囊" || !readCharmInventory) return;
-    let current = true;
-    setCharmInventory(undefined);
-    void readCharmInventory().then(
-      value => { if (current) setCharmInventory(value); },
-      () => { if (current) setCharmInventory(null); },
-    );
-    return () => { current = false; };
-  }, [panelOpen, panelTab, readCharmInventory]);
+    if (!ownActivePlots || !readCharmInventory) return;
+    let active = true;
+    let sequence = 0;
+    const sync = () => {
+      if (document.visibilityState !== "visible") return;
+      const id = ++sequence;
+      void readCharmInventory().then(
+        value => { if (active && id === sequence) setCharmInventory(value); },
+        () => { if (active && id === sequence) setCharmInventory(prev => prev ?? null); },
+      );
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    const timer = window.setInterval(sync, 60_000);
+    return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
+  }, [ownActivePlots, panelOpen, readCharmInventory]);
   const sceneToolsAnchor = useRef<HTMLDivElement>(null);
   const hasOwnScene = Boolean(data && !visited);
   useEffect(() => {
@@ -621,6 +629,7 @@ export function FarmV2AuthenticatedView(props: {
         warehouseTargetRef={warehouseButton}
         flyingSowLand={flights.find(flight => flight.kind === "sow" && !flight.confirmed)?.landId}
         plots={data.plots}
+        activeTalismans={charmInventory?.activeEffects}
         state={{
           pots: workshopState(data.warehouse).pots.filter((p) => p.displayed),
           decor: workshopState(data.warehouse).decor,
@@ -706,7 +715,7 @@ export function FarmV2AuthenticatedView(props: {
               } catch(error) {
                 const code=error instanceof Error?error.message:"";
                 setCharmNotice(code==="FARM_TALISMAN_NO_STOCK"?"沒有可用的符咒。":
-                  code==="LAND_NOT_HARVESTABLE"?"這塊田目前無法使用此符咒，未扣除。":"暫時無法確認使用結果。重試同一操作不會重複扣除。");
+                  code==="FARM_TALISMAN_LAND_ALREADY_ARMED"?"這一田已有生效中的雙倍符，未扣除道具。":code==="LAND_NOT_HARVESTABLE"?"這塊田目前無法使用此符咒，未扣除。":"暫時無法確認使用結果。重試同一操作不會重複扣除。");
               } finally {charmSubmitting.current=false;setCharmBusy(false);}
             }}>使用 1 張</button>
         </DialogContent>}

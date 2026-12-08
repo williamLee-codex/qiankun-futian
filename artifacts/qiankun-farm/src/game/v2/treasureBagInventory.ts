@@ -9,7 +9,9 @@ const formationIcons: Record<string, string> = {
   FORMATION_XUANLING_188: "xuanling-juyuan.png",
 };
 
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & { usable?: boolean };
+export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
+
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & { usable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", symbol: "盾" },
