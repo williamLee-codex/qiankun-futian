@@ -2,6 +2,7 @@
 export function farmV2ErrorMessage(code: string): string {
   if (code === "FARM_COIN_INSUFFICIENT" || code === "CORE_COIN_INSUFFICIENT" || code === "insufficient_funds")
     return "福田金幣不足，請開啟福田錢包，手動從中央轉入金幣。";
+  if (code === "FARM_TALISMAN_PROTECTED") return "對方的全田保護符仍生效，暫時不能借運。";
   if (code === "FARM_TRANSFER_PENDING")
     return "上一筆轉帳尚未確認，請先重試原轉帳。";
   if (code === "FARM_COIN_BALANCE_LIMIT")

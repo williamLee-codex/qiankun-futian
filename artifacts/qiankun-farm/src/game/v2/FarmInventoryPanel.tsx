@@ -20,11 +20,13 @@ const adSlots = {
   "treasure-bag-mobile": [[81,1308,862,160]],
 };
 
-export function FarmInventoryPanel({ kind, items, unavailable, onClose }: {
+export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, onUse }: {
   kind: Kind;
   items: readonly InventorySlot[];
   unavailable: boolean;
   onClose: () => void;
+  canUse?: (item: InventorySlot) => boolean;
+  onUse?: (item: InventorySlot) => void;
 }) {
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
   const [category, setCategory] = useState("全部");
@@ -75,7 +77,10 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose }: {
         onContextMenu={event => event.preventDefault()}
         onPointerDown={() => {if (mobile) { clearTimeout(hold.current); setDetailId(null); hold.current = setTimeout(() => setDetailId(item.id), 450); }}} onPointerLeave={() => clearTimeout(hold.current)}
         onPointerUp={() => clearTimeout(hold.current)} onPointerCancel={() => clearTimeout(hold.current)}
-        onClick={() => {if (!mobile) setDetailId(item.id);}}>
+        onClick={() => {
+          if (onUse && canUse?.(item)) {clearTimeout(hold.current);onUse(item);return;}
+          if (!mobile) setDetailId(item.id);
+        }}>
         {item.icon ? <img src={item.icon} alt="" draggable={false} /> : <span aria-hidden="true">{item.symbol}</span>}
         <strong style={{fontSize: `min(1em, ${quantityWidth * 0.8 / quantity.length}cqw)`}}>{quantity}</strong>
       </button>;

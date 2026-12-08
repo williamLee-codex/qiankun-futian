@@ -3,6 +3,7 @@ import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
+import type { FarmTalisman } from "./talismanEffects";
 import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
@@ -86,6 +87,7 @@ export function FarmV2AuthenticatedView(props: {
     inspectDailyActivity,
     readRecurringTasks,
     readCharmInventory,
+    useTalisman,
     claimRecurringTask,
     claimSignInToday,
     claimSignInMakeup,
@@ -170,6 +172,11 @@ export function FarmV2AuthenticatedView(props: {
   }
   const [panelOpen, setPanelOpen] = useState(false);
   const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
+  const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
+  const [charmLand, setCharmLand] = useState<number|null>(null);
+  const [charmBusy, setCharmBusy] = useState(false);
+  const [charmNotice,setCharmNotice] = useState("");
+  const charmSubmitting=useRef(false);
   useEffect(() => {
     if (!panelOpen || panelTab !== "乾坤寶囊" || !readCharmInventory) return;
     let current = true;
@@ -665,7 +672,44 @@ export function FarmV2AuthenticatedView(props: {
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
-      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)} onClose={() => setPanelOpen(false)} />}
+      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
+        onClose={() => setPanelOpen(false)}
+        canUse={item => charmInventory?.usable === true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
+        onUse={item => {setPanelOpen(false);setCharmLand(null);setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});}} />}
+      <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
+        {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+          <DialogTitle>{selectedCharm.name}</DialogTitle>
+          <p>{selectedCharm.id==="farm_protection_1h" ? "使用 1 張，六田防借運 1 小時。尚未到期時再用，時間會累加。"
+            : selectedCharm.id==="instant_harvest" ? "立即收成所選田地，作物直接進入福田倉庫。"
+            : "收成所選已成熟田地，正常入庫之外，再加一份未加成的原始產量。"}</p>
+          {selectedCharm.id!=="farm_protection_1h" && <label>選擇農田
+            <select value={charmLand ?? ""} disabled={charmBusy} onChange={event=>setCharmLand(event.target.value?Number(event.target.value):null)}>
+              <option value="">請選擇</option>
+              {data.plots.filter(plot=>plot.unlocked && plot.plantCount>0 &&
+                (plot.state==="ready" || selectedCharm.id==="instant_harvest" && plot.state==="growing"))
+                .map(plot=><option key={plot.id} value={plot.id+1}>第 {plot.id+1} 田</option>)}
+            </select>
+          </label>}
+          {charmNotice && <p role="alert">{charmNotice}</p>}
+          <button type="button" disabled={charmBusy || selectedCharm.id!=="farm_protection_1h"&&charmLand===null}
+            onClick={async()=>{
+              if(charmSubmitting.current)return;
+              charmSubmitting.current=true;setCharmBusy(true);setCharmNotice("");
+              try {
+                const result=await useTalisman(selectedCharm.id,selectedCharm.id==="farm_protection_1h"?null:charmLand);
+                if(!result.successful)throw new Error("FARM_TALISMAN_NOT_CONFIRMED");
+                setSelectedCharm(null);
+                setNotice(result.creditedQuantity ? `已收成 ${result.creditedQuantity} 株作物並入庫。` : "全田保護已生效。");
+                await refreshTasks();
+                await refresh();
+              } catch(error) {
+                const code=error instanceof Error?error.message:"";
+                setCharmNotice(code==="FARM_TALISMAN_NO_STOCK"?"沒有可用的符咒。":
+                  code==="LAND_NOT_HARVESTABLE"?"這塊田目前無法使用此符咒，未扣除。":"暫時無法確認使用結果。重試同一操作不會重複扣除。");
+              } finally {charmSubmitting.current=false;setCharmBusy(false);}
+            }}>使用 1 張</button>
+        </DialogContent>}
+      </Dialog>
       <Dialog open={panelOpen && panelTab !== "福田倉庫" && panelTab !== "乾坤寶囊"} onOpenChange={setPanelOpen}>
         <DialogContent
           className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : panelTab === "福田任務" ? "farm-v2-operation-dialog farm-recurring-dialog" : panelTab === "每日任務" ? "farm-v2-operation-dialog farm-v2-daily-activity-dialog" : "farm-v2-operation-dialog"}

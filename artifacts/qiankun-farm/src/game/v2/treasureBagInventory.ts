@@ -9,7 +9,7 @@ const formationIcons: Record<string, string> = {
   FORMATION_XUANLING_188: "xuanling-juyuan.png",
 };
 
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number>;
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & { usable?: boolean };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", symbol: "盾" },
@@ -46,7 +46,7 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
   for (const charm of charmItems) {
     const quantity = charms?.[charm.id];
     if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
-      items.push({...charm, quantity, category:"道具", description:"數量來自福田道具庫存；使用功能尚未開放。"});
+      items.push({...charm, quantity, category:"道具", description:charms?.usable ? "點擊可使用符咒。" : "數量來自福田道具庫存；使用功能尚未開放。"});
     }
   }
   return {items, unavailable: charms === null || state.petFood === undefined || state.formations === undefined};
