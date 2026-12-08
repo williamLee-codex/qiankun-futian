@@ -720,7 +720,7 @@ router.post(
 // The player identity and cycle are always resolved on the server.
 router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => {
   res.setHeader("Cache-Control","no-store");
-  if (process.env.FARM_V2_TALISMAN_ENABLED !== "1") { res.status(404).json({error:"FARM_TALISMAN_NOT_OPEN"}); return; }
+  if (process.env.FARM_V2_TALISMAN_ENABLED !== "1" || !recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) { res.status(404).json({error:"FARM_TALISMAN_NOT_OPEN"}); return; }
   const item=req.body?.item;
   const landId=req.body?.landId ?? null;
   if ((item !== "farm_protection_1h" && item !== "double_harvest" && item !== "instant_harvest") ||
@@ -754,7 +754,7 @@ router.get("/farm/v2/consumables", async (_req, res, next) => {
     if (data?.status !== "ready") {
       res.status(409).json({status:"unverified_identity"}); return;
     }
-    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1"});
+    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1" && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)});
   } catch (error) { next(error); }
 });
 

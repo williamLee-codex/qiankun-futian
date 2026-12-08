@@ -67,7 +67,13 @@ router.get("/healthz/ready", async (_req, res) => {
         AS ready`) : null;
       tasksReady = installed?.rows[0]?.ready === true;
     }
-    const ready = result.rows[0]?.ready === true && tasksReady;
+    const talisman = process.env.FARM_V2_TALISMAN_ENABLED !== "1" ? null : await pool.query(`SELECT
+        has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_consumables(text)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.consume_talisman(text,text,text,integer)'),'EXECUTE')
+        AND has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.talisman_protection_active(text)'),'EXECUTE')
+        AND NOT has_table_privilege(current_user,to_regclass('public.farm_v2_consumable_ledger'),'INSERT,UPDATE,DELETE')
+        AND to_regclass('public.farm_v2_talisman_protection') IS NOT NULL AS ready`);
+    const ready = result.rows[0]?.ready === true && tasksReady && (talisman === null || talisman.rows[0]?.ready === true);
     if (!ready) console.warn("FARM_READINESS_DATABASE_REQUIREMENTS_FAILED");
     res
       .status(ready ? 200 : 503)
