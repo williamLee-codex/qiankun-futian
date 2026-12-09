@@ -259,6 +259,7 @@ body:has(.farm-v2-authenticated-view) {
   border-radius: 8px;
 }
 .farm-v2-cave-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
   container-type: size;

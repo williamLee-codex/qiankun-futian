@@ -32,7 +32,7 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
   const [category, setCategory] = useState("全部");
   const [page, setPage] = useState(0);
-  const [preview, setPreview] = useState<{ itemId: string; mode: "hover" | "focus" | "touch" } | null>(null);
+  const [preview, setPreview] = useState<{ itemId: string; anchor: HTMLButtonElement; mode: "hover" | "focus" | "touch" } | null>(null);
   const detail = items.find(item => item.id === preview?.itemId);
   const detailDomId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -122,10 +122,10 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
       return <button key={item.id} type="button" className="farm-inventory-hotspot farm-inventory-item" aria-label={`${item.name}，持有 ${item.quantity}`}
         style={box([x[col],y[row],x[col+1]-x[col],y[row+1]-y[row]])}
         aria-describedby={detail?.id === item.id ? detailDomId : undefined}
-        onMouseEnter={() => {if (!mobile) setPreview({itemId:item.id, mode:"hover"});}}
+        onMouseEnter={event => {if (!mobile) setPreview({itemId:item.id, anchor:event.currentTarget, mode:"hover"});}}
         onMouseLeave={() => setPreview(p => p?.itemId === item.id && p.mode === "hover" ? null : p)}
         onFocus={event => {
-          if (event.currentTarget.matches(":focus-visible")) setPreview({itemId:item.id, mode:"focus"});
+          if (event.currentTarget.matches(":focus-visible")) setPreview({itemId:item.id, anchor:event.currentTarget, mode:"focus"});
         }}
         onBlur={() => setPreview(p => p?.itemId === item.id && p.mode === "focus" ? null : p)}
         onContextMenu={event => event.preventDefault()}
@@ -135,12 +135,13 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
           if (!mobile && event.pointerType !== "touch" && event.pointerType !== "pen") return;
           setPreview(null);
           if (!event.isPrimary && event.isPrimary !== undefined) return;
+          const anchor = event.currentTarget;
           hold.current = {
             x:event.clientX, y:event.clientY,
             timer:setTimeout(() => {
               hold.current = null;
               suppressUse.current = true;
-              setPreview({itemId:item.id, mode:"touch"});
+              setPreview({itemId:item.id, anchor, mode:"touch"});
             }, 450),
           };
         }}
@@ -162,6 +163,6 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
       data-farm-ad-placement={"farm-v2-" + key + "-" + (index + 1)}
       className="farm-inventory-ad-slot" style={box(rect)} />)}
     {unavailable && <span className="farm-inventory-status" role="status">部分庫存暫無法確認</span>}
-    {detail && <FarmInventoryItemDetail item={detail} id={detailDomId} touch={preview?.mode === "touch"} />}
+    {detail && preview && <FarmInventoryItemDetail item={detail} id={detailDomId} touch={preview.mode === "touch"} anchor={preview.anchor} />}
   </dialog>;
 }

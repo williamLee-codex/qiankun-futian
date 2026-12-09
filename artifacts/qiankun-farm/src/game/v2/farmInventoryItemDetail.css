@@ -1,7 +1,6 @@
 .farm-inventory-detail-card {
-  position:fixed;
-  inset:50% auto auto 50%;
-  translate:-50% -50%;
+  position:absolute;
+  inset:0 auto auto 0;
   z-index:4;
   box-sizing:border-box;
   inline-size:min(36rem,calc(100dvw - 16px));
@@ -79,3 +78,16 @@
   .farm-inventory-detail-card{font-size:11px}
   .farm-inventory-detail-visual img,.farm-inventory-detail-symbol{block-size:44px}
 }
+
+.farm-inventory-detail-card[data-decorative=true]{inline-size:min(16rem,calc(100dvw - 16px))}
+.farm-inventory-detail-card[data-decorative=true] .farm-inventory-detail-body{grid-template-columns:minmax(0,1fr)}
+.farm-inventory-detail-card[data-compact-preview=true]{padding:7px 9px;gap:4px;font-size:12px;line-height:1.25}
+.farm-inventory-detail-card[data-compact-preview=true] h2{font-size:16px}
+.farm-inventory-detail-card[data-compact-preview=true] .farm-inventory-detail-body{grid-template-columns:minmax(0,23%) minmax(0,1fr);gap:6px}
+.farm-inventory-detail-card[data-compact-preview=true][data-decorative=true] .farm-inventory-detail-body{grid-template-columns:minmax(0,1fr)}
+.farm-inventory-detail-card[data-compact-preview=true] .farm-inventory-detail-visual img,
+.farm-inventory-detail-card[data-compact-preview=true] .farm-inventory-detail-symbol{inline-size:100%;block-size:47px}
+.farm-inventory-detail-card[data-compact-preview=true] dl{gap:2px}
+.farm-inventory-detail-card[data-compact-preview=true] dl>div{display:block}
+.farm-inventory-detail-card[data-compact-preview=true] dt,.farm-inventory-detail-card[data-compact-preview=true] dd{display:inline}
+.farm-inventory-detail-card[data-compact-preview=true] dt::after{content:"："}

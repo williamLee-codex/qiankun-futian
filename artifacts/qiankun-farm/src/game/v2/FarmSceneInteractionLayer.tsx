@@ -2,8 +2,9 @@ import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
-import { useEffect, useState, useRef, type Ref } from "react";
+import { useEffect, useId, useState, useRef, type Ref } from "react";
 import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
+import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -49,11 +50,14 @@ export function FarmSceneInteractionLayer(props: {
     ),
     [interior, setInterior] = useState(false),
     [clock, setClock] = useState(Date.now());
+  const [caveDetail, setCaveDetail] = useState<{ anchor: HTMLButtonElement; slot: number } | null>(null);
+  const caveTooltipId = useId();
+  const caveCatalog = DECOR_CATALOG.find(item => item.id === props.state.decor.find(item => item.slot === caveDetail?.slot)?.catalogId);
   const maturityRead = useRef("");
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!interior) return;
+    if (!interior) { setCaveDetail(null); return; }
     caveExit.current?.focus();
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
@@ -198,8 +202,16 @@ export function FarmSceneInteractionLayer(props: {
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";
               return <button key={i} type="button" className="farm-v2-decor"
                 aria-label={`洞府陳設位 ${i + 1}：${name}`}
+                aria-describedby={caveDetail?.slot === i + 1 && caveCatalog ? caveTooltipId : undefined}
+                data-cave-decor-occupied={Boolean(decor) || undefined}
+                onMouseEnter={event => { if (desktop && decor) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 }); }}
+                onMouseLeave={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
+                onFocus={event => {
+                  if (decor && event.currentTarget.matches(":focus-visible")) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 });
+                }}
+                onBlur={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
                 style={{ left: `${x}%`, top: `${y}%`, width: desktop ? "13%" : "24%", height: "9%", transform: "translate(-50%, -50%)" }}
-                disabled={props.readOnly || props.busy} onClick={() => section("洞府")}>{decor ? name : null}</button>;
+                disabled={props.readOnly || props.busy} onClick={() => { setCaveDetail(null); section("洞府"); }}>{decor ? name : null}</button>;
             })}
           </>
         ) : (
@@ -409,6 +421,10 @@ export function FarmSceneInteractionLayer(props: {
           </>
         )}
       </div>
+      {interior && caveDetail && caveCatalog && <FarmInventoryItemDetail
+        id={caveTooltipId} anchor={caveDetail.anchor} touch={false} decorative
+        item={{ id: caveCatalog.id, name: caveCatalog.name, category: "洞府陳設", quantity: 1,
+          description: `已展示在第 ${caveDetail.slot} 個陳設位。` }} />}
       </div>
     </section>
   );
