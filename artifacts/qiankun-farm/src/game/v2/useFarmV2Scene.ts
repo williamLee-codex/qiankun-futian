@@ -335,9 +335,9 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.redeemRandomYellowPot();
     },
-    upgradeMysticPot: async (potId: string) => {
+    upgradePlanterPot: async (itemId: import("./planterUpgradeRules").PlanterUpgradeItem, potId: string) => {
       if (!api) throw new Error("AUTH_REQUIRED");
-      return api.upgradeMysticPot(potId);
+      return api.upgradePlanterPot(itemId,potId);
     },
     useTalisman: async (item: import("./talismanEffects").FarmTalisman, landId: number | null) => {
       if (!api) throw new Error("AUTH_REQUIRED");

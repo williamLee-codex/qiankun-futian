@@ -1,3 +1,4 @@
+import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { RELEASED_DECOR } from "./decorCatalog";
 import { getFormationDefinition, type FormationBonusRatios } from "./formationCatalog";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -16,7 +17,7 @@ const formationDetailImages: Record<string, string> = {
 };
 
 export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade" | "random_yellow_pot", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<PlanterUpgradeItem | "random_yellow_pot", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; planterUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp", image: "farm-protection-1h.png",
@@ -106,20 +107,18 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
       },
     });
   }
-  for (const upgrade of [
-    { id: "yellow_upgrade", name: "黃級盆栽升級符", file: "yellow-upgrade.webp", source:"第 9 日簽到獎勵。" },
-    { id: "mystic_upgrade", name: "玄級盆栽升級符", file: "mystic-upgrade.webp", source:"第 19、26 日簽到獎勵。" },
-  ] as const) {
-    const quantity = charms?.[upgrade.id];
+  for (const id of Object.keys(planterUpgradeRules) as PlanterUpgradeItem[]) {
+    const upgrade=planterUpgradeRules[id];
+    const quantity = charms?.[id];
     if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
-      const mystic = upgrade.id === "mystic_upgrade";
+      const enabled=charms?.planterUpgradeUsable===true;
       items.push({
-        id:upgrade.id, name:upgrade.name, icon:art + "items/" + upgrade.file, quantity, category:"道具",
-        description:mystic && charms?.mysticUpgradeUsable ? "將 1 盆黃級盆栽升為同品種的玄級，展示中的盆栽留在原位。" : "尚未開放使用。已領取的數量保留。",
+        id, name:upgrade.name, ...(upgrade.file ? {icon:art+"items/"+upgrade.file} : {symbol:"地"}), quantity, category:"道具",
+        description:enabled ? `將 1 盆${upgrade.from}級盆栽升為同品種的${upgrade.to}級，展示中的盆栽留在原位。` : "尚未開放使用。已領取的數量保留。",
         detail:{
           source:upgrade.source,
-          use:mystic && charms?.mysticUpgradeUsable ? "選擇黃級盆栽並確認，升級成功才扣 1 張。" : undefined,
-          limit:mystic ? "限六種黃級盆栽，不適用於更高品階。" : undefined,
+          use:enabled ? `選擇${upgrade.from}級盆栽並確認，升級成功才扣 1 張。` : undefined,
+          limit:enabled ? `限六種${upgrade.from}級盆栽，不適用於其他品階。` : undefined,
         },
       });
     }

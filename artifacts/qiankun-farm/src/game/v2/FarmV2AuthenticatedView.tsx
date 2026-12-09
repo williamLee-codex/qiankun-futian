@@ -1,3 +1,4 @@
+import { isPlanterUpgradeItem, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -91,7 +92,7 @@ export function FarmV2AuthenticatedView(props: {
     inspectDailyActivity,
     readRecurringTasks,
     readCharmInventory,
-    upgradeMysticPot,
+    upgradePlanterPot,
     redeemRandomYellowPot,
     useTalisman,
     claimRecurringTask,
@@ -221,7 +222,7 @@ export function FarmV2AuthenticatedView(props: {
   const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
-  const [mysticUpgradeOpen, setMysticUpgradeOpen] = useState(false);
+  const [planterUpgrade, setPlanterUpgrade] = useState<PlanterUpgradeItem | null>(null);
   const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
@@ -713,13 +714,13 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
-          : item.id==="mystic_upgrade" ? charmInventory?.mysticUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
+          : isPlanterUpgradeItem(item.id) ? charmInventory?.planterUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
           if (item.id==="random_yellow_pot") {
             setRandomYellowPotVoucherOpen(true);
-          } else if (item.id==="mystic_upgrade") {
-            setMysticUpgradeOpen(true);
+          } else if (isPlanterUpgradeItem(item.id)) {
+            setPlanterUpgrade(item.id);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
@@ -732,12 +733,12 @@ export function FarmV2AuthenticatedView(props: {
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
-      {mysticUpgradeOpen && <FarmMysticPotUpgradeDialog pots={workshopState(data.warehouse).pots}
-        onClose={() => setMysticUpgradeOpen(false)}
+      {planterUpgrade && <FarmMysticPotUpgradeDialog item={planterUpgrade} pots={workshopState(data.warehouse).pots}
+        onClose={() => setPlanterUpgrade(null)}
         onUpgrade={async potId => {
-          const result=await upgradeMysticPot(potId);
+          const result=await upgradePlanterPot(planterUpgrade,potId);
           if(!result.successful || result.potId!==potId)throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_CONFIRMED");
-          setNotice("盆栽已升為同品種的玄級。");
+          setNotice(result.toGrade ? `盆栽已升為同品種的${result.toGrade}級。` : "已確認先前完成的盆栽升級，未再次扣符。");
           void refresh();
           void readCharmInventory().then(setCharmInventory,()=>{});
         }} />}

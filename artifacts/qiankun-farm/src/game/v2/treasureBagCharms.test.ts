@@ -46,3 +46,13 @@ it("shows granted upgrade charms as owned but unavailable independently from the
     {id:"mystic_upgrade",quantity:1,description:"尚未開放使用。已領取的數量保留。"},
   ]);
 });
+it("separates all approved upgrades from the random voucher and shows Earth only if owned", () => {
+  const stock={farm_protection_1h:0,double_harvest:0,instant_harvest:0,yellow_upgrade:1,mystic_upgrade:2,earth_upgrade:3,random_yellow_pot:4,planterUpgradeUsable:true};
+  const result=treasureBagSlots(warehouse,"/",stock);
+  expect(result.items.map(({id,quantity})=>[id,quantity])).toEqual([["random_yellow_pot",4],["yellow_upgrade",1],["mystic_upgrade",2],["earth_upgrade",3]]);
+  expect(result.items.find(item=>item.id==="yellow_upgrade")?.description).toContain("黃級盆栽升為同品種的玄級");
+  expect(result.items.find(item=>item.id==="mystic_upgrade")?.description).toContain("玄級盆栽升為同品種的地級");
+  expect(result.items.find(item=>item.id==="earth_upgrade")?.description).toContain("地級盆栽升為同品種的天級");
+  expect(result.items.find(item=>item.id==="earth_upgrade")?.detail?.source).toBeUndefined();
+  expect(treasureBagSlots(warehouse,"/",{...stock,earth_upgrade:0}).items.some(item=>item.id==="earth_upgrade")).toBe(false);
+});
