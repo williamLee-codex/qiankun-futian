@@ -331,6 +331,10 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   }, [api]);
   return {
     readCharmInventory,
+    upgradeMysticPot: async (potId: string) => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.upgradeMysticPot(potId);
+    },
     useTalisman: async (item: import("./talismanEffects").FarmTalisman, landId: number | null) => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.useTalisman(item, landId);

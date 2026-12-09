@@ -997,3 +997,24 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   left: 12.5%;
   translate: -50% 0;
 }
+
+/* Keep the built-in close control on the title row, outside the copy. */
+.farm-v2-operation-dialog.farm-v2-mystic-pot-upgrade-dialog {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.farm-v2-mystic-pot-upgrade-dialog > :not(h2, button:last-child) {
+  grid-column: 1 / -1;
+}
+.farm-v2-mystic-pot-upgrade-dialog > h2 {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.farm-v2-mystic-pot-upgrade-dialog > button:last-child {
+  position: static;
+  grid-area: 1 / 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin: 0;
+}
