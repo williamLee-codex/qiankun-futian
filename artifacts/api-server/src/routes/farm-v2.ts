@@ -1,3 +1,4 @@
+import { createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-planter-rewards";
 import { useFarmV2MysticPotUpgrade, validFarmMysticPotId } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { farmRewardTaskRelease, recurringTasksOpen, rewardTaskVisibility } from "../rewards/recurringTaskRelease";
@@ -807,6 +808,38 @@ router.post("/farm/v2/consumables/random-yellow-pot", async (req, res, next) => 
   }
 });
 
+// These routes use the authenticated launch actor; request bodies cannot select a player.
+const farmPlanterRewards = createFarmPlanterRewards((sql, params) => pool.query(sql, params));
+
+router.post("/farm/v2/consumables/random-earth-pot", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json(await farmPlanterRewards.redeemEarth(String(res.locals.authenticatedUserId ?? ""),
+      req.body, req.header("x-request-id")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({error:error.message}); return;
+    }
+    next(error);
+  }
+});
+
+router.post("/farm/v2/chaos-crystal/sync", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length !== 0)) {
+    res.status(400).json({error:"INVALID_FARM_CHAOS_CRYSTAL_REQUEST"}); return;
+  }
+  try {
+    res.json(await farmPlanterRewards.settleChaos(String(res.locals.authenticatedUserId ?? "")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({error:error.message}); return;
+    }
+    next(error);
+  }
+});
+
+
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
@@ -817,7 +850,9 @@ router.get("/farm/v2/consumables", async (_req, res, next) => {
     }
     const enabled = process.env.FARM_V2_TALISMAN_ENABLED === "1";
     const result = enabled ? await pool.query("select farm_v2_rewards.read_active_talismans($1) as active", [String(res.locals.authenticatedUserId)]) : null;
-    res.json({...data.items,usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+    const earthVouchers = await farmPlanterRewards.readEarthBalance(String(res.locals.authenticatedUserId ?? ""));
+    res.json({...data.items,...(earthVouchers === undefined ? {} : {random_earth_pot:earthVouchers}),
+      usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
       mysticUpgradeUsable: read.rows[0]?.mystic_upgrade_usable === true,
       activeEffects: result?.rows[0]?.active ?? {protectionExpiresAt:null,doubleLandIds:[]} });
   } catch (error) { next(error); }
