@@ -337,14 +337,17 @@ export function FarmSceneInteractionLayer(props: {
                 const plot = plots.find(p => p.id === i);
                 if (!plot) return null;
                 const [artWidth, artHeight] = layout.plotArtSize;
-                const [centerX, centerY] = soilQuadCenter(layout.plotSoil[i]);
+                const soil = layout.plotSoil[i];
+                const [centerX] = soilQuadCenter(soil);
+                // Keep the caption at the lower edge; only its horizontal anchor is centered.
+                const frontY = (soil[2][1] + soil[3][1]) / 2;
                 const action = props.pendingLandAction?.landId === land.id ? props.pendingLandAction.kind : undefined;
                 const status = action === "sow" ? "播種確認中…" : action === "harvest" ? "收成確認中…"
                   : plot.state === "ready" ? "成熟・" + plot.plantCount + "株"
                   : plot.state === "growing" ? "生長中・" + Math.max(0, Math.ceil(((plot.growthEndTime ?? clock) - clock) / 60_000)) + "分"
                   : "待播種";
                 return <span key={land.id} className="farm-v2-land-caption" data-land-id={land.id}
-                  style={{left: centerX / artWidth * 100 + "%", top: centerY / artHeight * 100 + "%"}}>
+                  style={{left: centerX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
                   <strong>{land.landName}{!plot.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                   {plot.unlocked && <span>{status}</span>}
                 </span>;
