@@ -1,6 +1,20 @@
 export type ScenePoint = readonly [x: number, y: number];
 export type SoilQuad = readonly [backLeft: ScenePoint, backRight: ScenePoint, frontRight: ScenePoint, frontLeft: ScenePoint];
 
+/** Area centroid of the measured soil outline, independent of crop and hotspot positions. */
+export function soilQuadCenter(quad: SoilQuad): ScenePoint {
+  let areaTwice = 0, momentX = 0, momentY = 0;
+  for (let i = 0; i < quad.length; i++) {
+    const [x, y] = quad[i];
+    const [nextX, nextY] = quad[(i + 1) % quad.length];
+    const cross = x * nextY - nextX * y;
+    areaTwice += cross;
+    momentX += (x + nextX) * cross;
+    momentY += (y + nextY) * cross;
+  }
+  return [momentX / (3 * areaTwice), momentY / (3 * areaTwice)];
+}
+
 export interface SceneRegion {
   x: number;
   y: number;
