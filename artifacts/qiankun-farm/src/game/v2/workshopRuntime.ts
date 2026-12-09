@@ -4,7 +4,12 @@ import {
   POT_FIRST_UNLOCK_REWARDS,
   type PotGrade,
 } from "./potRuntime";
-import { potDisplayBonus } from "./potDisplayRuntime";
+import {
+  BASE_FRIEND_CAPACITY,
+  potDisplayBonus,
+  RED_GINSENG_SPECIES,
+  redGinsengFriendBonus,
+} from "./potDisplayRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
 import type { FarmLandId } from "./canonicalLandData";
 import { getSynthesisMaterials } from "./canonicalEconomyData";
@@ -90,10 +95,15 @@ function reconcileDecorSlots(s: WorkshopState): WorkshopState {
 export function workshopPublicState(w: WorkshopWarehouse) {
   const state = workshopState(w),
     lingyun = workshopLingyun(state);
+  const displayedGinseng = state.pots.filter(
+    (pot) => pot.species === RED_GINSENG_SPECIES && pot.displayed === true,
+  );
   return {
     state,
     lingyun,
-    friendCapacity: 30 + lingyun,
+    friendCapacity: BASE_FRIEND_CAPACITY + redGinsengFriendBonus(
+      displayedGinseng.length === 1 ? displayedGinseng[0].grade : undefined,
+    ),
     unlockedSlots: Math.min(6, Math.floor(lingyun / 20) + 1),
   };
 }
