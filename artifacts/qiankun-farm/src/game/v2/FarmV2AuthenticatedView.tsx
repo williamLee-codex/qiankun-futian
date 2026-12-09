@@ -387,13 +387,9 @@ export function FarmV2AuthenticatedView(props: {
   }
 
   async function refreshManually() {
-    setNotice("正在更新農田…");
+    setNotice(null);
     const ok = await refresh(undefined, true);
-    setNotice(
-      ok
-        ? `農田已更新（${new Date().toLocaleTimeString("zh-TW")}）。`
-        : "農田更新失敗，請查看錯誤提示。",
-    );
+    setNotice(ok ? null : "農田更新失敗，請查看錯誤提示。");
   }
 
   async function execute(
@@ -420,14 +416,6 @@ export function FarmV2AuthenticatedView(props: {
       showFeedback ? { landId, kind: operation, confirmed: false } : null,
     );
     setFlights(current => current.filter(flight => flight.confirmed));
-    if (showFeedback)
-      setNotice(
-        {
-          sow: "播種確認中…",
-          harvest: "收成確認中…",
-          purchaseSeeds: "購買種子確認中…",
-        }[operation],
-      );
     if (operation === "sow" || operation === "harvest") {
       setSelectedLand(null);
       playLandFlight(operation, landId, target);
@@ -446,9 +434,7 @@ export function FarmV2AuthenticatedView(props: {
     setLandFeedback(
       ok && showFeedback ? { landId, kind: operation, confirmed: true } : null,
     );
-    setNotice(
-      ok ? "操作已由伺服器確認。" : "操作未確認，請檢查錯誤並重新讀取。",
-    );
+    setNotice(ok ? null : "操作未確認，請檢查錯誤並重新讀取。");
   }
 
   // A direct /farm-v2/ visit may have no farm cookie even when the platform
@@ -532,11 +518,7 @@ export function FarmV2AuthenticatedView(props: {
           onReturnHome={() => setVisited(null)}
           onFriendAction={async (kind, landId) => {
             const ok = await friendAction(visited.ownerId, kind, landId);
-            setNotice(
-              ok
-                ? "好友操作已由伺服器確認。"
-                : "此次未取得作物，請查看錯誤或田地狀態。",
-            );
+            setNotice(ok ? null : "此次未取得作物，請查看錯誤或田地狀態。");
             try {
               setVisited(await visitCave(visited.ownerId));
             } catch {

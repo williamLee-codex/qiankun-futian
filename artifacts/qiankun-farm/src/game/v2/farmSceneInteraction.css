@@ -2,7 +2,6 @@
   font-family: system-ui, "Noto Sans TC", sans-serif;
   color: #f0e8d6;
   background: #17271e;
-  padding-bottom: 16px;
 }
 
 /* The V2 scene is taller than the viewport; the legacy fixed-canvas body
@@ -996,6 +995,12 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   top: 22%;
   left: var(--farm-pot-anchor-x, 12.5%);
   translate: -50% 0;
+}
+
+/* The original mobile seats are close enough that the fourth and fifth
+   labels intersect. Clear only the fourth label, not the seat or its pot. */
+@media (max-width: 767px) {
+  .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small { top: calc(22% + 12px); }
 }
 
 /* Keep the built-in close control on the title row, outside the copy. */

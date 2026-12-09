@@ -366,7 +366,7 @@ export function FarmSceneInteractionLayer(props: {
                 "--farm-pot-anchor-x": desktop ? "10.3%" : "9.9%",
                 "--farm-pot-seat-bottom": desktop ? "101.25%" : "100.5%",
               } as CSSProperties : displayPosition;
-              return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : "")}
+              return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}
                 style={displayStyle}
                 aria-label={`${land.cropName}展示位，${pot ? pot.grade + "階盆栽" : "空位"}，開啟盆栽合成`}
                 title={`${land.cropName} · ${pot ? pot.grade + "階" : "空位"}`}

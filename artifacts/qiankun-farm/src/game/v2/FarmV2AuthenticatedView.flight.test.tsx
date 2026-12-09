@@ -40,6 +40,7 @@ for (const desktop of [true, false]) {
     fireEvent.click(field, {detail:1,clientX:230,clientY:350});
     fireEvent.click(field);
     expect(v.mutate).toHaveBeenCalledTimes(1);
+    expect(v.container.querySelector('.farm-v2-authenticated-view > p[role="status"]')).toBeNull();
     expect(v.flight()?.style.left).toBe("750px");
     expect(v.flight()?.style.top).toBe("180px");
     expect(v.flight()?.style.getPropertyValue("--farm-flight-x")).toBe("-520px");
@@ -48,6 +49,7 @@ for (const desktop of [true, false]) {
     expect(v.flight()).not.toBeNull(); // No success before transaction confirmation.
     await act(async () => { v.finish(true); });
     expect(v.flight()?.classList.contains("confirmed")).toBe(true);
+    expect(v.container.querySelector('.farm-v2-authenticated-view > p[role="status"]')).toBeNull();
     endFlight(v.flight()!);
     expect(v.flight()).toBeNull();
   });
