@@ -1,0 +1,99 @@
+.farm-v2-canvas > .farm-lingyun-plaque {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, calc(-100% - 2px));
+  min-height: 24px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  border-radius: 7px;
+  border: 1px solid #c79e61;
+  color: #ffe5b2;
+  background: linear-gradient(#453057, #23192d);
+  font-size: clamp(10px, 2.7vw, 13px);
+  line-height: 1.3;
+  font-weight: 700;
+}
+.farm-v2-canvas > .farm-lingyun-plaque:focus-visible { outline: 2px solid #ffe9bd; }
+.farm-lingyun-board[role="dialog"] {
+  color: #fff0da;
+  font-family: "Noto Sans TC", system-ui, sans-serif;
+  width: min(48rem, calc(100% - 20px));
+  max-width: none;
+  box-sizing: border-box;
+  gap: clamp(6px, 1.9dvh, 14px);
+  padding: clamp(8px, 2.8vw, 20px);
+  border: 1px solid #c7965e;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 0, #4a2d59, #251934 62%, #1b1327);
+  box-shadow: 0 10px 44px #000b, inset 0 0 0 3px #1a1325;
+  line-height: 1.25;
+}
+.farm-lingyun-board[role="dialog"] > button {
+  top: 8px;
+  right: 8px;
+  min-height: 28px;
+  min-width: 28px;
+  display: grid;
+  place-items: center;
+}
+.farm-lingyun-board h2 { color: #ffdda5; margin: 0 35px 0 0; line-height: 1.25; }
+.farm-lingyun-board h3 { margin: 0 0 4px; font-size: 13px; color: #ffdfa8; }
+.farm-lingyun-summary,
+.farm-lingyun-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 0;
+  color: #fae7c9;
+  font-size: clamp(11px, 3.7vw, 16px);
+}
+.farm-lingyun-summary {
+  background: #24172f;
+  border: 1px solid #b98c5d66;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.farm-lingyun-summary b,
+.farm-lingyun-footer b { color: #ffe1a3; }
+.farm-lingyun-unavailable { color: #f0d8bb; }
+.farm-lingyun-pots, .farm-lingyun-slots {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+.farm-lingyun-pots li, .farm-lingyun-slots li {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 3px 2px;
+  border: 1px solid #c7965e55;
+  border-radius: 7px;
+  background: #291d34;
+  font-size: clamp(10px, 3.3vw, 13px);
+}
+.farm-lingyun-pots li > span:not(.farm-lingyun-pot-art),
+.farm-lingyun-slots li > span { color: #e5cbef; }
+.farm-lingyun-pots strong, .farm-lingyun-slots [data-unlocked="true"] b { color: #ffe1a3; }
+.farm-lingyun-slots [data-unlocked="false"] b { color: #d4bfdc; }
+.farm-lingyun-pot-art {
+  height: clamp(28px, 12dvh, 82px);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.farm-lingyun-pot-art img { height: 100%; max-width: 100%; object-fit: contain; }
+@media (max-width: 600px) {
+  .farm-lingyun-pots, .farm-lingyun-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .farm-lingyun-pot-art { height: clamp(27px, 9dvh, 58px); }
+}
+@media (max-height: 410px) {
+  .farm-lingyun-board[role="dialog"] { gap: 4px; }
+  .farm-lingyun-pots, .farm-lingyun-slots { gap: 3px; }
+  .farm-lingyun-pot-art { height: 22px; }
+}
