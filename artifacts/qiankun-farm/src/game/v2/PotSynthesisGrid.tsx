@@ -3,6 +3,8 @@ import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountForYellow, sourcePotCountForUpgrade } from "./potRuntime";
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
 import "./potSynthesisGrid.css";
+import { nextPotAbilityForGrade, potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
+import type { PotGrade } from "./potRuntime";
 import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { potDisplayBonus } from "./potDisplayRuntime";
 import { getExchangeRate, getSynthesisMaterials } from "./canonicalEconomyData";
@@ -11,12 +13,39 @@ type Selection = { species: FarmLandId; level: number };
 const gradeColors = ["#b7e3b0", "#d5c36a", "#70b9ef", "#c19bef", "#efcd73", "#f08d8d", "#dfc5ff"];
 const imageFor = (s: Selection) => `${import.meta.env.BASE_URL ?? "/"}images/plants/${s.species}-${s.level}.webp`;
 
+function abilityTitle(ability: PotAbility): string {
+  switch (ability.kind) {
+    case "growth": return `第 ${ability.fields[0]}～${ability.fields[ability.fields.length - 1]} 田生長速度`;
+    case "yield": return `第 ${ability.fields[0]}～${ability.fields[ability.fields.length - 1]} 田產量`;
+    case "friends": return "好友上限";
+    case "chaos": return "混沌種子／隨機地級盆栽符";
+  }
+}
+
+function abilityValue(ability: PotAbility): string {
+  switch (ability.kind) {
+    case "growth":
+    case "yield": return `+${ability.percent}%`;
+    case "friends": return `+${ability.slots}`;
+    case "chaos": return `${ability.chaosSeeds}／${ability.earthVouchers}`;
+  }
+}
+
+function labeledRank(role: "本階" | "下一階", grade: PotGrade, ability: PotAbility): string {
+  const value = ability.kind === "chaos"
+    ? `混沌種子 ${ability.chaosSeeds} 顆、隨機地級盆栽符 ${ability.earthVouchers} 張`
+    : `${abilityTitle(ability)} ${abilityValue(ability)}`;
+  return `${role} ${grade}階：${value}`;
+}
+
 export function PotSynthesisGrid(props: {
   warehouse: WorkshopWarehouse;
   busy: boolean;
   readWallet: () => Promise<{ coins: number }>;
   transact: (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => Promise<boolean>;
   refreshFarm?: () => Promise<boolean>;
+  enabledPotAbilities?: readonly FarmLandId[];
+  chaosCrystalCycle?: import("./farmV2ApiClient").FarmChaosCrystalCycle | null;
 }) {
   const [selected, setSelected] = useState<Selection>({ species: 1, level: 1 });
   const [useDisplayed, setUseDisplayed] = useState(false);
@@ -42,7 +71,14 @@ export function PotSynthesisGrid(props: {
   const cost = POT_GRADE_COSTS[grade].coins;
   const exchange = getExchangeRate(selected.species);
   const yellowReady = props.warehouse.crops[selected.species] >= required && heldMaterial(material) >= materialCost && coins !== null && coins >= cost;
-  const bonus = potDisplayBonus(selected.species, grade);
+  const caveLingyunBonus = potDisplayBonus(selected.species, grade);
+  const ability = potAbilityForGrade(selected.species, grade);
+  const nextAbility = nextPotAbilityForGrade(selected.species, grade);
+  const cycle = selected.species === 6 && (props.chaosCrystalCycle?.status === "ready" || props.chaosCrystalCycle?.status === "recovery_required") ? props.chaosCrystalCycle : null;
+  const abilityEnabled = cycle !== null || (props.enabledPotAbilities?.includes(selected.species) ?? false);
+  const chaosTimeLabel = cycle ? (cycle.displayedGrade ? "剩 " : "暫停・") + Math.ceil(cycle.remainingActiveMs / 3600000) + " 小時" : null;
+  const chaosInline = cycle?.cycleRewards && chaosTimeLabel ? chaosTimeLabel + "・種 " + cycle.cycleRewards.chaosSeeds + "／券 " + cycle.cycleRewards.earthPotVouchers : chaosTimeLabel;
+  const chaosRewardLabel = cycle?.cycleRewards ? "本期 " + cycle.displayedGrade + "級：混沌種子 " + cycle.cycleRewards.chaosSeeds + " 顆、隨機地級盆栽符 " + cycle.cycleRewards.earthPotVouchers + " 張" : undefined;
   const discovered = state.potGallery[`${selected.species}:${grade}`] !== undefined;
   let recipeValid = selected.level > 0;
   if (recipeValid) {
@@ -134,9 +170,21 @@ export function PotSynthesisGrid(props: {
             <p role="status">{yellowReady ? "材料與金幣已足夠" : "材料或金幣尚未備齊"}</p>
             <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
           </> : <>
-            <div className="pot-effects" aria-label="盆栽作用">
-              <p><strong>展示時：</strong>靈韻 +{bonus} ・ 好友上限 +{bonus}</p>
-              <small>同種限一盆；取下即失效；靈韻上限 120。</small>
+            <div className="pot-effects pot-ability-compare" aria-label="盆栽作用">
+              <p className="pot-ability-heading">
+                <strong>{abilityTitle(ability)}</strong>
+                {ability.kind === "chaos" && <small>每滿 {ability.displayedHours} 小時</small>}
+              </p>
+              <p className="pot-ability-ranks">
+                <span aria-label={labeledRank("本階", grade, ability)}>{grade}階 {abilityValue(ability)}</span>
+                {nextAbility
+                  ? <><span aria-hidden="true">→</span><span aria-label={labeledRank("下一階", nextAbility.grade, nextAbility.ability)}>{nextAbility.grade}階 {abilityValue(nextAbility.ability)}</span></>
+                  : <small>已達最高階</small>}
+              </p>
+              <div className="pot-ability-footnotes">
+                <small>洞府靈韻 +{caveLingyunBonus}（上限 120）</small>
+                <small title={chaosRewardLabel} aria-label={chaosRewardLabel && chaosTimeLabel ? chaosTimeLabel + "；" + chaosRewardLabel : undefined}>{chaosInline ?? (abilityEnabled ? "展示時生效" : "核定值・尚未啟用")}</small>
+              </div>
             </div>
             <h5 className="pot-material-title"><span>合成所需材料</span><span>持有 ／ 需求</span></h5>
             <ul className="pot-requirements" aria-label="合成所需材料">

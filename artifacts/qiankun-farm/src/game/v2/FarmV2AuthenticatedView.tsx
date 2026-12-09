@@ -92,7 +92,7 @@ export function FarmV2AuthenticatedView(props: {
     readRecurringTasks,
     readCharmInventory,
     upgradeMysticPot,
-    redeemRandomYellowPot,
+    redeemRandomYellowPot, redeemRandomEarthPot, syncChaosCrystal,
     useTalisman,
     claimRecurringTask,
     claimSignInToday,
@@ -222,7 +222,10 @@ export function FarmV2AuthenticatedView(props: {
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
   const [mysticUpgradeOpen, setMysticUpgradeOpen] = useState(false);
-  const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
+  const [potVoucherGrade, setPotVoucherGrade] = useState<"黃" | "地" | null>(null);
+  const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>(null);
+  const chaosDisplay = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed);
+  const chaosDisplayKey = chaosDisplay ? chaosDisplay.id + ":" + chaosDisplay.grade : "";
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
   const ownActivePlots = visited ? null : data?.plots;
@@ -243,6 +246,30 @@ export function FarmV2AuthenticatedView(props: {
     const timer = window.setInterval(sync, 60_000);
     return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
   }, [ownActivePlots, panelOpen, readCharmInventory]);
+  const canSyncChaosCrystal = Boolean(data && !visited && typeof syncChaosCrystal === "function" && charmInventory?.random_earth_pot !== undefined);
+  const chaosWorkshopOpen = panelOpen && panelTab === "盆栽";
+  useEffect(() => {
+    if (!canSyncChaosCrystal) { setChaosCrystalCycle(null); return; }
+    let active = true;
+    let inFlight = false;
+    const sync = async () => {
+      if (inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const result = await syncChaosCrystal();
+        if (active) setChaosCrystalCycle(result);
+        if ((result.status === "ready" || result.status === "recovery_required") && result.deliveredCycles > 0) {
+          const inventory = await readCharmInventory();
+          if (active) { setCharmInventory(inventory); await refresh(); }
+        }
+      } catch { if (active) setChaosCrystalCycle(null); }
+      finally { inFlight = false; }
+    };
+    void sync();
+    document.addEventListener("visibilitychange", sync);
+    const timer = chaosWorkshopOpen ? window.setInterval(sync, 60_000) : undefined;
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
+  }, [canSyncChaosCrystal, chaosDisplayKey, chaosWorkshopOpen, syncChaosCrystal, readCharmInventory, refresh]);
   const sceneToolsAnchor = useRef<HTMLDivElement>(null);
   const hasOwnScene = Boolean(data && !visited);
   useEffect(() => {
@@ -713,20 +740,22 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
+          : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"
           : item.id==="mystic_upgrade" ? charmInventory?.mysticUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
-          if (item.id==="random_yellow_pot") {
-            setRandomYellowPotVoucherOpen(true);
+          if (item.id==="random_yellow_pot" || item.id==="random_earth_pot") {
+            setPotVoucherGrade(item.id==="random_earth_pot" ? "地" : "黃");
           } else if (item.id==="mystic_upgrade") {
             setMysticUpgradeOpen(true);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
         }} />}
-      {randomYellowPotVoucherOpen && <FarmRandomYellowPotVoucherDialog
-        onClose={() => setRandomYellowPotVoucherOpen(false)}
-        onRedeem={redeemRandomYellowPot}
+      {potVoucherGrade && <FarmRandomYellowPotVoucherDialog
+        grade={potVoucherGrade}
+        onClose={() => setPotVoucherGrade(null)}
+        onRedeem={potVoucherGrade === "地" ? redeemRandomEarthPot : redeemRandomYellowPot}
         onRefresh={async () => {
           const refreshed = await refresh();
           setCharmInventory(await readCharmInventory());
@@ -815,6 +844,7 @@ export function FarmV2AuthenticatedView(props: {
               busy={busy || loading}
               transact={workshop}
               refreshPotInventory={refresh}
+              chaosCrystalCycle={chaosCrystalCycle}
             />
         </DialogContent>
       </Dialog>

@@ -168,6 +168,20 @@
   background: #b8cf8c0c;
 }
 .pot-effects > strong { color: #f1dea6; }
+
+.pot-ability-compare .pot-ability-heading,
+.pot-ability-compare .pot-ability-ranks,
+.pot-ability-compare .pot-ability-footnotes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  align-items: baseline;
+}
+.pot-ability-compare .pot-ability-heading strong { color: #f1dea6; }
+.pot-ability-compare .pot-ability-heading small,
+.pot-ability-compare .pot-ability-ranks > *,
+.pot-ability-compare .pot-ability-footnotes > * { white-space: nowrap; }
+
 .pot-material-title {
   display: flex;
   align-items: baseline;
@@ -296,6 +310,8 @@
     white-space: nowrap;
   }
   .farm-v2-operation-dialog:has(.pot-synthesis) nav { padding-inline-end: 26px; }
+  /* Keep the full close target above the species labels on the short viewport. */
+  .farm-v2-operation-dialog:has(.pot-synthesis) > button.absolute { top: 4px; }
   /* Leave room for the 44px close target without sacrificing another row. */
   .farm-v2-operation-dialog .pot-synthesis > header { padding-inline-end: 52px; }
 }

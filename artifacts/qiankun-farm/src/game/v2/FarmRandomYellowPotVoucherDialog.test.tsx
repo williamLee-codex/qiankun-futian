@@ -90,3 +90,33 @@ it("does not lose the pending identity when the server sends a malformed success
     new Headers(fetchMock.mock.calls[2][1].headers).get("x-request-id"),
   );
 });
+
+
+it("shows Earth art separately without inventing Mystic or Heavenly vouchers", () => {
+  const bag = treasureBagSlots(warehouse, "/farm-v2/", {...balances, random_yellow_pot: 1, random_earth_pot: 2});
+  expect(bag.items.map(item=>[item.id,item.quantity])).toEqual([["random_yellow_pot",1],["random_earth_pot",2]]);
+  expect(bag.items[1]).toMatchObject({name:"隨機地級盆栽符",icon:"/farm-v2/images/farm/items/random-earth-pot.png"});
+});
+
+it("Earth confirmation shows the correct grade", async () => {
+  const redeem=vi.fn().mockResolvedValue({status:"redeemed",reward:{...reward,grade:"地"}});
+  render(<FarmRandomYellowPotVoucherDialog grade="地" onClose={vi.fn()} onRedeem={redeem} onRefresh={vi.fn()} />);
+  expect(screen.getByText(/隨機取得六個品種之一的地級盆栽/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"確認兌換 1 張"}));
+  expect(await screen.findByText("已取得 1 盆地級盆栽。")).toBeTruthy();
+});
+
+it("keeps the Earth request after a wrong-grade receipt or pending recovery", async () => {
+  const fetchMock=vi.fn().mockResolvedValueOnce(Response.json(session))
+    .mockResolvedValueOnce(Response.json({status:"redeemed",reward}))
+    .mockResolvedValueOnce(Response.json({status:"recovery_required"}))
+    .mockResolvedValueOnce(Response.json({status:"already_redeemed",reward:{...reward,grade:"地"}}));
+  vi.stubGlobal("fetch",fetchMock);
+  const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+  await expect(api.redeemRandomEarthPot()).rejects.toThrow("FARM_VOUCHER_RECEIPT_INVALID");
+  await expect(api.redeemRandomEarthPot()).resolves.toMatchObject({status:"recovery_required"});
+  await expect(api.redeemRandomEarthPot()).resolves.toMatchObject({status:"already_redeemed"});
+  const ids=fetchMock.mock.calls.filter(([url])=>String(url).endsWith("/random-earth-pot")).map(([,init])=>JSON.parse(init.body).requestId);
+  expect(ids).toHaveLength(3);
+  expect(new Set(ids).size).toBe(1);
+});

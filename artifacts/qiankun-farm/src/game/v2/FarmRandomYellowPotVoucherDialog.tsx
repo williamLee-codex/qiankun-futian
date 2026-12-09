@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { FarmRandomYellowPotRedemption } from "./farmV2ApiClient";
 
-export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh }: {
+export function FarmRandomYellowPotVoucherDialog({ grade = "黃", onClose, onRedeem, onRefresh }: {
+  grade?: "黃" | "地";
   onClose: () => void;
   onRedeem: () => Promise<FarmRandomYellowPotRedemption>;
   onRefresh: () => Promise<void>;
@@ -27,6 +28,8 @@ export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh 
       } else if (result.status === "missing_item") {
         setUnavailable(true);
         setNotice("沒有可兌換的道具，未扣除。");
+      } else if (result.status === "recovery_required") {
+        setNotice("有一筆盆栽交易尚待確認。先查核原交易，再重試本次兌換。");
       } else if (result.status === "unverified_identity") {
         setUnavailable(true);
         setNotice("無法驗證身分，請重新登入福田。");
@@ -43,9 +46,9 @@ export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh 
 
   return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
     <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
-      <DialogTitle>隨機黃級盆栽兌換道具</DialogTitle>
-      {settled ? <p role="status">已取得 1 盆黃級盆栽。</p>
-        : <p>使用 1 張道具，隨機取得六個品種之一的黃級盆栽。</p>}
+      <DialogTitle>{grade === "地" ? "隨機地級盆栽符" : "隨機黃級盆栽兌換道具"}</DialogTitle>
+      {settled ? <p role="status">已取得 1 盆{grade}級盆栽。</p>
+        : <p>使用 1 張道具，隨機取得六個品種之一的{grade}級盆栽。</p>}
       {notice && <p role="alert">{notice}</p>}
       {!settled && !unavailable && <button type="button" onClick={() => void redeem()} disabled={busy}>
         {busy ? "兌換確認中…" : "確認兌換 1 張"}
