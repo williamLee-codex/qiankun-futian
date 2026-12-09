@@ -108,6 +108,7 @@ export function FarmSceneInteractionLayer(props: {
   useEffect(() => {
     if (formationExpired && !props.busy) props.onRefresh?.();
   }, [formationExpired, props.busy, props.onRefresh]);
+  const taixuPointerInside = useRef(true);
   const taixuActive = !formationExpired && props.state.activeFormation === "FORMATION_PREMIUM_V2";
   const layout = desktop ? SCENE_LAYOUTS.desktop : SCENE_LAYOUTS.mobile;
   const position = (r: SceneRegion) => ({
@@ -266,7 +267,19 @@ export function FarmSceneInteractionLayer(props: {
               disabled={props.readOnly || props.busy}
               aria-label={`${props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") + "運作中" : "護陣平台"}，開啟護陣管理`}
               title={props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") : "護陣平台"}
-              onClick={() => section("護陣")}
+              onPointerDown={taixuActive ? (event) => {
+                // Mobile browsers can retarget a near miss to a button.
+                // Pointerdown retains the real touch position; click may not.
+                const button = event.currentTarget;
+                taixuPointerInside.current = button.contains(
+                  button.ownerDocument.elementFromPoint(event.clientX, event.clientY),
+                );
+              } : undefined}
+              onClick={(event) => {
+                const pointerInside = taixuPointerInside.current;
+                taixuPointerInside.current = true;
+                if (!taixuActive || event.detail === 0 || pointerInside) section("護陣");
+              }}
             >
               {/* The approved scene artwork already contains the platform.
                   Keep its interactive hotspot, but do not paint a fixed,
