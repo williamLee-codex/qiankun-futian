@@ -774,6 +774,39 @@ router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req,res,ne
   }
 },true));
 
+
+const farmRandomYellowPotRequest = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+// Follows the reward-claim routes: launch identity is already verified; the RPC owns the lock and checks the owner.
+router.post("/farm/v2/consumables/random-yellow-pot", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const requestId = req.body?.requestId;
+  if (typeof requestId !== "string" || !farmRandomYellowPotRequest.test(requestId) ||
+      req.header("x-request-id") !== requestId || Object.keys(req.body).length !== 1) {
+    res.status(400).json({error:"INVALID_FARM_RANDOM_POT_REQUEST"}); return;
+  }
+  const userId = String(res.locals.authenticatedUserId ?? "").trim();
+  if (!userId) { res.status(401).json({error:"AUTH_REQUIRED"}); return; }
+  try {
+    const capability = await pool.query("select coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.redeem_random_yellow_pot(text,uuid)'),'EXECUTE'),false) as enabled");
+    if (capability.rows[0]?.enabled !== true) {
+      res.status(404).json({error:"FARM_RANDOM_POT_NOT_OPEN"}); return;
+    }
+    const read = await pool.query("select farm_v2_rewards.redeem_random_yellow_pot($1,$2::uuid) as result",[userId,requestId]);
+    const result = read.rows[0]?.result;
+    if (!result || !["redeemed","already_redeemed","missing_item","unverified_identity"].includes(result.status)) {
+      throw new Error("FARM_RANDOM_POT_UNEXPECTED_RECEIPT");
+    }
+    res.json(result);
+  } catch (error) {
+    const cause = error as {message?:string; cause?:{message?:string}};
+    const reason = cause.cause?.message ?? cause.message;
+    if (reason === "WORKSHOP_RECOVERY_REQUIRED" || reason === "FARM_RANDOM_POT_INVALID_WORKSHOP") {
+      res.status(409).json({error:reason}); return;
+    }
+    next(error);
+  }
+});
+
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
