@@ -3,7 +3,7 @@ import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
 import { useEffect, useState, useRef, type Ref } from "react";
-import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
+import { SCENE_LAYOUTS, soilQuadCenter, type SceneRegion } from "./sceneInteractionRuntime";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -337,16 +337,14 @@ export function FarmSceneInteractionLayer(props: {
                 const plot = plots.find(p => p.id === i);
                 if (!plot) return null;
                 const [artWidth, artHeight] = layout.plotArtSize;
-                const [, , frontRight, frontLeft] = layout.plotSoil[i];
-                const frontY = (frontRight[1] + frontLeft[1]) / 2;
-                const frontX = (frontRight[0] + frontLeft[0]) / 2;
+                const [centerX, centerY] = soilQuadCenter(layout.plotSoil[i]);
                 const action = props.pendingLandAction?.landId === land.id ? props.pendingLandAction.kind : undefined;
                 const status = action === "sow" ? "播種確認中…" : action === "harvest" ? "收成確認中…"
                   : plot.state === "ready" ? "成熟・" + plot.plantCount + "株"
                   : plot.state === "growing" ? "生長中・" + Math.max(0, Math.ceil(((plot.growthEndTime ?? clock) - clock) / 60_000)) + "分"
                   : "待播種";
                 return <span key={land.id} className="farm-v2-land-caption" data-land-id={land.id}
-                  style={{left: frontX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
+                  style={{left: centerX / artWidth * 100 + "%", top: centerY / artHeight * 100 + "%"}}>
                   <strong>{land.landName}{!plot.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                   {plot.unlocked && <span>{status}</span>}
                 </span>;

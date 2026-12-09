@@ -902,10 +902,10 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   position:absolute; inset:0; z-index:7; pointer-events:none;
 }
 .farm-v2-land-label-layer > .farm-v2-land-caption {
-  position:absolute; transform:translateX(-50%); width:max-content; max-width:24%;
+  position:absolute; transform:translate(-50%,-50%); width:max-content; max-width:24%;
   gap:2px; padding:0;
   background:none; color:#fff4d5;
-  line-height:1.15; text-align:center; white-space:nowrap; margin-top:1px;
+  line-height:1.15; text-align:center; white-space:nowrap;
   pointer-events:none; text-shadow:1px 0 #17221d,-1px 0 #17221d,0 1px #17221d,0 -1px #17221d,0 2px 3px #111816df;
 }
 .farm-v2-land-label-layer > .farm-v2-land-caption > strong {font-size:clamp(9px,2.4vw,11px);font-weight:800}
