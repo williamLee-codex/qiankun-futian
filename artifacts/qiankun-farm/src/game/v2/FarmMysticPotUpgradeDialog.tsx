@@ -34,7 +34,7 @@ export function FarmMysticPotUpgradeDialog({ pots, onClose, onUpgrade }: {
     }
   }
   return <Dialog open onOpenChange={open => {if(!open&&!submitting.current)onClose();}}>
-    <DialogContent className="farm-v2-operation-dialog">
+    <DialogContent className="farm-v2-operation-dialog farm-v2-mystic-pot-upgrade-dialog">
       <DialogTitle>玄級盆栽升級符</DialogTitle>
       <DialogDescription>使用 1 張符，將任一品種的黃級盆栽升為同品種的玄級。展示中的盆栽會留在原位。</DialogDescription>
       {eligible.length===0 ? <p>目前沒有可升級的黃級盆栽。</p> : <>
