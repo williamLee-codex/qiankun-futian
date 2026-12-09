@@ -1,7 +1,8 @@
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
-import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
+import { workshopState, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
+import { resolveCaveLingyunSnapshot, type CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFarmV2Api, FarmV2ApiError, synthesisMaterialShortages, type SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { resolveFarmV2MutationSnapshot } from "./farmV2MutationSnapshot";
@@ -10,6 +11,7 @@ import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
   features?: { localCoins?: boolean };
+  caveLingyun?: unknown;
   player: {
     firstFarmEnteredAt?: string | null;
     missionState?: import("./missionRuntime").MissionState;
@@ -29,6 +31,7 @@ type Snapshot = {
 };
 
 type SceneData = {
+  caveLingyun: CaveLingyunSnapshot | null;
   localCoins?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
@@ -44,6 +47,13 @@ type SceneData = {
   seedInventory: CropInventory;
   cropInventory: CropInventory;
 };
+
+function displayedPotSignature(warehouse: WorkshopWarehouse) {
+  return JSON.stringify(workshopState(warehouse).pots
+    .filter((pot) => pot.displayed)
+    .map((pot) => [pot.species, pot.grade])
+    .sort((a, b) => Number(a[0]) - Number(b[0])));
+}
 
 /**
  * Authenticated server-driven farm state.
@@ -104,9 +114,13 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       }
       setLoading(true);
       try {
+        let directRead = false;
         const snapshot = await resolveFarmV2MutationSnapshot<Snapshot>(
           mutationResult,
-          () => api!.readState({ refreshPaid }),
+          () => {
+            directRead = true;
+            return api!.readState({ refreshPaid });
+          },
         );
         const nextData = {
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
@@ -122,7 +136,16 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           ...mapServerWarehouse(snapshot.player.warehouseState),
         };
         if (sequence !== readSequence.current) return false;
-        setData(nextData);
+        setData((current) => ({
+          ...nextData,
+          caveLingyun: resolveCaveLingyunSnapshot({
+            value: snapshot.caveLingyun,
+            directRead,
+            previous: current?.caveLingyun ?? null,
+            sameDisplay: !directRead && snapshot.caveLingyun === undefined && current?.caveLingyun != null &&
+              displayedPotSignature(current.warehouse) === displayedPotSignature(nextData.warehouse),
+          }),
+        }));
         setError(null);
         return true;
       } catch (cause) {
