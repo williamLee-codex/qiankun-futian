@@ -34,8 +34,12 @@ describe("Farm V2 formation scene regression", () => {
     expect(scene).toContain('farm-v2-hotspot-label farm-v2-formation-scene-label');
     expect(scene).toContain('{FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}激活</span>');
     const hotspotStart = scene.indexOf('className="farm-v2-formation"');
-    expect(scene.slice(hotspotStart, scene.indexOf("</button>", hotspotStart))).not.toContain("<img");
-    expect(scene).toContain('onClick={() => section("護陣")}');
+    const hotspot = scene.slice(hotspotStart, scene.indexOf("</button>", hotspotStart));
+    expect(hotspot).not.toContain("<img");
+    expect(hotspot).toContain('section("護陣")');
+    expect(hotspot).toContain("position(layout.taixuPlatform)");
+    expect(hotspot).toContain('clipPath: "ellipse(50% 50%)"');
+    expect(hotspot).toContain("position(layout.formation)");
     expect(scene).not.toContain("farm-v2-cave-formation");
   });
 
