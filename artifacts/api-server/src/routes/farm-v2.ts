@@ -18,6 +18,7 @@ import { pool } from "@workspace/db";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
 import { readFarmV2Friends, visitFarmV2Cave } from "../lib/farm-v2-friends";
+import { projectFarmV2BonusSources } from "../lib/farm-v2-bonus-snapshot";
 import { mutateFarmV2Workshop } from "../lib/farm-v2-workshop";
 import {
   claimFarmV2ChaosSeeds,
@@ -229,6 +230,11 @@ router.post("/farm/v2/session", async (req, res, next) => {
   }
 });
 
+// Do not cache either an authenticated snapshot or a pre-handler identity error.
+router.use("/farm/v2/bonuses", (_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+});
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
 router.get("/farm/v2/first-purchase", async (_req,res,next) => {
  try {
@@ -355,6 +361,17 @@ router.get(
     res.json(await readFarmV2Friends(String(res.locals.launchToken)));
   }),
 );
+// This is a read-only projection. The shared friend bridge checks the active
+// launch session again; do not open an asset authorization transaction.
+router.get("/farm/v2/bonuses", async (_req, res) => {
+  try {
+    const { friends } = await readFarmV2Friends(String(res.locals.launchToken));
+    res.json(projectFarmV2BonusSources(friends, String(res.locals.authenticatedUserId)));
+  } catch {
+    res.status(503).json({ error: "FARM_BONUS_AUTHORITY_UNAVAILABLE" });
+  }
+});
+
 const taskRelease = () => farmRewardTaskRelease(process.env.FARM_V2_TASKS_START_AT);
 
 router.get(
