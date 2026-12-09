@@ -15,7 +15,7 @@ const plots = mapServerLands(FARM_V2_LANDS.map((land) => ({
   maturesAt: land.id === 1 ? now + 14_340_000 : null,
 })));
 
-it("uses exact Farm V2 stats and separates a batch's recorded duration", () => {
+it("uses exact Farm V2 stats and separates crop duration and cave lingyun from friend capacity", () => {
   const board=farmFieldBonusSummary({...warehouse,workshop:{...workshopState(warehouse),
     activeFormation:PREMIUM_FORMATION_ID,formations:[{id:PREMIUM_FORMATION_ID,expiresAt:null}],
     pots:[
@@ -23,7 +23,7 @@ it("uses exact Farm V2 stats and separates a batch's recorded duration", () => {
       {id:"hidden",displayed:false,species:2,grade:"玄",acquiredAt:now},
     ],
   }},plots,now-1000,now);
-  expect(board).toMatchObject({activeFormation:"太虛星河大陣",growth:20,harvest:15,coin:15,newbie:true,lingyun:36,extraFriends:36});
+  expect(board).toMatchObject({activeFormation:"太虛星河大陣",growth:20,harvest:15,coin:15,newbie:true,lingyun:36,extraFriends:0});
   expect(board.rows).toHaveLength(6);
   expect(board.rows[0]).toMatchObject({baseMs:14_400_000,nextMs:12_000_000,recordedMs:14_400_000,baseYield:20,currentYield:138});
   expect(board.rows[5]).toMatchObject({baseMs:216_000_000,nextMs:180_000_000,baseYield:1,currentYield:12,unlocked:false});
