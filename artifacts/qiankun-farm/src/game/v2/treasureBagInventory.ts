@@ -16,7 +16,7 @@ const formationDetailImages: Record<string, string> = {
 };
 
 export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade" | "random_yellow_pot", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp", image: "farm-protection-1h.png",
@@ -93,6 +93,18 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
           use:charms?.usable ? "點選物品並確認，成功才扣 1 張。" : "目前不可使用，持有數量保留。"},
       });
     }
+  }
+  const voucherCount = charms?.random_yellow_pot;
+  if (typeof voucherCount === "number" && Number.isSafeInteger(voucherCount) && voucherCount > 0) {
+    items.push({
+      id: "random_yellow_pot", name: "隨機黃級盆栽兌換道具",
+      icon: art + "items/random-yellow-pot.webp", quantity: voucherCount, category: "道具",
+      description: "隨機取得六個品種之一的黃級盆栽。",
+      detail: {
+        use: "點選物品並確認，成功才扣除 1 張，盆栽直接入庫。",
+        source: "每日活躍度 60 點 ×1；每週「靈符妙用」×2。",
+      },
+    });
   }
   for (const upgrade of [
     { id: "yellow_upgrade", name: "黃級盆栽升級符", file: "yellow-upgrade.webp", source:"第 9 日簽到獎勵。" },

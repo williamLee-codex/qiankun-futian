@@ -3,6 +3,7 @@ import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
+import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -91,6 +92,7 @@ export function FarmV2AuthenticatedView(props: {
     readRecurringTasks,
     readCharmInventory,
     upgradeMysticPot,
+    redeemRandomYellowPot,
     useTalisman,
     claimRecurringTask,
     claimSignInToday,
@@ -220,6 +222,7 @@ export function FarmV2AuthenticatedView(props: {
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
   const [mysticUpgradeOpen, setMysticUpgradeOpen] = useState(false);
+  const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
   const ownActivePlots = visited ? null : data?.plots;
@@ -709,14 +712,25 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
-        canUse={item => item.id==="mystic_upgrade" ? charmInventory?.mysticUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
+        canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
+          : item.id==="mystic_upgrade" ? charmInventory?.mysticUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
-          if (item.id==="mystic_upgrade") {
+          if (item.id==="random_yellow_pot") {
+            setRandomYellowPotVoucherOpen(true);
+          } else if (item.id==="mystic_upgrade") {
             setMysticUpgradeOpen(true);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
+        }} />}
+      {randomYellowPotVoucherOpen && <FarmRandomYellowPotVoucherDialog
+        onClose={() => setRandomYellowPotVoucherOpen(false)}
+        onRedeem={redeemRandomYellowPot}
+        onRefresh={async () => {
+          const refreshed = await refresh();
+          setCharmInventory(await readCharmInventory());
+          if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
       {mysticUpgradeOpen && <FarmMysticPotUpgradeDialog pots={workshopState(data.warehouse).pots}
         onClose={() => setMysticUpgradeOpen(false)}

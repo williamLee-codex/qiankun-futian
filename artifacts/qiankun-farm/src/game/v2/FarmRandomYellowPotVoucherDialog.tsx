@@ -1,0 +1,55 @@
+import { useRef, useState } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import type { FarmRandomYellowPotRedemption } from "./farmV2ApiClient";
+
+export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh }: {
+  onClose: () => void;
+  onRedeem: () => Promise<FarmRandomYellowPotRedemption>;
+  onRefresh: () => Promise<void>;
+}) {
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
+
+  async function redeem() {
+    if (submitting.current || settled || unavailable) return;
+    submitting.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await onRedeem();
+      if (result.status === "redeemed" || result.status === "already_redeemed") {
+        setSettled(true);
+        try { await onRefresh(); }
+        catch { setNotice("兌換已確認，若物品未更新，請重新整理福田。"); }
+      } else if (result.status === "missing_item") {
+        setUnavailable(true);
+        setNotice("沒有可兌換的道具，未扣除。");
+      } else if (result.status === "unverified_identity") {
+        setUnavailable(true);
+        setNotice("無法驗證身分，請重新登入福田。");
+      } else {
+        setNotice("尚未確認兌換結果，再試同一筆不會重複扣除。");
+      }
+    } catch {
+      setNotice("尚未確認兌換結果，再試同一筆不會重複扣除。");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
+    <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
+      <DialogTitle>隨機黃級盆栽兌換道具</DialogTitle>
+      {settled ? <p role="status">已取得 1 盆黃級盆栽。</p>
+        : <p>使用 1 張道具，隨機取得六個品種之一的黃級盆栽。</p>}
+      {notice && <p role="alert">{notice}</p>}
+      {!settled && !unavailable && <button type="button" onClick={() => void redeem()} disabled={busy}>
+        {busy ? "兌換確認中…" : "確認兌換 1 張"}
+      </button>}
+    </DialogContent>
+  </Dialog>;
+}

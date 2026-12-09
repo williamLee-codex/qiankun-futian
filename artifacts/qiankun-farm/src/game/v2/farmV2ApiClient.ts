@@ -10,6 +10,12 @@ export type FarmCoinBalances = {
  * The launch token must be provided by the platform launch integration.
  * Do not persist it in browser storage or fall back to prototype GameContext.
  */
+export type FarmRandomYellowPotRedemption =
+  | { status: "redeemed" | "already_redeemed"; reward: { id: string; species: number; grade: string } }
+  | { status: "missing_item" | "unverified_identity" };
+
+const RANDOM_YELLOW_POT_REDEMPTION = "farm/v2/consumables/random-yellow-pot";
+
 export type FarmV2Land = {
   landId: number;
   lifecycle: "LOCKED" | "EMPTY" | "GROWING" | "MATURE";
@@ -268,6 +274,10 @@ export function createFarmV2Api(input: {
       method === "POST"
         ? (originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
         : undefined;
+    // The voucher RPC requires the same durable ID in the body and header.
+    // Keep the ID out of the operation key so retries can find it.
+    const requestBody = path === RANDOM_YELLOW_POT_REDEMPTION && requestId
+      ? { requestId } : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -277,17 +287,28 @@ export function createFarmV2Api(input: {
           headers: {
             ...authHeader(token),
             ...(requestId ? { "x-request-id": requestId } : {}),
-            ...(body !== undefined
+            ...(requestBody !== undefined
               ? { "content-type": "application/json" }
               : {}),
           },
-          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          ...(requestBody !== undefined ? { body: JSON.stringify(requestBody) } : {}),
           cache: "no-store",
           redirect: "error",
           // Backend acknowledgement 50s < host proxy 55s < browser 60s.
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (path === RANDOM_YELLOW_POT_REDEMPTION) {
+          const receipt = result as Partial<FarmRandomYellowPotRedemption> | null;
+          if (!receipt || !["redeemed", "already_redeemed", "missing_item", "unverified_identity"].includes(receipt.status ?? "") ||
+              ((receipt.status === "redeemed" || receipt.status === "already_redeemed") &&
+               (typeof receipt.reward?.id !== "string" || !receipt.reward.id ||
+                !Number.isInteger(receipt.reward.species) || receipt.reward.species < 1 || receipt.reward.species > 6 ||
+                receipt.reward.grade !== "黃"))) {
+            // An invalid acknowledgement is not proof of rollback. Retain the request ID.
+            throw new Error("FARM_VOUCHER_RECEIPT_INVALID");
+          }
+        }
         pendingRequests.delete(operation);
         savePendingRequests();
         return result;
@@ -363,6 +384,7 @@ export function createFarmV2Api(input: {
     useTalisman: (item: import("./talismanEffects").FarmTalisman, landId: number | null) =>
       request<{successful:boolean;creditedQuantity?:number;harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
     upgradeMysticPot: (potId: string) => request<{successful:true;potId:string;species:number}>("farm/v2/consumables/mystic-pot", "POST", {potId}),
+    redeemRandomYellowPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_YELLOW_POT_REDEMPTION, "POST"),
     readCharmInventory: () => request<import("./treasureBagInventory").FarmCharmInventory>("farm/v2/consumables", "GET"),
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>

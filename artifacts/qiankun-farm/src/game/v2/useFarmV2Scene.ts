@@ -331,6 +331,10 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   }, [api]);
   return {
     readCharmInventory,
+    redeemRandomYellowPot: async () => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.redeemRandomYellowPot();
+    },
     upgradeMysticPot: async (potId: string) => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.upgradeMysticPot(potId);
