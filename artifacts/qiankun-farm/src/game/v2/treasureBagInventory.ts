@@ -1,6 +1,7 @@
 import { RELEASED_DECOR } from "./decorCatalog";
+import { getFormationDefinition, type FormationBonusRatios } from "./formationCatalog";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
-import type { InventorySlot } from "./warehousePanelInventory";
+import { petFoodDescription, petFoodDetail, type InventorySlot } from "./warehousePanelInventory";
 import type { WorkshopWarehouse } from "./workshopRuntime";
 
 const formationIcons: Record<string, string> = {
@@ -8,51 +9,107 @@ const formationIcons: Record<string, string> = {
   FORMATION_JIUXIAO_288: "jiuxiao-zaohua.png",
   FORMATION_XUANLING_188: "xuanling-juyuan.png",
 };
+const formationDetailImages: Record<string, string> = {
+  FORMATION_PREMIUM_V2: "taixu-red-galaxy-approved.png",
+  FORMATION_JIUXIAO_288: "jiuxiao-eight-gates-approved.png",
+  FORMATION_XUANLING_188: "xuanling-purple-orb-approved.png",
+};
 
 export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
-
 export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
-  { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp" },
-  { id: "double_harvest", name: "收成雙倍符", file: "double-harvest.webp" },
-  { id: "instant_harvest", name: "靈田瞬收符", file: "instant-harvest.webp" },
+  { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp", image: "farm-protection-1h.png",
+    effect: "全六田防好友借運 1 小時；已有保護時，再加 1 小時。",
+    source: "指定簽到獎勵、每週「仙緣相會」。", limit: "保護到期後自動解除。" },
+  { id: "double_harvest", name: "收成雙倍符", file: "double-harvest.webp", image: "double-harvest.png",
+    effect: "第一至第五田中符合條件的作物，下次收成各額外入庫一份原始產量。",
+    source: "指定簽到獎勵、每週「借運求福」。", limit: "不作用於第六田；同批作物不重複套用，也不縮短生長時間。" },
+  { id: "instant_harvest", name: "靈田瞬收符", file: "instant-harvest.webp",
+    effect: "全六田仍生長的作物，剩 4 小時內（含）立即收成入庫；超過 4 小時縮短 4 小時。",
+    source: "指定簽到獎勵、每週全部任務完成。", limit: "不影響已成熟作物或空田。" },
 ] as const;
+
+function formationEffect({ growthSpeed, harvestYield, coinReward, petAssist }: FormationBonusRatios) {
+  const pct = ({ numerator, denominator }: { numerator: number; denominator: number }) =>
+    Math.round((numerator / denominator - 1) * 100) + "%";
+  return `生長速度 +${pct(growthSpeed)}、收成量 +${pct(harvestYield)}、兌換金幣 +${pct(coinReward)}、協助效率 +${pct(petAssist)}。`;
+}
+
+const expiryFormat = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit",
+});
 
 export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, charms?: FarmCharmInventory | null) {
   const state = warehouse.workshop;
   const items: InventorySlot[] = [];
   if (!state) return { items, unavailable: true };
+  const art = base + "images/farm/";
 
   for (const decor of state.decor) {
-    const name = RELEASED_DECOR.find(entry => entry.id === decor.catalogId)?.name ?? decor.catalogId;
-    items.push({id:"decor-" + decor.id, name, quantity:1, category:"道具", symbol:"🏮", description:"可於洞府陳設管理擺放或收回。"});
+    const catalog = RELEASED_DECOR.find(entry => entry.id === decor.catalogId);
+    items.push({
+      id:"decor-" + decor.id, name:catalog?.name ?? decor.catalogId, quantity:1,
+      category:"道具", symbol:"🏮", description:"用於洞府陳設，可擺放或收回。",
+      detail:catalog ? {
+        use:`可擺放在第 ${catalog.allowedSlots.join("、")} 位置。`,
+        source:`洞府陳設商店，${catalog.price.toLocaleString("zh-TW")} 金幣。`,
+        limit:catalog.repeatable ? undefined : "不可重複購買。",
+      } : { use:"在洞府陳設管理操作。" },
+    });
   }
+
   for (const formation of state.formations ?? []) {
     const icon = formationIcons[formation.id];
-    const visual = icon
-      ? {icon: base + "images/farm/formations/" + icon}
-      : {symbol: "✦"};
-    items.push({id:"formation-" + formation.id, name:FORMATION_NAMES[formation.id] ?? formation.id, quantity:1, category:"道具", ...visual, description:"可在護陣管理查看狀態及裝備。"});
+    const image = formationDetailImages[formation.id];
+    const definition = getFormationDefinition(formation.id);
+    const expiry = formation.expiresAt === null ? "永久持有。" : Number.isFinite(formation.expiresAt)
+      ? `有效至 ${expiryFormat.format(formation.expiresAt)}（台灣時間）。` : undefined;
+    const source = definition ? `護陣管理購買，原價 ${definition.priceCrystals} 水晶。`
+      : formation.id === "FORMATION_ATTEND" ? "上月出勤達當月天數的 90%。"
+      : formation.id.startsWith("FORMATION_FESTIVAL_") ? "對應節慶兌換碼。"
+      : formation.id.startsWith("PROP_FORM_RPG_") ? "對應 RPG 成就。"
+      : formation.id.startsWith("PROP_FORM_EVENT_") ? "對應活動成就。" : undefined;
+
+    items.push({
+      id:"formation-" + formation.id, name:FORMATION_NAMES[formation.id] ?? formation.id, quantity:1,
+      category:"道具", ...(icon ? {icon:art + "formations/" + icon} : {symbol:"✦"}),
+      description:definition ? formationEffect(definition.bonusRatios) : "於護陣管理查看及裝備。",
+      detail:{image:image ? art + "formations/" + image : undefined, use:"在護陣管理啟用。", source, limit:expiry},
+    });
   }
   const food = state.petFood;
   if (typeof food === "number" && Number.isSafeInteger(food) && food > 0) {
-    items.push({id:"pet-food", name:"靈獸百味糧", quantity:food, category:"道具", icon:base + "images/farm/items/pet-food.png", description:"用於餵食靈獸。"});
+    items.push({id:"pet-food", name:"靈獸百味糧", quantity:food, category:"道具", icon:art + "items/pet-food.png",
+      description:petFoodDescription, detail:petFoodDetail});
   }
   for (const charm of charmItems) {
     const quantity = charms?.[charm.id];
     if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
-      items.push({id:charm.id, name:charm.name, icon:base + "images/farm/items/" + charm.file, quantity, category:"道具", description:charms?.usable ? "點擊可使用符咒。" : "數量來自福田道具庫存；使用功能尚未開放。"});
+      items.push({
+        id:charm.id, name:charm.name, icon:art + "items/" + charm.file, quantity, category:"道具",
+        description:charm.effect,
+        detail:{image:"image" in charm ? art + "items/" + charm.image : undefined, source:charm.source, limit:charm.limit,
+          use:charms?.usable ? "點選物品並確認，成功才扣 1 張。" : "目前不可使用，持有數量保留。"},
+      });
     }
   }
-  // Unreleased upgrades keep their existing stored-item treatment.
   for (const upgrade of [
-    { id: "yellow_upgrade", name: "黃級盆栽升級符", file: "yellow-upgrade.webp" },
-    { id: "mystic_upgrade", name: "玄級盆栽升級符", file: "mystic-upgrade.webp" },
+    { id: "yellow_upgrade", name: "黃級盆栽升級符", file: "yellow-upgrade.webp", source:"第 9 日簽到獎勵。" },
+    { id: "mystic_upgrade", name: "玄級盆栽升級符", file: "mystic-upgrade.webp", source:"第 19、26 日簽到獎勵。" },
   ] as const) {
     const quantity = charms?.[upgrade.id];
     if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) {
-      items.push({id:upgrade.id, name:upgrade.name, icon:base + "images/farm/items/" + upgrade.file, quantity, category:"道具", description:upgrade.id==="mystic_upgrade" && charms?.mysticUpgradeUsable ? "可將任一品種的黃級盆栽升為同品種的玄級。" : "尚未開放使用。已領取的數量保留。"});
+      const mystic = upgrade.id === "mystic_upgrade";
+      items.push({
+        id:upgrade.id, name:upgrade.name, icon:art + "items/" + upgrade.file, quantity, category:"道具",
+        description:mystic && charms?.mysticUpgradeUsable ? "將 1 盆黃級盆栽升為同品種的玄級，展示中的盆栽留在原位。" : "尚未開放使用。已領取的數量保留。",
+        detail:{
+          source:upgrade.source,
+          use:mystic && charms?.mysticUpgradeUsable ? "選擇黃級盆栽並確認，升級成功才扣 1 張。" : undefined,
+          limit:mystic ? "限六種黃級盆栽，不適用於更高品階。" : undefined,
+        },
+      });
     }
   }
   return {items, unavailable: charms === null || state.petFood === undefined || state.formations === undefined};

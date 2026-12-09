@@ -1,0 +1,81 @@
+.farm-inventory-detail-card {
+  position:fixed;
+  inset:50% auto auto 50%;
+  translate:-50% -50%;
+  z-index:4;
+  box-sizing:border-box;
+  inline-size:min(36rem,calc(100dvw - 16px));
+  margin:0;
+  padding:clamp(8px,2dvh,21px);
+  display:grid;
+  gap:clamp(4px,1.3dvh,12px);
+  border:1px solid #d6ad60;
+  border-radius:14px;
+  background:radial-gradient(ellipse at 20% 0%,#493061 0%,#241431 46%,#170c24 100%);
+  box-shadow:0 0 0 2px #281c38,inset 0 0 0 3px #d6ad6033,0 12px 35px #12091abf;
+  color:#fcefd4;
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:clamp(12px,2.15dvh,16px);
+  line-height:1.4;
+  text-align:left;
+  overflow-wrap:anywhere;
+  pointer-events:none;
+}
+.farm-inventory-detail-card[data-touch-preview=true]{pointer-events:auto}
+.farm-inventory-detail-card h2{
+  margin:0;
+  color:#ffdc98;
+  font-size:clamp(16px,3.1dvh,24px);
+  line-height:1.22;
+  font-weight:800;
+  text-align:center;
+}
+.farm-inventory-detail-body{
+  display:grid;
+  align-items:start;
+  grid-template-columns:minmax(0,32%) minmax(0,1fr);
+  gap:clamp(7px,2dvw,17px);
+}
+.farm-inventory-detail-visual{
+  display:grid;
+  justify-items:center;
+  align-content:start;
+  gap:4px;
+  margin:0;
+  color:#ffe5a7;
+  text-align:center;
+}
+.farm-inventory-detail-visual img,.farm-inventory-detail-symbol{
+  box-sizing:border-box;
+  inline-size:100%;
+  block-size:clamp(55px,23dvh,156px);
+  object-fit:contain;
+  display:grid;
+  place-items:center;
+  filter:drop-shadow(0 2px 9px #c79d7863);
+}
+.farm-inventory-detail-symbol{font-size:clamp(32px,8dvh,66px)}
+.farm-inventory-detail-visual figcaption{font-variant-numeric:tabular-nums}
+.farm-inventory-detail-class{color:#ffdc98;margin:0 0 .2em;font-weight:750}
+.farm-inventory-detail-info dl{margin:0;display:grid;gap:clamp(3px,.8dvh,7px)}
+.farm-inventory-detail-info dt{margin:0;color:#ffdc98;font-weight:750}
+.farm-inventory-detail-info dd{margin:0;color:#fcefd4}
+@media (max-width:767px){
+  .farm-inventory-detail-card{inline-size:min(25rem,calc(100dvw - 16px))}
+  .farm-inventory-detail-body{grid-template-columns:minmax(0,1fr)}
+  .farm-inventory-detail-visual img,.farm-inventory-detail-symbol{
+    inline-size:min(52%,140px);
+    block-size:clamp(40px,17dvh,125px);
+  }
+}
+@media (max-height:470px){
+  .farm-inventory-detail-card{font-size:12px;line-height:1.26}
+  .farm-inventory-detail-info dl{gap:2px}
+  .farm-inventory-detail-info dl>div{display:block}
+  .farm-inventory-detail-info dt,.farm-inventory-detail-info dd{display:inline}
+  .farm-inventory-detail-info dt::after{content:"："}
+}
+@media (max-width:340px) and (max-height:400px){
+  .farm-inventory-detail-card{font-size:11px}
+  .farm-inventory-detail-visual img,.farm-inventory-detail-symbol{block-size:44px}
+}

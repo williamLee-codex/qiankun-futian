@@ -52,11 +52,11 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pe
   </Dialog>;
 }
 
-export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos}: Common & {
+export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos, onSeedRecovery}: Common & {
   count: (plot: Plot) => number; quantity: (id: number) => number; setQuantity: (id: number, n: number) => void;
   buy: (id: number, n: number) => void; sow: (id: number) => void; manage: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
   labels: Record<FarmV2QuickAction, string>;
-  chaosPending: number; claimChaos: () => void;
+  chaosPending: number; claimChaos: () => void; onSeedRecovery?: () => void;
 }) {
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
     <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
@@ -119,6 +119,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           style={artBox(11.4+i*19.5,80.4,18.8,9)}
           disabled={busy || !plots.some(plot => plot.id+1===FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)}
           onClick={() => quick(action)}><span className="farm-four-mobile-label">{labels[action]}</span></button>)}</div>
+        {onSeedRecovery && <button className="farm-four-recover-seeds" type="button" disabled={busy} onClick={onSeedRecovery}>查核未完成買種子</button>}
       </div>
     </DialogContent>
   </Dialog>;

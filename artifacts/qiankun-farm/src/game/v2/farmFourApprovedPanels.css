@@ -524,3 +524,8 @@
   border: 1px solid #d7ac6b;
   box-shadow: 0 2px 4px #160b08;
 }
+
+.farm-four-recover-seeds { position:absolute; z-index:6; inset:auto auto 3.2% 50%; transform:translateX(-50%); border:0; background:#2b241ddb; color:#fceac2; font:inherit; font-size:clamp(10px,2.6cqw,13px); border-radius:4px; padding:.2em .45em; white-space:nowrap; cursor:pointer; }
+.farm-four-recover-seeds:focus-visible { outline:2px solid #e7c882; outline-offset:2px; }
+.farm-seed-recovery-dialog section { display:grid; gap:.35rem; }
+.farm-seed-recovery-dialog nav { display:flex; align-items:center; gap:.45rem; }

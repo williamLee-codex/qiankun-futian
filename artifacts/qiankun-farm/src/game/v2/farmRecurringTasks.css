@@ -94,3 +94,7 @@
   .farm-reward-task-dialog button:not(.farm-reward-task-close) { min-height: 25px; padding-block: 0; }
   .farm-reward-task-icon { width: 20px; height: 20px; }
 }
+
+.farm-reward-task-heading { display:flex; align-items:center; gap:.75rem; padding-inline-end:2.95rem; margin-block-end:.35rem; }
+.farm-reward-task-heading h2 { margin:0; }
+.farm-reward-task-dialog .farm-reward-task-heading button { margin-inline-start:auto; min-height:30px; white-space:nowrap; }

@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, within, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { FARM_V2_LANDS } from "./canonicalLandData";
+import { POT_GRADES } from "./potRuntime";
+import { PotSynthesisGrid } from "./PotSynthesisGrid";
+import type { WorkshopWarehouse } from "./workshopRuntime";
+
+const empty = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+const makeWarehouse = (): WorkshopWarehouse => ({
+  seeds: {...empty}, crops: {...empty},
+  workshop: {
+    pots: [{ id: "preview", species: 6, grade: "仙", displayed: true, acquiredAt: 1 }],
+    decor: [], potGallery: {}, decorGallery: {}, materials: { 蘊靈砂: 99, 九霄玉髓: 99 },
+  },
+});
+const wallet = async () => ({ coins: 1000 });
+const execute = async () => true;
+afterEach(cleanup);
+describe("responsive synthesis recipe details", () => {
+  it("shows approved display effects and full original image for each of the 36 pots", async () => {
+    const expected = [
+      [1,2,3,5,8,12], [1,2,3,5,8,12], [1,2,3,5,8,12],
+      [2,4,6,10,16,24], [2,4,6,10,16,24], [3,6,9,15,24,36],
+    ];
+    render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute} />);
+    await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
+    const recipe = within(screen.getByRole("complementary", { name: "選中配方" }));
+    const buttons = screen.getAllByRole("button", { name: /持有/ });
+    for (const land of FARM_V2_LANDS) for (const [index, grade] of POT_GRADES.entries()) {
+      const choice = buttons.find(b => b.getAttribute("aria-label")?.startsWith(land.cropName + " " + grade + "階盆栽，持有"));
+      expect(choice).toBeDefined();
+      fireEvent.click(choice!);
+      const bonus = expected[land.id - 1][index];
+      const effect = recipe.getByLabelText("盆栽作用").textContent;
+      expect(effect).toMatch(new RegExp(`靈韻 \\+${bonus}\\s*[·・]\\s*好友上限 \\+${bonus}(?!\\d)`));
+      expect(recipe.getByRole("img").getAttribute("src")).toMatch(new RegExp(`/images/plants/${land.id}-${index+1}\\.webp$`));
+    }
+  }, 15000);
+
+  it("keeps the name, art, benefits, material, displayed-pot choice, reward and final action in reading order", async () => {
+    render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute} />);
+    const choices = within(screen.getByRole("complementary", { name: "選中配方" }));
+    await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /混沌晶華 神階盆栽，持有/ }));
+    const ordered = [
+      choices.getByRole("heading", { name: /混沌晶華.*神階盆栽/ }),
+      choices.getByRole("img"),
+      choices.getByLabelText("盆栽作用"),
+      choices.getByRole("list", { name: "合成所需材料" }),
+      choices.getByRole("checkbox"),
+      choices.getByText(/首次取得圖鑑獎勵/),
+      choices.getByRole("status"),
+      choices.getByRole("button", { name: "合成神階盆栽" }),
+    ];
+    for (let i = 1; i < ordered.length; i++) expect(ordered[i - 1].compareDocumentPosition(ordered[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const materials = within(ordered[3]);
+    expect(materials.getByText("0 / 2")).toBeTruthy();
+    fireEvent.click(choices.getByRole("checkbox"));
+    expect(materials.getByText("1 / 2")).toBeTruthy();
+    expect(materials.getByText("99 / 10")).toBeTruthy();
+    expect(materials.getByText("1000 / 600")).toBeTruthy();
+  });
+});

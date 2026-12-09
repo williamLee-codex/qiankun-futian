@@ -3,7 +3,7 @@ import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
 import { useEffect, useState, useRef, type Ref } from "react";
-import { SCENE_LAYOUTS, soilQuadCenter, type SceneRegion } from "./sceneInteractionRuntime";
+import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -337,17 +337,18 @@ export function FarmSceneInteractionLayer(props: {
                 const plot = plots.find(p => p.id === i);
                 if (!plot) return null;
                 const [artWidth, artHeight] = layout.plotArtSize;
-                const soil = layout.plotSoil[i];
-                const [centerX] = soilQuadCenter(soil);
-                // Keep the caption at the lower edge; only its horizontal anchor is centered.
-                const frontY = (soil[2][1] + soil[3][1]) / 2;
+                const [, , frontRight, frontLeft] = layout.plotSoil[i];
+                // Perspective shifts the front edge sideways relative to the soil centroid.
+                // Use the center at the label's own baseline; artwork and crop placement stay independent.
+                const frontX = (frontRight[0] + frontLeft[0]) / 2;
+                const frontY = (frontRight[1] + frontLeft[1]) / 2;
                 const action = props.pendingLandAction?.landId === land.id ? props.pendingLandAction.kind : undefined;
                 const status = action === "sow" ? "播種確認中…" : action === "harvest" ? "收成確認中…"
                   : plot.state === "ready" ? "成熟・" + plot.plantCount + "株"
                   : plot.state === "growing" ? "生長中・" + Math.max(0, Math.ceil(((plot.growthEndTime ?? clock) - clock) / 60_000)) + "分"
                   : "待播種";
                 return <span key={land.id} className="farm-v2-land-caption" data-land-id={land.id}
-                  style={{left: centerX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
+                  style={{left: frontX / artWidth * 100 + "%", top: frontY / artHeight * 100 + "%"}}>
                   <strong>{land.landName}{!plot.unlocked && <span aria-hidden="true"> 🔒</span>}</strong>
                   {plot.unlocked && <span>{status}</span>}
                 </span>;
@@ -357,8 +358,16 @@ export function FarmSceneInteractionLayer(props: {
             {FARM_V2_LANDS.map((land, i) => {
               const pot = props.state.pots.find(p => p.species === land.id);
               const level = pot ? ["黃", "玄", "地", "天", "仙", "神"].indexOf(pot.grade) + 1 : 0;
+              const displayPosition = position(layout.pots[i]);
+              // The fourth sprite's visible foot is off-center on both canvases.
+              // Move only that sprite and label, preserving every pedestal and hit target.
+              const displayStyle = land.id === 4 ? {
+                ...displayPosition,
+                "--farm-pot-anchor-x": desktop ? "10.3%" : "9.9%",
+                "--farm-pot-seat-bottom": desktop ? "101.25%" : "100.5%",
+              } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : "")}
-                style={position(layout.pots[i])}
+                style={displayStyle}
                 aria-label={`${land.cropName}展示位，${pot ? pot.grade + "階盆栽" : "空位"}，開啟盆栽合成`}
                 title={`${land.cropName} · ${pot ? pot.grade + "階" : "空位"}`}
                 disabled={props.busy || props.readOnly}

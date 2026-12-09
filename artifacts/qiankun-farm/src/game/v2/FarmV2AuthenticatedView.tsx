@@ -76,7 +76,6 @@ export function FarmV2AuthenticatedView(props: {
     mutate,
     quickAction,
     reauthenticateUrl,
-    endSession,
     workshop,
     pendingWorkshop,
     readSeedRecoveries,
@@ -109,6 +108,29 @@ export function FarmV2AuthenticatedView(props: {
   const [walletOpen, setWalletOpen] = useState(false);
   const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
   const [checkingSeeds, setCheckingSeeds] = useState(false);
+  const [seedRecoveryOpen, setSeedRecoveryOpen] = useState(false);
+  const [seedRecoveryNotice, setSeedRecoveryNotice] = useState("");
+  const [seedRecoveryPage, setSeedRecoveryPage] = useState(0);
+  const seedRecoverySubmitting = useRef(false);
+  async function openSeedRecovery() {
+    setCultivationOpen(false);
+    setSeedRecoveryOpen(true);
+    if (checkingSeeds) return;
+    setCheckingSeeds(true);
+    setSeedRecoveries([]);
+    setSeedRecoveryPage(0);
+    setSeedRecoveryNotice("");
+    try {
+      const result = await readSeedRecoveries();
+      setSeedRecoveries(result.purchases);
+      if (!result.purchases.length) setSeedRecoveryNotice("沒有待接續的買種子交易。");
+    } catch (cause) {
+      setSeedRecoveryNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE"));
+    } finally {
+      setCheckingSeeds(false);
+    }
+  }
+
   const [walletDirection, setWalletDirection] = useState<FarmWalletDirection | undefined>();
   const coinShortfall = farmWalletShortfallScope(error);
   // Radix locks the scroll container it finds, but the game shell also scrolls
@@ -690,7 +712,7 @@ export function FarmV2AuthenticatedView(props: {
         <button type="button" className="farm-v2-first-recharge-launcher" aria-label="查看首儲獎勵公告" title="首儲獎勵" onClick={()=>setFirstRechargeNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/first-recharge-icon.png`} alt="首儲獎勵" /></button>
         <button ref={dailyActivityTarget} type="button" className="farm-v2-daily-activity-launcher" aria-haspopup="dialog"
           disabled={busy||loading} onClick={()=>openPanel("獎勵任務")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
             <path d="M7 4h13a1 1 0 0 1 1 1v3h-4V5a1 1 0 0 1 1-1M17 8v11H5v-3H2V6a2 2 0 0 1 2-2h3m1 5h5m-5 4h5"/>
             <path d="M5 16h8v3"/>
           </svg>
@@ -763,7 +785,7 @@ export function FarmV2AuthenticatedView(props: {
             }}>使用 1 張{selectedCharm.id==="instant_harvest" ? selectedCharm.name : ""}</button>
         </DialogContent>}
       </Dialog>
-      <FarmRewardTasksDialog open={panelOpen && panelTab === "獎勵任務"} onOpenChange={setPanelOpen}
+      <FarmRewardTasksDialog open={panelOpen && panelTab === "獎勵任務"} onOpenChange={setPanelOpen} onFriends={() => openPanel("好友")}
         onCloseAutoFocus={event => { event.preventDefault(); dailyActivityTarget.current?.focus({preventScroll:true}); }}>
         <FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} onSnapshot={publishDailyBadge} />
         <FarmRecurringTasksPanel snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
@@ -800,63 +822,15 @@ export function FarmV2AuthenticatedView(props: {
             />
         </DialogContent>
       </Dialog>
-      <nav aria-label="農場操作">
-        {[weeklyOpen ? "獎勵任務" : "任務", "好友"].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => openPanel(tab)}
-          >
-            {tab}
+
+      {activityNotice && <p role="alert">{activityNotice}</p>}
+      {pendingWorkshop.length > 0 && <section className="farm-v2-recovery-status" aria-label="交易查核">
+        {pendingWorkshop.map((command, index) => (
+          <button key={index} type="button" disabled={busy || loading} onClick={() => void workshop(command)}>
+            重試未確認交易
           </button>
         ))}
-      </nav>
-      {activityNotice && <p role="alert">{activityNotice}</p>}
-      {pendingWorkshop.map((command, index) => (
-        <button
-          key={index}
-          disabled={busy || loading}
-          onClick={() => void workshop(command)}
-        >
-          重試未確認交易
-        </button>
-      ))}
-      <button type="button" disabled={busy || loading || checkingSeeds} onClick={async () => {
-        setCheckingSeeds(true);
-        try {
-          const result = await readSeedRecoveries();
-          setSeedRecoveries(result.purchases);
-          setNotice(result.purchases.length ? "請接續原買種子交易，系統會先查核原扣款。" : "沒有待接續的買種子交易。");
-        } catch (cause) {
-          setNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE"));
-        } finally {
-          setCheckingSeeds(false);
-        }
-      }}>查核未完成買種子</button>
-      {seedRecoveries.length > 0 && (
-        <section aria-label="未完成的買種子">
-          <p>以下是原本尚未完成的訂單。接續時會沿用原交易，避免再次扣款。</p>
-          {seedRecoveries.map((original) => (
-            <button key={original.requestId} disabled={busy || loading} onClick={async () => {
-              if (await resumeSeedPurchase(original)) {
-                setSeedRecoveries((rows) => rows.filter((row) => row.requestId !== original.requestId));
-                setNotice("原買種子交易已接續完成。");
-              }
-            }}>接續第 {original.landId} 田原訂單（{original.packs} 包）</button>
-          ))}
-        </section>
-      )}
-      {data.chaos && (
-        <button
-          disabled={
-            busy ||
-            loading ||
-            !chaosAccess || chaosPending === 0
-          }
-          onClick={() => void execute("claimChaos", 6)}
-        >
-          領取混沌種子（待領 {chaosPending}）
-        </button>
-      )}
+      </section>}
       <FarmerArtPanel open={farmerOpen} close={() => setFarmerOpen(false)} busy={busy || loading}
         plots={data.plots} entitled={Boolean(data.farmer?.entitled)}
         enabled={id => Boolean(data.farmer?.enabledByLand[id as FarmLandId])}
@@ -871,29 +845,52 @@ export function FarmV2AuthenticatedView(props: {
         buy={(id, n) => { void execute("purchaseSeeds", id, n); }}
         sow={id => { void execute("sow", id); }}
         manage={id => { setCultivationOpen(false); setSelectedLand(id); }}
-        quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} />
-      <button
-        type="button"
-        disabled={busy || loading}
-        onClick={() => {
-          void endSession();
-        }}
-      >
-        結束遊玩並登出
-      </button>
+        quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} onSeedRecovery={() => void openSeedRecovery()} />
+
+      <Dialog open={seedRecoveryOpen} onOpenChange={value => { if (!seedRecoverySubmitting.current) setSeedRecoveryOpen(value); }}>
+        <DialogContent className="farm-v2-operation-dialog farm-seed-recovery-dialog" aria-describedby={undefined}>
+          <DialogTitle>查核未完成買種子</DialogTitle>
+          {checkingSeeds && <p role="status">正在查核原訂單…</p>}
+          {seedRecoveryNotice && <p role="status">{seedRecoveryNotice}</p>}
+          {seedRecoveries.length > 0 && (
+            <section aria-label="未完成的買種子">
+              <p>接續時會沿用原訂單，先查核原扣款，不會另建訂單。</p>
+              {seedRecoveries.slice(seedRecoveryPage * 3, seedRecoveryPage * 3 + 3).map(original => (
+                <button key={original.requestId} type="button" disabled={busy || loading || checkingSeeds} onClick={async () => {
+                  if (seedRecoverySubmitting.current) return;
+                  seedRecoverySubmitting.current = true;
+                  setCheckingSeeds(true);
+                  setSeedRecoveryNotice("");
+                  try {
+                    if (await resumeSeedPurchase(original)) {
+                      const remaining = seedRecoveries.filter(row => row.requestId !== original.requestId);
+                      setSeedRecoveries(remaining);
+                      setSeedRecoveryPage(Math.min(seedRecoveryPage, Math.max(0, Math.ceil(remaining.length / 3) - 1)));
+                      setSeedRecoveryNotice("原買種子交易已接續完成。");
+                    } else {
+                      setSeedRecoveryNotice("尚未確認原交易結算，可以重試原訂單。");
+                    }
+                  } catch (cause) {
+                    setSeedRecoveryNotice(farmV2ErrorMessage(cause instanceof Error ? cause.message : "FARM_API_UNAVAILABLE"));
+                  } finally {
+                    seedRecoverySubmitting.current = false;
+                    setCheckingSeeds(false);
+                  }
+                }}>接續第 {original.landId} 田原訂單（{original.packs} 包）</button>
+              ))}
+              {seedRecoveries.length > 3 && <nav aria-label="原訂單分頁">
+                <button type="button" disabled={seedRecoveryPage === 0 || checkingSeeds} onClick={() => setSeedRecoveryPage(page => page - 1)}>上一頁</button>
+                <span> 第 {seedRecoveryPage + 1} 頁／共 {Math.ceil(seedRecoveries.length / 3)} 頁 </span>
+                <button type="button" disabled={(seedRecoveryPage + 1) * 3 >= seedRecoveries.length || checkingSeeds} onClick={() => setSeedRecoveryPage(page => page + 1)}>下一頁</button>
+              </nav>}
+            </section>
+          )}
+        </DialogContent>
+      </Dialog>
       {error && !coinShortfall && <p role="alert">{farmV2ErrorMessage(error)}</p>}
       {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
         onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
       {notice && <p role="status">{notice}</p>}
-      <button
-        type="button"
-        disabled={busy || loading}
-        onClick={() => {
-          void refreshManually();
-        }}
-      >
-        {loading ? "正在更新農田…" : "更新農田"}
-      </button>
       <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
         <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>智慧收播補種</DialogTitle>

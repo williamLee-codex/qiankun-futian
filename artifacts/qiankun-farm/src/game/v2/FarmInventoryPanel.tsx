@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import calibration from "../../../public/images/farm/inventory/grid-calibration.json";
 import "./farmInventoryPanel.css";
 
@@ -31,10 +32,20 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
   const [category, setCategory] = useState("全部");
   const [page, setPage] = useState(0);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const detail = items.find(item => item.id === detailId);
+  const [preview, setPreview] = useState<{ itemId: string; mode: "hover" | "focus" | "touch" } | null>(null);
+  const detail = items.find(item => item.id === preview?.itemId);
+  const detailDomId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const suppressUse = useRef(false);
+
+  function stopHold(suppressClick = false) {
+    if (hold.current) {
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+      if (suppressClick) suppressUse.current = true;
+    }
+  }
   useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -42,9 +53,9 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   }, []);
   useEffect(() => {
     const query = matchMedia("(max-width: 767px)");
-    const change = () => { setMobile(query.matches); setPage(0); setDetailId(null); };
+    const change = () => { stopHold(true); setMobile(query.matches); setPage(0); setPreview(null); };
     query.addEventListener("change", change);
-    return () => { query.removeEventListener("change", change); clearTimeout(hold.current); };
+    return () => { query.removeEventListener("change", change); stopHold(); };
   }, []);
   const key = `${kind}-${mobile ? "mobile" : "desktop"}` as keyof typeof controls;
   const {size: [w,h], x, y} = calibration.layouts[key];
@@ -58,30 +69,90 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   const last = Math.max(0, Math.ceil(selected.length / capacity) - 1);
   const current = Math.min(page, last);
   const tabs = kind === "warehouse" ? ["全部","種子","作物","材料"] : ["全部","洞府","道具","寶箱"];
-  return <dialog ref={dialog} className="farm-art-inventory" aria-label={kind === "warehouse" ? "乾坤倉庫" : "乾坤寶囊"} onPointerDown={event => { if (!(event.target as HTMLElement).closest(".farm-inventory-item")) setDetailId(null); }} onCancel={event => {event.preventDefault(); if (detail) setDetailId(null); else onClose();}}
+  return <dialog ref={dialog} className="farm-art-inventory" aria-label={kind === "warehouse" ? "乾坤倉庫" : "乾坤寶囊"}
+    onPointerDownCapture={event => {
+      const target = event.target;
+      if (preview?.mode === "touch" &&
+          (!(target instanceof Element) || !target.closest(".farm-inventory-detail-card"))) {
+        // The dismissal itself must not become an underlying item's Use tap.
+        stopHold();
+        suppressUse.current = true;
+        setPreview(null);
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }}
+    onPointerDown={event => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(".farm-inventory-item, .farm-inventory-detail-card")) {
+        stopHold();
+        suppressUse.current = false;
+        setPreview(null);
+      }
+    }}
+    onClickCapture={event => {
+      if (!suppressUse.current) return;
+      suppressUse.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }}
+    onKeyDown={event => {
+      if (event.key === "Escape" && detail) {
+        event.preventDefault();
+        event.stopPropagation();
+        setPreview(null);
+      } else if (event.key === "Enter" || event.key === " ") {
+        suppressUse.current = false;
+      }
+    }}
+    onCancel={event => {event.preventDefault(); if (detail) setPreview(null); else onClose();}}
     style={{width: `min(calc(100vw - 12px), calc((100dvh - 12px) * ${w / h}), ${w}px)`, aspectRatio: `${w} / ${h}`}}>
     <img className="farm-inventory-art" src={base + key + ".png"} alt="" draggable={false} />
     {tabs.map((name,i) => <button key={name} type="button" className="farm-inventory-hotspot" aria-label={name} aria-pressed={category === name} style={box(controls[key][i])}
-      onClick={() => {setCategory(name); setPage(0); setDetailId(null);}}>
+      onClick={() => {setCategory(name); setPage(0); setPreview(null);}}>
       {kind === "treasure-bag" && i === 1 && <span aria-hidden="true" style={{position:"absolute", inset:"12% 12%", display:"grid", placeItems:"center", borderRadius:"12%", color:"#f8e5a3", background:"radial-gradient(ellipse at center, #13091d 0 64%, #180b24e8 74%, transparent 100%)", fontFamily:"Noto Sans TC, Microsoft JhengHei, sans-serif", fontSize:mobile ? "5.1cqw" : "3.1cqw", fontWeight:750, textShadow:"0 .07em .08em #000", lineHeight:1, whiteSpace:"nowrap"}}>{name}</span>}
     </button>)}
     <button type="button" autoFocus aria-label="關閉" className="farm-inventory-hotspot" style={box(controls[key][4])} onClick={onClose} />
     {[-1,1].map((direction,i) => <button key={direction} type="button" aria-label={i ? "下一頁" : "上一頁"} className="farm-inventory-hotspot" style={box(controls[key][5+i])}
-      disabled={i ? current === last : current === 0} onClick={() => {setPage(current + direction); setDetailId(null);}} />)}
+      disabled={i ? current === last : current === 0} onClick={() => {setPage(current + direction); setPreview(null);}} />)}
     {selected.slice(current * capacity, (current + 1) * capacity).map((item,i) => {
       const row = Math.floor(i / columns), col = i % columns;
       const quantity = String(item.quantity);
       const quantityWidth = (x[col + 1] - x[col]) / w * 100;
       return <button key={item.id} type="button" className="farm-inventory-hotspot farm-inventory-item" aria-label={`${item.name}，持有 ${item.quantity}`}
         style={box([x[col],y[row],x[col+1]-x[col],y[row+1]-y[row]])}
-        onMouseEnter={() => {if (!mobile) setDetailId(item.id);}} onMouseLeave={() => {if (!mobile) setDetailId(null);}}
-        onFocus={() => {if (!mobile) setDetailId(item.id);}} onBlur={() => setDetailId(null)}
+        aria-describedby={detail?.id === item.id ? detailDomId : undefined}
+        onMouseEnter={() => {if (!mobile) setPreview({itemId:item.id, mode:"hover"});}}
+        onMouseLeave={() => setPreview(p => p?.itemId === item.id && p.mode === "hover" ? null : p)}
+        onFocus={event => {
+          if (event.currentTarget.matches(":focus-visible")) setPreview({itemId:item.id, mode:"focus"});
+        }}
+        onBlur={() => setPreview(p => p?.itemId === item.id && p.mode === "focus" ? null : p)}
         onContextMenu={event => event.preventDefault()}
-        onPointerDown={() => {if (mobile) { clearTimeout(hold.current); setDetailId(null); hold.current = setTimeout(() => setDetailId(item.id), 450); }}} onPointerLeave={() => clearTimeout(hold.current)}
-        onPointerUp={() => clearTimeout(hold.current)} onPointerCancel={() => clearTimeout(hold.current)}
+        onPointerDown={event => {
+          stopHold();
+          suppressUse.current = false;
+          if (!mobile && event.pointerType !== "touch" && event.pointerType !== "pen") return;
+          setPreview(null);
+          if (!event.isPrimary && event.isPrimary !== undefined) return;
+          hold.current = {
+            x:event.clientX, y:event.clientY,
+            timer:setTimeout(() => {
+              hold.current = null;
+              suppressUse.current = true;
+              setPreview({itemId:item.id, mode:"touch"});
+            }, 450),
+          };
+        }}
+        onPointerMove={event => {
+          const start = hold.current;
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) stopHold(true);
+        }}
+        onPointerLeave={() => stopHold(true)}
+        onPointerUp={() => stopHold()}
+        onPointerCancel={() => stopHold(true)}
         onClick={() => {
-          if (onUse && canUse?.(item)) {clearTimeout(hold.current);onUse(item);return;}
-          if (!mobile) setDetailId(item.id);
+          if (onUse && canUse?.(item)) { stopHold(); onUse(item); }
         }}>
         {item.icon ? <img src={item.icon} alt="" draggable={false} /> : <span aria-hidden="true">{item.symbol}</span>}
         <strong style={{fontSize: `min(1em, ${quantityWidth * 0.8 / quantity.length}cqw)`}}>{quantity}</strong>
@@ -91,8 +162,6 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
       data-farm-ad-placement={"farm-v2-" + key + "-" + (index + 1)}
       className="farm-inventory-ad-slot" style={box(rect)} />)}
     {unavailable && <span className="farm-inventory-status" role="status">部分庫存暫無法確認</span>}
-    {detail && <div className="farm-inventory-detail" role="tooltip" onClick={() => setDetailId(null)}>
-      <strong>{detail.name} ×{detail.quantity}</strong><br />{detail.description}
-    </div>}
+    {detail && <FarmInventoryItemDetail item={detail} id={detailDomId} touch={preview?.mode === "touch"} />}
   </dialog>;
 }

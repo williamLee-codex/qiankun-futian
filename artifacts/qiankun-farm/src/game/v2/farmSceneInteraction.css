@@ -982,8 +982,8 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
    the button's top. Each pot file has a slightly different transparent foot. */
 .farm-v2-canvas.exterior .farm-v2-platform-pot img {
   position: absolute;
-  bottom: calc(105% - var(--farm-pot-transparent-foot, 10%));
-  left: 12.5%;
+  bottom: calc(var(--farm-pot-seat-bottom, 105%) - var(--farm-pot-transparent-foot, 10%));
+  left: var(--farm-pot-anchor-x, 12.5%);
   translate: -50% 0;
   width: 100%;
   height: 85%;
@@ -994,7 +994,7 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-canvas.exterior .farm-v2-platform-pot small {
   position: absolute;
   top: 22%;
-  left: 12.5%;
+  left: var(--farm-pot-anchor-x, 12.5%);
   translate: -50% 0;
 }
 
