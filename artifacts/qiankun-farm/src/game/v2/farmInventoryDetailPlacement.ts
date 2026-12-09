@@ -1,4 +1,4 @@
-type Rect = Pick<DOMRectReadOnly, "left" | "right" | "top" | "bottom" | "width" | "height">;
+type Rect = { left: number; right: number; top: number; bottom: number; width: number; height: number };
 type Size = Pick<Rect, "width" | "height">;
 type Placement = { side: "right" | "left" | "bottom" | "top"; x: number; y: number };
 
