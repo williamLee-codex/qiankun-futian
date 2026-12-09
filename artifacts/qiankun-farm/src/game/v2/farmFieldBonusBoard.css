@@ -66,3 +66,19 @@
   .farm-bonus-sources > div,.farm-bonus-total { padding:.22em; }
   .farm-bonus-table :is(th,td) { padding:.22em .16em; }
 }
+/* Keep the report in its own card; event titles need not expand the viewport. */
+.farm-bonus-event { min-width:0; }
+.farm-bonus-event + .farm-bonus-event { margin-top:.2em; }
+.farm-bonus-event-name {
+  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.farm-bonus-sources > div { grid-template-columns:5.7em minmax(0,1fr); }
+@media (max-width:420px) {
+  .farm-bonus-sources > div { grid-template-columns:4.6em minmax(0,1fr); }
+}
+
+@media (max-width:420px) and (max-height:500px) {
+  .farm-bonus-board { padding:8px; gap:4px; }
+  .farm-bonus-sources > div,.farm-bonus-total { padding:.09em .16em; }
+  .farm-bonus-table :is(th,td) { padding:.1em .16em; }
+}
