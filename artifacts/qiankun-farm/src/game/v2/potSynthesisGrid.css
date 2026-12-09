@@ -296,4 +296,6 @@
     white-space: nowrap;
   }
   .farm-v2-operation-dialog:has(.pot-synthesis) nav { padding-inline-end: 26px; }
+  /* Leave room for the 44px close target without sacrificing another row. */
+  .farm-v2-operation-dialog .pot-synthesis > header { padding-inline-end: 52px; }
 }
