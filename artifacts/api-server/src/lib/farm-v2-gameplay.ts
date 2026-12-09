@@ -9,6 +9,7 @@ import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chao
 import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
 import {
   setFarmerLandEnabled,
+  type FarmerActivity,
   type FarmerState,
 } from "../../../qiankun-farm/src/game/v2/farmerRuntime";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
@@ -131,6 +132,10 @@ export function settleFarmV2Farmer(input: Input) {
       const previousWarehouse = player.warehouseState as FarmWarehouse;
       let warehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
+      // No previous-day assignment is invented for a catch-up. The DB trigger
+      // applies the authoritative 05:00 Taipei window; a rolling 24h bound
+      // keeps this evidence small even when the player was absent for months.
+      const farmerActivity: FarmerActivity[] = [];
       for (const row of rows) {
         const land = farmV2LandRowToEntity(row);
         const result = executeFarmerLandTransaction({
@@ -139,6 +144,10 @@ export function settleFarmV2Farmer(input: Input) {
           warehouse,
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
           now,
+          onActivity: (activity) => {
+            if (activity.occurredAt > now - 24 * 3600000 && activity.occurredAt <= now)
+              farmerActivity.push(activity);
+          },
         });
         warehouse = result.warehouse;
         creditedQuantity += result.creditedHarvestQuantity;
@@ -165,7 +174,7 @@ export function settleFarmV2Farmer(input: Input) {
         .update(farmV2PlayerStateTable)
         .set({ warehouseState: warehouse, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
-      return { warehouse, creditedQuantity };
+      return { warehouse, creditedQuantity, farmerActivity };
     },
   });
 }

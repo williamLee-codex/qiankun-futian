@@ -8,6 +8,13 @@ export interface FarmerState {
   enabledByLand: Record<FarmLandId, boolean>;
 }
 
+export type FarmerActivity = {
+  event: "plant" | "harvest";
+  species: FarmLandId;
+  quantity: number;
+  occurredAt: number;
+};
+
 export interface FarmerLandSettlement {
   land: FarmLandEntity;
   seedsRemaining: number;
@@ -59,6 +66,7 @@ export function settleFarmerLand(input: {
   land: FarmLandEntity;
   seedsAvailable: number;
   now: number;
+  onActivity?: (event: FarmerActivity) => void;
 }): FarmerLandSettlement {
   const { farmer, land, now } = input;
   let seedsRemaining = input.seedsAvailable;
@@ -93,6 +101,7 @@ export function settleFarmerLand(input: {
     maturesAt = now + growthMs;
     lifecycle = "GROWING";
     plantedQuantity = capacity;
+    input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: now });
     return {
       land: { ...land, lifecycle, plantedQuantity, plantedAt, maturesAt },
       seedsRemaining,
@@ -113,6 +122,8 @@ export function settleFarmerLand(input: {
   // Harvest the already-planted batch first.
   harvestedQuantity += plantedQuantity;
   completedCycles += 1;
+  if (plantedQuantity > 0)
+    input.onActivity?.({ event: "harvest", species: land.landId, quantity: plantedQuantity, occurredAt: maturesAt });
 
   // Replant only complete batches. Each fully elapsed subsequent cycle can be
   // harvested; the first not-yet-mature batch remains growing.
@@ -120,10 +131,12 @@ export function settleFarmerLand(input: {
   while (seedsRemaining >= capacity) {
     seedsRemaining -= capacity;
     const nextMaturesAt = nextPlantAt + growthMs;
+    input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: nextPlantAt });
 
     if (now >= nextMaturesAt) {
       harvestedQuantity += capacity;
       completedCycles += 1;
+      input.onActivity?.({ event: "harvest", species: land.landId, quantity: capacity, occurredAt: nextMaturesAt });
       nextPlantAt = nextMaturesAt;
       continue;
     }
