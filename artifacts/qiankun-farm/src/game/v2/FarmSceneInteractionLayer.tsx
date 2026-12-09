@@ -127,7 +127,7 @@ export function FarmSceneInteractionLayer(props: {
         <a href="/" className="farm-v2-platform-home">御策羅盤</a>
         <nav className="farm-v2-shared-nav" aria-label="御策羅盤共用導覽">
           <a href="/apps">天機閣</a>
-          <a href="/friends">好友</a>
+          <a href="/friends/farm-v2" target="_top">好友</a>
           <a href="/profiles">命盤</a>
           <a href="/quizzes">心理測驗</a>
           <a href="/unlocks">解鎖</a>
@@ -140,7 +140,7 @@ export function FarmSceneInteractionLayer(props: {
         <details className="farm-v2-mobile-nav"><summary>選單</summary>
           <nav aria-label="御策羅盤手機導覽">
             <a href="/apps">天機閣</a>
-            <a href="/friends">好友</a>
+            <a href="/friends/farm-v2" target="_top">好友</a>
             <a href="/profiles">命盤</a>
             <a href="/quizzes">心理測驗</a>
             <a href="/unlocks">解鎖</a>

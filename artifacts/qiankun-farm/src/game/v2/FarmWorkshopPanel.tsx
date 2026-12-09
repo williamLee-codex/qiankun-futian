@@ -502,6 +502,7 @@ export function FarmWorkshopPanel(props: {
                 >
                   讀取好友
                 </button>
+                <a href="/friends/farm-v2" target="_top">管理好友</a>
                 {friends.map((f, i) => (
                   <article key={f.id}>
                     好友 {i + 1}
