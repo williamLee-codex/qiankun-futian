@@ -16,8 +16,9 @@ function show(mature = false, desktop = true) {
   vi.stubGlobal("matchMedia", () => ({ matches: desktop, addEventListener(){}, removeEventListener(){} }));
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
     const crop = this.classList.contains("farm-v2-crop-stage");
-    const warehouse = this.classList.contains("farm-v2-warehouse-building");
-    const x = warehouse ? 700 : crop ? 210 : 200;
+    const warehouse = this.classList.contains("farm-v2-warehouse-annex");
+    const pavilion = this.classList.contains("farm-v2-warehouse-building");
+    const x = warehouse ? 700 : pavilion ? 400 : crop ? 210 : 200;
     const y = warehouse ? 100 : crop ? 320 : 300;
     const width = crop ? 30 : 100, height = crop ? 40 : 100;
     return { x, y, width, height, left:x, top:y, right:x+width, bottom:y+height, toJSON(){} };

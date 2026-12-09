@@ -33,17 +33,45 @@ it("third-field unlock is available after second-field unlock", () => {
   expect((screen.getByRole("button",{name:"解鎖田地（888 金幣）"}) as HTMLButtonElement).disabled).toBe(false);
 });
 
-it("renders owned resting pets, an entitled farmer, and both inventory entrances", () => {
+it("keeps owned resting pets and an entitled farmer while opening the warehouse from the small building", () => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   showFarm(true);
   expect(screen.getByRole("img",{name:"噬時諦聽"})).toBeTruthy();
   expect(screen.getByRole("img",{name:"乾坤麒麟"})).toBeTruthy();
   expect(screen.getAllByRole("img",{name:"專屬農夫"})).toHaveLength(1);
-  expect(screen.getByRole("button",{name:"開啟福田倉庫"})).toBeTruthy();
-  fireEvent.click(screen.getByRole("button",{name:"福田倉庫：點擊農舍開啟倉庫"}));
+  const smallBuilding = screen.getByRole("button", { name: "福田倉庫" });
+  expect(smallBuilding.classList.contains("farm-v2-warehouse-annex")).toBe(true);
+  expect(smallBuilding.textContent).toBe("福田倉庫");
+  fireEvent.click(smallBuilding);
   expect(screen.getByRole("dialog",{name:"乾坤倉庫"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:"查核未完成買種子"})).toBeNull();
+});
+
+
+it("opens the real V2 friends panel and visits in the scene through the large 仙緣閣 building", async () => {
+  const lands = [1,2,3,4,5,6].map(landId => ({
+    landId, lifecycle:"EMPTY", accessActive:true, plantedQuantity:0, plantedAt:null, maturesAt:null,
+  }));
+  const cave = {ownerId:"synthetic-friend",readOnly:true,lands,pots:[],decor:[],activeFormation:null,lingyun:0};
+  const readFriends = vi.fn().mockResolvedValue({friends:[{id:cave.ownerId}]});
+  const visitCave = vi.fn().mockResolvedValue(cave);
+  showFarm(true, {readFriends, visitCave});
+  const originalUrl = window.location.href;
+  const pavilion = screen.getByRole("button", { name: "仙緣閣" });
+  expect(pavilion.classList.contains("farm-v2-warehouse-building")).toBe(true);
+  expect(pavilion.textContent).toBe("仙緣閣");
+  fireEvent.click(pavilion);
+  const friends = screen.getByRole("dialog", { name: "好友" });
+  expect(within(friends).queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "乾坤倉庫" })).toBeNull();
+  fireEvent.click(within(friends).getByRole("button", { name: "讀取好友" }));
+  fireEvent.click(await within(friends).findByRole("button", { name: "參觀洞府" }));
+  await waitFor(() => expect(visitCave).toHaveBeenCalledWith(cave.ownerId));
+  expect(await screen.findByRole("button", { name: "返回我的福田" })).toBeTruthy();
+  expect(window.location.href).toBe(originalUrl);
+  fireEvent.click(screen.getByRole("button", { name: "返回我的福田" }));
+  expect(screen.getByRole("button", { name: "仙緣閣", hidden: true })).toBeTruthy();
 });
 
 

@@ -51,3 +51,25 @@ it("shows no formation effect when nothing is equipped", () => {
   expect(screen.queryByRole("status", { name: /洞府場景特效/ })).toBeNull();
   expect(document.querySelector("img.farm-v2-cave-formation")).toBeNull();
 });
+
+it("keeps the occupied cave slot clear when showing its details", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("farm-v2-cave-viewport")) return new DOMRect(60, 70, 900, 530);
+    if (this.classList.contains("farm-v2-decor")) return new DOMRect(801, 300, 90, 60);
+    if (this.classList.contains("farm-inventory-detail-card")) return new DOMRect(0, 0, 300, 110);
+    return new DOMRect();
+  });
+  try {
+    render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [{ catalogId: "DF001", slot: 1 }], activeFormation: null }} ownerLabel="我的福田" busy={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "進入洞府" }));
+    const slot = screen.getByRole("button", {name: /洞府陳設位 1：青石蒲團/});
+    fireEvent.mouseEnter(slot);
+    const card = screen.getByRole("tooltip") as HTMLElement;
+    expect(card.textContent).toContain("青石蒲團");
+    expect(card.dataset.side).toBe("left");
+    expect(Number.parseFloat(card.style.left) + 60 + 300).toBeLessThanOrEqual(793);
+    fireEvent.mouseLeave(slot);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  } finally { rect.mockRestore(); }
+});

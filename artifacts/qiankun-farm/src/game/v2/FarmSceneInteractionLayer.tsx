@@ -2,8 +2,9 @@ import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
-import { useEffect, useState, useRef, type Ref } from "react";
+import { useEffect, useId, useState, useRef, type Ref } from "react";
 import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
+import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -49,11 +50,14 @@ export function FarmSceneInteractionLayer(props: {
     ),
     [interior, setInterior] = useState(false),
     [clock, setClock] = useState(Date.now());
+  const [caveDetail, setCaveDetail] = useState<{ anchor: HTMLButtonElement; slot: number } | null>(null);
+  const caveTooltipId = useId();
+  const caveCatalog = DECOR_CATALOG.find(item => item.id === props.state.decor.find(item => item.slot === caveDetail?.slot)?.catalogId);
   const maturityRead = useRef("");
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!interior) return;
+    if (!interior) { setCaveDetail(null); return; }
     caveExit.current?.focus();
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
@@ -104,6 +108,7 @@ export function FarmSceneInteractionLayer(props: {
   useEffect(() => {
     if (formationExpired && !props.busy) props.onRefresh?.();
   }, [formationExpired, props.busy, props.onRefresh]);
+  const taixuActive = !formationExpired && props.state.activeFormation === "FORMATION_PREMIUM_V2";
   const layout = desktop ? SCENE_LAYOUTS.desktop : SCENE_LAYOUTS.mobile;
   const position = (r: SceneRegion) => ({
     left: r.x + "%",
@@ -116,10 +121,11 @@ export function FarmSceneInteractionLayer(props: {
     ? [[13, 58], [13, 70], [12, 83], [85, 58], [88, 70], [87, 83]]
     : [[16, 71], [16, 81], [16, 91], [85, 71], [85, 81], [85, 91]];
   const section = (name: string) => props.onSection?.(name);
+  const embedded = typeof window !== "undefined" && window.self !== window.top;
   const artBase = `${import.meta.env.BASE_URL ?? "/"}images/farm/characters/`;
   return (
     <section
-      className={"farm-v2-interaction " + (desktop ? "desktop" : "mobile") + (interior ? " cave-open" : "") + (typeof window !== "undefined" && window.self !== window.top ? " embedded" : "")}
+      className={"farm-v2-interaction " + (desktop ? "desktop" : "mobile") + (interior ? " cave-open" : "") + (embedded ? " embedded" : "")}
       aria-label={props.ownerLabel + "場景互動層"}
       data-layout={desktop ? "desktop" : "mobile"}
     >
@@ -166,6 +172,9 @@ export function FarmSceneInteractionLayer(props: {
           width: `min(100cqw, calc(100cqh * ${caveSize.width / caveSize.height}))`,
         } : { aspectRatio: layout.aspectRatio }}
       >
+        {!interior && embedded && props.readOnly && props.onReturnHome && (
+          <button className="farm-v2-visit-return" type="button" onClick={props.onReturnHome}>返回我的福田</button>
+        )}
         {!interior && (
           <picture>
             <source type="image/webp" srcSet={`${import.meta.env.BASE_URL ?? "/"}images/farm/farm-scene-${desktop ? "desktop" : "mobile"}.webp`} />
@@ -198,22 +207,32 @@ export function FarmSceneInteractionLayer(props: {
               const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";
               return <button key={i} type="button" className="farm-v2-decor"
                 aria-label={`洞府陳設位 ${i + 1}：${name}`}
+                aria-describedby={caveDetail?.slot === i + 1 && caveCatalog ? caveTooltipId : undefined}
+                data-cave-decor-occupied={Boolean(decor) || undefined}
+                onMouseEnter={event => { if (desktop && decor) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 }); }}
+                onMouseLeave={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
+                onFocus={event => {
+                  if (decor && event.currentTarget.matches(":focus-visible")) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 });
+                }}
+                onBlur={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
                 style={{ left: `${x}%`, top: `${y}%`, width: desktop ? "13%" : "24%", height: "9%", transform: "translate(-50%, -50%)" }}
-                disabled={props.readOnly || props.busy} onClick={() => section("洞府")}>{decor ? name : null}</button>;
+                disabled={props.readOnly || props.busy} onClick={() => { setCaveDetail(null); section("洞府"); }}>{decor ? name : null}</button>;
             })}
           </>
         ) : (
           <>
             {!props.readOnly && (
               <>
-                <button ref={props.warehouseTargetRef} className="farm-v2-warehouse-building"
-                  type="button" aria-label="福田倉庫：點擊農舍開啟倉庫" title="福田倉庫"
-                  style={position(layout.warehouse)} onClick={() => section("福田倉庫")}>
+                <button className="farm-v2-warehouse-building"
+                  type="button" aria-label="仙緣閣" title="仙緣閣"
+                  style={position(layout.warehouse)} onClick={() => section("好友")}>
+                  <span className="farm-v2-warehouse-name">仙緣閣</span>
+                </button>
+                <button ref={props.warehouseTargetRef} className="farm-v2-warehouse-annex" type="button"
+                  aria-label="福田倉庫" title="福田倉庫"
+                  style={position(layout.warehouseAnnex)} onClick={() => section("福田倉庫")}>
                   <span className="farm-v2-warehouse-name">福田倉庫</span>
                 </button>
-                <button className="farm-v2-warehouse-annex" type="button"
-                  aria-label="開啟福田倉庫" title="福田倉庫"
-                  style={position(layout.warehouseAnnex)} onClick={() => section("福田倉庫")} />
               </>
             )}
             {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
@@ -241,7 +260,9 @@ export function FarmSceneInteractionLayer(props: {
             </button>
             <button
               className="farm-v2-formation"
-              style={position(layout.formation)}
+              style={taixuActive
+                ? { ...position(layout.taixuPlatform), clipPath: "ellipse(50% 50%)" }
+                : position(layout.formation)}
               disabled={props.readOnly || props.busy}
               aria-label={`${props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") + "運作中" : "護陣平台"}，開啟護陣管理`}
               title={props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") : "護陣平台"}
@@ -409,6 +430,10 @@ export function FarmSceneInteractionLayer(props: {
           </>
         )}
       </div>
+      {interior && caveDetail && caveCatalog && <FarmInventoryItemDetail
+        id={caveTooltipId} anchor={caveDetail.anchor} touch={false} decorative
+        item={{ id: caveCatalog.id, name: caveCatalog.name, category: "洞府陳設", quantity: 1,
+          description: `已展示在第 ${caveDetail.slot} 個陳設位。` }} />}
       </div>
     </section>
   );

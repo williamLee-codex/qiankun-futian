@@ -259,6 +259,7 @@ body:has(.farm-v2-authenticated-view) {
   border-radius: 8px;
 }
 .farm-v2-cave-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
   container-type: size;
@@ -469,11 +470,28 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 .farm-v2-mobile-nav { display:none; }
 .farm-v2-interaction > header > strong { color:#f0d892; }
 .farm-v2-canvas.exterior .farm-v2-warehouse-building,.farm-v2-canvas.exterior .farm-v2-warehouse-annex { position:absolute;z-index:4;padding:0;background:transparent;border:0;cursor:pointer; }
-.farm-v2-canvas.exterior .farm-v2-warehouse-building { display:flex;justify-content:center;align-items:flex-end; }
+.farm-v2-canvas.exterior :is(.farm-v2-warehouse-building,.farm-v2-warehouse-annex) { display:flex;justify-content:center;align-items:flex-end; }
+.farm-v2-canvas.exterior .farm-v2-warehouse-annex .farm-v2-warehouse-name { margin-bottom:4%; }
+.farm-v2-canvas.exterior .farm-v2-visit-return {
+  position:absolute; z-index:6; inset:12px auto auto 12px;
+  background:#15261e; color:#ffe6a4; border:1px solid #cda85a; border-radius:7px;
+  font:700 clamp(12px,1.25vw,16px)/1.2 "Noto Sans TC",sans-serif; padding:7px 10px;
+}
+.farm-v2-canvas.exterior .farm-v2-visit-return:focus-visible {
+  outline:2px solid #f0d892; outline-offset:2px;
+}
 .farm-v2-warehouse-name { display:block;margin-bottom:10%;padding:3px 8px;background:rgba(12,20,15,.85);border:1px solid #cda85a;border-radius:6px;color:#ffe6a4;white-space:nowrap;font-size:clamp(11px,1.2vw,16px);font-weight:700;text-shadow:0 1px 2px #000; }
 .farm-v2-canvas.exterior .farm-v2-warehouse-building:focus-visible,.farm-v2-canvas.exterior .farm-v2-warehouse-annex:focus-visible { outline:3px solid #f0d892;outline-offset:0; }
 @media(max-width:1099px){.farm-v2-shared-nav{display:none}.farm-v2-mobile-nav{display:block;margin-left:auto}.farm-v2-mobile-nav > summary{cursor:pointer;list-style:none;padding:6px 12px;color:#f0d892;border:1px solid #3a3020;border-radius:5px}.farm-v2-mobile-nav > nav{position:absolute;top:100%;right:0;z-index:12;display:grid;min-width:145px;padding:8px;background:#11151c;border:1px solid #3a3020;border-radius:8px}}
-@media(max-width:767px){.farm-v2-warehouse-name{font-size:10px;padding:2px 4px}}
+@media(max-width:767px){
+  .farm-v2-warehouse-name{font-size:10px;padding:2px 4px}
+  .farm-v2-canvas.exterior .farm-v2-warehouse-annex .farm-v2-warehouse-name {
+    font-size:clamp(8px, 2.4vw, 10px); padding-inline:.24em;
+  }
+}
+@media(max-width:360px){
+  .farm-v2-canvas.exterior .farm-v2-warehouse-annex { justify-content:flex-start; }
+}
 
 /* One human-scale farmer anchored to the scene, outside individual land hotspots. */
 .farm-v2-canvas.exterior .farm-v2-farmer-single {

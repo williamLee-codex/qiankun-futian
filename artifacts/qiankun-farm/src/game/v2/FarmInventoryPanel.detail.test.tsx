@@ -93,3 +93,36 @@ it("does not activate another item when a touch dismisses the preview from outsi
   expect(screen.queryByRole("tooltip")).toBeNull();
   expect(onUse).not.toHaveBeenCalled();
 });
+
+it.each(["warehouse", "treasure-bag"] as const)("keeps the hovered %s item's entire slot clear", kind => {
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("farm-art-inventory")) return new DOMRect(100, 70, 800, 540);
+    if (this.classList.contains("farm-inventory-item")) return new DOMRect(241, 250, 85, 64);
+    if (this.classList.contains("farm-inventory-detail-card")) return new DOMRect(0, 0, 390, 220);
+    return new DOMRect();
+  });
+  try {
+    render(<FarmInventoryPanel kind={kind} items={items} unavailable={false} onClose={vi.fn()} />);
+    fireEvent.mouseEnter(screen.getByRole("button", {name: /曜金種子/}));
+    const card = screen.getByRole("tooltip") as HTMLElement;
+    expect(card.dataset.side).toBe("right");
+    expect(Number.parseFloat(card.style.left) + 100).toBeGreaterThanOrEqual(326 + 8);
+  } finally { rect.mockRestore(); }
+});
+
+it("uses the available empty space instead of covering the neighbouring icon", () => {
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("farm-art-inventory")) return new DOMRect(100, 70, 780, 580);
+    if (this.getAttribute("aria-label")?.startsWith("曜金種子")) return new DOMRect(210, 190, 84, 66);
+    if (this.getAttribute("aria-label")?.startsWith("收成雙倍符")) return new DOMRect(315, 190, 84, 66);
+    if (this.classList.contains("farm-inventory-detail-card")) return new DOMRect(0, 0, 390, 220);
+    return new DOMRect();
+  });
+  try {
+    render(<FarmInventoryPanel kind="warehouse" items={items} unavailable={false} onClose={vi.fn()} />);
+    fireEvent.mouseEnter(screen.getByRole("button", {name: /曜金種子/}));
+    const card = screen.getByRole("tooltip") as HTMLElement;
+    const x = Number.parseFloat(card.style.left) + 100, y = Number.parseFloat(card.style.top) + 70;
+    expect(x + 390 <= 315 || x >= 399 || y + 220 <= 190 || y >= 256).toBe(true);
+  } finally { rect.mockRestore(); }
+});
