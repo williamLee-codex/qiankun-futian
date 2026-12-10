@@ -12,6 +12,7 @@ import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/
 import { readFarmerEffectsAt } from "./farm-v2-farmer-growth-history";
 import {
   setFarmerLandEnabled,
+  type FarmerActivity,
   type FarmerState,
 } from "../../../qiankun-farm/src/game/v2/farmerRuntime";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
@@ -143,6 +144,8 @@ export function settleFarmV2Farmer(input: Input) {
       let warehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
       const harvestCarry:HarvestCarry[]=[];
+      // The DB applies the authoritative Taipei 05:00 boundary; omit old catch-up events.
+      const farmerActivity: FarmerActivity[] = [];
       for (const row of rows) {
         const land = farmV2LandRowToEntity(row);
         const result = executeFarmerLandTransaction({
@@ -154,6 +157,10 @@ export function settleFarmV2Farmer(input: Input) {
           growthAt: effects?.growthAt,
           harvestSourceAt:effects?.harvestSourceAt,
           harvestCutoverMs,
+          onActivity: (activity) => {
+            if (activity.occurredAt > now - 24 * 3_600_000 && activity.occurredAt <= now)
+              farmerActivity.push(activity);
+          },
         });
         warehouse = result.warehouse;
         creditedQuantity += result.creditedHarvestQuantity;
@@ -181,7 +188,7 @@ export function settleFarmV2Farmer(input: Input) {
         .update(farmV2PlayerStateTable)
         .set({ warehouseState: warehouse, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
-      return { warehouse, creditedQuantity, ...(harvestCarry.length?{harvestCarry}:{}) };
+      return { warehouse, creditedQuantity, farmerActivity, ...(harvestCarry.length?{harvestCarry}:{}) };
     },
   });
 }

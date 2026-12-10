@@ -128,3 +128,46 @@ describe("Farm V2 farmer runtime", () => {
     expect(oneSeed.land.maturesAt).toBe(1000 + 60 * HOUR);
   });
 });
+
+it("emits original raw action quantities and times for successful automatic catch-up", () => {
+  const farmer = reconcileFarmerEntitlement(createFarmerState(), 999);
+  const land = {
+    ...createInitialLandEntities()[1],
+    lifecycle: "GROWING" as const,
+    accessActive: true,
+    plantedQuantity: 7, // e.g. part of the first batch was borrowed
+    plantedAt: 0,
+    maturesAt: 6 * HOUR,
+  };
+  const activity: object[] = [];
+  const result = settleFarmerLand({ farmer, land, seedsAvailable: 20, now: 15 * HOUR, onActivity: (event) => activity.push(event) });
+  expect(activity).toEqual([
+    { event: "harvest", species: 2, quantity: 7, occurredAt: 6 * HOUR },
+    { event: "plant", species: 2, quantity: 10, occurredAt: 6 * HOUR },
+    { event: "harvest", species: 2, quantity: 10, occurredAt: 12 * HOUR },
+    { event: "plant", species: 2, quantity: 10, occurredAt: 12 * HOUR },
+  ]);
+  expect(result.harvestedQuantity).toBe(17);
+  expect(result.seedsRemaining).toBe(0);
+  expect(result.land.maturesAt).toBe(18 * HOUR);
+});
+
+it("emits only successful batches, not seed shortage, disabled or not-yet-mature actions", () => {
+  let farmer = reconcileFarmerEntitlement(createFarmerState(), 999);
+  const land = createInitialLandEntities()[0];
+  const activity: object[] = [];
+  const run = (seedsAvailable: number, now: number, field = land) =>
+    settleFarmerLand({ farmer, land: field, seedsAvailable, now, onActivity: (event) => activity.push(event) });
+  run(19, 1 * HOUR);
+  farmer = setFarmerLandEnabled(farmer, 1, false);
+  run(20, 2 * HOUR);
+  expect(activity).toEqual([]);
+  farmer = setFarmerLandEnabled(farmer, 1, true);
+  const planted = run(20, 3 * HOUR);
+  run(0, 6 * HOUR, planted.land);
+  run(0, 7 * HOUR, planted.land);
+  expect(activity).toEqual([
+    { event: "plant", species: 1, quantity: 20, occurredAt: 3 * HOUR },
+    { event: "harvest", species: 1, quantity: 20, occurredAt: 7 * HOUR },
+  ]);
+});

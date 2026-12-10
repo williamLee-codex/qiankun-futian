@@ -1,4 +1,4 @@
-import type { FarmerState } from "./farmerRuntime";
+import type { FarmerActivity, FarmerState } from "./farmerRuntime";
 import { settleFarmerLand } from "./farmerRuntime";
 import type { FarmLandEntity } from "./landRuntime";
 import type { FarmWarehouse } from "./warehouseRuntime";
@@ -16,6 +16,7 @@ export function executeFarmerLandTransaction(input: {
   firstFarmEnteredAt: number;
   now: number;
   growthAt?: FarmerGrowthAt;
+  onActivity?: (event: FarmerActivity) => void;
   harvestCutoverMs?: number;
   harvestSourceAt?: FarmerHarvestSourceAt;
 }): {
@@ -41,6 +42,7 @@ export function executeFarmerLandTransaction(input: {
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
+    onActivity: input.onActivity,
     durationAt: growthAt ? plantedAt => growthAt(landId,plantedAt) : undefined,
     onHarvest: growthAt || hasAdditiveHistory ? (quantity, maturedAt, plantedAt) => {
       const land = {...input.land,plantedAt};

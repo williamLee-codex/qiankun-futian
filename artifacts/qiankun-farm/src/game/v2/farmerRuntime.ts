@@ -8,6 +8,13 @@ export interface FarmerState {
   enabledByLand: Record<FarmLandId, boolean>;
 }
 
+export type FarmerActivity = {
+  event: "plant" | "harvest";
+  species: FarmLandId;
+  quantity: number;
+  occurredAt: number;
+};
+
 export interface FarmerLandSettlement {
   land: FarmLandEntity;
   seedsRemaining: number;
@@ -61,6 +68,7 @@ export function settleFarmerLand(input: {
   now: number;
   /** Unknown periods and old clients keep the canonical legacy duration. */
   durationAt?: (plantedAt: number) => number | undefined;
+  onActivity?: (event: FarmerActivity) => void;
   onHarvest?: (quantity: number, maturedAt: number, plantedAt: number) => void;
 }): FarmerLandSettlement {
   const { farmer, land, now } = input;
@@ -101,6 +109,7 @@ export function settleFarmerLand(input: {
     maturesAt = now + durationAt(now);
     lifecycle = "GROWING";
     plantedQuantity = capacity;
+    input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: now });
     return {
       land: { ...land, lifecycle, plantedQuantity, plantedAt, maturesAt },
       seedsRemaining,
@@ -122,6 +131,7 @@ export function settleFarmerLand(input: {
   harvestedQuantity += plantedQuantity;
   completedCycles += 1;
   input.onHarvest?.(plantedQuantity, maturesAt, plantedAt);
+  if (plantedQuantity > 0) input.onActivity?.({ event: "harvest", species: land.landId, quantity: plantedQuantity, occurredAt: maturesAt });
 
   // Replant only complete batches. Each fully elapsed subsequent cycle can be
   // harvested; the first not-yet-mature batch remains growing.
@@ -129,11 +139,13 @@ export function settleFarmerLand(input: {
   while (seedsRemaining >= capacity) {
     seedsRemaining -= capacity;
     const nextMaturesAt = nextPlantAt + durationAt(nextPlantAt);
+    input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: nextPlantAt });
 
     if (now >= nextMaturesAt) {
       harvestedQuantity += capacity;
       completedCycles += 1;
       input.onHarvest?.(capacity, nextMaturesAt, nextPlantAt);
+      input.onActivity?.({ event: "harvest", species: land.landId, quantity: capacity, occurredAt: nextMaturesAt });
       nextPlantAt = nextMaturesAt;
       continue;
     }
