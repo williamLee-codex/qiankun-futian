@@ -1015,6 +1015,21 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   translate: -50% 0;
 }
 
+/* Land 4: anchor the visible foot, not the centre of the transparent frame.
+   127.5% is the existing 85% height × 1.5 scale. Do not move the pedestal. */
+.farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu img {
+  left: var(--farm-tianshu-seat-x);
+  top: var(--farm-tianshu-seat-y);
+  bottom: auto;
+  width: auto;
+  height: 127.5%;
+  scale: none;
+  translate: calc(-1 * var(--farm-tianshu-foot-x)) calc(-1 * var(--farm-tianshu-foot-y));
+}
+.farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small {
+  left: var(--farm-tianshu-seat-x);
+}
+
 /* The original mobile seats are close enough that the fourth and fifth
    labels intersect. Clear only the fourth label, not the seat or its pot. */
 @media (max-width: 767px) {
