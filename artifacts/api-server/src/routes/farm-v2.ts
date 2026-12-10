@@ -1,3 +1,4 @@
+import { readFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { useFarmV2MysticPotUpgrade, validFarmMysticPotId } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
@@ -85,6 +86,19 @@ async function hasRecentPaidQualification(userId: string) {
   return result.rows.length === 1;
 }
 
+function withCurrentSpiritStatus(state: Awaited<ReturnType<typeof ensureFarmV2PlayerInitialized>>) {
+  const authority = farmAuthorityContext.getStore();
+  return {
+    ...state,
+    spiritOverview: readFarmV2SpiritStatus({
+      petState: state.player.petState,
+      effectivePaidCrystals: authority && authority.userId === state.player.userId
+        ? authority.qualification
+        : state.player.effectivePaidCrystals,
+      now: Date.now(),
+    }),
+  };
+}
 async function mutationResponse<T extends object>(
   includeSnapshot: boolean,
   userId: string,
@@ -95,7 +109,7 @@ async function mutationResponse<T extends object>(
     mutate: async () => result,
     settle: () =>
       settleFarmV2Farmer({ userId, requestId: "login-settle:" + randomUUID() }),
-    read: () => ensureFarmV2PlayerInitialized({ userId }),
+    read: async () => withCurrentSpiritStatus(await ensureFarmV2PlayerInitialized({ userId })),
   });
 }
 // Scheduled recovery sweep. It runs without a player session because it repairs
@@ -339,7 +353,7 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json({ ...state, caveLingyun: computeCaveLingyun(state.player.warehouseState) });
+      res.json({ ...withCurrentSpiritStatus(state), caveLingyun: computeCaveLingyun(state.player.warehouseState) });
     } catch (error) {
       next(error);
     }

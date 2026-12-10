@@ -425,3 +425,74 @@ it.each([false, true])(
     expect(authority).toHaveBeenCalledTimes(legacy ? 1 : 0);
   },
 );
+
+it.each([
+  { pet: "辟邪狻猊", expires: "valid", qualifies: 0, active: "辟邪狻猊", boost: 30, owned: ["辟邪狻猊"] },
+  { pet: "辟邪狻猊", expires: "absent", qualifies: 0, active: null, boost: 0, owned: ["辟邪狻猊"] },
+  { pet: "辟邪狻猊", expires: "past", qualifies: 0, active: null, boost: 0, owned: ["辟邪狻猊"] },
+  { pet: "尋星犬", expires: "valid", qualifies: 0, active: "尋星犬", boost: 0, owned: ["尋星犬"] },
+  { pet: "乾坤麒麟", expires: "valid", qualifies: 799, active: "乾坤麒麟", boost: 0, owned: ["噬時諦聽", "乾坤麒麟"] },
+  { pet: "乾坤麒麟", expires: "valid", qualifies: 449, active: null, boost: 0, owned: [] },
+  { pet: "unknown", expires: "valid", qualifies: 0, active: null, boost: 0, owned: [] },
+])("projects only verified current spirit state for $pet with $expires expiry and $qualifies paid access", async ({pet, expires, qualifies, active, boost, owned}) => {
+  const { pool } = await import("@workspace/db");
+  const userId = "00000000-0000-0000-0000-000000000001";
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  vi.stubEnv("FARM_V2_SPIRIT_YIELD_ENABLED", "1"); // This isolated release still must not claim any yield boost.
+  vi.stubEnv("PLATFORM_BASE_URL", "https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET", "test-only");
+  const originalFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => String(input).startsWith("https://platform.test")
+    ? Response.json({ userId, appId: "qiankun-futian" }) : originalFetch(input, init));
+  vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{}] } as never);
+  const until = expires === "absent" ? null : Date.now() + (expires === "valid" ? 60000 : -60000);
+  const petState = { owned: [pet], activePetId: pet, activeUntil: until };
+  initialize.mockResolvedValueOnce({ player: { userId, effectivePaidCrystals: qualifies, petState, warehouseState: {} }, lands: [] });
+  const response = await fetch(base + "/api/farm/v2/state", { headers: { authorization: "Bearer credential" } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toMatchObject({
+    player: { petState },
+    spiritOverview: { active: active ? { id: active, untilMs: until } : null, owned, borrowProtectionPercent: boost, fixedYieldEnabled: false, fields: [] },
+  });
+  expect(initialize).toHaveBeenCalledTimes(1);
+  expect(pool.query).toHaveBeenCalledTimes(1);
+});
+
+it("adds the committed spirit status only to requested mutation snapshots, not the saved receipt", async () => {
+  const { pool } = await import("@workspace/db");
+  const { harvestFarmV2Land } = await import("../lib/farm-v2-harvest");
+  const { settleFarmV2Farmer } = await import("../lib/farm-v2-gameplay");
+  const userId = "00000000-0000-0000-0000-000000000001";
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  vi.stubEnv("PLATFORM_BASE_URL", "https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET", "test-only");
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => String(input).startsWith("https://platform.test")
+    ? Response.json({ userId, appId: "qiankun-futian" }) : original(input, init));
+  vi.mocked(pool.query).mockResolvedValue({ rows: [{}] } as never);
+  const receipt = Object.freeze({ replayed: true, creditedQuantity: 3 });
+  vi.mocked(harvestFarmV2Land).mockResolvedValue(receipt as never);
+  const until = Date.now() + 60000;
+  const stored = { player: { userId, effectivePaidCrystals: 0, petState: {
+    owned: ["辟邪狻猊"], activePetId: "辟邪狻猊", activeUntil: until,
+  } }, lands: [] };
+  initialize.mockResolvedValue(stored);
+  const call = (suffix: string) => fetch(base + "/api/farm/v2/lands/4/harvest" + suffix, {
+    method: "POST", headers: { authorization: "Bearer credential", "x-request-id": "readonly-spirit-test" },
+  });
+  expect(await (await call("")).json()).toEqual(receipt);
+  expect(initialize).not.toHaveBeenCalled();
+  expect(settleFarmV2Farmer).not.toHaveBeenCalled();
+  const updated = await call("?snapshot=1");
+  expect(updated.status).toBe(200);
+  expect(await updated.json()).toEqual({ ...receipt, snapshot: {
+    ...stored, spiritOverview: {
+      active: { id: "辟邪狻猊", untilMs: until },
+      owned: ["辟邪狻猊"], borrowProtectionPercent: 30, fixedYieldEnabled: false, fields: [],
+    },
+  } });
+  expect(initialize).toHaveBeenCalledTimes(1);
+  expect(settleFarmV2Farmer).toHaveBeenCalledTimes(1);
+  expect(receipt).not.toHaveProperty("snapshot");
+});
