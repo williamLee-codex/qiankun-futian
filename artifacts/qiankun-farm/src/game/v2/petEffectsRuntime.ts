@@ -34,3 +34,12 @@ export function isFarmPetEffectActive(
 ): boolean {
   return getActiveFarmPetId(state, now) === petId;
 }
+
+/** Verified live harvest only; never infer past guardians from the current pet. */
+export function deterministicFarmSpiritYieldPercent(state:FarmPetState,landId:number,now:number):0|10|15 {
+  if(!Number.isSafeInteger(landId) || landId<1 || landId>5 || !Number.isSafeInteger(now) ||
+    state.activeUntil===null || !Number.isSafeInteger(state.activeUntil) || state.activeUntil<=now) return 0;
+  const active=getActiveFarmPetId(state,now);
+  if(!active || !state.owned.has(active))return 0;
+  return active==="尋星犬"?10:active==="乾坤麒麟"?15:0;
+}

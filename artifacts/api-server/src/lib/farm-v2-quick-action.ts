@@ -1,3 +1,5 @@
+import { verifiedFarmSpiritYieldPercent } from "./farm-v2-spirit-yield";
+import { farmAuthorityContext } from "./farm-v2-authority-context";
 import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
@@ -56,6 +58,7 @@ export async function runFarmV2QuickAction(input: Input) {
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
           now,
           additiveHarvest: additiveFarmHarvestEnabled(),
+          spiritHarvestPercent:verifiedFarmSpiritYieldPercent(player.petState,farmAuthorityContext.getStore()?.qualification??player.effectivePaidCrystals,landId,now),
         });
         lands.set(landId, result.land);
         const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId, warehouse: result.warehouse});

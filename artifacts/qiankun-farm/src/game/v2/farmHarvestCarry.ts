@@ -60,6 +60,7 @@ export function creditFarmHarvestCarry(input: {
   harvestedAt: number;
   /** Server-normalized historic source, used only by offline Farmer settlement. */
   formationPercentAtHarvest?: number;
+  spiritHarvestPercent?: 0|10|15;
 }): {warehouse:FarmWarehouse;harvestCarry:HarvestCarry;creditedQuantity:number} | null {
   const {warehouse,land,rawQuantity,firstFarmEnteredAt,harvestedAt} = input;
   const state = warehouse.harvestSettlementV1;
@@ -72,6 +73,7 @@ export function creditFarmHarvestCarry(input: {
     formation: {growth:0,harvest:input.formationPercentAtHarvest ?? formation.harvest},
     planter: {growth:0,harvest:batch.planterPercent},
     friends: {growth:0,harvest:batch.friendshipPercent ?? 0},
+    spiritBeast:{growth:0,harvest:input.spiritHarvestPercent??0},
   }, {firstFarmEnteredAt:firstFarmEnteredAt ?? 0,harvestedAt});
   const carryIn = readFarmHarvestCarry(warehouse,land.landId);
   const total = exact.cropUnits.numerator + carryIn;

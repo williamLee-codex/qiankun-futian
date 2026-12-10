@@ -135,3 +135,13 @@ it("stamps live automatic sowing and later credits its verified friend bonus wit
  // cannot be backdated when Core has no historical receipt for that time.
  expect(settled.warehouse.harvestSettlementV1?.batchByLand[1]?.friendshipPercent).toBeUndefined();
 });
+
+it("adds an active spirit's original-quantity yield once alongside friend and other rates",()=>{
+ const planted=executeSowTransaction({state:setup(),now:start,friendshipPercent:1,additiveHarvest:true});
+ const state={...planted,land:{...planted.land,plantedQuantity:3}};
+ const settle=(spiritHarvestPercent:10|15)=>executeOwnerHarvestTransaction({
+  state,firstFarmEnteredAt:start,now:state.land.maturesAt!,additiveHarvest:true,spiritHarvestPercent,
+ });
+ expect(settle(10).harvestCarry).toMatchObject({cropHundredths:1881,carryOut:81,creditedQuantity:18});
+ expect(settle(15).harvestCarry).toMatchObject({cropHundredths:1896,carryOut:96,creditedQuantity:18});
+});

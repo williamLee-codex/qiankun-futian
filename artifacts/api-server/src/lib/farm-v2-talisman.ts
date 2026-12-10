@@ -1,3 +1,5 @@
+import { verifiedFarmSpiritYieldPercent } from "./farm-v2-spirit-yield";
+import { farmAuthorityContext } from "./farm-v2-authority-context";
 import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { planFarmInstantHarvest } from "../../../qiankun-farm/src/game/v2/farmInstantHarvest";
@@ -81,6 +83,7 @@ export function useFarmV2Talisman(input: {userId:string;requestId:string;item:Fa
         const harvest=executeOwnerHarvestTransaction({
           state:{land:{...land,lifecycle:"MATURE"},warehouse,missions},
           firstFarmEnteredAt:player.firstFarmEnteredAt.getTime(),now:nowMs,additiveHarvest:additiveFarmHarvestEnabled(),
+          spiritHarvestPercent:verifiedFarmSpiritYieldPercent(player.petState,farmAuthorityContext.getStore()?.qualification??player.effectivePaidCrystals,land.landId,nowMs),
         });
         const arm=await tx.execute(sql`select farm_v2_rewards.finish_instant_harvest_double(${userId},${requestId},${land.landId},${stamp}::timestamptz) as bonus`);
         const bonus=(arm.rows[0] as {bonus:number}|undefined)?.bonus;

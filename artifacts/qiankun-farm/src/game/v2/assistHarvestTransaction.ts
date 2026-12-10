@@ -51,6 +51,7 @@ export function executeAssistHarvestTransaction(input: {
   ownerBonuses?: FormationBonuses;
   helperBonuses?: FormationBonuses;
   additiveLand?: FarmLandEntity;
+  ownerSpiritHarvestPercent?: 0|10|15;
 }): AssistHarvestActionResult {
   const base = executeAssistAction({
     interactionState: input.interactionState,
@@ -80,6 +81,7 @@ export function executeAssistHarvestTransaction(input: {
     rawQuantity: base.settlement.ownerHarvestQuantity,
     firstFarmEnteredAt: input.ownerFirstFarmEnteredAt,
     harvestedAt: input.now,
+    spiritHarvestPercent:input.ownerSpiritHarvestPercent,
   }) : null;
   const ownerHarvestQuantity = additive?.creditedQuantity ?? applyHarvestYield(
     base.settlement.ownerHarvestQuantity,

@@ -17,6 +17,7 @@ export function executeLockedAssistLandTransaction(input: {
   ownerBonuses?: FormationBonuses;
   helperBonuses?: FormationBonuses;
   additiveHarvest?: boolean;
+  ownerSpiritHarvestPercent?: 0|10|15;
 }): {
   interactionState: FriendInteractionState;
   land: FarmLandEntity;
@@ -41,6 +42,7 @@ export function executeLockedAssistLandTransaction(input: {
     helperWarehouse: input.helperWarehouse,
     ownerFirstFarmEnteredAt: input.ownerFirstFarmEnteredAt,
     additiveLand: input.additiveHarvest ? input.land : undefined,
+    ownerSpiritHarvestPercent:input.ownerSpiritHarvestPercent,
     ownerBonuses:
       input.ownerBonuses ?? formationBonuses(input.ownerWarehouse, input.now),
     helperBonuses:

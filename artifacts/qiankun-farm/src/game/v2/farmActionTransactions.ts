@@ -63,6 +63,7 @@ export function executeOwnerHarvestTransaction(input: {
   firstFarmEnteredAt: number;
   now: number;
   additiveHarvest?: boolean;
+  spiritHarvestPercent?: 0|10|15;
 }): FarmActionState & { creditedQuantity: number; harvestCarry?: HarvestCarry } {
   const matureLand = settleLandMaturity(input.state.land, input.now);
   const harvested = harvestMatureLand(matureLand);
@@ -72,6 +73,7 @@ export function executeOwnerHarvestTransaction(input: {
     rawQuantity: harvested.harvestedQuantity,
     firstFarmEnteredAt: input.firstFarmEnteredAt,
     harvestedAt: input.now,
+    spiritHarvestPercent:input.spiritHarvestPercent,
   }) : null;
   const settled = additive ?? settleHarvestToWarehouse({
     warehouse: forgetFarmHarvestBatch(input.state.warehouse, matureLand),

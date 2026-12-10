@@ -1,3 +1,5 @@
+import { verifiedFarmSpiritYieldPercent } from "./farm-v2-spirit-yield";
+import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { sql, eq, and } from "drizzle-orm";
@@ -40,6 +42,7 @@ export async function harvestFarmV2Land(input: {
         firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
         now: now.getTime(),
         additiveHarvest: additiveFarmHarvestEnabled(),
+        spiritHarvestPercent:verifiedFarmSpiritYieldPercent(player.petState,farmAuthorityContext.getStore()?.qualification??player.effectivePaidCrystals,input.landId,now.getTime()),
       });
 
       const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: result.land.landId, warehouse: result.warehouse});
