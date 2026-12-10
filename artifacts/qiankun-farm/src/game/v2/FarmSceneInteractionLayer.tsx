@@ -423,7 +423,7 @@ export function FarmSceneInteractionLayer(props: {
               const foot = isTianshu ? TIANSHU_VISIBLE_FOOT[level - 1] : undefined;
               const displayStyle = isTianshu ? {
                 ...displayPosition,
-                "--farm-tianshu-seat-x": "1.7116%",
+                "--farm-tianshu-seat-x": desktop ? "4.7116%" : "1.7116%",
                 "--farm-tianshu-seat-y": desktop ? "-1.9268%" : "-1.1772%",
               } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}
