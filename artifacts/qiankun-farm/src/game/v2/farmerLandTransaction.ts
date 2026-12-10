@@ -1,4 +1,4 @@
-import type { FarmerState } from "./farmerRuntime";
+import type { FarmerActivity, FarmerState } from "./farmerRuntime";
 import { settleFarmerLand } from "./farmerRuntime";
 import type { FarmLandEntity } from "./landRuntime";
 import type { FarmWarehouse } from "./warehouseRuntime";
@@ -13,6 +13,7 @@ export function executeFarmerLandTransaction(input: {
   warehouse: FarmWarehouse;
   firstFarmEnteredAt: number;
   now: number;
+  onActivity?: (event: FarmerActivity) => void;
 }): {
   land: FarmLandEntity;
   warehouse: FarmWarehouse;
@@ -26,6 +27,7 @@ export function executeFarmerLandTransaction(input: {
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
+    onActivity: input.onActivity,
   });
 
   // FORMATION-EFFECT-001: the yield bonus is settled once, on the base batch,
