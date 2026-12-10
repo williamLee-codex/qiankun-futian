@@ -34,10 +34,13 @@ it.each([true, false])("only shows private Lingyun inside and browses the six re
   expect(screen.queryByRole("button", {name: /靈韻/})).toBeNull();
   expect(screen.queryByRole("region", {name: "洞府靈韻與展示位"})).toBeNull();
   fireEvent.click(screen.getByRole("button", {name: "進入洞府"}));
+  const platforms = screen.getAllByRole("button", {name: /洞府陳設位/});
+  expect(screen.queryByRole("region", {name: "洞府靈韻與展示位"})).toBeNull();
+  expect(platforms.every(button => button.getAttribute("aria-pressed") === "false")).toBe(true);
+  fireEvent.click(platforms[0]);
   const board = within(screen.getByRole("region", {name: "洞府靈韻與展示位"}));
   expect(board.getByText("10／120")).toBeTruthy();
   expect(board.getByText("青石蒲團")).toBeTruthy();
-  const platforms = screen.getAllByRole("button", {name: /洞府陳設位/});
   const selection = () => platforms.findIndex(b => b.getAttribute("aria-pressed") === "true") + 1;
   const check = (slot: number) => {
     expect(selection()).toBe(slot);
@@ -71,6 +74,35 @@ it.each([true, false])("only shows private Lingyun inside and browses the six re
   check(3);
   fireEvent.click(screen.getByRole("button", {name: "返回農場"}));
   expect(screen.queryByRole("region", {name: "洞府靈韻與展示位"})).toBeNull();
+});
+
+it.each([true, false])("opens the selected slot directly from each of the six physical platforms (desktop=%s)", (desktop) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: desktop, addEventListener() {}, removeEventListener() {} }));
+  render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [], activeFormation: null }}
+    ownerLabel="我的福田" busy={false} caveLingyun={lingyun} />);
+  const entry = () => screen.getByRole("button", {name: "進入洞府"});
+  const panel = () => screen.queryByRole("region", {name: "洞府靈韻與展示位"});
+  for (const slot of [6, 2, 4, 1, 5, 3]) {
+    fireEvent.click(entry());
+    expect(panel()).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: new RegExp(`洞府陳設位 ${slot}：`)}));
+    expect(within(panel()!).getByText(`第 ${slot} 位／6`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name: "返回農場"}));
+  }
+});
+
+it("shows the unavailable message only after a display platform is chosen", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const onSection = vi.fn();
+  const props = {plots: [], state: {pots: [], decor: [], activeFormation: null}, ownerLabel: "我的福田", busy: false, onSection};
+  const {rerender} = render(<FarmSceneInteractionLayer {...props} caveLingyun={null} />);
+  fireEvent.click(screen.getByRole("button", {name: "進入洞府"}));
+  expect(screen.queryByText("暫時無法讀取洞府靈韻。")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: /洞府陳設位 4/}));
+  expect(screen.getByText("暫時無法讀取洞府靈韻。")).toBeTruthy();
+  expect(onSection).not.toHaveBeenCalled();
+  rerender(<FarmSceneInteractionLayer {...props} caveLingyun={lingyun} />);
+  expect(screen.getByText("第 4 位／6")).toBeTruthy();
 });
 
 it("leaves the private Lingyun control absent on a friend's cave visit", () => {
