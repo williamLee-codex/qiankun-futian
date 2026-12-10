@@ -529,3 +529,34 @@
 .farm-four-recover-seeds:focus-visible { outline:2px solid #e7c882; outline-offset:2px; }
 .farm-seed-recovery-dialog section { display:grid; gap:.35rem; }
 .farm-seed-recovery-dialog nav { display:flex; align-items:center; gap:.45rem; }
+
+/* Keep original panel art and creature portraits; ability text is live, not a baked image. */
+.farm-four-pets .farm-spirit-profile {
+  position:absolute; left:50.8%; top:13%; width:35.8%; height:75%; z-index:1;
+  display:grid; grid-template-rows:minmax(0,1fr) auto; gap:clamp(4px,.8cqw,9px);
+  box-sizing:border-box; padding:clamp(8px,1.7cqw,20px); margin:0;
+  border:1px solid #aa7d42; border-radius:8px;
+  background:linear-gradient(165deg,#281b43,#160f2a); color:#fff1ca;
+  font:600 clamp(11px,1.65cqw,20px)/1.23 "Noto Sans TC","Microsoft JhengHei",sans-serif;
+  text-align:left;
+}
+.farm-spirit-profile img { width:100%; height:100%; object-fit:contain; min-height:0; }
+.farm-spirit-profile-copy h3 { margin:0 0 .15em; color:#ffe09c; font-size:1.22em; line-height:1.1; }
+.farm-spirit-profile-copy p { margin:0; color:#dbc5a4; font-size:.88em; }
+.farm-spirit-profile-copy ul { list-style:none; padding:0; margin:.35em 0 0; }
+.farm-spirit-profile-copy li { padding:.22em 0; border-top:1px solid #cba26a4d; }
+.farm-spirit-profile-copy li small { display:inline-block; color:#f9c785; font-size:.78em; margin-left:.42em; }
+@media(max-width:767px) {
+  .farm-four-pets .farm-spirit-profile {
+    left:12%; top:66.2%; width:76%; height:26.6%; padding:clamp(5px,2cqw,12px);
+    grid-template-columns:minmax(0,1fr) minmax(0,2.7fr); grid-template-rows:1fr; align-items:center;
+    font-size:clamp(9px,3.2cqw,14px); gap:clamp(3px,1.4cqw,7px);
+  }
+}
+@media(max-width:767px) {
+  .farm-four-pets .farm-four-pet-arrow { top:87.2%; width:36px; }
+  .farm-four-pets .farm-four-pet-arrow.is-prev { left:14.3%; }
+  .farm-four-pets .farm-four-pet-arrow.is-next { left:27.5%; }
+  .farm-four-pets .farm-four-pet-arrow::before { width:72%; }
+  .farm-spirit-profile img { align-self:start; height:78%; }
+}
