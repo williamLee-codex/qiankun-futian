@@ -4,7 +4,7 @@ import { FarmCaveDisplayBrowser, FarmCaveLingyunPanel } from "./FarmCaveLingyunP
 import type { CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
-import { useEffect, useId, useState, useRef, type Ref } from "react";
+import { useCallback, useEffect, useId, useState, useRef, type Ref } from "react";
 import { SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
 import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import { DECOR_CATALOG } from "./decorCatalog";
@@ -67,19 +67,36 @@ export function FarmSceneInteractionLayer(props: {
   const maturityRead = useRef("");
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
+  const caveDisplayOpener = useRef<HTMLButtonElement>(null);
   const lingyunTrigger = useRef<HTMLButtonElement>(null);
   const lingyun = props.readOnly ? undefined : props.caveLingyun;
   const caveSlotName = (slot: number) => {
     const decor = props.state.decor.find(item => item.slot === slot);
     return decor ? DECOR_CATALOG.find(item => item.id === decor.catalogId)?.name ?? "已擺放陳設" : undefined;
   };
+  const closeCaveDisplay = useCallback(() => {
+    const opener = caveDisplayOpener.current;
+    caveDisplayOpener.current = null;
+    setCaveSlot(null);
+    setCaveDetail(null);
+    setLingyunOpen(false);
+    opener?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
-    if (!interior) { setCaveDetail(null); setCaveSlot(null); setLingyunOpen(false); return; }
+    if (!interior) {
+      caveDisplayOpener.current = null;
+      setCaveDetail(null);
+      setCaveSlot(null);
+      setLingyunOpen(false);
+      return;
+    }
     caveExit.current?.focus();
     const escape = (event: KeyboardEvent) => {
       // Check before a dialog's handler can dismiss it on the same Escape.
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
-        setInterior(false);
+        event.preventDefault();
+        if (caveDisplayOpener.current) closeCaveDisplay();
+        else setInterior(false);
       }
     };
     document.addEventListener("keydown", escape, true);
@@ -87,7 +104,7 @@ export function FarmSceneInteractionLayer(props: {
       document.removeEventListener("keydown", escape, true);
       caveEntry.current?.focus({ preventScroll: true });
     };
-  }, [interior]);
+  }, [interior, closeCaveDisplay]);
   useEffect(() => {
     const q = window.matchMedia("(min-width:768px)");
     const update = () => setDesktop(q.matches);
@@ -224,6 +241,7 @@ export function FarmSceneInteractionLayer(props: {
             {lingyun !== undefined && caveSlot !== null && <>
               <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
                 contributionRef={lingyunTrigger}
+                onClose={closeCaveDisplay}
                 onBrowse={delta => {
                   const count = lingyun?.slots.length ?? 0;
                   if (!count) return;
@@ -252,10 +270,12 @@ export function FarmSceneInteractionLayer(props: {
                 }}
                 onBlur={() => setCaveDetail(current => current?.slot === slot ? null : current)}
                 style={{ left: `${x}%`, top: `${y}%`, width: desktop ? "13%" : "24%", height: "9%", transform: "translate(-50%, -50%)" }}
-                disabled={props.readOnly || (lingyun === undefined && props.busy)} onClick={() => {
+                disabled={props.readOnly || (lingyun === undefined && props.busy)} onClick={event => {
                   setCaveDetail(null);
-                  if (lingyun !== undefined) setCaveSlot(slot);
-                  else section("洞府");
+                  if (lingyun !== undefined) {
+                    caveDisplayOpener.current = event.currentTarget;
+                    setCaveSlot(slot);
+                  } else section("洞府");
                 }}>{name}</button>;
             })}
           </>

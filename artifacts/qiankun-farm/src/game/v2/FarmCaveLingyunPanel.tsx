@@ -22,6 +22,7 @@ export function FarmCaveDisplayBrowser(props: {
   decorName?: string;
   busy: boolean;
   contributionRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
   onBrowse: (delta: -1 | 1) => void;
   onContributions: () => void;
   onManage: () => void;
@@ -29,11 +30,16 @@ export function FarmCaveDisplayBrowser(props: {
   const snapshot = props.snapshot;
   const slot = snapshot?.slots.find((s) => s.slot === props.selection);
   return <section aria-label="洞府靈韻與展示位" className="farm-lingyun-interior">
-    {!snapshot || !slot ? <p className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</p> : <>
-      <div className="farm-lingyun-inplace-summary">
+    <div className="farm-lingyun-display-header">
+      {snapshot && slot ? <div className="farm-lingyun-inplace-summary">
         <span>洞府靈韻 <b>{snapshot.total}／{snapshot.max}</b></span>
         <span><CaveLightLabel tier={snapshot.lightTier} /></span>
-      </div>
+      </div> : <p className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</p>}
+      <button type="button" className="farm-lingyun-display-close" aria-label="關閉展示位面板" onClick={props.onClose}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+      </button>
+    </div>
+    {snapshot && slot && <>
       <div className="farm-lingyun-carousel" role="group" aria-label="切換洞府展示位">
         <button type="button" className="farm-lingyun-arrow" aria-label="上一個展示位" onClick={() => props.onBrowse(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>

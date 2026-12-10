@@ -182,3 +182,24 @@ it("keeps the occupied cave slot clear when showing its details", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   } finally { rect.mockRestore(); }
 });
+
+it.each([true, false])("closes the shared panel without leaving the cave (desktop=%s)", (desktop) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: desktop, addEventListener() {}, removeEventListener() {} }));
+  render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [], activeFormation: null }}
+    ownerLabel="我的福田" busy={false} caveLingyun={lingyun} />);
+  fireEvent.click(screen.getByRole("button", {name: "進入洞府"}));
+  const first = screen.getByRole("button", {name: /洞府陳設位 6：/});
+  fireEvent.click(first);
+  const panel = () => screen.getByRole("region", {name: "洞府靈韻與展示位"});
+  fireEvent.click(within(panel()).getByRole("button", {name: "關閉展示位面板"}));
+  expect(screen.queryByRole("region", {name: "洞府靈韻與展示位"})).toBeNull();
+  expect(screen.getByRole("button", {name: "返回農場"})).toBeTruthy();
+  expect(document.activeElement).toBe(first);
+
+  fireEvent.click(screen.getByRole("button", {name: /洞府陳設位 2：/}));
+  expect(panel().textContent).toContain("第 2 位／6");
+  expect(screen.getAllByRole("region", {name: "洞府靈韻與展示位"})).toHaveLength(1);
+  fireEvent.keyDown(document, {key: "Escape"});
+  expect(screen.queryByRole("region", {name: "洞府靈韻與展示位"})).toBeNull();
+  expect(screen.getByRole("button", {name: "返回農場"})).toBeTruthy();
+});
