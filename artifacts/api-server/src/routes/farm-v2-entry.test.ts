@@ -528,3 +528,30 @@ it.each(["inbox","paused","legacy"] as const)("ordinary chaos claim in %s mode u
   if(mode==="legacy") expect(claimFarmV2ChaosSeeds).toHaveBeenCalledTimes(1);
   else expect(claimFarmV2ChaosSeeds).not.toHaveBeenCalled();
 });
+
+it("ordinary seed cron refuses member sessions and uses the deployed Cron secret only",async()=>{
+ const {pool}=await import("@workspace/db");
+ vi.stubEnv("CRON_SECRET","test-farm-cron");
+ vi.stubEnv("FARM_V2_RECOVERY_CRON_SECRET","operator-only");
+ const url=`${base}/api/farm/v2/chaos/mail/sweep`;
+ for(const authorization of ["","Bearer operator-only","Bearer arbitrary-member"]) {
+  expect((await fetch(url,{headers:{authorization}})).status).toBe(403);
+ }
+ expect(pool.query).not.toHaveBeenCalled();
+ vi.mocked(pool.query).mockResolvedValueOnce({rows:[{allowed:true}]} as never);
+ vi.mocked(pool.query).mockResolvedValueOnce({rows:[{result:{status:"inbox",processed:2,failed:0}}]} as never);
+ const response=await fetch(url,{headers:{authorization:"Bearer test-farm-cron"}});
+ expect(response.status).toBe(200);
+ expect(response.headers.get("cache-control")).toBe("no-store");
+ expect(await response.json()).toEqual({status:"inbox",processed:2,failed:0});
+ expect(pool.query).toHaveBeenLastCalledWith("select farm_v2_rewards.sweep_ordinary_chaos_inbox(5) as result",[]);
+});
+
+it("keeps nightly repair separate from five-minute ordinary seed delivery",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const v=JSON.parse(await readFile("vercel.json","utf-8"));
+ expect(v.crons).toEqual(expect.arrayContaining([
+  {path:"/api/farm/v2/recovery/sweep",schedule:"0 3 * * *"},
+  {path:"/api/farm/v2/chaos/mail/sweep",schedule:"*/5 * * * *"},
+ ]));
+});

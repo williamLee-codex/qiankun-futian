@@ -22,9 +22,12 @@ CREATE TABLE farm_v2_rewards.ordinary_chaos_inbox_config (
 );
 INSERT INTO farm_v2_rewards.ordinary_chaos_inbox_config DEFAULT VALUES;
 CREATE TABLE farm_v2_rewards.ordinary_chaos_mail (
- owner_id uuid NOT NULL, batch_no bigint NOT NULL CHECK(batch_no>0),
+ owner_id uuid NOT NULL, cycle_no bigint,
+ source_key text GENERATED ALWAYS AS (CASE WHEN cycle_no IS NULL THEN 'ordinary-chaos-72h:v2:legacy'
+    ELSE 'ordinary-chaos-72h:v2:cycle:'||cycle_no::text END) STORED,
  message_id uuid NOT NULL UNIQUE, quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 3),
- PRIMARY KEY(owner_id,batch_no)
+ CHECK(cycle_no IS NULL OR (cycle_no>0 AND quantity=1)),
+ PRIMARY KEY(owner_id,source_key)
 );
 -- The audit receipts survive Core's retention purge. No foreign key blocks it.
 CREATE TABLE farm_v2_rewards.ordinary_chaos_mail_claim (
@@ -67,9 +70,9 @@ CREATE TRIGGER farm_v2_ordinary_chaos_legacy_fence BEFORE UPDATE OF chaos_seed_s
 CREATE FUNCTION farm_v2_rewards.queue_ordinary_chaos(p_user text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $queue$
 DECLARE cfg farm_v2_rewards.ordinary_chaos_inbox_config%ROWTYPE;
- p public.farm_v2_player_state%ROWTYPE; owner uuid; active_count integer;
- anchor bigint; cursor_no bigint; target bigint; next_cursor bigint; held integer;
- award integer; batch bigint; mail uuid; now_at timestamptz;
+ p public.farm_v2_player_state%ROWTYPE; owner uuid; pending_inbox bigint;
+ anchor bigint; cursor_no bigint; target bigint; old_end bigint; resume_after bigint; next_cursor bigint;
+ held integer; legacy_award integer; queued integer:=0; current_cycle bigint; mail uuid; now_at timestamptz;
 BEGIN
  SELECT * INTO STRICT cfg FROM farm_v2_rewards.ordinary_chaos_inbox_config WHERE singleton FOR SHARE;
  IF cfg.activated_at IS NULL THEN RETURN jsonb_build_object('status','legacy'); END IF;
@@ -96,25 +99,40 @@ BEGIN
  held := (p.chaos_seed_state->>'pending')::integer;
  now_at := clock_timestamp();
  target := greatest(0, floor((extract(epoch FROM now_at)*1000-anchor)/259200000)::bigint);
- next_cursor := greatest(cursor_no,target);
- SELECT coalesce(sum(a.quantity),0)::integer INTO active_count
- FROM farm_v2_rewards.ordinary_chaos_mail m JOIN core.mail_attachments a USING(message_id)
- WHERE m.owner_id=owner AND a.asset_key='farm_v2.chaos_seed' AND a.claimed_at IS NULL;
- IF active_count+held>3 THEN RAISE EXCEPTION 'FARM_ORDINARY_CHAOS_CAP_CONFLICT'; END IF;
- award := least(3-active_count, held+least(3,next_cursor-cursor_no))::integer;
- IF award>0 THEN
-   SELECT coalesce(max(batch_no),0)+1 INTO batch FROM farm_v2_rewards.ordinary_chaos_mail WHERE owner_id=owner;
-   mail := core.inbox_enqueue(owner,'farm_v2','ordinary-chaos-72h:v1:'||batch,'cycle_reward',
-    '乾坤福田・混沌種子','第六田的週期混沌種子已送達。請領取附件，種子會存入福田倉庫。',
-    jsonb_build_array(jsonb_build_object('assetKey','farm_v2.chaos_seed','quantity',award)),'normal',NULL,NULL);
-   INSERT INTO farm_v2_rewards.ordinary_chaos_mail(owner_id,batch_no,message_id,quantity) VALUES(owner,batch,mail,award);
+ -- Only cycles strictly before activation use the old three-seed rule.
+ -- A tick at the exact cutover timestamp already belongs to the new rule.
+ old_end := least(target,greatest(0,ceil((extract(epoch FROM cfg.activated_at)*1000-anchor)/259200000)::bigint-1));
+ legacy_award := least(3,held+least(3,greatest(0,old_end-cursor_no)))::integer;
+ IF legacy_award>0 THEN
+   mail := core.inbox_enqueue(owner,'farm_v2','ordinary-chaos-72h:v2:legacy','cycle_reward',
+    '乾坤福田・舊制待領混沌種子','舊制待領混沌種子已保留。領取附件後，種子會存入福田倉庫。',
+    jsonb_build_array(jsonb_build_object('assetKey','farm_v2.chaos_seed','quantity',legacy_award)),'normal',NULL,NULL);
+   INSERT INTO farm_v2_rewards.ordinary_chaos_mail(owner_id,cycle_no,message_id,quantity)
+    VALUES(owner,NULL,mail,legacy_award);
+   queued:=legacy_award;
  END IF;
- IF award>0 OR next_cursor<>cursor_no THEN
+ resume_after:=greatest(cursor_no,old_end);
+ -- Bound execution time, never the player's rewards. The cursor advances
+ -- only through mail sent in this transaction; older backlog resumes later.
+ next_cursor:=greatest(resume_after,least(target,resume_after+20));
+ FOR current_cycle IN SELECT generate_series(resume_after+1,next_cursor) LOOP
+   mail := core.inbox_enqueue(owner,'farm_v2','ordinary-chaos-72h:v2:cycle:'||current_cycle,'cycle_reward',
+    '乾坤福田・混沌種子','第六田的週期混沌種子已送達。領取附件後，種子會存入福田倉庫。',
+    jsonb_build_array(jsonb_build_object('assetKey','farm_v2.chaos_seed','quantity',1)),
+    'normal',timestamptz 'epoch'+(anchor+259200000::bigint*current_cycle)*interval '1 millisecond',NULL);
+   INSERT INTO farm_v2_rewards.ordinary_chaos_mail(owner_id,cycle_no,message_id,quantity)
+    VALUES(owner,current_cycle,mail,1);
+   queued:=queued+1;
+ END LOOP;
+ IF queued>0 OR next_cursor<>cursor_no THEN
    UPDATE public.farm_v2_player_state SET
     chaos_seed_state=chaos_seed_state||jsonb_build_object('processedCycle',next_cursor,'pending',0),
     updated_at=greatest(updated_at,now_at) WHERE user_id=p_user;
  END IF;
- RETURN jsonb_build_object('status','inbox','queued',award,'pendingInbox',active_count+award);
+ SELECT coalesce(sum(a.quantity),0) INTO pending_inbox
+ FROM farm_v2_rewards.ordinary_chaos_mail m JOIN core.mail_attachments a USING(message_id)
+ WHERE m.owner_id=owner AND a.asset_key='farm_v2.chaos_seed' AND a.claimed_at IS NULL;
+ RETURN jsonb_build_object('status','inbox','queued',queued,'pendingInbox',pending_inbox);
 END $queue$;
 
 CREATE FUNCTION farm_v2_rewards.sweep_ordinary_chaos_inbox(p_limit integer DEFAULT 5) RETURNS jsonb
@@ -160,7 +178,7 @@ BEGIN
  JOIN core.mail_messages e ON e.notification_id=a.message_id JOIN core.users u ON u.id=e.recipient_core_id
  WHERE a.id=p_attachment AND a.claimed_at IS NULL AND a.asset_key=p_asset_key AND a.quantity=p_quantity
   AND m.quantity=p_quantity AND m.owner_id=p_actor AND u.auth_user_id=p_actor AND u.status='active'
-  AND e.source='farm_v2' AND e.kind='cycle_reward' AND e.source_key='ordinary-chaos-72h:v1:'||m.batch_no;
+  AND e.source='farm_v2' AND e.kind='cycle_reward' AND e.source_key=m.source_key;
  IF NOT FOUND THEN RAISE EXCEPTION 'FARM_ORDINARY_CHAOS_MAIL_NOT_OWNED'; END IF;
  SELECT * INTO p FROM public.farm_v2_player_state WHERE user_id=p_actor::text FOR UPDATE;
  IF NOT FOUND OR public.farm_v2_resolve_verified_wallet_owner(p_actor::text) IS DISTINCT FROM p_actor

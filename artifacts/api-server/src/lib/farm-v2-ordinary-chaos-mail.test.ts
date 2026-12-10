@@ -10,14 +10,14 @@ it("falls back only when the database's ordinary inbox routine is not installed 
  expect(paused).toHaveBeenLastCalledWith("select farm_v2_rewards.queue_ordinary_chaos($1) as result",[actor]);
 });
 it("does not fall back to stock credit if settlement fails or its receipt is invalid",async()=>{
- const query=vi.fn().mockResolvedValueOnce({rows:[{allowed:true}]}).mockResolvedValueOnce({rows:[{result:{status:"inbox",queued:4,pendingInbox:4}}]});
+ const query=vi.fn().mockResolvedValueOnce({rows:[{allowed:true}]}).mockResolvedValueOnce({rows:[{result:{status:"inbox",queued:24,pendingInbox:24}}]});
  await expect(createOrdinaryChaosMailbox(query).queue(actor)).rejects.toThrow("FARM_ORDINARY_CHAOS_BAD_RECEIPT");
  const failure=vi.fn().mockResolvedValueOnce({rows:[{allowed:true}]}).mockRejectedValueOnce(new Error("DATABASE_NOT_READY"));
  await expect(createOrdinaryChaosMailbox(failure).queue(actor)).rejects.toThrow("DATABASE_NOT_READY");
 });
 it("returns only a bounded receipt and never allows the caller to supply an asset or quantity",async()=>{
- const query=vi.fn().mockResolvedValueOnce({rows:[{allowed:true}]}).mockResolvedValueOnce({rows:[{result:{status:"inbox",queued:2,pendingInbox:3,quantity:999}}]});
- expect(await createOrdinaryChaosMailbox(query).queue(actor)).toEqual({status:"inbox",queued:2,pendingInbox:3});
+ const query=vi.fn().mockResolvedValueOnce({rows:[{allowed:true}]}).mockResolvedValueOnce({rows:[{result:{status:"inbox",queued:9,pendingInbox:120,quantity:999}}]});
+ expect(await createOrdinaryChaosMailbox(query).queue(actor)).toEqual({status:"inbox",queued:9,pendingInbox:120});
  expect(query).toHaveBeenLastCalledWith("select farm_v2_rewards.queue_ordinary_chaos($1) as result",[actor]);
  await expect(createOrdinaryChaosMailbox(query).queue("not-member")).rejects.toThrow("AUTH_REQUIRED");
 });

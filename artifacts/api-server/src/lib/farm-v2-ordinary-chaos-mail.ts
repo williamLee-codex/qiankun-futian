@@ -27,7 +27,7 @@ export function createOrdinaryChaosMailbox(query:Query) {
    const val=object((await query("select farm_v2_rewards.queue_ordinary_chaos($1) as result",[authenticatedUserId])).rows[0]?.result);
    const s=val?.status;
    if(s==="legacy" || s==="paused" || s==="ineligible" || s==="busy" || s==="unverified_identity")return {status:s};
-   if(s==="inbox" && int(val?.queued,3) && int(val?.pendingInbox,3) && val.queued<=val.pendingInbox)
+   if(s==="inbox" && int(val?.queued,23) && int(val?.pendingInbox,Number.MAX_SAFE_INTEGER) && val.queued<=val.pendingInbox)
     return {status:s,queued:val.queued,pendingInbox:val.pendingInbox};
    throw new Error("FARM_ORDINARY_CHAOS_BAD_RECEIPT");
   },

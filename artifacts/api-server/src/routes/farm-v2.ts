@@ -29,7 +29,7 @@ import {
   configureFarmV2Farmer,
   settleFarmV2Farmer as rawsettleFarmV2Farmer,
 } from "../lib/farm-v2-gameplay";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { withFarmAuthority } from "../lib/farm-v2-authority";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
 import { sowFarmV2Land as rawsowFarmV2Land } from "../lib/farm-v2-sow";
@@ -128,18 +128,30 @@ const farmRecoverySweep: RequestHandler = async (req, res, next) => {
       return undefined;
     });
     res.setHeader("Cache-Control", "no-store");
-    const ordinaryChaosInbox = await ordinaryChaosMailbox.sweep().catch(() => {
-      console.warn("FARM_ORDINARY_CHAOS_INBOX_SWEEP_UNAVAILABLE");
-      return undefined;
-    });
-    res.json({...result,...(chaosCrystalInbox ? {chaosCrystalInbox} : {}),
-      ...(ordinaryChaosInbox && ordinaryChaosInbox.status!=="legacy" ? {ordinaryChaosInbox} : {})});
+    res.json(chaosCrystalInbox ? {...result,chaosCrystalInbox} : result);
   } catch (error) {
     next(error);
   }
 };
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
+// Independent, bounded delivery check; ordinary rewards do not wait for the
+// operator recovery schedule or for the player to visit Farm.
+router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const expected=Buffer.from(process.env.CRON_SECRET ?? "");
+  const supplied=Buffer.from(req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1] ?? "");
+  if (!expected.length || expected.length!==supplied.length || !timingSafeEqual(expected,supplied)) {
+    res.status(403).json({error:"ORDINARY_CHAOS_SWEEP_FORBIDDEN"});
+    return;
+  }
+  try {
+    res.json(await ordinaryChaosMailbox.sweep() ?? {status:"legacy",processed:0,failed:0});
+  } catch {
+    console.warn("FARM_ORDINARY_CHAOS_INBOX_SWEEP_UNAVAILABLE");
+    res.status(503).json({error:"FARM_ORDINARY_CHAOS_INBOX_UNAVAILABLE"});
+  }
+});
 // Operator-only transaction health. Closed unless an operator key is set, and
 // never reachable from a player session.
 const farmTransactionHealth: RequestHandler = async (req, res, next) => {
