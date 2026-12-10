@@ -67,9 +67,11 @@ it("opens the real V2 friends panel and visits in the scene through the large �
   expect(screen.queryByRole("dialog", { name: "乾坤倉庫" })).toBeNull();
   fireEvent.click(within(friends).getByRole("button", { name: "讀取好友" }));
   fireEvent.click(await within(friends).findByRole("button", { name: "參觀洞府" }));
-  await waitFor(() => expect(visitCave).toHaveBeenCalledWith(cave.ownerId));
+  await waitFor(() => expect(visitCave).toHaveBeenCalledWith(cave.ownerId,true));
   expect(await screen.findByRole("img", { name: /洞府內景/ })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "返回好友福田" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "返回好友福田" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "借運" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "協助收成" })).toBeNull();
   expect(screen.getByRole("button", { name: "返回我的福田" })).toBeTruthy();
   expect(window.location.href).toBe(originalUrl);
   fireEvent.click(screen.getByRole("button", { name: "返回我的福田" }));
@@ -156,6 +158,8 @@ it("opens friend actions without transacting, and offers only mature allowed fie
   fireEvent.click(screen.getByRole("button",{name:"讀取好友"}));
   fireEvent.click(await screen.findByRole("button",{name:"協助收成"}));
   const picker=await screen.findByRole("dialog",{name:"協助收成"});
+  expect(screen.queryByLabelText("好友場景互動層")).toBeNull();
+  expect(visitCave).toHaveBeenCalledWith(ownerId,false);
   expect(friendAction).not.toHaveBeenCalled();
   const choice=within(picker).getByRole("combobox");
   expect(within(picker).getAllByRole("option").map(o=>(o as HTMLOptionElement).value)).toEqual(["","2","5"]);
@@ -164,4 +168,8 @@ it("opens friend actions without transacting, and offers only mature allowed fie
   await waitFor(()=>expect(friendAction).toHaveBeenCalledWith(ownerId,"ASSIST",2));
   await waitFor(()=>expect(visitCave).toHaveBeenLastCalledWith(ownerId,false));
   expect(friendAction).toHaveBeenCalledTimes(1);
+  await within(picker).findByText("協助收成成功。");
+  fireEvent.click(within(picker).getByRole("button",{name:"返回好友清單"}));
+  expect(await screen.findByRole("dialog",{name:"好友"})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"參觀洞府"})).toBeTruthy();
 });

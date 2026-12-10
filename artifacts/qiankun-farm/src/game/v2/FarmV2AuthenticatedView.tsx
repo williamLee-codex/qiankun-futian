@@ -165,11 +165,22 @@ export function FarmV2AuthenticatedView(props: {
   const [friendBusy, setFriendBusy] = useState(false);
   const visitSequence = useRef(0);
   const activeVisitAction = useRef(false);
-  const visitTools = useRef<HTMLButtonElement>(null);
+  const [friendSettled, setFriendSettled] = useState(false);
+  const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
+  const potInboxButton = useRef<HTMLButtonElement>(null);
+  const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
   useEffect(() => {
-    if (visit?.key == null) return;
-    visitTools.current?.scrollIntoView?.({ block: "nearest" });
-  }, [visit?.key]);
+    if (!embeddedFarm) return;
+    const restore = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent ||
+          event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
+      potInboxButton.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("message", restore);
+    return () => window.removeEventListener("message", restore);
+  }, [embeddedFarm]);
+
+
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
@@ -517,8 +528,24 @@ export function FarmV2AuthenticatedView(props: {
       查核／重試原好友交易：{p.kind}・第{p.landId}田
     </button>
   ));
-  if (visit) {
-    const { scene, key, startInCave } = visit;
+  function exitFriendAction() {
+    ++visitSequence.current;
+    setVisit(null);
+    setFriendSelection(null);
+    setFriendNotice("");
+    setFriendSettled(false);
+    setPanelOpen(true);
+  }
+  if (visit?.startInCave) {
+    return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
+      <FarmSceneInteractionLayer key={visit.key} plots={mapServerLands(visit.scene.lands)}
+        state={visit.scene} ownerLabel="好友洞府" readOnly startInCave busy={false}
+        onReturnHome={() => { ++visitSequence.current; setVisit(null); }} />
+    </section>;
+  }
+
+  const friendActionPanel = visit && friendSelection ? (() => {
+    const { scene, key } = visit;
     const friendPlots = mapServerLands(scene.lands);
     const taskLabel = friendSelection === "BORROW" ? "借運" : "協助收成";
     const canActOn = friendSelection === "BORROW" ? isBorrowableTarget : isAssistableTarget;
@@ -528,78 +555,49 @@ export function FarmV2AuthenticatedView(props: {
         landId: land.id, currentQuantity: plot.plantCount, maturesAt: plot.growthEndTime,
       }, Date.now());
     });
-    const redraw = async () => {
-      try {
-        const view = await visitCave(scene.ownerId, false);
-        if (view.ownerId !== scene.ownerId || view.readOnly !== true) return;
-        mapServerLands(view.lands);
-        setVisit(current => current?.key === key ? { ...current, scene: view } : current);
-      } catch {
-        // Keep the visit and both navigation controls available on a failed read.
-      }
-    };
-    const choose = (kind: "BORROW" | "ASSIST") => {
-      setFriendSelection(kind);
-      setFriendLand(0);
-      setFriendNotice("");
-      void redraw();
-    };
-    return (
-      <section className="farm-v2-authenticated-view farm-v2-friend-visit" aria-label="好友福田"
-        style={{ maxWidth: 1200, margin: "0 auto" }}>
-        <div className="farm-v2-friend-visit-tools" role="group" aria-label="好友福田操作">
-          <button ref={visitTools} type="button" onClick={() => {
-            ++visitSequence.current;
-            setFriendSelection(null);
-            setFriendNotice("");
-            setVisit(null);
-          }}>返回我的福田</button>
-          <button type="button" disabled={friendBusy || busy} onClick={() => choose("BORROW")}>借運</button>
-          <button type="button" disabled={friendBusy || busy} onClick={() => choose("ASSIST")}>協助收成</button>
-        </div>
-        {friendNotice && !friendSelection && <p role="status" className="farm-v2-friend-visit-status">{friendNotice}</p>}
-        <FarmSceneInteractionLayer key={key} plots={friendPlots} state={scene} ownerLabel="好友"
-          readOnly startInCave={startInCave} busy={busy || loading} onRefresh={redraw} />
-        {friendRetries}
-        <Dialog open={friendSelection !== null} onOpenChange={open => {
-          if (!open && !activeVisitAction.current) { setFriendSelection(null); setFriendNotice(""); }
-        }}>
-          <DialogContent className="farm-v2-operation-dialog farm-v2-friend-operation">
-            <DialogTitle>{taskLabel}</DialogTitle>
-            <DialogDescription>{friendSelection === "BORROW"
-              ? "第 2 至第 5 田成熟滿 1 小時後才可借運，並須符合好友與保護限制。"
-              : "可協助收成第 2 至第 5 田已成熟的作物，作物會存入好友的倉庫。"}</DialogDescription>
-            {eligible.length ? <>
-              <label>選擇農田 <select value={friendLand || ""} disabled={friendBusy}
-                onChange={event => setFriendLand(Number(event.target.value))}>
-                <option value="">請選擇</option>
-                {eligible.map(land => <option key={land.id} value={land.id}>{land.landName}</option>)}
-              </select></label>
-              <button type="button" disabled={busy || loading || friendBusy || !eligible.some(land => land.id === friendLand)}
-                onClick={async () => {
-                  if (activeVisitAction.current || !friendSelection || !eligible.some(land => land.id === friendLand)) return;
-                  activeVisitAction.current = true;
-                  setFriendBusy(true);
-                  const action = friendSelection;
-                  try {
-                    const ok = await friendAction(scene.ownerId, action, friendLand);
-                    if (visitSequence.current !== key) return;
-                    if (ok) {
-                      setFriendSelection(null);
-                      setFriendNotice(taskLabel + "成功。");
-                      if (canReadRecurring) void refreshTasks();
-                    } else setFriendNotice("這次未完成；可能已收成、受保護或達到當日限制。");
-                    await redraw();
-                  } finally { activeVisitAction.current = false; setFriendBusy(false); }
-                }}>確認{taskLabel}</button>
-            </> : <p role="status">目前沒有符合{taskLabel}條件的農田。</p>}
-            {friendSelection && friendNotice && <p role="status">{friendNotice}</p>}
-            {error && <p role="alert">{farmV2ErrorMessage(error)}</p>}
-          </DialogContent>
-        </Dialog>
-      </section>
-    );
-  }
+    return <Dialog open onOpenChange={open => {
+      if (!open && !activeVisitAction.current) exitFriendAction();
+    }}>
+      <DialogContent className="farm-v2-operation-dialog farm-v2-friend-operation">
+        <DialogTitle>{taskLabel}</DialogTitle>
+        <DialogDescription>{friendSelection === "BORROW"
+          ? "第 2 至第 5 田成熟滿 1 小時後才可借運，並須符合好友與保護限制。"
+          : "可協助收成第 2 至第 5 田已成熟的作物，作物會存入好友的倉庫。"}</DialogDescription>
+        {!friendSettled && (eligible.length ? <>
+          <label>選擇農田 <select value={friendLand || ""} disabled={friendBusy}
+            onChange={event => setFriendLand(Number(event.target.value))}>
+            <option value="">請選擇</option>
+            {eligible.map(land => <option key={land.id} value={land.id}>{land.landName}</option>)}
+          </select></label>
+          <button type="button" disabled={busy || loading || friendBusy || !eligible.some(land => land.id === friendLand)}
+            onClick={async () => {
+              if (activeVisitAction.current || !eligible.some(land => land.id === friendLand)) return;
+              activeVisitAction.current = true;
+              setFriendBusy(true);
+              try {
+                const ok = await friendAction(scene.ownerId, friendSelection, friendLand);
+                if (visitSequence.current !== key) return;
+                if (ok) {
+                  setFriendSettled(true);
+                  setFriendNotice(taskLabel + "成功。");
+                  if (canReadRecurring) void refreshTasks();
+                } else setFriendNotice("這次未完成；可能已收成、受保護或達到當日限制。");
+                try {
+                  const next = await visitCave(scene.ownerId, false);
+                  if (next.ownerId === scene.ownerId && next.readOnly === true) {
+                    mapServerLands(next.lands);
+                    setVisit(old => old?.key === key ? { ...old, scene: next } : old);
+                  }
+                } catch { /* Keep the result and the return button available. */ }
+              } finally { activeVisitAction.current = false; setFriendBusy(false); }
+            }}>確認{taskLabel}</button>
+        </> : <p role="status">目前沒有符合{taskLabel}條件的農田。</p>)}
+        {friendNotice && <p role="status">{friendNotice}</p>}
+        {error && !friendSettled && <p role="alert">{farmV2ErrorMessage(error)}</p>}
+        <button type="button" disabled={friendBusy} onClick={exitFriendAction}>返回好友清單</button>
+      </DialogContent>
+    </Dialog>;
+  })() : null;
   return (
     <section
       ref={sceneRoot}
@@ -607,6 +605,7 @@ export function FarmV2AuthenticatedView(props: {
       aria-label="乾坤福田正式農田"
       style={{ maxWidth: 1200, margin: "0 auto" }}
     >
+      {friendActionPanel}
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
         <DialogContent className="farm-v2-signin-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
@@ -860,25 +859,40 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
+          {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
+            className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
+            onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m4 7 8 6 8-6" />
+            </svg>
+          </button>}
             <FarmWorkshopPanel
               key={focusedPetId ?? panelTab}
               tab={panelTab}
               petId={focusedPetId}
               onTabChange={openPanel}
-              readFriends={readFriends}
+              initialFriends={knownFriends}
+              readFriends={async () => {
+                const result = await readFriends();
+                setKnownFriends(result.friends);
+                return result;
+              }}
               visitFriend={async (id, destination) => {
                 const key = ++visitSequence.current;
-                const view = await visitCave(id);
+                const view = await visitCave(id, destination === "cave");
                 if (view.ownerId !== id || view.readOnly !== true) throw new Error("INVALID_FARM_VISIT");
                 mapServerLands(view.lands);
                 if (visitSequence.current !== key) return;
                 setPanelOpen(false);
                 setFriendLand(0);
                 setFriendNotice("");
+                setFriendSettled(false);
                 setFriendSelection(destination === "cave" ? null : destination);
                 setVisit({ key, scene: view, startInCave: destination === "cave" });
-                if (canReadRecurring) void refreshTasks();
-                void refreshDailyBadge();
+                if (destination === "cave") {
+                  if (canReadRecurring) void refreshTasks();
+                  void refreshDailyBadge();
+                }
               }}
               readWallet={readWallet}
               warehouse={data.warehouse}

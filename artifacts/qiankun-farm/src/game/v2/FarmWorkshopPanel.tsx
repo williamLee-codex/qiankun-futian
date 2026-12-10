@@ -45,6 +45,7 @@ export function FarmWorkshopPanel(props: {
   tab?: string;
   petId?: string | null;
   onTabChange?: (tab: string) => void;
+  initialFriends?: { id: string }[];
   readFriends?: () => Promise<{ friends: { id: string }[] }>;
   visitFriend?: (id: string, destination: "cave" | "BORROW" | "ASSIST") => Promise<void>;
   readWallet?: () => Promise<{ coins: number }>;
@@ -61,7 +62,7 @@ export function FarmWorkshopPanel(props: {
   transact: ComponentProps<typeof PotSynthesisGrid>["transact"];
   refreshPotInventory?: () => Promise<boolean>;
 }) {
-  const [friends, setFriends] = useState<{ id: string }[]>([]),
+  const [friends, setFriends] = useState<{ id: string }[]>(props.initialFriends ?? []),
     [friendLoading, setFriendLoading] = useState(false),
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");

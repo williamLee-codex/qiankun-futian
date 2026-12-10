@@ -52,6 +52,7 @@ export function FarmSceneInteractionLayer(props: {
   onReturnHome?: () => void;
   onRefresh?: () => unknown;
 }) {
+  const visitingCave = props.readOnly === true && props.startInCave === true;
   const [desktop, setDesktop] = useState(
       () =>
         typeof window !== "undefined" &&
@@ -96,6 +97,7 @@ export function FarmSceneInteractionLayer(props: {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
         event.preventDefault();
         if (caveDisplayOpener.current) closeCaveDisplay();
+        else if (visitingCave) props.onReturnHome?.();
         else setInterior(false);
       }
     };
@@ -104,7 +106,7 @@ export function FarmSceneInteractionLayer(props: {
       document.removeEventListener("keydown", escape, true);
       caveEntry.current?.focus({ preventScroll: true });
     };
-  }, [interior, closeCaveDisplay]);
+  }, [interior, closeCaveDisplay, visitingCave, props.onReturnHome]);
   useEffect(() => {
     const q = window.matchMedia("(min-width:768px)");
     const update = () => setDesktop(q.matches);
@@ -193,7 +195,7 @@ export function FarmSceneInteractionLayer(props: {
             <a href="https://line.me/R/oaMessage/@yuceluopan/">客服</a>
           </nav>
         </details>
-        {props.onReturnHome && (
+        {props.onReturnHome && !visitingCave && (
           <button onClick={props.onReturnHome}>返回我的福田</button>
         )}
       </header>
@@ -237,7 +239,7 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
-            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>{props.readOnly ? "返回好友福田" : "返回農場"}</button>
+            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => visitingCave ? props.onReturnHome?.() : setInterior(false)}>{visitingCave ? "返回我的福田" : "返回農場"}</button>
             {lingyun !== undefined && caveSlot !== null && <>
               <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
                 contributionRef={lingyunTrigger}
