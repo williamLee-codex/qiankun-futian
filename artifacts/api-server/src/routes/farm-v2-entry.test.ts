@@ -26,7 +26,7 @@ vi.mock("../lib/farm-v2-coin-land-unlock", () => ({
 }));
 vi.mock("../lib/farm-v2-harvest", () => ({ harvestFarmV2Land: vi.fn() }));
 vi.mock("../lib/farm-v2-talisman", () => ({ useFarmV2Talisman: vi.fn() }));
-vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), validFarmMysticPotId: vi.fn() }));
+vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), useFarmV2PlanterUpgrade: vi.fn(), validFarmPlanterUpgradeItem: vi.fn(), validFarmMysticPotId: vi.fn() }));
 vi.mock("../lib/farm-v2-seed-purchase", () => ({
   purchaseFarmV2SeedPacks: vi.fn(),
 }));
@@ -95,6 +95,7 @@ const paths = [
   "crops/6/exchange",
   "consumables/use",
   "consumables/mystic-pot",
+  "consumables/planter-upgrade",
   "internal/effective-paid/reconcile",
 ];
 it.each(paths)(

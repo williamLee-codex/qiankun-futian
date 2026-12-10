@@ -1,5 +1,5 @@
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
-import { useFarmV2MysticPotUpgrade, validFarmMysticPotId } from "../lib/farm-v2-mystic-pot-upgrade";
+import { useFarmV2MysticPotUpgrade, useFarmV2PlanterUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { farmRewardTaskRelease, recurringTasksOpen, rewardTaskVisibility } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
@@ -749,6 +749,34 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
 },true));
 
 const mysticPotUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_mystic_pot(text,text,text)'),'EXECUTE'),false)";
+const planterUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_planter_pot(text,text,text,text)'),'EXECUTE'),false) AND coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_planter_upgrades(text)'),'EXECUTE'),false)";
+const planterUpgradeConflicts = ["FARM_MYSTIC_POT_NOT_ELIGIBLE","FARM_TALISMAN_NO_STOCK","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH","MUTATION_IN_PROGRESS","MUTATION_RECOVERY_REQUIRED","FARM_PLANTER_UPGRADE_USE_NEW_CLIENT"];
+router.post("/farm/v2/consumables/planter-upgrade", authorizedRoute(async (req,res,next) => {
+  res.setHeader("Cache-Control","no-store");
+  const { potId, itemId } = req.body ?? {};
+  if (!validFarmMysticPotId(potId) || !validFarmPlanterUpgradeItem(itemId) || Object.keys(req.body ?? {}).length !== 2) {
+    res.status(400).json({error:"INVALID_FARM_MYSTIC_POT_UPGRADE"}); return;
+  }
+  const requestId=String(req.header("x-request-id") ?? "").trim();
+  if(!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)){
+    res.status(400).json({error:"REQUEST_ID_REQUIRED"});return;
+  }
+  try {
+    const capability=await pool.query("select "+planterUpgradePermission+" as enabled");
+    if(capability.rows[0]?.enabled!==true){
+      res.status(404).json({error:"FARM_MYSTIC_POT_UPGRADE_NOT_OPEN"});return;
+    }
+    res.json(await useFarmV2PlanterUpgrade({userId:String(res.locals.authenticatedUserId),requestId,potId,itemId}));
+  } catch(error) {
+    const cause=error as {message?:string; cause?:{message?:string}};
+    const reason=cause.cause?.message ?? cause.message;
+    if (reason && planterUpgradeConflicts.includes(reason)){
+      res.status(409).json({error:reason}); return;
+    }
+    next(error);
+  }
+},true));
+
 router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req,res,next) => {
   res.setHeader("Cache-Control","no-store");
   const potId=req.body?.potId;
@@ -768,7 +796,7 @@ router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req,res,ne
   } catch(error) {
     const cause=error as {message?:string; cause?:{message?:string}};
     const reason=cause.cause?.message ?? cause.message;
-    if (reason && ["FARM_MYSTIC_POT_NOT_ELIGIBLE","FARM_TALISMAN_NO_STOCK","WORKSHOP_RECOVERY_REQUIRED","REQUEST_ID_ACTION_MISMATCH"].includes(reason)){
+    if (reason && planterUpgradeConflicts.includes(reason)){
       res.status(409).json({error:reason}); return;
     }
     next(error);
@@ -811,15 +839,19 @@ router.post("/farm/v2/consumables/random-yellow-pot", async (req, res, next) => 
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
-    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result, "+mysticPotUpgradePermission+" as mystic_upgrade_usable", [String(res.locals.authenticatedUserId)]);
+    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result, "+planterUpgradePermission+" as planter_upgrade_usable", [String(res.locals.authenticatedUserId)]);
     const data = read.rows[0]?.result;
     if (data?.status !== "ready") {
       res.status(409).json({status:"unverified_identity"}); return;
     }
     const enabled = process.env.FARM_V2_TALISMAN_ENABLED === "1";
     const result = enabled ? await pool.query("select farm_v2_rewards.read_active_talismans($1) as active", [String(res.locals.authenticatedUserId)]) : null;
-    res.json({...data.items,usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
-      mysticUpgradeUsable: read.rows[0]?.mystic_upgrade_usable === true,
+    const planterUpgradeUsable = read.rows[0]?.planter_upgrade_usable === true;
+    const planter = planterUpgradeUsable
+      ? (await pool.query("select farm_v2_rewards.read_planter_upgrades($1) as result", [String(res.locals.authenticatedUserId)])).rows[0]?.result
+      : undefined;
+    res.json({...data.items,earth_upgrade:planter?.earth_upgrade ?? 0,planterUpgradeUsable,usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+      mysticUpgradeUsable: false,
       activeEffects: result?.rows[0]?.active ?? {protectionExpiresAt:null,doubleLandIds:[]} });
   } catch (error) { next(error); }
 });
