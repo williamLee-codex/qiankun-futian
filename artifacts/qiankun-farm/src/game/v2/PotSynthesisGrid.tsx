@@ -153,7 +153,7 @@ export function PotSynthesisGrid(props: {
                 <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
               </div>
             </> : <>
-              <div className="pot-effects" aria-label="盆栽作用">
+              <div className={crystal ? "pot-effects pot-effects-crystal" : "pot-effects"} aria-label="盆栽作用">
                 {crystal ? <>
                   <p><strong>{crystal.displayedGrade ? crystal.displayedGrade + "階展示" : "暫停"}｜{cycleHours}</strong></p>
                   {crystal.cycleRewards && <p>種子 ×{crystal.cycleRewards.chaosSeeds}・地級券 ×{crystal.cycleRewards.earthPotVouchers}</p>}

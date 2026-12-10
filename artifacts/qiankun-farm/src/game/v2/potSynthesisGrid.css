@@ -347,3 +347,13 @@
   .pot-recipe-summary h4 span[aria-hidden] { display: none; }
   .pot-recipe-details { gap: 1px; }
 }
+
+@media (max-height: 520px) and (max-width: 519px) {
+  /* Keep the cycle status and reward together without sacrificing the original image. */
+  .pot-effects-crystal {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1px 6px;
+  }
+  .pot-effects-crystal > small { grid-column: 1 / -1; }
+}
