@@ -1,5 +1,5 @@
 import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
-import { activeFarmSpirit, type FarmSpiritOverview } from "./farmSpiritOverview";
+import { activeFarmSpirit, confirmedFarmSpiritBorrowProtection, resolveFarmSpiritPresence, type FarmSpiritOverview } from "./farmSpiritOverview";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -270,8 +270,9 @@ export function FarmWorkshopPanel(props: {
             const index = Math.max(0, FARM_V2_PETS.findIndex(candidate => candidate.id === current));
             return FARM_V2_PETS[(index + step + FARM_V2_PETS.length) % FARM_V2_PETS.length].id;
           });
-          const owned = props.pets?.owned.includes(pet.id) ?? false;
-          const remaining = props.pets?.activePetId === pet.id ? Math.max(0, (props.pets.activeUntil ?? 0) - clock) : 0;
+          const presence = resolveFarmSpiritPresence(props.pets, props.spiritOverview);
+          const owned = presence?.owned.includes(pet.id) ?? false;
+          const remaining = presence?.activePetId === pet.id ? Math.max(0, (presence.activeUntil ?? 0) - clock) : 0;
           const minutes = Math.ceil(remaining / 60_000);
           const cost = pet.acquisition.amount;
           const directId = pet.id === "尋星犬" || pet.id === "辟邪狻猊" ? pet.id : null;
@@ -281,7 +282,8 @@ export function FarmWorkshopPanel(props: {
           const fixed = props.spiritOverview?.fixedYieldEnabled ? (confirmed?.id === pet.id ? "生效中" : "上陣時生效") : "尚未啟用";
           const abilities = {
             尋星犬: [{name:"前五田收成 +10%",status:fixed},{name:"播種時 10% 機率不扣種子",status:"尚未啟用"}],
-            辟邪狻猊: [{name:"被好友借運時，作物損失減少 30%",status:confirmed?.id===pet.id?"生效中":"上陣時生效"}],
+            辟邪狻猊: [{name:"被好友借運時，作物損失減少 30%",status:confirmedFarmSpiritBorrowProtection(props.spiritOverview, clock) ? "生效中" :
+              confirmed?.id===pet.id ? "生效未確認" : "上陣時生效"}],
             噬時諦聽: [{name:"主動借運有 50% 機率取得 2 倍作物",status:"尚未啟用"}],
             乾坤麒麟: [{name:"前五田收成 +15%",status:fixed},{name:"黃至天級盆栽合成有 10% 機率多得 1 盆",status:"尚未啟用"}],
           }[pet.id];

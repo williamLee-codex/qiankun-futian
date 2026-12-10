@@ -5,6 +5,7 @@ import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { createEmptyFarmWarehouse } from "./warehouseRuntime";
 import { mapServerLands } from "./farmV2SceneAdapter";
+import { parseFarmSpiritOverview } from "./farmSpiritOverview";
 
 afterEach(cleanup);
 const warehouse = createEmptyFarmWarehouse();
@@ -39,4 +40,43 @@ it("shows the verified spirit yield and its actual field estimate; unknown or ex
   expect(one.textContent).not.toContain("22");
   rerender(<FarmFieldBonusBoard {...settings} />);
   expect(screen.getByText("尚無已確認的靈獸加成")).toBeTruthy();
+});
+
+it("does not show borrow protection without a current server-confirmed effect", () => {
+  const settings = { open: true, onOpenChange: () => {}, onReturnFocus: () => {}, warehouse,
+    plots: [], firstEntered: 0 };
+  const guardian = {active:{id:"辟邪狻猊" as const,untilMs},fixedYieldEnabled:false,fields:[]};
+  const { rerender } = render(<FarmFieldBonusBoard {...settings} spiritOverview={guardian} />);
+  expect(screen.queryByText(/借運減損 30%/)).toBeNull();
+  expect(screen.getByText(/借運減損未確認/)).toBeTruthy();
+  rerender(<FarmFieldBonusBoard {...settings} spiritOverview={{ ...guardian, borrowProtectionPercent: 30 }} />);
+  expect(screen.getByText(/借運減損 30%/)).toBeTruthy();
+  rerender(<FarmFieldBonusBoard {...settings} spiritOverview={{
+    ...guardian, active:{...guardian.active,untilMs:1}, borrowProtectionPercent:30,
+  }} />);
+  expect(screen.queryByText(/借運減損 30%/)).toBeNull();
+  expect(screen.getByText("目前沒有靈獸上陣")).toBeTruthy();
+});
+
+it("lets an explicit server rest state replace the legacy countdown and ownership", () => {
+  const pets = { owned: ["尋星犬"], activePetId: "尋星犬", activeUntil: untilMs };
+  const settings = {tab:"靈寵",warehouse,busy:false,transact:async()=>true,pets};
+  const { rerender } = render(<FarmWorkshopPanel {...settings} />);
+  expect(screen.getByText("守護中")).toBeTruthy();
+  const current = { active:null, owned:["辟邪狻猊" as const], fixedYieldEnabled:false, fields:[], borrowProtectionPercent:0 as const };
+  rerender(<FarmWorkshopPanel {...settings} spiritOverview={current} />);
+  expect(screen.queryByText("守護中")).toBeNull();
+  expect(screen.getByText("尚未取得")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name:"辟邪狻猊"}));
+  expect(screen.getByText("休息中")).toBeTruthy();
+});
+
+it("rejects contradictory ownership or borrow protection while accepting legacy snapshots", () => {
+  expect(parseFarmSpiritOverview(snapshot)).toEqual(snapshot);
+  expect(parseFarmSpiritOverview({ ...snapshot, owned: ["辟邪狻猊"] })).toBeNull();
+  expect(parseFarmSpiritOverview({ ...snapshot, owned: ["尋星犬", "尋星犬"] })).toBeNull();
+  expect(parseFarmSpiritOverview({ ...snapshot, borrowProtectionPercent: 30 })).toBeNull();
+  const guardian = { active: { id: "辟邪狻猊", untilMs }, owned:["辟邪狻猊"],
+    borrowProtectionPercent: 30, fixedYieldEnabled: false, fields:[] };
+  expect(parseFarmSpiritOverview(guardian)).toEqual(guardian);
 });

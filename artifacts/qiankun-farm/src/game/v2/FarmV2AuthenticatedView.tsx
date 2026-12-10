@@ -1,3 +1,4 @@
+import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
 import { isPlanterUpgradeItem, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
@@ -730,7 +731,7 @@ export function FarmV2AuthenticatedView(props: {
             workshopState(data.warehouse).formations?.find(
               (f) => f.id === workshopState(data.warehouse).activeFormation,
             )?.expiresAt ?? null,
-          pets: data.pets,
+          pets: resolveFarmSpiritPresence(data.pets, data.spiritOverview),
           farmer: data.farmer,
         }}
         ownerLabel="我的福田"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { activeFarmSpirit, spiritRate, type FarmSpiritOverview } from "./farmSpiritOverview";
+import { activeFarmSpirit, confirmedFarmSpiritBorrowProtection, spiritRate, type FarmSpiritOverview } from "./farmSpiritOverview";
 import { farmFieldBonusSummary } from "./farmFieldBonusSummary";
 import type { WorkshopWarehouse } from "./workshopRuntime";
 import type { Plot } from "../types";
@@ -47,7 +47,8 @@ export function FarmFieldBonusBoard({open,onOpenChange,warehouse,plots,firstEnte
         <div><dt>靈獸加成</dt><dd>{!spiritOverview ? "尚無已確認的靈獸加成" :
           !spirit ? "目前沒有靈獸上陣" :
           rate ? <>{spirit.id}・前五田收成 +{rate}%<small>第六田不適用</small></> :
-          spirit.id === "辟邪狻猊" ? "辟邪狻猊・借運減損 30%，不增加產量" :
+          spirit.id === "辟邪狻猊" ? (confirmedFarmSpiritBorrowProtection(spiritOverview, now)
+            ? "辟邪狻猊・借運減損 30%，不增加產量" : "辟邪狻猊・借運減損未確認") :
           <>{spirit.id}・{spiritRate(spirit.id) ? "固定增產尚未啟用" : "不增加田地產量"}</>}</dd></div>
         <div><dt>新手加成</dt><dd>{report.newbie ? "收成 ×6（收成時仍有效才適用）" : "目前未生效"}</dd></div>
       </dl>
