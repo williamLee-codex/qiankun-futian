@@ -1,5 +1,11 @@
-import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
+// Shared with the UI so eligibility and receipt verification use the same tiers.
+export const planterUpgradeTiers = {
+  yellow_upgrade: {from:"黃",to:"玄"},
+  mystic_upgrade: {from:"玄",to:"地"},
+  earth_upgrade: {from:"地",to:"天"},
+} as const;
+export type PlanterUpgradeItem = keyof typeof planterUpgradeTiers;
 export type FarmSeedRecovery = {requestId:string;landId:number;packs:number};
 export type FarmCoinBalances = {
   coins: number;
@@ -317,7 +323,7 @@ export function createFarmV2Api(input: {
         }
         if (upgradeBody) {
           const receipt = result as {successful?:boolean;potId?:string;species?:number;itemId?:string;fromGrade?:string;toGrade?:string} | null;
-          const rule=planterUpgradeRules[upgradeBody.itemId];
+          const rule=planterUpgradeTiers[upgradeBody.itemId];
           const legacy=upgradeBody.itemId==="mystic_upgrade" && receipt?.itemId===undefined &&
             receipt?.fromGrade===undefined && receipt?.toGrade===undefined;
           if (!receipt?.successful || receipt.potId!==upgradeBody.potId || !Number.isInteger(receipt.species) ||
