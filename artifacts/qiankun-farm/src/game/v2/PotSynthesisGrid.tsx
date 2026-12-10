@@ -38,6 +38,7 @@ export function PotSynthesisGrid(props: {
   const required = sourceGrade ? sourcePotCountForUpgrade(selected.species, sourceGrade) : baseCropCountForYellow(selected.species);
   const displayed = state.pots.find(p => p.species === selected.species && p.displayed && p.grade === sourceGrade);
   const selectedOwnedPot = selected.level > 0 ? state.pots.find(p => p.species === selected.species && p.grade === grade && p.displayed) ?? state.pots.find(p => p.species === selected.species && p.grade === grade && !p.displayed) : undefined;
+  const selectedPotCount = state.pots.filter(p => p.species === selected.species && p.grade === grade).length;
   const nextGrade = POT_GRADES[selected.level];
   const available = selected.level === 1 ? props.warehouse.crops[selected.species] : state.pots.filter(p => p.species === selected.species && p.grade === sourceGrade && !p.displayed).length + (useDisplayed && displayed ? 1 : 0);
   const cost = POT_GRADE_COSTS[grade].coins;
@@ -117,55 +118,69 @@ export function PotSynthesisGrid(props: {
       </div></div>
       <div className="pot-recipe-column">
         <aside className="pot-recipe" aria-label="選中配方">
-          <h4>{land.cropName} ・ {selected.level ? grade + "階盆栽" : "靈植"}</h4>
-          <img className="pot-result-image" src={imageFor(selected)} alt={`${land.cropName}${selected.level ? grade + "階盆栽" : "靈植"}`} width="128" height="192"/>
-          {selected.level === 0 ? <>
-            <div className="pot-effects">
-              <strong>來源與用途</strong>
-              <p>持有 {props.warehouse.crops[selected.species]} 株靈植</p>
-              <p>{land.landName} ・ 生長 {land.growthHours} 小時 ・ 容量 {land.capacity} 株</p>
-              <p>可合成盆栽，或以 {exchange.cropQuantity} 株兌換 {exchange.rewardQuantity} {exchange.currency === "coins" ? "金幣" : "水晶"}</p>
+          <div className="pot-recipe-overview">
+            <div className="pot-recipe-summary" role="group" aria-label="盆栽簡介">
+              <h4>{land.cropName} <span aria-hidden="true">・</span> <span>{selected.level ? grade + "階盆栽" : "靈植"}</span></h4>
+              <p>{selected.level === 0
+                ? `持有 ${props.warehouse.crops[selected.species]} 株靈植`
+                : inventoryAvailable ? `持有 ${selectedPotCount} 盆` : "持有數量未確認"}</p>
             </div>
-            <h5 className="pot-material-title"><span>合成黃階盆栽所需</span><span>持有 ／ 需求</span></h5>
-            <ul className="pot-requirements" aria-label="合成所需材料">
-              <li className={props.warehouse.crops[selected.species] >= required ? "enough" : "missing"}><span>同種靈植</span><b>{props.warehouse.crops[selected.species]} / {required}</b></li>
-              <li className={heldMaterial(material) >= materialCost ? "enough" : "missing"}><span>{material}</span><b>{heldMaterial(material)} / {materialCost}</b></li>
-              <li className={coins !== null && coins >= cost ? "enough" : "missing"}><span>金幣</span><b>{coins ?? "確認中"} / {cost}</b></li>
-            </ul>
-            <p role="status">{yellowReady ? "材料與金幣已足夠" : "材料或金幣尚未備齊"}</p>
-            <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
-          </> : <>
-            <div className="pot-effects" aria-label="盆栽作用">
-              <p><strong>展示時：</strong>靈韻 +{bonus} ・ 好友上限 +{bonus}</p>
-              <small>同種限一盆；取下即失效；靈韻上限 120。</small>
+            <div className="pot-recipe-art" role="group" aria-label="所選盆栽原圖">
+              <img className="pot-result-image" src={imageFor(selected)} alt={`${land.cropName}${selected.level ? grade + "階盆栽" : "靈植"}`} width="128" height="192"/>
             </div>
-            <h5 className="pot-material-title"><span>{sourceGrade ? `合成${grade}階所需材料` : "合成所需材料"}</span><span>{sourceGrade ? "可用 ／ 需求" : "持有 ／ 需求"}</span></h5>
-            <ul className="pot-requirements" aria-label="合成所需材料">
-              <li className={available < required ? "missing" : "enough"}><span>{sourceGrade ? sourceGrade + "階同種盆栽" : land.cropName + "靈植"}</span><b>{available} / {required}</b></li>
-              <li className={heldMaterial(material) < materialCost ? "missing" : "enough"}><span>{material}</span><b>{heldMaterial(material)} / {materialCost}</b></li>
-              <li className={coins !== null && coins >= cost ? "enough" : "missing"}><span>金幣</span><b>{coins ?? "確認中"} / {cost}</b></li>
-            </ul>
-            {sourceGrade && displayed && !useDisplayed && <small>另有 1 盆展示中，未列入可用數量。</small>}
-            {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}
-            {selectedOwnedPot && <div className="pot-placement-action">
-              <button type="button" disabled={!selectedOwnedPot || !inventoryAvailable || props.busy || placementPending || stage === "working" || stage === "failed" || shortages.length > 0} onClick={() => selectedOwnedPot && void changePlacement(selectedOwnedPot)}>
-                {placementPending ? "處理中…" : selectedOwnedPot?.displayed ? "取下盆栽" : "展示盆栽"}
-              </button>
-              <small>{selectedOwnedPot.displayed ? "目前展示中" : "展示於該品種的固定位置"}</small>
-              {nextGrade && <button type="button" disabled={props.busy || placementPending || stage === "working" || stage === "failed" || shortages.length > 0}
-                onClick={() => select({ ...selected, level: selected.level + 1 })}>查看{nextGrade}階合成配方</button>}
-            </div>}
-            {placementStatus && <p role="status" aria-live="polite">{placementStatus}</p>}
-            <p>首次取得圖鑑獎勵：{POT_FIRST_UNLOCK_REWARDS[grade]} 金幣{discovered && "（已解鎖）"}</p>
-            {!shortages.length && <p role="status" aria-live="polite">{stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，產品已入庫。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣"}</p>}
-            {shortages.length > 0 && <div role="alert">
-              <p>材料不足，合成未執行。請更新盤點後，再查看庫存。</p>
-              <ul>{shortages.map(item => <li key={item.name}>{item.name}：需求 {item.required}、持有 {item.held}、缺少 {item.missing}</li>)}</ul>
-              {props.refreshFarm && <button type="button" disabled={props.busy} onClick={() => void refreshAfterShortage()}>更新合成材料</button>}
-            </div>}
-            {walletError && <button type="button" onClick={() => void reloadWallet()}>金幣讀取失敗，重新確認</button>}
-            <button type="button" className="pot-craft-button" disabled={!ready} onClick={() => void synthesize()}>{stage === "working" ? "合成中…" : `合成${grade}階盆栽`}</button>
-          </>}
+          </div>
+          <div className="pot-recipe-details" role="group" aria-label="詳細說明與合成">
+            {selected.level === 0 ? <>
+              <div className="pot-effects">
+                <strong>來源與用途</strong>
+                <p>{land.landName} ・ 生長 {land.growthHours} 小時 ・ 容量 {land.capacity} 株</p>
+                <p>可合成盆栽，或以 {exchange.cropQuantity} 株兌換 {exchange.rewardQuantity} {exchange.currency === "coins" ? "金幣" : "水晶"}</p>
+              </div>
+              <h5 className="pot-material-title"><span>合成黃階盆栽所需</span><span>持有 ／ 需求</span></h5>
+              <ul className="pot-requirements" aria-label="合成所需材料">
+                <li className={props.warehouse.crops[selected.species] >= required ? "enough" : "missing"}><span>同種靈植</span><b>{props.warehouse.crops[selected.species]} / {required}</b></li>
+                <li className={heldMaterial(material) >= materialCost ? "enough" : "missing"}><span>{material}</span><b>{heldMaterial(material)} / {materialCost}</b></li>
+                <li className={coins !== null && coins >= cost ? "enough" : "missing"}><span>金幣</span><b>{coins ?? "確認中"} / {cost}</b></li>
+              </ul>
+              <p role="status">{yellowReady ? "材料與金幣已足夠" : "材料或金幣尚未備齊"}</p>
+              <div className="pot-recipe-actions">
+                <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
+              </div>
+            </> : <>
+              <div className="pot-effects" aria-label="盆栽作用">
+                <p><strong>展示時：</strong>靈韻 +{bonus} ・ 好友上限 +{bonus}</p>
+                <small>同種限一盆；取下即失效；靈韻上限 120。</small>
+              </div>
+              <h5 className="pot-material-title"><span>{sourceGrade ? `合成${grade}階所需材料` : "合成所需材料"}</span><span>{sourceGrade ? "可用 ／ 需求" : "持有 ／ 需求"}</span></h5>
+              <ul className="pot-requirements" aria-label="合成所需材料">
+                <li className={available < required ? "missing" : "enough"}><span>{sourceGrade ? sourceGrade + "階同種盆栽" : land.cropName + "靈植"}</span><b>{available} / {required}</b></li>
+                <li className={heldMaterial(material) < materialCost ? "missing" : "enough"}><span>{material}</span><b>{heldMaterial(material)} / {materialCost}</b></li>
+                <li className={coins !== null && coins >= cost ? "enough" : "missing"}><span>金幣</span><b>{coins ?? "確認中"} / {cost}</b></li>
+              </ul>
+              {sourceGrade && displayed && !useDisplayed && <small>另有 1 盆展示中，未列入可用數量。</small>}
+              {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}
+              {selectedOwnedPot && <div className="pot-placement-action">
+                <button type="button" disabled={!selectedOwnedPot || !inventoryAvailable || props.busy || placementPending || stage === "working" || stage === "failed" || shortages.length > 0} onClick={() => selectedOwnedPot && void changePlacement(selectedOwnedPot)}>
+                  {placementPending ? "處理中…" : selectedOwnedPot?.displayed ? "取下盆栽" : "展示盆栽"}
+                </button>
+                <small>{selectedOwnedPot.displayed ? "目前展示中" : "展示於該品種的固定位置"}</small>
+                {nextGrade && <button type="button" disabled={props.busy || placementPending || stage === "working" || stage === "failed" || shortages.length > 0}
+                  onClick={() => select({ ...selected, level: selected.level + 1 })}>查看{nextGrade}階合成配方</button>}
+              </div>}
+              {placementStatus && <p role="status" aria-live="polite">{placementStatus}</p>}
+              <p>首次取得圖鑑獎勵：{POT_FIRST_UNLOCK_REWARDS[grade]} 金幣{discovered && "（已解鎖）"}</p>
+              {!shortages.length && <p role="status" aria-live="polite">{stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，產品已入庫。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣"}</p>}
+              {shortages.length > 0 && <div role="alert">
+                <p>材料不足，合成未執行。請更新盤點後，再查看庫存。</p>
+                <ul>{shortages.map(item => <li key={item.name}>{item.name}：需求 {item.required}、持有 {item.held}、缺少 {item.missing}</li>)}</ul>
+                {props.refreshFarm && <button type="button" disabled={props.busy} onClick={() => void refreshAfterShortage()}>更新合成材料</button>}
+              </div>}
+              {walletError && <button type="button" onClick={() => void reloadWallet()}>金幣讀取失敗，重新確認</button>}
+              <div className="pot-recipe-actions">
+                <button type="button" className="pot-craft-button" disabled={!ready} onClick={() => void synthesize()}>{stage === "working" ? "合成中…" : `合成${grade}階盆栽`}</button>
+              </div>
+            </>}
+          </div>
         </aside>
       </div>
     </div>

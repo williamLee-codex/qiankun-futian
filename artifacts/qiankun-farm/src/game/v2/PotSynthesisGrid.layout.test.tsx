@@ -18,6 +18,24 @@ const wallet = async () => ({ coins: 1000 });
 const execute = async () => true;
 afterEach(cleanup);
 describe("responsive synthesis recipe details", () => {
+  it("puts the brief in the top left, original artwork in the top right, and keeps details and larger action below", async () => {
+    render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute} />);
+    await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /混沌晶華 仙階盆栽，持有/ }));
+    const recipe = within(screen.getByRole("complementary", { name: "選中配方" }));
+    const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
+    expect(summary.getByRole("heading", { name: /混沌晶華.*仙階盆栽/ })).toBeTruthy();
+    expect(summary.getByText("持有 1 盆")).toBeTruthy();
+    const art = within(recipe.getByRole("group", { name: "所選盆栽原圖" }));
+    expect(art.getByRole("img").getAttribute("src")).toMatch(/\/images\/plants\/6-5\.webp$/);
+    const details = within(recipe.getByRole("group", { name: "詳細說明與合成" }));
+    expect(details.getByLabelText("盆栽作用")).toBeTruthy();
+    expect(details.getByRole("list", { name: "合成所需材料" })).toBeTruthy();
+    expect(details.getByRole("button", { name: "合成仙階盆栽" }).closest(".pot-recipe-actions")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /混沌晶華 靈植，持有/ }));
+    expect(summary.getByText("持有 0 株靈植")).toBeTruthy();
+    expect(details.getByRole("button", { name: "查看黃階合成配方" })).toBeTruthy();
+  });
   it("shows approved display effects and full original image for each of the 36 pots", async () => {
     const expected = [
       [1,2,3,5,8,12], [1,2,3,5,8,12], [1,2,3,5,8,12],
