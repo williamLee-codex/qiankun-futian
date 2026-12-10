@@ -9,9 +9,10 @@ import { parseFarmSpiritOverview } from "./farmSpiritOverview";
 
 afterEach(cleanup);
 const warehouse = createEmptyFarmWarehouse();
-const untilMs = Date.now() + 3_600_000;
+const cropAt = Date.now();
+const untilMs = cropAt + 3_600_000;
 const snapshot = { active:{id:"尋星犬" as const,untilMs}, fixedYieldEnabled:true,
-  fields:[{id:1 as const,percent:10 as const,estimate:22,cropAt:1000}] };
+  fields:[{id:1 as const,percent:10 as const,estimate:22,cropAt}] };
 
 it("replaces the four original descriptions with the approved abilities and genuine release status",()=>{
   render(<FarmWorkshopPanel tab="靈寵" warehouse={warehouse} busy={false} transact={async()=>true} spiritOverview={snapshot}/>);
@@ -28,16 +29,17 @@ it("replaces the four original descriptions with the approved abilities and genu
 
 it("shows the verified spirit yield and its actual field estimate; unknown or expired status must not add production", () => {
   const plots=mapServerLands([1,2,3,4,5,6].map(landId=>({landId, lifecycle:landId===1?"GROWING":"EMPTY", accessActive:true,
-    plantedQuantity:landId===1?20:0, plantedAt:landId===1?1000:null, maturesAt:landId===1?untilMs:null})));
+    plantedQuantity:landId===1?20:0, plantedAt:landId===1?cropAt:null, maturesAt:landId===1?untilMs+22_000:null})));
   const settings = {open:true,onOpenChange:()=>{},onReturnFocus:()=>{},warehouse,plots,firstEntered:0};
   const {rerender}=render(<FarmFieldBonusBoard {...settings} spiritOverview={snapshot}/>);
   expect(screen.getByText("靈獸加成")).toBeTruthy();
   const table=screen.getByRole("table");
   const one=within(table).getByRole("row",{name:/翡翠凡土/});
-  expect(one.textContent).toContain("22");
+  const yieldCell = () => within(one).getAllByRole("cell").at(-1)!;
+  expect(yieldCell().textContent).toMatch(/20\s*→\s*22\s*株/);
   expect(within(table).getByRole("row",{name:/黑金晶土/}).textContent).not.toContain("+10%");
   rerender(<FarmFieldBonusBoard {...settings} spiritOverview={{...snapshot,active:{...snapshot.active,untilMs:1}}}/>);
-  expect(one.textContent).not.toContain("22");
+  expect(yieldCell().textContent).toMatch(/20\s*→\s*20\s*株/);
   rerender(<FarmFieldBonusBoard {...settings} />);
   expect(screen.getByText("尚無已確認的靈獸加成")).toBeTruthy();
 });
