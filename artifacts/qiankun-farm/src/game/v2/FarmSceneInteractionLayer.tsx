@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
-import { FarmCaveLingyunPanel, caveLingyunPlaquePosition } from "./FarmCaveLingyunPanel";
+import { FarmCaveDisplayBrowser, FarmCaveLingyunPanel } from "./FarmCaveLingyunPanel";
 import type { CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
@@ -58,6 +58,7 @@ export function FarmSceneInteractionLayer(props: {
         window.matchMedia("(min-width:768px)").matches,
     ),
     [interior, setInterior] = useState(false),
+    [caveSlot, setCaveSlot] = useState(1),
     [lingyunOpen, setLingyunOpen] = useState(false),
     [clock, setClock] = useState(Date.now());
   const [caveDetail, setCaveDetail] = useState<{ anchor: HTMLButtonElement; slot: number } | null>(null);
@@ -67,17 +68,23 @@ export function FarmSceneInteractionLayer(props: {
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
   const lingyunTrigger = useRef<HTMLButtonElement>(null);
+  const lingyun = props.readOnly ? undefined : props.caveLingyun;
+  const caveSlotName = (slot: number) => {
+    const decor = props.state.decor.find(item => item.slot === slot);
+    return decor ? DECOR_CATALOG.find(item => item.id === decor.catalogId)?.name ?? "已擺放陳設" : undefined;
+  };
   useEffect(() => {
-    if (!interior) { setCaveDetail(null); return; }
+    if (!interior) { setCaveDetail(null); setCaveSlot(1); setLingyunOpen(false); return; }
     caveExit.current?.focus();
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
+      // Check before a dialog's handler can dismiss it on the same Escape.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
         setInterior(false);
       }
     };
-    document.addEventListener("keydown", escape);
+    document.addEventListener("keydown", escape, true);
     return () => {
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", escape, true);
       caveEntry.current?.focus({ preventScroll: true });
     };
   }, [interior]);
@@ -214,21 +221,42 @@ export function FarmSceneInteractionLayer(props: {
             />
             </picture>
             <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>返回農場</button>
-            {decorSlots.map(([x, y], i) => {
-              const decor = props.state.decor.find((item) => item.slot === i + 1);
-              const name = decor ? DECOR_CATALOG.find((item) => item.id === decor.catalogId)?.name ?? "已擺放陳設" : "空位";
-              return <button key={i} type="button" className="farm-v2-decor"
-                aria-label={`洞府陳設位 ${i + 1}：${name}`}
-                aria-describedby={caveDetail?.slot === i + 1 && caveCatalog ? caveTooltipId : undefined}
-                data-cave-decor-occupied={Boolean(decor) || undefined}
-                onMouseEnter={event => { if (desktop && decor) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 }); }}
-                onMouseLeave={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
-                onFocus={event => {
-                  if (decor && event.currentTarget.matches(":focus-visible")) setCaveDetail({ anchor: event.currentTarget, slot: i + 1 });
+            {lingyun !== undefined && <>
+              <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
+                contributionRef={lingyunTrigger}
+                onBrowse={delta => {
+                  const count = lingyun?.slots.length ?? 0;
+                  if (!count) return;
+                  setCaveDetail(null);
+                  setCaveSlot(slot => (slot - 1 + delta + count) % count + 1);
                 }}
-                onBlur={() => setCaveDetail(current => current?.slot === i + 1 ? null : current)}
+                onContributions={() => { setCaveDetail(null); setLingyunOpen(true); }}
+                onManage={() => { setCaveDetail(null); section("洞府"); }} />
+              {lingyunOpen && <FarmCaveLingyunPanel
+                open={lingyunOpen} onOpenChange={setLingyunOpen} snapshot={lingyun}
+                onReturnFocus={() => (lingyunTrigger.current ?? caveExit.current)?.focus({ preventScroll: true })}
+              />}
+            </>}
+            {decorSlots.map(([x, y], i) => {
+              const slot = i + 1;
+              const name = caveSlotName(slot);
+              return <button key={i} type="button" className="farm-v2-decor"
+                aria-label={`洞府陳設位 ${slot}：${name ?? "空位"}`}
+                aria-pressed={lingyun ? caveSlot === slot : undefined}
+                aria-describedby={caveDetail?.slot === slot && caveCatalog ? caveTooltipId : undefined}
+                data-cave-decor-occupied={Boolean(name) || undefined}
+                onMouseEnter={event => { if (desktop && name) setCaveDetail({ anchor: event.currentTarget, slot }); }}
+                onMouseLeave={() => setCaveDetail(current => current?.slot === slot ? null : current)}
+                onFocus={event => {
+                  if (name && event.currentTarget.matches(":focus-visible")) setCaveDetail({ anchor: event.currentTarget, slot });
+                }}
+                onBlur={() => setCaveDetail(current => current?.slot === slot ? null : current)}
                 style={{ left: `${x}%`, top: `${y}%`, width: desktop ? "13%" : "24%", height: "9%", transform: "translate(-50%, -50%)" }}
-                disabled={props.readOnly || props.busy} onClick={() => { setCaveDetail(null); section("洞府"); }}>{decor ? name : null}</button>;
+                disabled={props.readOnly || (!lingyun && props.busy)} onClick={() => {
+                  setCaveDetail(null);
+                  if (lingyun) setCaveSlot(slot);
+                  else section("洞府");
+                }}>{name}</button>;
             })}
           </>
         ) : (
@@ -270,19 +298,6 @@ export function FarmSceneInteractionLayer(props: {
             >
               進入洞府
             </button>
-            {!props.readOnly && props.caveLingyun !== undefined && <>
-              <button
-                type="button" ref={lingyunTrigger} className="farm-lingyun-plaque"
-                aria-haspopup="dialog" style={caveLingyunPlaquePosition(layout.cave)}
-                onClick={() => setLingyunOpen(true)}
-              >
-                靈韻：{props.caveLingyun ? `${props.caveLingyun.total}／${props.caveLingyun.max}` : "暫未讀取"}
-              </button>
-              {lingyunOpen && <FarmCaveLingyunPanel
-                open={lingyunOpen} onOpenChange={setLingyunOpen} snapshot={props.caveLingyun}
-                onReturnFocus={() => lingyunTrigger.current?.focus({ preventScroll: true })}
-              />}
-            </>}
             <button
               className="farm-v2-formation"
               style={taixuActive
@@ -417,13 +432,13 @@ export function FarmSceneInteractionLayer(props: {
               const pot = props.state.pots.find(p => p.species === land.id);
               const level = pot ? ["黃", "玄", "地", "天", "仙", "神"].indexOf(pot.grade) + 1 : 0;
               const displayPosition = position(layout.pots[i]);
-              // Keep the pedestal and vertical contact point fixed. Only the
-              // vine and caption sit left of the previous gold-inlay anchor.
+              // Move the entire fourth seat via the layout; keep the vine and
+              // caption centered on that pedestal's visible gold inlay.
               const isTianshu = land.id === 4;
               const foot = isTianshu ? TIANSHU_VISIBLE_FOOT[level - 1] : undefined;
               const displayStyle = isTianshu ? {
                 ...displayPosition,
-                "--farm-tianshu-seat-x": desktop ? "4.7116%" : "1.7116%",
+                "--farm-tianshu-seat-x": "12.7116%",
                 "--farm-tianshu-seat-y": desktop ? "-1.9268%" : "-1.1772%",
               } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}

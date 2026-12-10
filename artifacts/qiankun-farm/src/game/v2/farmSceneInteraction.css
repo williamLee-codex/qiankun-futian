@@ -1015,8 +1015,8 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   translate: -50% 0;
 }
 
-/* Land 4: anchor the visible foot, not the centre of the transparent frame.
-   127.5% is the existing 85% height × 1.5 scale. Do not move the pedestal. */
+/* Land 4: anchor the visible foot to the moved pedestal's gold inlay,
+   not to the centre of the transparent sprite frame. */
 .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu img {
   left: var(--farm-tianshu-seat-x);
   top: var(--farm-tianshu-seat-y);
@@ -1030,10 +1030,12 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   left: var(--farm-tianshu-seat-x);
 }
 
-/* The original mobile seats are close enough that the fourth and fifth
-   labels intersect. Clear only the fourth label, not the seat or its pot. */
+/* Keep the fourth label clear of the fifth label and the formation text. */
 @media (max-width: 767px) {
   .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small { top: calc(22% + 12px); }
+}
+@media (max-width: 360px) {
+  .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small { top: calc(22% + 9px); line-height: 1.05; }
 }
 
 /* Keep the built-in close control on the title row, outside the copy. */

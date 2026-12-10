@@ -49,13 +49,13 @@ describe("Farm V2 formation scene regression", () => {
   });
 });
 
-it("moves only the fifth pedestal left and preserves the other pedestals and synthesis sign", () => {
+it("pins the six pedestal positions and keeps the independent synthesis sign fixed", () => {
   const coords = (r: typeof SCENE_LAYOUTS.mobile.potEntry) => [r.x,r.y,r.w,r.h];
   expect(SCENE_LAYOUTS.mobile.pots.map(coords)).toEqual([
-    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[60,37.5,6,4.8],[63.2,37.1,6,4.8],[68,36.5,6,4.8],
+    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[58.4,37.5,6,4.8],[63.2,37.1,6,4.8],[68,36.5,6,4.8],
   ]);
   expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
-    [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[61.8,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
+    [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[60.1,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
   ]);
   expect(coords(SCENE_LAYOUTS.mobile.potEntry)).toEqual([52,37.5,9,5]);
   expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);

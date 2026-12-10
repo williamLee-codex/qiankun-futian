@@ -1,9 +1,65 @@
-import type { CSSProperties } from "react";
+import { type Ref } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { POT_GRADES } from "./potRuntime";
 import { CAVE_LIGHT_LABELS, type CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import "./farmCaveLingyunPanel.css";
+
+function CaveLightLabel({ tier }: { tier: CaveLingyunSnapshot["lightTier"] }) {
+  const label = CAVE_LIGHT_LABELS[tier];
+  // The approved font subset lacks Number Forms on some devices.
+  const visual = label.replace(/[ⅠⅡⅢⅣⅤ]/g, (glyph) =>
+    ["I", "II", "III", "IV", "V"]["ⅠⅡⅢⅣⅤ".indexOf(glyph)] ?? glyph
+  );
+  return visual === label ? label : <>
+    <span className="sr-only">{label}</span><span aria-hidden="true">{visual}</span>
+  </>;
+}
+
+export function FarmCaveDisplayBrowser(props: {
+  snapshot: CaveLingyunSnapshot | null;
+  selection: number;
+  decorName?: string;
+  busy: boolean;
+  contributionRef: Ref<HTMLButtonElement>;
+  onBrowse: (delta: -1 | 1) => void;
+  onContributions: () => void;
+  onManage: () => void;
+}) {
+  const snapshot = props.snapshot;
+  const slot = snapshot?.slots.find((s) => s.slot === props.selection);
+  return <section aria-label="洞府靈韻與展示位" className="farm-lingyun-interior">
+    {!snapshot || !slot ? <p className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</p> : <>
+      <div className="farm-lingyun-inplace-summary">
+        <span>洞府靈韻 <b>{snapshot.total}／{snapshot.max}</b></span>
+        <span><CaveLightLabel tier={snapshot.lightTier} /></span>
+      </div>
+      <div className="farm-lingyun-carousel" role="group" aria-label="切換洞府展示位">
+        <button type="button" className="farm-lingyun-arrow" aria-label="上一個展示位" onClick={() => props.onBrowse(-1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <div className="farm-lingyun-selected" aria-live="polite" aria-atomic="true">
+          <b>第 {slot.slot} 位／{snapshot.slots.length}</b>
+          <span>{props.decorName ?? "空位"}</span>
+          <span className="farm-lingyun-slot-requirement">
+            <span>門檻 {slot.threshold} 靈韻</span> <strong>{slot.unlocked ? "已解鎖" : "未解鎖"}</strong>
+          </span>
+        </div>
+        <button type="button" className="farm-lingyun-arrow" aria-label="下一個展示位" onClick={() => props.onBrowse(1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+      </div>
+      <div className="farm-lingyun-inplace-footer">
+        <span>已解鎖 {snapshot.unlockedCount}／{snapshot.slots.length} 位</span>
+        <span>{snapshot.nextRequired === null ? "全部解鎖" : `下一位還需 ${snapshot.nextRequired} 靈韻`}</span>
+      </div>
+      <div className="farm-lingyun-inplace-actions">
+        <button type="button" ref={props.contributionRef} aria-haspopup="dialog" onClick={props.onContributions}>盆栽貢獻</button>
+        <button type="button" disabled={props.busy || !slot.unlocked} onClick={props.onManage}>管理陳設</button>
+      </div>
+    </>}
+  </section>;
+}
 
 export function FarmCaveLingyunPanel(props: {
   open: boolean;
@@ -12,25 +68,16 @@ export function FarmCaveLingyunPanel(props: {
   snapshot: CaveLingyunSnapshot | null;
 }) {
   const snapshot = props.snapshot;
-  const lightLabel = snapshot ? CAVE_LIGHT_LABELS[snapshot.lightTier] : "";
-  // The approved Taiwanese font subset lacks Number Forms on some devices.
-  // Render equivalent Latin strokes and preserve the exact label for readers.
-  const visualLightLabel = lightLabel.replace(/[ⅠⅡⅢⅣⅤ]/g, (glyph) =>
-    ["I", "II", "III", "IV", "V"]["ⅠⅡⅢⅣⅤ".indexOf(glyph)] ?? glyph
-  );
   return <Dialog open={props.open} onOpenChange={props.onOpenChange}>
     <DialogContent
       className="farm-lingyun-board"
       onCloseAutoFocus={(event) => { event.preventDefault(); props.onReturnFocus(); }}
     >
-      <DialogTitle>洞府靈韻</DialogTitle>
+      <DialogTitle>盆栽靈韻貢獻</DialogTitle>
       {!snapshot ? <DialogDescription className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</DialogDescription> : <>
         <DialogDescription className="farm-lingyun-summary">
           <span>靈韻總值 <b>{snapshot.total}／{snapshot.max}</b></span>
-          <span>{visualLightLabel === lightLabel ? lightLabel : <>
-            <span className="sr-only">{lightLabel}</span>
-            <span aria-hidden="true">{visualLightLabel}</span>
-          </>}</span>
+          <span><CaveLightLabel tier={snapshot.lightTier} /></span>
         </DialogDescription>
         <section aria-label="六種展示盆栽">
           <h3>展示盆栽</h3>
@@ -49,26 +96,7 @@ export function FarmCaveLingyunPanel(props: {
             })}
           </ul>
         </section>
-        <section aria-label="洞府展示位">
-          <h3>洞府展示位</h3>
-          <ol className="farm-lingyun-slots">
-            {snapshot.slots.map((slot) => <li key={slot.slot} data-unlocked={slot.unlocked}>
-              <span>第 {slot.slot} 位</span>
-              <span>門檻 {slot.threshold}</span>
-              <b>{slot.unlocked ? "已解鎖" : "未解鎖"}</b>
-            </li>)}
-          </ol>
-        </section>
-        <p className="farm-lingyun-footer">
-          <span>已解鎖 {snapshot.unlockedCount}／{snapshot.slots.length} 位</span>
-          <b>{snapshot.nextRequired === null ? "展示位已全部解鎖" : `下一位還需 ${snapshot.nextRequired} 點靈韻`}</b>
-        </p>
       </>}
     </DialogContent>
   </Dialog>;
-}
-
-/** Place the numerical area on the plaque's upper edge without occupying its hitbox. */
-export function caveLingyunPlaquePosition(cave: { x: number; y: number; w: number }): CSSProperties {
-  return { left: `${cave.x + cave.w / 2}%`, top: `${cave.y}%` };
 }

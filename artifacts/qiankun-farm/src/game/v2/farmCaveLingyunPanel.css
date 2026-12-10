@@ -1,19 +1,134 @@
-.farm-v2-canvas > .farm-lingyun-plaque {
+.farm-v2-canvas.interior > .farm-lingyun-interior {
   position: absolute;
-  z-index: 6;
-  transform: translate(-50%, calc(-100% - 2px));
-  min-height: 24px;
-  padding: 2px 8px;
-  white-space: nowrap;
-  border-radius: 7px;
-  border: 1px solid #c79e61;
-  color: #ffe5b2;
-  background: linear-gradient(#453057, #23192d);
-  font-size: clamp(10px, 2.7vw, 13px);
-  line-height: 1.3;
-  font-weight: 700;
+  inset: 3% auto auto 3%;
+  z-index: 4;
+  width: min(338px, calc(94% - 122px));
+  box-sizing: border-box;
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid #d6ac6d;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #352246f2, #191625f2);
+  box-shadow: 0 3px 16px #080613a8;
+  color: #ffe9bb;
+  font: 600 clamp(11px, 2.9vw, 14px)/1.28 "Noto Sans TC", system-ui, sans-serif;
 }
-.farm-v2-canvas > .farm-lingyun-plaque:focus-visible { outline: 2px solid #ffe9bd; }
+.farm-v2-interaction.mobile .farm-v2-canvas.interior > .farm-lingyun-interior {
+  inset: calc(3% + 50px) 3% auto;
+  width: auto;
+  max-width: 338px;
+  margin-inline: auto;
+  padding: 6px 8px;
+  gap: 4px;
+}
+/* The standalone cave already offers the mobile menu. Do not let its copy
+   of the desktop nav consume the artwork's room on a short phone viewport. */
+.farm-v2-interaction.mobile.cave-open > header > .farm-v2-shared-nav { display: none; }
+@media (orientation: landscape) and (max-width: 767px) and (max-height: 420px) {
+  /* The portrait artwork leaves room beside it on a short, wide screen. */
+  .farm-v2-interaction.mobile .farm-v2-canvas.interior > .farm-lingyun-interior {
+    inset: 3% calc(100% + 6px) auto auto;
+    width: min(236px, calc((100vw - 100%) / 2 - 12px));
+    margin: 0;
+  }
+}
+@media (orientation: landscape) and (max-width: 600px) and (max-height: 420px) {
+  .farm-lingyun-carousel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farm-lingyun-selected { grid-area: 1 / 1 / auto / -1; }
+  .farm-lingyun-arrow { justify-self: center; }
+}
+.farm-lingyun-inplace-summary, .farm-lingyun-inplace-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+.farm-lingyun-inplace-summary b, .farm-lingyun-selected > b { color: #ffe2a1; }
+.farm-lingyun-inplace-footer { color: #e5cee8; font-size: clamp(10px, 2.7vw, 12px); }
+.farm-lingyun-carousel {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 2px;
+  align-items: center;
+  padding-block: 3px;
+  border-block: 1px solid #bf9b654a;
+}
+.farm-lingyun-selected {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 1px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.farm-lingyun-slot-requirement {
+  color: #f1d6c2;
+  font-size: clamp(10px, 2.85vw, 12px);
+  white-space: normal;
+}
+.farm-lingyun-slot-requirement > * { white-space: nowrap; }
+.farm-v2-canvas.interior .farm-lingyun-arrow {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff0b2;
+  background: none;
+  touch-action: manipulation;
+}
+.farm-v2-canvas.interior .farm-lingyun-arrow::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #d4a951;
+  background: #2a1e39;
+  box-shadow: 0 1px 4px #160e21;
+}
+.farm-v2-canvas.interior .farm-lingyun-arrow:is(:hover,:focus-visible)::before { background: #533a60; }
+.farm-v2-canvas.interior .farm-lingyun-arrow svg {
+  grid-area: 1 / 1;
+  position: relative;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.farm-lingyun-inplace-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.farm-v2-canvas.interior .farm-lingyun-inplace-actions > button {
+  min-height: 34px;
+  padding: 3px 4px;
+  border: 1px solid #c4a16d88;
+  background: #2c1f3b;
+  color: #fff0cb;
+  font: inherit;
+  font-size: clamp(10px, 2.8vw, 12px);
+}
+.farm-v2-canvas.interior .farm-lingyun-inplace-actions > button:disabled { opacity: 0.55; }
+.farm-v2-canvas.interior .farm-v2-decor[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 2px solid #ffe19c;
+  border-radius: 45%;
+  box-shadow: 0 0 8px #ffcc6ab3, inset 0 0 8px #ffcc6a66;
+  pointer-events: none;
+}
 .farm-lingyun-board[role="dialog"] {
   color: #fff0da;
   font-family: "Noto Sans TC", system-ui, sans-serif;
@@ -38,8 +153,7 @@
 }
 .farm-lingyun-board h2 { color: #ffdda5; margin: 0 35px 0 0; line-height: 1.25; }
 .farm-lingyun-board h3 { margin: 0 0 4px; font-size: 13px; color: #ffdfa8; }
-.farm-lingyun-summary,
-.farm-lingyun-footer {
+.farm-lingyun-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -48,17 +162,14 @@
   margin: 0;
   color: #fae7c9;
   font-size: clamp(11px, 3.7vw, 16px);
-}
-.farm-lingyun-summary {
   background: #24172f;
   border: 1px solid #b98c5d66;
   border-radius: 8px;
   padding: 5px 8px;
 }
-.farm-lingyun-summary b,
-.farm-lingyun-footer b { color: #ffe1a3; }
-.farm-lingyun-unavailable { color: #f0d8bb; }
-.farm-lingyun-pots, .farm-lingyun-slots {
+.farm-lingyun-summary b { color: #ffe1a3; }
+.farm-lingyun-unavailable { margin: 0; color: #f0d8bb; }
+.farm-lingyun-pots {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -66,7 +177,7 @@
   margin: 0;
   padding: 0;
 }
-.farm-lingyun-pots li, .farm-lingyun-slots li {
+.farm-lingyun-pots li {
   display: grid;
   justify-items: center;
   min-width: 0;
@@ -76,10 +187,8 @@
   background: #291d34;
   font-size: clamp(10px, 3.3vw, 13px);
 }
-.farm-lingyun-pots li > span:not(.farm-lingyun-pot-art),
-.farm-lingyun-slots li > span { color: #e5cbef; }
-.farm-lingyun-pots strong, .farm-lingyun-slots [data-unlocked="true"] b { color: #ffe1a3; }
-.farm-lingyun-slots [data-unlocked="false"] b { color: #d4bfdc; }
+.farm-lingyun-pots li > span:not(.farm-lingyun-pot-art) { color: #e5cbef; }
+.farm-lingyun-pots strong { color: #ffe1a3; }
 .farm-lingyun-pot-art {
   height: clamp(28px, 12dvh, 82px);
   width: 100%;
@@ -89,11 +198,11 @@
 }
 .farm-lingyun-pot-art img { height: 100%; max-width: 100%; object-fit: contain; }
 @media (max-width: 600px) {
-  .farm-lingyun-pots, .farm-lingyun-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .farm-lingyun-pots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .farm-lingyun-pot-art { height: clamp(27px, 9dvh, 58px); }
 }
 @media (max-height: 410px) {
   .farm-lingyun-board[role="dialog"] { gap: 4px; }
-  .farm-lingyun-pots, .farm-lingyun-slots { gap: 3px; }
+  .farm-lingyun-pots { gap: 3px; }
   .farm-lingyun-pot-art { height: 22px; }
 }
