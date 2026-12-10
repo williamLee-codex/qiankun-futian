@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
+import { FarmCaveLingyunPanel, caveLingyunPlaquePosition } from "./FarmCaveLingyunPanel";
+import type { CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
 import { useEffect, useId, useState, useRef, type Ref } from "react";
@@ -34,6 +36,7 @@ export function FarmSceneInteractionLayer(props: {
   ownerLabel: string;
   readOnly?: boolean;
   activeTalismans?: FarmActiveTalismanEffects;
+  caveLingyun?: CaveLingyunSnapshot | null;
   busy: boolean;
   onLandSelect?: (id: number) => void;
   pendingLandAction?: { landId: number; kind: "sow" | "harvest" | "purchaseSeeds" };
@@ -55,6 +58,7 @@ export function FarmSceneInteractionLayer(props: {
         window.matchMedia("(min-width:768px)").matches,
     ),
     [interior, setInterior] = useState(false),
+    [lingyunOpen, setLingyunOpen] = useState(false),
     [clock, setClock] = useState(Date.now());
   const [caveDetail, setCaveDetail] = useState<{ anchor: HTMLButtonElement; slot: number } | null>(null);
   const caveTooltipId = useId();
@@ -62,6 +66,7 @@ export function FarmSceneInteractionLayer(props: {
   const maturityRead = useRef("");
   const caveEntry = useRef<HTMLButtonElement>(null);
   const caveExit = useRef<HTMLButtonElement>(null);
+  const lingyunTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!interior) { setCaveDetail(null); return; }
     caveExit.current?.focus();
@@ -265,6 +270,19 @@ export function FarmSceneInteractionLayer(props: {
             >
               進入洞府
             </button>
+            {!props.readOnly && props.caveLingyun !== undefined && <>
+              <button
+                type="button" ref={lingyunTrigger} className="farm-lingyun-plaque"
+                aria-haspopup="dialog" style={caveLingyunPlaquePosition(layout.cave)}
+                onClick={() => setLingyunOpen(true)}
+              >
+                靈韻：{props.caveLingyun ? `${props.caveLingyun.total}／${props.caveLingyun.max}` : "暫未讀取"}
+              </button>
+              {lingyunOpen && <FarmCaveLingyunPanel
+                open={lingyunOpen} onOpenChange={setLingyunOpen} snapshot={props.caveLingyun}
+                onReturnFocus={() => lingyunTrigger.current?.focus({ preventScroll: true })}
+              />}
+            </>}
             <button
               className="farm-v2-formation"
               style={taixuActive

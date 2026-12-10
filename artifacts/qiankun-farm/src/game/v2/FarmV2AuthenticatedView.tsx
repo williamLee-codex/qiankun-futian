@@ -658,6 +658,7 @@ export function FarmV2AuthenticatedView(props: {
         warehouseTargetRef={warehouseButton}
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
+        caveLingyun={data.caveLingyun ?? null}
         state={{
           pots: workshopState(data.warehouse).pots.filter((p) => p.displayed),
           decor: workshopState(data.warehouse).decor,
