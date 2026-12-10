@@ -3,7 +3,7 @@ import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountForYellow, sourcePotCountForUpgrade } from "./potRuntime";
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
 import "./potSynthesisGrid.css";
-import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
+import type { FarmChaosCrystalCycle, SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { potDisplayBonus } from "./potDisplayRuntime";
 import { getExchangeRate, getSynthesisMaterials } from "./canonicalEconomyData";
 
@@ -17,6 +17,7 @@ export function PotSynthesisGrid(props: {
   readWallet: () => Promise<{ coins: number }>;
   transact: (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => Promise<boolean>;
   refreshFarm?: () => Promise<boolean>;
+  chaosCrystalCycle?: FarmChaosCrystalCycle | null;
 }) {
   const [selected, setSelected] = useState<Selection>({ species: 1, level: 1 });
   const [useDisplayed, setUseDisplayed] = useState(false);
@@ -44,6 +45,11 @@ export function PotSynthesisGrid(props: {
   const exchange = getExchangeRate(selected.species);
   const yellowReady = props.warehouse.crops[selected.species] >= required && heldMaterial(material) >= materialCost && coins !== null && coins >= cost;
   const bonus = potDisplayBonus(selected.species, grade);
+  const serverCycle = props.chaosCrystalCycle;
+  const crystal = selected.species === 6 &&
+    (serverCycle?.status === "ready" || serverCycle?.status === "recovery_required") ? serverCycle : null;
+  const elapsedHours = crystal ? Math.ceil(crystal.remainingActiveMs / 3600000) : 0;
+  const cycleHours = crystal && elapsedHours === 0 ? "未滿 1 小時" : `剩 ${elapsedHours} 小時`;
   const discovered = state.potGallery[`${selected.species}:${grade}`] !== undefined;
   let recipeValid = selected.level > 0;
   if (recipeValid) {
@@ -136,8 +142,14 @@ export function PotSynthesisGrid(props: {
             <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
           </> : <>
             <div className="pot-effects" aria-label="盆栽作用">
-              <p><strong>展示時：</strong>靈韻 +{bonus} ・ 好友上限 +{bonus}</p>
-              <small>同種限一盆；取下即失效；靈韻上限 120。</small>
+              {crystal ? <>
+                <p><strong>{crystal.displayedGrade ? crystal.displayedGrade + "階展示" : "暫停"}｜{cycleHours}</strong></p>
+                {crystal.cycleRewards && <p>種子 ×{crystal.cycleRewards.chaosSeeds}・地級券 ×{crystal.cycleRewards.earthPotVouchers}</p>}
+                <small>累積 720 小時寄站內信・靈韻 +{bonus}</small>
+              </> : <>
+                <p><strong>展示時：</strong>靈韻 +{bonus}{selected.species !== 6 && <> ・ 好友上限 +{bonus}</>}</p>
+                <small>同種限一盆；取下即失效；靈韻上限 120。</small>
+              </>}
             </div>
             <h5 className="pot-material-title"><span>{sourceGrade ? `合成${grade}階所需材料` : "合成所需材料"}</span><span>{sourceGrade ? "可用 ／ 需求" : "持有 ／ 需求"}</span></h5>
             <ul className="pot-requirements" aria-label="合成所需材料">

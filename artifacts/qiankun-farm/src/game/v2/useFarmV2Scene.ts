@@ -355,8 +355,17 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
   }, [api]);
+  const syncChaosCrystal = useCallback(() => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.syncChaosCrystal();
+  }, [api]);
   return {
     readCharmInventory,
+    syncChaosCrystal,
+    redeemRandomEarthPot: async () => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.redeemRandomEarthPot();
+    },
     redeemRandomYellowPot: async () => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.redeemRandomYellowPot();
