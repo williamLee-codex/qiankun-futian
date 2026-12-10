@@ -355,3 +355,27 @@ it("retains the server's structured coin shortfall without treating the purchase
     status:409, code:"FARM_COIN_INSUFFICIENT", details:{cost:88,available:8},
   });
 });
+it("keeps a pre-correction Mystic request ID and accepts the unmodified prior receipt", async () => {
+  const oldOperation = JSON.stringify(["farm/v2/consumables/mystic-pot", {potId:"pot-original"}]);
+  vi.stubGlobal("sessionStorage",{getItem:()=>JSON.stringify({[oldOperation]:"old-mystic-id"}),setItem:vi.fn()});
+  const receipt={successful:true,potId:"pot-original",species:4};
+  const fetchMock=fetchWithSession(Response.json(receipt));
+  vi.stubGlobal("fetch",fetchMock);
+  const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+  expect(await api.upgradePlanterPot("mystic_upgrade","pot-original")).toEqual(receipt);
+  expect(String(fetchMock.mock.calls[1][0])).toContain("/farm/v2/consumables/planter-upgrade");
+  expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe("old-mystic-id");
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({itemId:"mystic_upgrade",potId:"pot-original"});
+});
+
+it("retains the request ID after an invalid acknowledgement rather than risk a second debit", async () => {
+  const itemId="earth_upgrade",potId="pot-earth";
+  const fetchMock=vi.fn().mockResolvedValueOnce(Response.json(session))
+    .mockResolvedValueOnce(Response.json({successful:true,potId,species:6,itemId,fromGrade:"地",toGrade:"神"}))
+    .mockResolvedValueOnce(Response.json({successful:true,potId,species:6,itemId,fromGrade:"地",toGrade:"天"}));
+  vi.stubGlobal("fetch",fetchMock);
+  const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+  await expect(api.upgradePlanterPot(itemId,potId)).rejects.toThrow("FARM_PLANTER_RECEIPT_INVALID");
+  expect((await api.upgradePlanterPot(itemId,potId)).toGrade).toBe("天");
+  expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe(fetchMock.mock.calls[2][1].headers["x-request-id"]);
+});

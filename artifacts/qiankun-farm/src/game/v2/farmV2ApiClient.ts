@@ -1,4 +1,5 @@
 import type { HarvestCarry } from "./farmHarvestCarry";
+import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules.mjs";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 export type FarmSeedRecovery = {requestId:string;landId:number;packs:number};
 export type FarmCoinBalances = {
@@ -277,7 +278,12 @@ export function createFarmV2Api(input: {
     const token = resumeFromState ? "cookie-session" : await session();
     // Response negotiation must not change durable operation identity: a
     // pending purchase from the older client must keep its original key.
-    const operation = JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
+    const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
+      ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
+    // A previously unacknowledged old Mystic request keeps its original ID.
+    const operation = upgradeBody?.itemId==="mystic_upgrade"
+      ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
@@ -317,6 +323,17 @@ export function createFarmV2Api(input: {
                 receipt.reward.grade !== voucherGrade))) {
             // An invalid acknowledgement is not proof of rollback. Retain the request ID.
             throw new Error("FARM_VOUCHER_RECEIPT_INVALID");
+          }
+        }
+        if (upgradeBody) {
+          const receipt = result as {successful?:boolean;potId?:string;species?:number;itemId?:string;fromGrade?:string;toGrade?:string} | null;
+          const rule=planterUpgradeRules[upgradeBody.itemId];
+          const legacy=upgradeBody.itemId==="mystic_upgrade" && receipt?.itemId===undefined &&
+            receipt?.fromGrade===undefined && receipt?.toGrade===undefined;
+          if (!receipt?.successful || receipt.potId!==upgradeBody.potId || !Number.isInteger(receipt.species) ||
+              receipt.species!<1 || receipt.species!>6 ||
+              (!legacy&&(receipt.itemId!==upgradeBody.itemId||receipt.fromGrade!==rule.from||receipt.toGrade!==rule.to))) {
+            throw new Error("FARM_PLANTER_RECEIPT_INVALID");
           }
         }
         if (!voucherGrade || (result as FarmRandomYellowPotRedemption).status !== "recovery_required") {
@@ -395,7 +412,7 @@ export function createFarmV2Api(input: {
     },
     useTalisman: (item: import("./talismanEffects").FarmTalisman, landId: number | null) =>
       request<{successful:boolean;creditedQuantity?:number;harvestCarry?:HarvestCarry[];harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
-    upgradeMysticPot: (potId: string) => request<{successful:true;potId:string;species:number}>("farm/v2/consumables/mystic-pot", "POST", {potId}),
+    upgradePlanterPot: (itemId: PlanterUpgradeItem, potId: string) => request<{successful:true;potId:string;species:number;toGrade?:string}>("farm/v2/consumables/planter-upgrade", "POST", {itemId,potId}),
     redeemRandomYellowPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_YELLOW_POT_REDEMPTION, "POST"),
     redeemRandomEarthPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_EARTH_POT_REDEMPTION, "POST"),
     syncChaosCrystal: () => request<FarmChaosCrystalCycle>("farm/v2/chaos-crystal/sync", "POST", {}),
