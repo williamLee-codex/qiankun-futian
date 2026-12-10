@@ -348,17 +348,32 @@ it.each([
       return {} as never;
     });
     initialize.mockImplementation(async () => ({
-      player: { crops: settled ? 20 : 0, effectivePaidCrystals: paid },
+      player: {
+        crops: settled ? 20 : 0,
+        effectivePaidCrystals: paid,
+        warehouseState: {workshop:{pots:[
+          {id:"displayed",species:6,grade:"天",displayed:settled},
+          {id:"storage",species:4,grade:"神",displayed:false},
+        ]}},
+      },
       lands: [],
     }));
     const response = await fetch(`${base}/api/farm/v2/state${refreshPaid ? "?refreshPaid=1" : ""}`, {
       headers: { authorization: "Bearer credential" },
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      player: { crops: 20, effectivePaidCrystals: refreshPaid ? 1000 : recent ? 99 : 600 },
+    expect(await response.json()).toMatchObject({
+      player: {crops:20,effectivePaidCrystals:refreshPaid ? 1000 : recent ? 99 : 600},
       lands: [],
+      caveLingyun: {
+        total:15,max:120,lightTier:0,unlockedCount:1,nextRequired:5,
+        displayed: expect.arrayContaining([
+          {species:6,grade:"天",contribution:15},
+          {species:4,grade:null,contribution:0},
+        ]),
+      },
     });
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(authority).toHaveBeenCalledTimes(refreshFromCore ? 1 : 0);
     expect(reconcileFarmV2PaidAccessFromCore).toHaveBeenCalledTimes(
       refreshFromCore ? 1 : 0,

@@ -1,3 +1,4 @@
+import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { useFarmV2MysticPotUpgrade, validFarmMysticPotId } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { farmRewardTaskRelease, recurringTasksOpen, rewardTaskVisibility } from "../rewards/recurringTaskRelease";
@@ -338,7 +339,7 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json(state);
+      res.json({ ...state, caveLingyun: computeCaveLingyun(state.player.warehouseState) });
     } catch (error) {
       next(error);
     }
