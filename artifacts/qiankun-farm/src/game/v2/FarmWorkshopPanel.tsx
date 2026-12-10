@@ -95,7 +95,7 @@ export function FarmWorkshopPanel(props: {
   const missions = props.missions ? rollMissionPeriods(props.missions, Date.now()) : undefined;
   return (
     <section aria-label="福田倉庫與洞府管理" className={tab === "護陣" ? "farm-formation-workshop" : undefined}>
-      {tab !== "乾坤寶囊" && <nav>
+      {tab !== "乾坤寶囊" && tab !== "盆栽" && <nav>
         {["盆栽", "洞府", "任務", "靈寵", "護陣", "好友"].map((t) => (
           <button
             key={t}

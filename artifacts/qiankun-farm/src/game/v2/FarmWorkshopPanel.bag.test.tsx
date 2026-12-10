@@ -19,6 +19,17 @@ const warehouse: WorkshopWarehouse = {
   },
 };
 
+describe("Farm workshop shortcut scope", () => {
+  it("omits the shortcut row only for pot synthesis, leaving the scene's other panels intact", () => {
+    const pots = renderToStaticMarkup(<FarmWorkshopPanel tab="盆栽" warehouse={warehouse} busy={false} transact={async () => true}/>);
+    const cave = renderToStaticMarkup(<FarmWorkshopPanel tab="洞府" warehouse={warehouse} busy={false} transact={async () => true}/>);
+    expect(pots).toContain("靈植合成圖鑑");
+    expect(pots).not.toContain("<nav");
+    expect(cave).toContain("<nav");
+    expect(cave).toContain(">盆栽</button>");
+  });
+});
+
 describe("Qiankun bag initial render", () => {
   it("renders seven categories and the server-derived material quantities", () => {
     const html = renderToStaticMarkup(

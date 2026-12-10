@@ -418,3 +418,52 @@
     right: 8px;
   }
 }
+
+/* The species labels sit above the paired panels and do not set their top edge. */
+.pot-grid-scroll { display: grid; gap: 3px; }
+.pot-grid-heading-row {
+  display: grid;
+  grid-template-columns: 22px repeat(6, minmax(0, 1fr));
+  column-gap: 3px;
+}
+@media (max-width: 760px) {
+  .pot-grid-scroll { row-gap: 2px; }
+  .pot-grid-heading-row { grid-template-columns: 19px repeat(6, minmax(0, 1fr)); column-gap: 2px; }
+}
+@media (max-width: 519px) and (max-height: 640px) {
+  .pot-grid-scroll { row-gap: 1px; }
+}
+
+@media (min-width: 761px) {
+  .pot-synthesis-layout { grid-template-rows: auto auto; row-gap: 3px; }
+  .pot-grid-scroll { grid-row: 1 / span 2; grid-column: 1; grid-template-rows: subgrid; }
+  .pot-recipe-column { grid-row: 2; grid-column: 2; position: relative; container-type: size; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe {
+    position: absolute;
+    inset: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    --pot-copy: 14px;
+  }
+  .pot-recipe-art {
+    --pot-paired-image-height: calc(50cqh * var(--pot-art-ink-scale));
+    height: var(--pot-paired-image-height);
+    width: calc(var(--pot-paired-image-height) * var(--pot-art-ratio));
+  }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe p,
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe small,
+  .farm-v2-operation-dialog .pot-synthesis .pot-requirements li { line-height: 1.4; }
+  .pot-recipe-details { min-height: 0; gap: 6px; }
+}
+
+/* With duplicate shortcuts gone, reserve only the area needed for the existing mail and close controls. */
+.farm-v2-operation-dialog .pot-synthesis > header {
+  padding-inline-end: 102px;
+  min-block-size: 30px;
+}
+@media (max-height: 580px) and (max-width: 519px) {
+  .farm-v2-operation-dialog .pot-synthesis > header {
+    min-block-size: 45px;
+    align-content: start;
+    justify-content: flex-start;
+  }
+}

@@ -83,6 +83,7 @@ export function PotSynthesisGrid(props: {
   }, [artRatio]);
   const artStyle = {
     "--pot-art-ratio": artRatio,
+    "--pot-art-ink-scale": artH / (artH - 4),
     "--pot-visible-height": artHeight === undefined ? undefined : artHeight + "px",
     "--pot-source-width": (256 / artW * 100) + "%",
     "--pot-source-height": (384 / artH * 100) + "%",
@@ -150,8 +151,11 @@ export function PotSynthesisGrid(props: {
     {!inventoryAvailable && <p role="alert">伺服器尚未提供盆栽及合成材料庫存，已停止合成與擺放操作，請重新讀取農田。</p>}
     <header><h3>靈植合成圖鑑</h3><p>六種靈植 · 六階盆栽</p></header>
     <div className="pot-synthesis-layout">
-      <div className="pot-grid-scroll"><div className="pot-grid" aria-label="六物種七階總覽">
-        <span aria-hidden="true"/>{FARM_V2_LANDS.map(l => <strong className="pot-grid-heading" key={l.id}>{l.cropName}</strong>)}
+      <div className="pot-grid-scroll">
+        <div className="pot-grid-heading-row">
+          <span aria-hidden="true"/>{FARM_V2_LANDS.map(l => <strong className="pot-grid-heading" key={l.id}>{l.cropName}</strong>)}
+        </div>
+        <div className="pot-grid" aria-label="六物種七階總覽">
         {Array.from({ length: 7 }, (_, level) => [<strong className="pot-grade-heading" key={`grade-${level}`}>{level === 0 ? "靈植" : POT_GRADES[level - 1] + "階"}</strong>, ...FARM_V2_LANDS.map(l => {
           const s = { species: l.id, level }; const g = POT_GRADES[level - 1];
           const count = level === 0 ? props.warehouse.crops[l.id] : state.pots.filter(p => p.species === l.id && p.grade === g).length;
