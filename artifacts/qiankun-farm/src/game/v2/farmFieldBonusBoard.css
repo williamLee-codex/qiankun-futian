@@ -66,3 +66,11 @@
   .farm-bonus-sources > div,.farm-bonus-total { padding:.22em; }
   .farm-bonus-table :is(th,td) { padding:.22em .16em; }
 }
+.farm-v2-harvest-carry {
+  position:fixed; z-index:70; left:50%; bottom:max(12px, env(safe-area-inset-bottom));
+  transform:translateX(-50%); width:max-content; max-width:calc(100vw - 24px);
+  box-sizing:border-box; padding:8px 12px; pointer-events:none;
+  border:1px solid #bc9a58; border-radius:8px; background:#13291f;
+  color:#fff2c1; font:600 clamp(11px,3.2vw,14px)/1.45 "Noto Sans TC",sans-serif;
+}
+.farm-v2-harvest-carry p { margin:0; }

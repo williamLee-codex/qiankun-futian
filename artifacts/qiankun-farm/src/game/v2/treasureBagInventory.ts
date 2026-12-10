@@ -16,7 +16,7 @@ const formationDetailImages: Record<string, string> = {
 };
 
 export type FarmActiveTalismanEffects = { protectionExpiresAt: string | null; doubleLandIds: number[] };
-export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade" | "random_yellow_pot", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
+export type FarmCharmInventory = Record<"farm_protection_1h" | "double_harvest" | "instant_harvest", number> & Partial<Record<"yellow_upgrade" | "mystic_upgrade" | "random_yellow_pot" | "random_earth_pot", number>> & { usable?: boolean; mysticUpgradeUsable?: boolean; activeEffects?: FarmActiveTalismanEffects };
 
 const charmItems = [
   { id: "farm_protection_1h", name: "農田 1 小時保護符", file: "farm-protection-1h.webp", image: "farm-protection-1h.png",
@@ -104,6 +104,15 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
         use: "點選物品並確認，成功才扣除 1 張，盆栽直接入庫。",
         source: "每日活躍度 60 點 ×1；每週「靈符妙用」×2。",
       },
+    });
+  }
+  const earthVoucherCount = charms?.random_earth_pot;
+  if (typeof earthVoucherCount === "number" && Number.isSafeInteger(earthVoucherCount) && earthVoucherCount > 0) {
+    const image = art + "items/random-earth-pot.png";
+    items.push({
+      id:"random_earth_pot", name:"隨機地級盆栽符", icon:image, quantity:earthVoucherCount, category:"道具",
+      description:"隨機取得六個品種之一的地級盆栽。",
+      detail:{image, source:"展示混沌晶華的指定品階週期獎勵。", use:"選擇道具並確認；成功後扣除 1 張，盆栽直接入庫。",limit:"每張兌換 1 盆，不是將已持有盆栽升階。"},
     });
   }
   for (const upgrade of [

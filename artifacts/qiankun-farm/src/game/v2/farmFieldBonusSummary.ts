@@ -1,3 +1,4 @@
+import { calculateUnroundedFieldBonus, readFieldBonusSources } from "./farmAdditiveFieldBonuses";
 import { FARM_V2_LANDS, growthDurationMs } from "./canonicalLandData";
 import { getFormationDefinition } from "./formationCatalog";
 import { formationBonuses, applyGrowthSpeed, applyHarvestYield } from "./formationEffects";
@@ -10,7 +11,7 @@ const percent = ({numerator, denominator}: {numerator:number;denominator:number}
   Math.round(100 * (numerator - denominator) / denominator);
 
 export function farmFieldBonusSummary(
-  warehouse: WorkshopWarehouse, plots: readonly Plot[], firstEntered: number | null | undefined, now: number,
+  warehouse: WorkshopWarehouse, plots: readonly Plot[], firstEntered: number | null | undefined, now: number, additiveHarvest = false,
 ) {
   const bonuses = formationBonuses(warehouse, now);
   const { state, lingyun, friendCapacity } = workshopPublicState(warehouse);
@@ -32,9 +33,21 @@ export function farmFieldBonusSummary(
       const nextMs = applyGrowthSpeed(baseMs, bonuses);
       const recordedMs = plot?.plantedAt != null && plot.growthEndTime != null
         ? Math.max(0, plot.growthEndTime - plot.plantedAt) : null;
+      const state = warehouse.harvestSettlementV1;
+      const batch = state?.batchByLand?.[land.id];
+      const rawCarry = state?.carryByLand?.[land.id] ?? 0;
+      const carry = Number.isSafeInteger(rawCarry) && rawCarry > 0 && rawCarry < 100 ? rawCarry : 0;
+      const batchMatches = batch && batch.plantedAt === plot?.plantedAt;
+      const canEstimateAdditive = additiveHarvest && (plot?.plantedAt == null || batchMatches);
+      const exact = canEstimateAdditive ? calculateUnroundedFieldBonus(baseMs, baseYield, {
+        formation:{growth:0,harvest},
+        planter:{growth:0,harvest:batchMatches ? batch.planterPercent :
+          readFieldBonusSources(warehouse,land.id,now).planter.harvest},
+      }, {firstFarmEnteredAt:firstEntered ?? 0,harvestedAt:now}).cropUnits : null;
       return {
         id: land.id, name: land.landName, unlocked: Boolean(plot?.unlocked), baseMs, nextMs, recordedMs,
-        baseYield, currentYield: applyNewbieHarvestMultiplier(applyHarvestYield(baseYield, bonuses), firstEntered ?? 0, now),
+        baseYield, carry, currentYield: exact ? Math.floor((exact.numerator + carry) / exact.denominator) :
+          applyNewbieHarvestMultiplier(applyHarvestYield(baseYield, bonuses), firstEntered ?? 0, now),
       };
     }),
   };

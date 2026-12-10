@@ -1,3 +1,4 @@
+import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { localCoinsEnabled } from "./farm-v2-local-coins";
 import { assertFarmAuthorityFence } from "./farm-v2-authority-context";
 import { eq, sql } from "drizzle-orm";
@@ -100,7 +101,9 @@ export async function ensureFarmV2PlayerInitialized(input: {
     if (lands.length !== 6) throw new Error("FARM_INITIALIZATION_INCOMPLETE");
     return { player, lands };
   });
-  return localCoinsEnabled()
-    ? { ...snapshot, features: { localCoins: true } }
+  const additiveHarvest = additiveFarmHarvestEnabled();
+  const localCoins = localCoinsEnabled();
+  return localCoins || additiveHarvest
+    ? {...snapshot,features:{...(localCoins ? {localCoins:true} : {}), ...(additiveHarvest ? {additiveHarvest:true} : {})}}
     : snapshot;
 }

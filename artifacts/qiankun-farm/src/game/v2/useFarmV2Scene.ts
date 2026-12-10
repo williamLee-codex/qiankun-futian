@@ -1,7 +1,9 @@
+import type { HarvestCarry } from "./farmHarvestCarry";
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
-import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
+import { workshopState, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
+import { resolveCaveLingyunSnapshot, type CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFarmV2Api, FarmV2ApiError, synthesisMaterialShortages, type SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { resolveFarmV2MutationSnapshot } from "./farmV2MutationSnapshot";
@@ -9,7 +11,9 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
-  features?: { localCoins?: boolean };
+  features?: { localCoins?: boolean; additiveHarvest?: boolean };
+  caveLingyun?: unknown;
+  farmerHarvestCarry?: HarvestCarry[];
   player: {
     firstFarmEnteredAt?: string | null;
     missionState?: import("./missionRuntime").MissionState;
@@ -29,7 +33,10 @@ type Snapshot = {
 };
 
 type SceneData = {
+  caveLingyun: CaveLingyunSnapshot | null;
+  farmerHarvestCarry?: HarvestCarry[];
   localCoins?: boolean;
+  additiveHarvest?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
   missions?: import("./missionRuntime").MissionState;
@@ -44,6 +51,13 @@ type SceneData = {
   seedInventory: CropInventory;
   cropInventory: CropInventory;
 };
+
+function displayedPotSignature(warehouse: WorkshopWarehouse) {
+  return JSON.stringify(workshopState(warehouse).pots
+    .filter((pot) => pot.displayed)
+    .map((pot) => [pot.species, pot.grade])
+    .sort((a, b) => Number(a[0]) - Number(b[0])));
+}
 
 /**
  * Authenticated server-driven farm state.
@@ -104,13 +118,19 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       }
       setLoading(true);
       try {
+        let directRead = false;
         const snapshot = await resolveFarmV2MutationSnapshot<Snapshot>(
           mutationResult,
-          () => api!.readState({ refreshPaid }),
+          () => {
+            directRead = true;
+            return api!.readState({ refreshPaid });
+          },
         );
         const nextData = {
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
           localCoins: snapshot.features?.localCoins,
+          additiveHarvest: snapshot.features?.additiveHarvest,
+          farmerHarvestCarry:snapshot.farmerHarvestCarry,
           firstFarmEnteredAt: snapshot.player.firstFarmEnteredAt
             ? Date.parse(snapshot.player.firstFarmEnteredAt)
             : null,
@@ -122,7 +142,16 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           ...mapServerWarehouse(snapshot.player.warehouseState),
         };
         if (sequence !== readSequence.current) return false;
-        setData(nextData);
+        setData((current) => ({
+          ...nextData,
+          caveLingyun: resolveCaveLingyunSnapshot({
+            value: snapshot.caveLingyun,
+            directRead,
+            previous: current?.caveLingyun ?? null,
+            sameDisplay: !directRead && snapshot.caveLingyun === undefined && current?.caveLingyun != null &&
+              displayedPotSignature(current.warehouse) === displayedPotSignature(nextData.warehouse),
+          }),
+        }));
         setError(null);
         return true;
       } catch (cause) {
@@ -165,6 +194,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         | "unlockCoinLand",
       landId: number,
       quantity?: number,
+      onHarvest?: (receipt: HarvestCarry) => void,
     ) => {
       if (!launchToken || mutationInFlight.current) return false;
       if (!Number.isInteger(landId) || landId < 1 || landId > 6) return false;
@@ -179,7 +209,11 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         else if (operation === "configureFarmer")
           await api.configureFarmer(landId, quantity === 1);
         else if (operation === "sow") result = await api.sow(landId);
-        else if (operation === "harvest") result = await api.harvest(landId);
+        else if (operation === "harvest") {
+          const confirmed = await api.harvest(landId);
+          result = confirmed;
+          if (confirmed.harvestCarry) onHarvest?.(confirmed.harvestCarry);
+        }
         else {
           if (!Number.isSafeInteger(quantity) || (quantity ?? 0) <= 0)
             throw new Error("INVALID_QUANTITY");
@@ -329,8 +363,16 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
   }, [api]);
+  const syncChaosCrystal = useCallback(() => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.syncChaosCrystal();
+  }, [api]);
   return {
-    readCharmInventory,
+    readCharmInventory, syncChaosCrystal,
+    redeemRandomEarthPot: async () => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.redeemRandomEarthPot();
+    },
     redeemRandomYellowPot: async () => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.redeemRandomYellowPot();

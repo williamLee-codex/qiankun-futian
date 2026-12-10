@@ -1,3 +1,4 @@
+import type { FarmHarvestSettlementV1 } from "./farmHarvestCarry";
 import type { FarmLandId } from './canonicalLandData';
 import { getExchangeRate, getSeedPack } from './canonicalEconomyData';
 import { applyCoinReward, type FormationBonuses } from './formationEffects';
@@ -7,6 +8,8 @@ export type FarmQuantityByLand = Record<FarmLandId, number>;
 export interface FarmWarehouse {
   seeds: FarmQuantityByLand;
   crops: FarmQuantityByLand;
+  /** Written only by a locked farm settlement; optional for existing warehouses. */
+  harvestSettlementV1?: FarmHarvestSettlementV1;
 }
 
 export function emptyFarmQuantities(): FarmQuantityByLand {

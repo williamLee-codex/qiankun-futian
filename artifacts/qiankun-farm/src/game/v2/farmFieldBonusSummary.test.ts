@@ -23,7 +23,7 @@ it("uses exact Farm V2 stats and separates a batch's recorded duration", () => {
       {id:"hidden",displayed:false,species:2,grade:"玄",acquiredAt:now},
     ],
   }},plots,now-1000,now);
-  expect(board).toMatchObject({activeFormation:"太虛星河大陣",growth:20,harvest:15,coin:15,newbie:true,lingyun:36,extraFriends:36});
+  expect(board).toMatchObject({activeFormation:"太虛星河大陣",growth:20,harvest:15,coin:15,newbie:true,lingyun:36,extraFriends:0});
   expect(board.rows).toHaveLength(6);
   expect(board.rows[0]).toMatchObject({baseMs:14_400_000,nextMs:12_000_000,recordedMs:14_400_000,baseYield:20,currentYield:138});
   expect(board.rows[5]).toMatchObject({baseMs:216_000_000,nextMs:180_000_000,baseYield:1,currentYield:12,unlocked:false});
@@ -38,4 +38,16 @@ it("does not count expired formations, or any pot as a harvest or speed boost", 
   for(const row of board.rows) {
     expect(row.nextMs).toBe(row.baseMs);expect(row.currentYield).toBe(row.baseYield);
   }
+});
+
+
+it("reports only displayed Red Ginseng capacity independently of other pots' Lingyun", () => {
+  const board=farmFieldBonusSummary({...warehouse,workshop:{...workshopState(warehouse),
+    pots:[
+      {id:"red",displayed:true,species:3,grade:"天",acquiredAt:now},
+      {id:"chaos",displayed:true,species:6,grade:"神",acquiredAt:now},
+      {id:"red-hidden",displayed:false,species:3,grade:"神",acquiredAt:now},
+    ],
+  }},plots,null,now);
+  expect(board).toMatchObject({lingyun:41,extraFriends:20});
 });

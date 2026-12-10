@@ -1,3 +1,4 @@
+import type { HarvestCarry } from "./farmHarvestCarry";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 export type FarmSeedRecovery = {requestId:string;landId:number;packs:number};
 export type FarmCoinBalances = {
@@ -12,9 +13,15 @@ export type FarmCoinBalances = {
  */
 export type FarmRandomYellowPotRedemption =
   | { status: "redeemed" | "already_redeemed"; reward: { id: string; species: number; grade: string } }
-  | { status: "missing_item" | "unverified_identity" };
+  | { status: "missing_item" | "unverified_identity" | "recovery_required" };
+export type FarmChaosCrystalCycle =
+  | { status: "not_active" | "unverified_identity" }
+  | { status: "ready" | "recovery_required"; displayedGrade: import("./potRuntime").PotGrade | null;
+      remainingActiveMs:number; completedCycles:number; pendingCycles:number; deliveredCycles:number;
+      cycleRewards:{chaosSeeds:number;earthPotVouchers:number} | null };
 
 const RANDOM_YELLOW_POT_REDEMPTION = "farm/v2/consumables/random-yellow-pot";
+const RANDOM_EARTH_POT_REDEMPTION = "farm/v2/consumables/random-earth-pot";
 
 export type FarmV2Land = {
   landId: number;
@@ -31,7 +38,8 @@ export type FarmV2Warehouse = {
 };
 
 export type FarmV2State = {
-  features?: { localCoins?: boolean };
+  farmerHarvestCarry?: HarvestCarry[];
+  features?: { localCoins?: boolean; additiveHarvest?: boolean };
   player: {
     userId?: string;
     warehouseState: FarmV2Warehouse;
@@ -46,6 +54,7 @@ export type FarmV2MutationResult = {
   land: FarmV2Land;
   warehouse: FarmV2Warehouse;
   creditedQuantity?: number;
+  harvestCarry?: HarvestCarry;
 };
 
 export class FarmV2ApiError extends Error {
@@ -276,7 +285,8 @@ export function createFarmV2Api(input: {
         : undefined;
     // The voucher RPC requires the same durable ID in the body and header.
     // Keep the ID out of the operation key so retries can find it.
-    const requestBody = path === RANDOM_YELLOW_POT_REDEMPTION && requestId
+    const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃" : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : null;
+    const requestBody = voucherGrade && requestId
       ? { requestId } : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
@@ -298,19 +308,21 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
-        if (path === RANDOM_YELLOW_POT_REDEMPTION) {
+        if (voucherGrade) {
           const receipt = result as Partial<FarmRandomYellowPotRedemption> | null;
-          if (!receipt || !["redeemed", "already_redeemed", "missing_item", "unverified_identity"].includes(receipt.status ?? "") ||
+          if (!receipt || !["redeemed", "already_redeemed", "missing_item", "unverified_identity", "recovery_required"].includes(receipt.status ?? "") ||
               ((receipt.status === "redeemed" || receipt.status === "already_redeemed") &&
                (typeof receipt.reward?.id !== "string" || !receipt.reward.id ||
                 !Number.isInteger(receipt.reward.species) || receipt.reward.species < 1 || receipt.reward.species > 6 ||
-                receipt.reward.grade !== "黃"))) {
+                receipt.reward.grade !== voucherGrade))) {
             // An invalid acknowledgement is not proof of rollback. Retain the request ID.
             throw new Error("FARM_VOUCHER_RECEIPT_INVALID");
           }
         }
-        pendingRequests.delete(operation);
-        savePendingRequests();
+        if (!voucherGrade || (result as FarmRandomYellowPotRedemption).status !== "recovery_required") {
+          pendingRequests.delete(operation);
+          savePendingRequests();
+        }
         return result;
       } catch (error) {
         const retryable =
@@ -382,9 +394,11 @@ export function createFarmV2Api(input: {
       sessionPromise = null;
     },
     useTalisman: (item: import("./talismanEffects").FarmTalisman, landId: number | null) =>
-      request<{successful:boolean;creditedQuantity?:number;harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
+      request<{successful:boolean;creditedQuantity?:number;harvestCarry?:HarvestCarry[];harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
     upgradeMysticPot: (potId: string) => request<{successful:true;potId:string;species:number}>("farm/v2/consumables/mystic-pot", "POST", {potId}),
     redeemRandomYellowPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_YELLOW_POT_REDEMPTION, "POST"),
+    redeemRandomEarthPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_EARTH_POT_REDEMPTION, "POST"),
+    syncChaosCrystal: () => request<FarmChaosCrystalCycle>("farm/v2/chaos-crystal/sync", "POST", {}),
     readCharmInventory: () => request<import("./treasureBagInventory").FarmCharmInventory>("farm/v2/consumables", "GET"),
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
@@ -493,7 +507,8 @@ export function createFarmV2Api(input: {
     unlockCoinLand: (landId: number) =>
       request<unknown>(`farm/v2/lands/${landId}/unlock?snapshot=1`, "POST"),
     quickAction: (action: FarmV2QuickAction, approval?: string | null) =>
-      request<FarmV2MutationResult & {
+      request<Omit<FarmV2MutationResult,"harvestCarry"> & {
+        harvestCarry?: HarvestCarry[];
         harvested?: number[];
         sown?: number[];
         confirmation: { quote: string; purchases: ReturnType<typeof planFarmV2QuickAction>["purchases"] } | null;
