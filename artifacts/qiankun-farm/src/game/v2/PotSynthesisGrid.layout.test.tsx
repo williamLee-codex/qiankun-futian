@@ -26,11 +26,15 @@ describe("responsive synthesis recipe details", () => {
     const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
     expect(summary.getByRole("heading", { name: /混沌晶華.*仙階盆栽/ })).toBeTruthy();
     expect(summary.getByText("持有 1 盆")).toBeTruthy();
+    expect(summary.getByText("靈韻 +24")).toBeTruthy();
+    expect(summary.getByText(/首次取得圖鑑獎勵/)).toBeTruthy();
+    expect(summary.getByRole("list", { name: "合成所需材料" })).toBeTruthy();
     const art = within(recipe.getByRole("group", { name: "所選盆栽原圖" }));
     expect(art.getByRole("img").getAttribute("src")).toMatch(/\/images\/plants\/6-5\.webp$/);
     const details = within(recipe.getByRole("group", { name: "詳細說明與合成" }));
     expect(details.getByLabelText("盆栽作用")).toBeTruthy();
-    expect(details.getByRole("list", { name: "合成所需材料" })).toBeTruthy();
+    expect(details.queryByRole("list", { name: "合成所需材料" })).toBeNull();
+    expect(details.queryByText(/首次取得圖鑑獎勵/)).toBeNull();
     expect(details.getByRole("button", { name: "合成仙階盆栽" }).closest(".pot-recipe-actions")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /混沌晶華 靈植，持有/ }));
     expect(summary.getByText("持有 0 株靈植")).toBeTruthy();
@@ -50,8 +54,8 @@ describe("responsive synthesis recipe details", () => {
       expect(choice).toBeDefined();
       fireEvent.click(choice!);
       const bonus = expected[land.id - 1][index];
-      const effect = recipe.getByLabelText("盆栽作用").textContent;
-      expect(effect).toMatch(new RegExp(`靈韻 \\+${bonus}\\s*[·・]\\s*好友上限 \\+${bonus}(?!\\d)`));
+      const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
+      expect(summary.getByText("靈韻 +" + bonus)).toBeTruthy();
       expect(recipe.getByRole("img").getAttribute("src")).toMatch(new RegExp(`/images/plants/${land.id}-${index+1}\\.webp$`));
     }
   }, 15000);
@@ -63,16 +67,16 @@ describe("responsive synthesis recipe details", () => {
     fireEvent.click(screen.getByRole("button", { name: /混沌晶華 神階盆栽，持有/ }));
     const ordered = [
       choices.getByRole("heading", { name: /混沌晶華.*神階盆栽/ }),
+      choices.getByText(/首次取得圖鑑獎勵/),
+      choices.getByRole("list", { name: "合成所需材料" }),
       choices.getByRole("img"),
       choices.getByLabelText("盆栽作用"),
-      choices.getByRole("list", { name: "合成所需材料" }),
       choices.getByRole("checkbox"),
-      choices.getByText(/首次取得圖鑑獎勵/),
       choices.getByRole("status"),
       choices.getByRole("button", { name: "合成神階盆栽" }),
     ];
     for (let i = 1; i < ordered.length; i++) expect(ordered[i - 1].compareDocumentPosition(ordered[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const materials = within(ordered[3]);
+    const materials = within(choices.getByRole("list", { name: "合成所需材料" }));
     expect(materials.getByText("0 / 2")).toBeTruthy();
     fireEvent.click(choices.getByRole("checkbox"));
     expect(materials.getByText("1 / 2")).toBeTruthy();
