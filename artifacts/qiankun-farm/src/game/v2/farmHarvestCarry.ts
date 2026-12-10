@@ -3,7 +3,7 @@ import { calculateUnroundedFieldBonus, readFieldBonusSources } from "./farmAddit
 import type { FarmLandEntity } from "./landRuntime";
 import { depositHarvest, type FarmWarehouse } from "./warehouseRuntime";
 
-type Batch = Readonly<{ plantedAt: number; planterPercent: number }>;
+type Batch = Readonly<{ plantedAt: number; planterPercent: number; friendshipPercent?: number }>;
 export type FarmHarvestSettlementV1 = Readonly<{
   batchByLand: Partial<Record<FarmLandId, Batch>>;
   carryByLand: Partial<Record<FarmLandId, number>>;
@@ -18,18 +18,22 @@ export type HarvestCarry = Readonly<{
 }>;
 
 const supportedPlanterBonuses = [0, 1, 3, 6, 10, 15, 25];
+const validFriendBonus = (value: number | undefined) => value === undefined ||
+  (Number.isSafeInteger(value) && value >= 0 && value <= Math.floor(2147483647/5));
 const emptySettlement: FarmHarvestSettlementV1 = {batchByLand:{},carryByLand:{}};
 
 export function stampFarmHarvestBatch(
-  warehouse: FarmWarehouse, land: FarmLandEntity, harvestedPlanterPercent?: number,
+  warehouse: FarmWarehouse, land: FarmLandEntity, harvestedPlanterPercent?: number, friendshipPercent?: number,
 ): FarmWarehouse {
   if (land.plantedAt === null || !Number.isSafeInteger(land.plantedAt) || land.plantedAt < 0)
     throw new Error("FARM_HARVEST_INVALID_BATCH");
   const state = warehouse.harvestSettlementV1 ?? emptySettlement;
   const planterPercent = harvestedPlanterPercent ?? readFieldBonusSources(warehouse, land.landId, land.plantedAt).planter.harvest;
-  if (!supportedPlanterBonuses.includes(planterPercent)) throw new Error("FARM_HARVEST_INVALID_BATCH");
+  if (!supportedPlanterBonuses.includes(planterPercent) || !validFriendBonus(friendshipPercent))
+    throw new Error("FARM_HARVEST_INVALID_BATCH");
   return {...warehouse,harvestSettlementV1:{...state,batchByLand:{
-    ...state.batchByLand,[land.landId]:{plantedAt:land.plantedAt,planterPercent},
+    ...state.batchByLand,[land.landId]:{plantedAt:land.plantedAt,planterPercent,
+      ...(friendshipPercent === undefined ? {} : {friendshipPercent})},
   }}};
 }
 
@@ -61,12 +65,13 @@ export function creditFarmHarvestCarry(input: {
   const state = warehouse.harvestSettlementV1;
   const batch = state?.batchByLand?.[land.landId];
   if (!state || !batch || batch.plantedAt !== land.plantedAt) return null;
-  if (!supportedPlanterBonuses.includes(batch.planterPercent) || !Number.isSafeInteger(harvestedAt) ||
+  if (!supportedPlanterBonuses.includes(batch.planterPercent) || !validFriendBonus(batch.friendshipPercent) || !Number.isSafeInteger(harvestedAt) ||
       batch.plantedAt > harvestedAt) throw new Error("FARM_HARVEST_INVALID_BATCH");
   const { formation } = readFieldBonusSources(warehouse, land.landId, harvestedAt);
   const exact = calculateUnroundedFieldBonus(1, rawQuantity, {
     formation: {growth:0,harvest:input.formationPercentAtHarvest ?? formation.harvest},
     planter: {growth:0,harvest:batch.planterPercent},
+    friends: {growth:0,harvest:batch.friendshipPercent ?? 0},
   }, {firstFarmEnteredAt:firstFarmEnteredAt ?? 0,harvestedAt});
   const carryIn = readFarmHarvestCarry(warehouse,land.landId);
   const total = exact.cropUnits.numerator + carryIn;

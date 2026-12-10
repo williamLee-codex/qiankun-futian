@@ -20,11 +20,12 @@ const taipeiDeadline = new Intl.DateTimeFormat("zh-TW", {
 });
 
 export function FarmFieldBonusBoard({
-  open,onOpenChange,warehouse,plots,firstEntered,additiveHarvest = false,onReturnFocus,
+  open,onOpenChange,warehouse,plots,firstEntered,additiveHarvest = false,additivePlanterGrowth = false,onReturnFocus,
   activeTalismans, fieldBonusSources, readBonusSources,
 }: {
   open: boolean;
   additiveHarvest?: boolean;
+  additivePlanterGrowth?: boolean;
   onOpenChange: (open: boolean) => void;
   onReturnFocus: () => void;
   warehouse: WorkshopWarehouse;
@@ -56,14 +57,15 @@ export function FarmFieldBonusBoard({
     );
     return () => { active = false; };
   }, [open, readBonusSources]);
-  const report = farmFieldBonusSummary(warehouse, plots, firstEntered, now, additiveHarvest);
   const { friendship, activities } = readFarmFieldBonusSources(remote ? remote.value : fieldBonusSources, now);
   const protectionUntil = activeTalismans?.protectionExpiresAt ? Date.parse(activeTalismans.protectionExpiresAt) : 0;
   const protectionActive = Number.isFinite(protectionUntil) && protectionUntil > now;
   const activeDoubleLands = activeTalismans?.doubleLandIds;
   const doubleLands = Array.isArray(activeDoubleLands)
     ? FARM_V2_LANDS.filter(land => land.id <= 5 && activeDoubleLands.includes(land.id)) : [];
-  const additionalApplied = Boolean(friendship?.effects || activities.some(event => event.effects));
+  const friendEffects = additiveHarvest ? friendship?.effects : undefined;
+  const report = farmFieldBonusSummary(warehouse,plots,firstEntered,now,additiveHarvest,friendEffects,additivePlanterGrowth);
+  const additionalApplied = Boolean((friendship?.effects && !friendEffects) || activities.some(event=>event.effects));
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="farm-bonus-board" aria-describedby="farm-bonus-notes"
       onCloseAutoFocus={event => { event.preventDefault(); onReturnFocus(); }}>
@@ -95,7 +97,7 @@ export function FarmFieldBonusBoard({
           </>}
         </> : "目前未生效"}</dd></div>
       </dl>
-      <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : additiveHarvest ? "通用加成" : "農田合計"}</strong><span>成熟速度 +{report.growth}% · 收成 +{report.harvest}%{report.newbie ? (additiveHarvest ? "，另加新手 +500%" : "，取整後 ×6") : ""}</span></p>
+      <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : additiveHarvest ? "通用加成" : "農田合計"}</strong><span>成熟速度 +{report.growth+(friendEffects?.growthPercent??0)}% · 收成 +{report.harvest+(friendEffects?.harvestPercent??0)}%{report.newbie ? (additiveHarvest ? "，另加新手 +500%" : "，取整後 ×6") : ""}</span></p>
       <table className="farm-bonus-table" aria-label="六田原始和加成後數值">
         <thead><tr><th scope="col">農田</th><th scope="col">成熟時間<span>原始 → 加成後</span></th><th scope="col">滿田收成<span>原始 → 加成後</span></th></tr></thead>
         <tbody>{report.rows.map(row => <tr key={row.id}>
@@ -104,7 +106,7 @@ export function FarmFieldBonusBoard({
           <td>{row.baseYield} <span aria-hidden="true">→</span> <strong>{row.currentYield}</strong> 株{additiveHarvest && row.carry > 0 && <small>本田餘額 {(row.carry / 100).toFixed(2)} 株</small>}</td>
         </tr>)}</tbody>
       </table>
-      <DialogDescription id="farm-bonus-notes">成熟時間以現在播種計算；已播的作物沿用原排程。滿田產量為估算，不含靈獸。{additiveHarvest ? "整株先入庫，不足一株留在同一田，下次收成一起算。" : "入庫量以收成當時為準。"}{additionalApplied && "新增來源未併入估算。"}</DialogDescription>
+      <DialogDescription id="farm-bonus-notes">成熟時間以現在播種計算；已播的作物沿用原排程。滿田產量為估算，不含靈獸。{additiveHarvest ? "整株先入庫，不足一株留在同一田，下次收成一起算。" : "入庫量以收成當時為準。"}{friendEffects && "好友數按播種時留存。"}{additionalApplied && "新增來源未併入估算。"}</DialogDescription>
     </DialogContent>
   </Dialog>;
 }

@@ -755,7 +755,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       {friendRetries}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
-        plots={data.plots} firstEntered={data.firstFarmEnteredAt} additiveHarvest={data.additiveHarvest}
+        plots={data.plots} firstEntered={data.firstFarmEnteredAt} additiveHarvest={data.additiveHarvest} additivePlanterGrowth={data.additivePlanterGrowth}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}

@@ -12,6 +12,7 @@ const percent = ({numerator, denominator}: {numerator:number;denominator:number}
 
 export function farmFieldBonusSummary(
   warehouse: WorkshopWarehouse, plots: readonly Plot[], firstEntered: number | null | undefined, now: number, additiveHarvest = false,
+  friendship?: {growthPercent:number;harvestPercent:number}, additivePlanterGrowth=false,
 ) {
   const bonuses = formationBonuses(warehouse, now);
   const { state, lingyun, friendCapacity } = workshopPublicState(warehouse);
@@ -30,7 +31,10 @@ export function farmFieldBonusSummary(
       const plot = plots.find(item => item.id + 1 === land.id);
       const baseMs = growthDurationMs(land.id);
       const baseYield = land.capacity;
-      const nextMs = applyGrowthSpeed(baseMs, bonuses);
+      const sources = readFieldBonusSources(warehouse,land.id,now,bonuses);
+      const nextMs = additivePlanterGrowth || friendship
+        ? Math.ceil(baseMs*100/(100+growth+(additivePlanterGrowth?sources.planter.growth:0)+(friendship?.growthPercent??0)))
+        : applyGrowthSpeed(baseMs, bonuses);
       const recordedMs = plot?.plantedAt != null && plot.growthEndTime != null
         ? Math.max(0, plot.growthEndTime - plot.plantedAt) : null;
       const state = warehouse.harvestSettlementV1;
@@ -41,8 +45,8 @@ export function farmFieldBonusSummary(
       const canEstimateAdditive = additiveHarvest && (plot?.plantedAt == null || batchMatches);
       const exact = canEstimateAdditive ? calculateUnroundedFieldBonus(baseMs, baseYield, {
         formation:{growth:0,harvest},
-        planter:{growth:0,harvest:batchMatches ? batch.planterPercent :
-          readFieldBonusSources(warehouse,land.id,now).planter.harvest},
+        planter:{growth:0,harvest:batchMatches ? batch.planterPercent : sources.planter.harvest},
+        friends:{growth:0,harvest:batchMatches ? (batch.friendshipPercent??0) : (friendship?.harvestPercent??0)},
       }, {firstFarmEnteredAt:firstEntered ?? 0,harvestedAt:now}).cropUnits : null;
       return {
         id: land.id, name: land.landName, unlocked: Boolean(plot?.unlocked), baseMs, nextMs, recordedMs,

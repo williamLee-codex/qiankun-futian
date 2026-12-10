@@ -51,3 +51,12 @@ it("reports only displayed Red Ginseng capacity independently of other pots' Lin
   }},plots,null,now);
   expect(board).toMatchObject({lingyun:41,extraFriends:20});
 });
+
+it("previews the current friend boost for new sowing but uses the recorded one for an existing batch",()=>{
+ const stamped={...warehouse,harvestSettlementV1:{carryByLand:{1:90},batchByLand:{
+   1:{plantedAt:now-60_000,planterPercent:0,friendshipPercent:1},
+ }}};
+ const board=farmFieldBonusSummary(stamped,plots,now-10*24*3_600_000,now,true,{growthPercent:10,harvestPercent:10});
+ expect(board.rows[0]).toMatchObject({nextMs:Math.ceil(14_400_000*100/110),recordedMs:14_400_000,currentYield:21,carry:90});
+ expect(board.rows[1]).toMatchObject({baseYield:10,currentYield:11});
+});

@@ -12,7 +12,7 @@ import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
   fieldBonusSources?: unknown;
-  features?: { localCoins?: boolean; additiveHarvest?: boolean; ordinaryChaosInbox?: boolean };
+  features?: { localCoins?: boolean; additiveHarvest?: boolean; additivePlanterGrowth?: boolean; ordinaryChaosInbox?: boolean };
   caveLingyun?: unknown;
   farmerHarvestCarry?: HarvestCarry[];
   player: {
@@ -39,6 +39,7 @@ type SceneData = {
   farmerHarvestCarry?: HarvestCarry[];
   localCoins?: boolean;
   additiveHarvest?: boolean;
+  additivePlanterGrowth?: boolean;
   ordinaryChaosInbox?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
@@ -134,6 +135,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
           localCoins: snapshot.features?.localCoins,
           additiveHarvest: snapshot.features?.additiveHarvest,
+          additivePlanterGrowth: snapshot.features?.additivePlanterGrowth,
           ordinaryChaosInbox: snapshot.features?.ordinaryChaosInbox,
           farmerHarvestCarry:snapshot.farmerHarvestCarry,
           firstFarmEnteredAt: snapshot.player.firstFarmEnteredAt
