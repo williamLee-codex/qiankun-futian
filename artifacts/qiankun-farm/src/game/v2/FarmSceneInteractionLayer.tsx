@@ -23,6 +23,12 @@ const POT_TRANSPARENT_FEET = [
   [10.404, 9.518, 10.404, 9.076, 5.313, 8.411],
   [10.846, 9.518, 9.74, 8.633, 8.633, 5.313],
 ] as const;
+// Alpha of the actual foot at each grade (4-1.webp through 4-6.webp).
+// Offsets are relative to the rendered 256×384 sprite, not the hit area.
+const TIANSHU_VISIBLE_FOOT = [
+  [49.8047, 92.4479], [49.8047, 91.9271], [50, 91.6667],
+  [50.7813, 92.4479], [50, 92.1875], [50, 92.4479],
+] as const;
 
 export function FarmSceneInteractionLayer(props: {
   plots: Plot[];
@@ -411,12 +417,15 @@ export function FarmSceneInteractionLayer(props: {
               const pot = props.state.pots.find(p => p.species === land.id);
               const level = pot ? ["黃", "玄", "地", "天", "仙", "神"].indexOf(pot.grade) + 1 : 0;
               const displayPosition = position(layout.pots[i]);
-              // The fourth sprite's visible foot is off-center on both canvases.
-              // Move only that sprite and label, preserving every pedestal and hit target.
-              const displayStyle = land.id === 4 ? {
+              // The centre of the approved pedestal's gold inlay is (773,388)
+              // in its 1536×1024 asset. Convert through the unchanged desktop
+              // and mobile pedestal's contained background bounds.
+              const isTianshu = land.id === 4;
+              const foot = isTianshu ? TIANSHU_VISIBLE_FOOT[level - 1] : undefined;
+              const displayStyle = isTianshu ? {
                 ...displayPosition,
-                "--farm-pot-anchor-x": desktop ? "10.3%" : "9.9%",
-                "--farm-pot-seat-bottom": desktop ? "101.25%" : "100.5%",
+                "--farm-tianshu-seat-x": "12.7116%",
+                "--farm-tianshu-seat-y": desktop ? "-1.9268%" : "-1.1772%",
               } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}
                 style={displayStyle}
@@ -426,7 +435,10 @@ export function FarmSceneInteractionLayer(props: {
                 onClick={() => section("盆栽")}>
                 <span className="farm-v2-approved-pedestal" style={{ backgroundImage: `url("${import.meta.env.BASE_URL ?? "/"}images/farm/flower-pedestal.png")` }} aria-hidden="true" />
                 {pot && level > 0 && <img src={`${import.meta.env.BASE_URL ?? "/"}images/plants/${land.id}-${level}.webp`} alt=""
-                  style={{ "--farm-pot-transparent-foot": `${POT_TRANSPARENT_FEET[land.id - 1]?.[level - 1] ?? 10}%` } as CSSProperties} />}
+                  style={{
+                    "--farm-pot-transparent-foot": `${POT_TRANSPARENT_FEET[land.id - 1]?.[level - 1] ?? 10}%`,
+                    ...(foot ? { "--farm-tianshu-foot-x": `${foot[0]}%`, "--farm-tianshu-foot-y": `${foot[1]}%` } : {}),
+                  } as CSSProperties} />}
                 {pot && <small>{land.cropName}</small>}
               </button>;
             })}
