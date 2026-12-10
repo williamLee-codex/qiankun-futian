@@ -299,3 +299,20 @@
   /* Leave room for the 44px close target without sacrificing another row. */
   .farm-v2-operation-dialog .pot-synthesis > header { padding-inline-end: 52px; }
 }
+
+/* The embedded portal header leaves less room than the device height. On
+   short phones place the unchanged recipe artwork beside the first details. */
+@media (max-height: 520px) and (max-width: 519px) {
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 5px;
+  }
+  .pot-recipe > :not(.pot-result-image) { grid-column: 1 / -1; }
+  .pot-recipe > .pot-result-image { grid-area: 2 / 1 / span 3; }
+  .pot-recipe > .pot-effects,
+  .pot-recipe > .pot-material-title,
+  .pot-recipe > .pot-requirements { grid-column: 2; }
+}
+.pot-placement-action { flex-wrap: wrap; }

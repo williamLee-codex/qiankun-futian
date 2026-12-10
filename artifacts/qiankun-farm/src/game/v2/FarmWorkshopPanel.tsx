@@ -46,13 +46,7 @@ export function FarmWorkshopPanel(props: {
   petId?: string | null;
   onTabChange?: (tab: string) => void;
   readFriends?: () => Promise<{ friends: { id: string }[] }>;
-  visitCave?: (id: string) => Promise<{
-    readOnly: boolean;
-    lingyun: number;
-    pots: unknown[];
-    decor: unknown[];
-    activeFormation: string | null;
-  }>;
+  visitFriend?: (id: string, destination: "cave" | "BORROW" | "ASSIST") => Promise<void>;
   readWallet?: () => Promise<{ coins: number }>;
   warehouse: WorkshopWarehouse;
   missions?: MissionState;
@@ -68,11 +62,7 @@ export function FarmWorkshopPanel(props: {
   refreshPotInventory?: () => Promise<boolean>;
 }) {
   const [friends, setFriends] = useState<{ id: string }[]>([]),
-    [visit, setVisit] = useState<{
-      lingyun: number;
-      pots: unknown[];
-      decor: unknown[];
-    } | null>(null),
+    [friendLoading, setFriendLoading] = useState(false),
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");
   const [festivalCode, setFestivalCode] = useState("");
@@ -479,47 +469,34 @@ export function FarmWorkshopPanel(props: {
         })()}
         {tab === "好友" && (
           <>
-            <h3>雙向好友與洞府唯讀參觀</h3>
+            <h3>雙向好友</h3>
             {friendError && <p role="alert">{friendError}</p>}
-            {visit ? (
-              <>
-                <p>
-                  好友洞府・靈韻 {visit.lingyun}・展示盆栽 {visit.pots.length}
-                  ・陳設 {visit.decor.length}（唯讀）
-                </p>
-                <button onClick={() => setVisit(null)}>返回好友清單</button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => {
-                    setFriendError("");
-                    void props
-                      .readFriends?.()
-                      .then((d) => setFriends(d.friends))
-                      .catch((e) => setFriendError(e.message));
-                  }}
-                >
-                  讀取好友
-                </button>
-                {friends.map((f, i) => (
-                  <article key={f.id}>
-                    好友 {i + 1}
-                    <button
-                      onClick={() => {
+            <button type="button" disabled={friendLoading || !props.readFriends}
+              onClick={async () => {
+                if (!props.readFriends || friendLoading) return;
+                setFriendError("");
+                setFriendLoading(true);
+                try { setFriends((await props.readFriends()).friends); }
+                catch { setFriendError("無法讀取好友，請再試一次。"); }
+                finally { setFriendLoading(false); }
+              }}>讀取好友</button>
+            {friends.map((f, i) => (
+              <article key={f.id} className="farm-v2-friend-row">
+                <span>好友 {i + 1}</span>
+                <div>
+                  {([["cave","參觀洞府"],["BORROW","借運"],["ASSIST","協助收成"]] as const).map(([destination,label]) =>
+                    <button key={destination} type="button" disabled={friendLoading || props.busy || !props.visitFriend}
+                      onClick={async () => {
+                        if (!props.visitFriend || friendLoading) return;
                         setFriendError("");
-                        void props
-                          .visitCave?.(f.id)
-                          .then((d) => setVisit(d))
-                          .catch((e) => setFriendError(e.message));
-                      }}
-                    >
-                      參觀洞府
-                    </button>
-                  </article>
-                ))}
-              </>
-            )}
+                        setFriendLoading(true);
+                        try { await props.visitFriend(f.id, destination); }
+                        catch { setFriendError("暫時無法進入好友福田，請再試一次。"); }
+                        finally { setFriendLoading(false); }
+                      }}>{label}</button>)}
+                </div>
+              </article>
+            ))}
           </>
         )}
       </fieldset>

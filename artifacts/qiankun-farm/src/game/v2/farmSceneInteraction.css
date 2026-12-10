@@ -283,7 +283,7 @@ body:has(.farm-v2-authenticated-view) {
 .farm-v2-canvas.interior .farm-v2-decor:focus-visible { outline: 2px solid #e5c879; }
 html:has(.farm-v2-interaction.cave-open),
 body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
-.farm-v2-authenticated-view:has(.cave-open) > :not(.farm-v2-interaction):not(.farm-v2-scene-tools-anchor) { visibility: hidden; }
+.farm-v2-authenticated-view:has(.cave-open) > :not(.farm-v2-interaction):not(.farm-v2-scene-tools-anchor):not(.farm-v2-friend-visit-tools) { visibility: hidden; }
 .farm-v2-scene-tools-anchor:has(.cave-open) > .farm-v2-corner-tools { visibility: hidden; }
 .farm-v2-canvas.exterior button:hover:not(:focus-visible) {
   outline: none;
@@ -1057,4 +1057,46 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   place-items: center;
   width: 44px;
   margin: 0;
+}
+
+/* Keep the visitor's controls inside the embedded viewport, even when the
+   landscape needs to scroll. The own-farm layout remains unchanged. */
+.farm-v2-friend-visit { --farm-v2-visitor-bar: 54px; padding-top: var(--farm-v2-visitor-bar); }
+.farm-v2-friend-visit > .farm-v2-interaction.cave-open {
+  top: var(--farm-v2-visitor-bar);
+  height: calc(100dvh - var(--farm-v2-visitor-bar));
+}
+.farm-v2-friend-visit-tools {
+  position: fixed;
+  inset: 0 0 auto;
+  width: min(100%, 1200px);
+  margin-inline: auto;
+  min-height: var(--farm-v2-visitor-bar);
+  z-index: 46;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  background: #192b24;
+  border-bottom: 1px solid #ad9c6e;
+}
+.farm-v2-friend-visit-tools button {
+  min-height: 44px;
+  padding: 4px clamp(6px, 2vw, 12px);
+  font-size: clamp(12px, 3.5vw, 16px);
+  white-space: nowrap;
+  background: #314539;
+  color: #f0e8d6;
+  border: 1px solid #ad9c6e;
+  border-radius: 6px;
+}
+.farm-v2-friend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.farm-v2-friend-row > div { display: flex; flex-wrap: wrap; }
+.farm-v2-friend-visit-status { margin: 0; padding: 5px 10px; }
+.farm-v2-friend-operation label select { margin-inline-start: 6px; }
+.farm-v2-voucher-result { display: grid; place-items: center; text-align: center; gap: 4px; }
+.farm-v2-voucher-result img { width: auto; height: min(150px, 30dvh); object-fit: contain; }
+.farm-v2-friend-visit > .farm-v2-friend-visit-status {
+  position: fixed; top: var(--farm-v2-visitor-bar); left: 8px; z-index: 46;
+  background: #192b24; border: 1px solid #ad9c6e; border-radius: 0 0 7px 7px;
 }

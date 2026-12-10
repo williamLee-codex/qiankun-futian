@@ -1,3 +1,4 @@
+import { isPlanterUpgradeItem, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -14,7 +15,7 @@ import { FarmCoinShortfallNotice, farmWalletShortfallScope } from "./FarmCoinSho
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
 import { FarmNewbieBoost } from "./FarmNewbieBoost";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
@@ -27,6 +28,8 @@ import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import { workshopState } from "./workshopRuntime";
 import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
+import { isBorrowableTarget } from "./borrowRuntime";
+import { isAssistableTarget } from "./assistRuntime";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
@@ -91,7 +94,7 @@ export function FarmV2AuthenticatedView(props: {
     inspectDailyActivity,
     readRecurringTasks,
     readCharmInventory,
-    upgradeMysticPot,
+    upgradePlanterPot,
     redeemRandomYellowPot,
     useTalisman,
     claimRecurringTask,
@@ -155,7 +158,18 @@ export function FarmV2AuthenticatedView(props: {
   const [signInData, setSignInData] = useState<Awaited<ReturnType<typeof readSignIn>> | null>(null);
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
-  const [visited, setVisited] = useState<FarmV2PublicCave | null>(null);
+  const [visit, setVisit] = useState<{ key: number; scene: FarmV2PublicCave; startInCave: boolean } | null>(null);
+  const [friendSelection, setFriendSelection] = useState<"BORROW" | "ASSIST" | null>(null);
+  const [friendLand, setFriendLand] = useState(0);
+  const [friendNotice, setFriendNotice] = useState("");
+  const [friendBusy, setFriendBusy] = useState(false);
+  const visitSequence = useRef(0);
+  const activeVisitAction = useRef(false);
+  const visitTools = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (visit?.key == null) return;
+    visitTools.current?.scrollIntoView?.({ block: "nearest" });
+  }, [visit?.key]);
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
@@ -221,11 +235,11 @@ export function FarmV2AuthenticatedView(props: {
   const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
-  const [mysticUpgradeOpen, setMysticUpgradeOpen] = useState(false);
+  const [planterUpgrade, setPlanterUpgrade] = useState<PlanterUpgradeItem | null>(null);
   const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
-  const ownActivePlots = visited ? null : data?.plots;
+  const ownActivePlots = visit ? null : data?.plots;
   useEffect(() => {
     if (!ownActivePlots || !readCharmInventory) return;
     let active = true;
@@ -244,7 +258,7 @@ export function FarmV2AuthenticatedView(props: {
     return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
   }, [ownActivePlots, panelOpen, readCharmInventory]);
   const sceneToolsAnchor = useRef<HTMLDivElement>(null);
-  const hasOwnScene = Boolean(data && !visited);
+  const hasOwnScene = Boolean(data && !visit);
   useEffect(() => {
     const anchor = sceneToolsAnchor.current;
     const header = anchor?.querySelector<HTMLElement>(".farm-v2-interaction:not(.embedded) > header");
@@ -503,40 +517,89 @@ export function FarmV2AuthenticatedView(props: {
       查核／重試原好友交易：{p.kind}・第{p.landId}田
     </button>
   ));
-  if (visited)
+  if (visit) {
+    const { scene, key, startInCave } = visit;
+    const friendPlots = mapServerLands(scene.lands);
+    const taskLabel = friendSelection === "BORROW" ? "借運" : "協助收成";
+    const canActOn = friendSelection === "BORROW" ? isBorrowableTarget : isAssistableTarget;
+    const eligible = FARM_V2_LANDS.filter(land => {
+      const plot = friendPlots[land.id - 1];
+      return plot?.unlocked && plot.growthEndTime !== null && canActOn({
+        landId: land.id, currentQuantity: plot.plantCount, maturesAt: plot.growthEndTime,
+      }, Date.now());
+    });
+    const redraw = async () => {
+      try {
+        const view = await visitCave(scene.ownerId, false);
+        if (view.ownerId !== scene.ownerId || view.readOnly !== true) return;
+        mapServerLands(view.lands);
+        setVisit(current => current?.key === key ? { ...current, scene: view } : current);
+      } catch {
+        // Keep the visit and both navigation controls available on a failed read.
+      }
+    };
+    const choose = (kind: "BORROW" | "ASSIST") => {
+      setFriendSelection(kind);
+      setFriendLand(0);
+      setFriendNotice("");
+      void redraw();
+    };
     return (
-      <>
+      <section className="farm-v2-authenticated-view farm-v2-friend-visit" aria-label="好友福田"
+        style={{ maxWidth: 1200, margin: "0 auto" }}>
+        <div className="farm-v2-friend-visit-tools" role="group" aria-label="好友福田操作">
+          <button ref={visitTools} type="button" onClick={() => {
+            ++visitSequence.current;
+            setFriendSelection(null);
+            setFriendNotice("");
+            setVisit(null);
+          }}>返回我的福田</button>
+          <button type="button" disabled={friendBusy || busy} onClick={() => choose("BORROW")}>借運</button>
+          <button type="button" disabled={friendBusy || busy} onClick={() => choose("ASSIST")}>協助收成</button>
+        </div>
+        {friendNotice && !friendSelection && <p role="status" className="farm-v2-friend-visit-status">{friendNotice}</p>}
+        <FarmSceneInteractionLayer key={key} plots={friendPlots} state={scene} ownerLabel="好友"
+          readOnly startInCave={startInCave} busy={busy || loading} onRefresh={redraw} />
         {friendRetries}
-        <FarmSceneInteractionLayer
-          plots={mapServerLands(visited.lands)}
-          state={visited}
-          ownerLabel="好友"
-          readOnly
-          busy={busy || loading}
-          onRefresh={() => {
-            void visitCave(visited.ownerId)
-              .then(setVisited)
-              .catch(() => setVisited(null));
-          }}
-          onReturnHome={() => setVisited(null)}
-          onFriendAction={async (kind, landId) => {
-            const ok = await friendAction(visited.ownerId, kind, landId);
-            setNotice(ok ? null : "此次未取得作物，請查看錯誤或田地狀態。");
-            try {
-              setVisited(await visitCave(visited.ownerId));
-            } catch {
-              setVisited(null);
-            }
-          }}
-        />
-        {notice && (
-          <p role="status" aria-live="polite">
-            {notice}
-          </p>
-        )}
-        {error && <p role="alert">{farmV2ErrorMessage(error)}</p>}
-      </>
+        <Dialog open={friendSelection !== null} onOpenChange={open => {
+          if (!open && !activeVisitAction.current) { setFriendSelection(null); setFriendNotice(""); }
+        }}>
+          <DialogContent className="farm-v2-operation-dialog farm-v2-friend-operation">
+            <DialogTitle>{taskLabel}</DialogTitle>
+            <DialogDescription>{friendSelection === "BORROW"
+              ? "第 2 至第 5 田成熟滿 1 小時後才可借運，並須符合好友與保護限制。"
+              : "可協助收成第 2 至第 5 田已成熟的作物，作物會存入好友的倉庫。"}</DialogDescription>
+            {eligible.length ? <>
+              <label>選擇農田 <select value={friendLand || ""} disabled={friendBusy}
+                onChange={event => setFriendLand(Number(event.target.value))}>
+                <option value="">請選擇</option>
+                {eligible.map(land => <option key={land.id} value={land.id}>{land.landName}</option>)}
+              </select></label>
+              <button type="button" disabled={busy || loading || friendBusy || !eligible.some(land => land.id === friendLand)}
+                onClick={async () => {
+                  if (activeVisitAction.current || !friendSelection || !eligible.some(land => land.id === friendLand)) return;
+                  activeVisitAction.current = true;
+                  setFriendBusy(true);
+                  const action = friendSelection;
+                  try {
+                    const ok = await friendAction(scene.ownerId, action, friendLand);
+                    if (visitSequence.current !== key) return;
+                    if (ok) {
+                      setFriendSelection(null);
+                      setFriendNotice(taskLabel + "成功。");
+                      if (canReadRecurring) void refreshTasks();
+                    } else setFriendNotice("這次未完成；可能已收成、受保護或達到當日限制。");
+                    await redraw();
+                  } finally { activeVisitAction.current = false; setFriendBusy(false); }
+                }}>確認{taskLabel}</button>
+            </> : <p role="status">目前沒有符合{taskLabel}條件的農田。</p>}
+            {friendSelection && friendNotice && <p role="status">{friendNotice}</p>}
+            {error && <p role="alert">{farmV2ErrorMessage(error)}</p>}
+          </DialogContent>
+        </Dialog>
+      </section>
     );
+  }
   return (
     <section
       ref={sceneRoot}
@@ -714,13 +777,13 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
-          : item.id==="mystic_upgrade" ? charmInventory?.mysticUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
+          : isPlanterUpgradeItem(item.id) ? charmInventory?.planterUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
           if (item.id==="random_yellow_pot") {
             setRandomYellowPotVoucherOpen(true);
-          } else if (item.id==="mystic_upgrade") {
-            setMysticUpgradeOpen(true);
+          } else if (isPlanterUpgradeItem(item.id)) {
+            setPlanterUpgrade(item.id);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
@@ -733,12 +796,12 @@ export function FarmV2AuthenticatedView(props: {
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
-      {mysticUpgradeOpen && <FarmMysticPotUpgradeDialog pots={workshopState(data.warehouse).pots}
-        onClose={() => setMysticUpgradeOpen(false)}
+      {planterUpgrade && <FarmMysticPotUpgradeDialog item={planterUpgrade} pots={workshopState(data.warehouse).pots}
+        onClose={() => setPlanterUpgrade(null)}
         onUpgrade={async potId => {
-          const result=await upgradeMysticPot(potId);
+          const result=await upgradePlanterPot(planterUpgrade,potId);
           if(!result.successful || result.potId!==potId)throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_CONFIRMED");
-          setNotice("盆栽已升為同品種的玄級。");
+          setNotice(result.toGrade ? `盆栽已升為同品種的${result.toGrade}級。` : "已確認先前完成的盆栽升級，未再次扣符。");
           void refresh();
           void readCharmInventory().then(setCharmInventory,()=>{});
         }} />}
@@ -788,7 +851,10 @@ export function FarmV2AuthenticatedView(props: {
         <FarmRecurringTasksPanel snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
           onRefresh={() => void refreshTasks()} onReward={refresh} />
       </FarmRewardTasksDialog>
-      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "獎勵任務"].includes(panelTab)} onOpenChange={setPanelOpen}>
+      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "獎勵任務"].includes(panelTab)} onOpenChange={open => {
+        if (!open) ++visitSequence.current;
+        setPanelOpen(open);
+      }}>
         <DialogContent
           className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : "farm-v2-operation-dialog"}
           aria-describedby={undefined}
@@ -800,13 +866,19 @@ export function FarmV2AuthenticatedView(props: {
               petId={focusedPetId}
               onTabChange={openPanel}
               readFriends={readFriends}
-              visitCave={async (id) => {
+              visitFriend={async (id, destination) => {
+                const key = ++visitSequence.current;
                 const view = await visitCave(id);
+                if (view.ownerId !== id || view.readOnly !== true) throw new Error("INVALID_FARM_VISIT");
+                mapServerLands(view.lands);
+                if (visitSequence.current !== key) return;
+                setPanelOpen(false);
+                setFriendLand(0);
+                setFriendNotice("");
+                setFriendSelection(destination === "cave" ? null : destination);
+                setVisit({ key, scene: view, startInCave: destination === "cave" });
                 if (canReadRecurring) void refreshTasks();
                 void refreshDailyBadge();
-                if (view.activityRecorded === false) setActivityNotice("好友拜訪已完成，但活躍紀錄未更新，請重新拜訪重試");
-                setVisited(view);
-                return view;
               }}
               readWallet={readWallet}
               warehouse={data.warehouse}

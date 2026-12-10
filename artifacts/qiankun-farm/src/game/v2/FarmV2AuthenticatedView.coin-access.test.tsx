@@ -68,10 +68,13 @@ it("opens the real V2 friends panel and visits in the scene through the large �
   fireEvent.click(within(friends).getByRole("button", { name: "讀取好友" }));
   fireEvent.click(await within(friends).findByRole("button", { name: "參觀洞府" }));
   await waitFor(() => expect(visitCave).toHaveBeenCalledWith(cave.ownerId));
-  expect(await screen.findByRole("button", { name: "返回我的福田" })).toBeTruthy();
+  expect(await screen.findByRole("img", { name: /洞府內景/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "返回好友福田" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "返回我的福田" })).toBeTruthy();
   expect(window.location.href).toBe(originalUrl);
   fireEvent.click(screen.getByRole("button", { name: "返回我的福田" }));
-  expect(screen.getByRole("button", { name: "仙緣閣", hidden: true })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "仙緣閣" })).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name:"好友" })).toBeNull();
 });
 
 
@@ -136,4 +139,29 @@ it("shows elapsed chaos deliveries in the sixth row without enabling a shop purc
   expect(new Set(panel.getAllByRole("img").map(img => img.getAttribute("src"))).size).toBe(6);
   fireEvent.click(sixth.getByRole("button", {name:"領取混沌種子"}));
   await waitFor(() => expect(mutate).toHaveBeenCalledExactlyOnceWith("claimChaos", 6, undefined));
+});
+
+it("opens friend actions without transacting, and offers only mature allowed fields after selecting a friend", async () => {
+  const ownerId="synthetic-friend";
+  const lands = [1,2,3,4,5,6].map(landId=>({
+    landId,lifecycle:landId===3?"GROWING":"MATURE",accessActive:landId!==4,
+    plantedQuantity:landId===6?1:2,plantedAt:null,maturesAt:new Date(Date.now()+(landId===3?3600000:-7200000)).toISOString(),
+  }));
+  const cave={ownerId,readOnly:true,lands,pots:[],decor:[],activeFormation:null,lingyun:0};
+  const readFriends=vi.fn().mockResolvedValue({friends:[{id:ownerId}]});
+  const visitCave=vi.fn().mockResolvedValue(cave);
+  const friendAction=vi.fn().mockResolvedValue(true);
+  showFarm(true,{readFriends,visitCave,friendAction});
+  fireEvent.click(screen.getByRole("button",{name:"仙緣閣"}));
+  fireEvent.click(screen.getByRole("button",{name:"讀取好友"}));
+  fireEvent.click(await screen.findByRole("button",{name:"協助收成"}));
+  const picker=await screen.findByRole("dialog",{name:"協助收成"});
+  expect(friendAction).not.toHaveBeenCalled();
+  const choice=within(picker).getByRole("combobox");
+  expect(within(picker).getAllByRole("option").map(o=>(o as HTMLOptionElement).value)).toEqual(["","2","5"]);
+  fireEvent.change(choice,{target:{value:"2"}});
+  fireEvent.click(within(picker).getByRole("button",{name:"確認協助收成"}));
+  await waitFor(()=>expect(friendAction).toHaveBeenCalledWith(ownerId,"ASSIST",2));
+  await waitFor(()=>expect(visitCave).toHaveBeenLastCalledWith(ownerId,false));
+  expect(friendAction).toHaveBeenCalledTimes(1);
 });

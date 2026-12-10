@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FARM_V2_LANDS } from "./canonicalLandData";
 import type { FarmRandomYellowPotRedemption } from "./farmV2ApiClient";
 
 export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh }: {
@@ -9,7 +10,7 @@ export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh 
 }) {
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [settled, setSettled] = useState(false);
+  const [settled, setSettled] = useState<{ species: number; name: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [unavailable, setUnavailable] = useState(false);
 
@@ -21,7 +22,9 @@ export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh 
     try {
       const result = await onRedeem();
       if (result.status === "redeemed" || result.status === "already_redeemed") {
-        setSettled(true);
+        const land = FARM_V2_LANDS.find(land => land.id === result.reward.species);
+        if (!land) throw new Error("FARM_VOUCHER_RECEIPT_INVALID");
+        setSettled({ species: land.id, name: land.cropName });
         try { await onRefresh(); }
         catch { setNotice("兌換已確認，若物品未更新，請重新整理福田。"); }
       } else if (result.status === "missing_item") {
@@ -44,7 +47,11 @@ export function FarmRandomYellowPotVoucherDialog({ onClose, onRedeem, onRefresh 
   return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
     <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
       <DialogTitle>隨機黃級盆栽兌換道具</DialogTitle>
-      {settled ? <p role="status">已取得 1 盆黃級盆栽。</p>
+      {settled ? <div className="farm-v2-voucher-result">
+        <img src={`${import.meta.env.BASE_URL}images/plants/${settled.species}-1.webp`}
+          width={128} height={192} alt={`${settled.name}黃級盆栽`} />
+        <p role="status">已取得：{settled.name}・黃級盆栽 ×1</p>
+      </div>
         : <p>使用 1 張道具，隨機取得六個品種之一的黃級盆栽。</p>}
       {notice && <p role="alert">{notice}</p>}
       {!settled && !unavailable && <button type="button" onClick={() => void redeem()} disabled={busy}>

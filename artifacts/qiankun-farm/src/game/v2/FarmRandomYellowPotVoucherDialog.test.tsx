@@ -61,7 +61,8 @@ it("requires confirmation, prevents extra clicks during the request, and refresh
   expect(redeem).toHaveBeenCalledTimes(1);
   expect(refresh).not.toHaveBeenCalled();
   resolve({ status: "already_redeemed", reward });
-  expect(await screen.findByText("已取得 1 盆黃級盆栽。")).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toContain("混沌晶華");
+  expect(screen.getByRole("img", {name:"混沌晶華黃級盆栽"}).getAttribute("src")).toMatch(/images\/plants\/6-1\.webp$/);
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button", { name: "確認兌換 1 張" })).toBeNull();
 });

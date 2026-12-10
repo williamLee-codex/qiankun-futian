@@ -35,13 +35,13 @@ export function FarmSceneInteractionLayer(props: {
   state: ScenePublicState;
   ownerLabel: string;
   readOnly?: boolean;
+  startInCave?: boolean;
   activeTalismans?: FarmActiveTalismanEffects;
   caveLingyun?: CaveLingyunSnapshot | null;
   busy: boolean;
   onLandSelect?: (id: number) => void;
   pendingLandAction?: { landId: number; kind: "sow" | "harvest" | "purchaseSeeds" };
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
-  onFriendAction?: (kind: "BORROW" | "ASSIST", id: number) => Promise<void>;
   onSection?: (section: string) => void;
   onCultivationOpen?: () => void;
   onBonusOpen?: () => void;
@@ -57,7 +57,7 @@ export function FarmSceneInteractionLayer(props: {
         typeof window !== "undefined" &&
         window.matchMedia("(min-width:768px)").matches,
     ),
-    [interior, setInterior] = useState(false),
+    [interior, setInterior] = useState(props.startInCave === true),
     [caveSlot, setCaveSlot] = useState<number | null>(null),
     [lingyunOpen, setLingyunOpen] = useState(false),
     [clock, setClock] = useState(Date.now());
@@ -237,7 +237,7 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
-            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>返回農場</button>
+            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => setInterior(false)}>{props.readOnly ? "返回好友福田" : "返回農場"}</button>
             {lingyun !== undefined && caveSlot !== null && <>
               <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
                 contributionRef={lingyunTrigger}
@@ -385,7 +385,7 @@ export function FarmSceneInteractionLayer(props: {
                 >
                   <button
                     aria-label={`${land.landName}，${!p.unlocked ? "未解鎖" : p.state === "ready" ? "已成熟" : p.state === "growing" ? "生長中" : "待播種"}`}
-                    disabled={props.busy}
+                    disabled={props.readOnly || props.busy}
                     data-farm-plot={land.id}
                     onClick={(event) => props.onPlotClick ? props.onPlotClick(p, event.detail > 0 ? { x: event.clientX, y: event.clientY } : undefined) : props.onLandSelect?.(land.id)}
                   >
@@ -398,30 +398,6 @@ export function FarmSceneInteractionLayer(props: {
                     )}
                     </span>
                   </button>
-                  {props.readOnly &&
-                    props.onFriendAction &&
-                    land.borrowable &&
-                    p.unlocked &&
-                    p.state === "ready" && (
-                      <>
-                        <button
-                          disabled={props.busy}
-                          onClick={() =>
-                            void props.onFriendAction?.("BORROW", land.id)
-                          }
-                        >
-                          借運
-                        </button>
-                        <button
-                          disabled={props.busy}
-                          onClick={() =>
-                            void props.onFriendAction?.("ASSIST", land.id)
-                          }
-                        >
-                          助力收成
-                        </button>
-                      </>
-                    )}
                 </div>
               );
             })}

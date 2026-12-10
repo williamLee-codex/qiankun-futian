@@ -56,3 +56,23 @@ describe('42-slot synthesis interaction',()=>{
  });
 
 });
+
+it('distinguishes two owned Chaos Mystic pots from the one on display and allows explicit inclusion at the next grade',async()=>{
+ const w=base(); w.workshop!.materials.蘊靈砂=4; w.workshop!.pots=[
+  {id:'chaos-displayed',species:6,grade:'玄',displayed:true,acquiredAt:1},
+  {id:'chaos-storage',species:6,grade:'玄',displayed:false,acquiredAt:2}
+ ];
+ const transact=vi.fn(async()=>true);
+ render(<PotSynthesisGrid warehouse={w} busy={false} readWallet={async()=>({coins:100})} transact={transact}/>);
+ fireEvent.click(screen.getByRole('button',{name:'混沌晶華 玄階盆栽，持有 2'}));
+ fireEvent.click(screen.getByRole('button',{name:'查看地階合成配方'}));
+ expect(screen.getByText('另有 1 盆展示中，未列入可用數量。')).toBeTruthy();
+ const button=screen.getByRole('button',{name:'合成地階盆栽'});
+ expect(button).toHaveProperty('disabled',true);
+ const include=screen.getByRole('checkbox',{name:/使用展示中的玄階盆栽/});
+ fireEvent.click(include);
+ await waitFor(()=>expect(button).toHaveProperty('disabled',false));
+ expect(transact).not.toHaveBeenCalled();
+ fireEvent.click(button);
+ expect(transact).toHaveBeenCalledWith({kind:'synthesize',species:6,grade:'地',useDisplayed:true},expect.any(Function));
+});
