@@ -41,13 +41,13 @@ describe("Farm V2 scene alignment", () => {
         expect(caption.children[1].textContent).toMatch(i % 2 ? /生長中/ : /成熟・2株/);
       });
     });
-    it("seats only the fourth pot, without changing any pedestal position on "+device, () => {
+    it("moves only the fourth pot and label left of production, without moving a pedestal on "+device, () => {
       const { container } = renderScene(device);
       const buttons = [...container.querySelectorAll<HTMLButtonElement>(".farm-v2-platform-pot")];
       expect(buttons).toHaveLength(6);
       const selected = buttons[3];
       expect([selected.style.left, selected.style.top]).toEqual(EXPECTED[device].pot);
-      expect(buttons.map(b => b.style.getPropertyValue("--farm-tianshu-seat-x"))).toEqual(["","","","12.7116%","",""]);
+      expect(buttons.map(b => b.style.getPropertyValue("--farm-tianshu-seat-x"))).toEqual(["","","","1.7116%","",""]);
       expect(buttons.map(b => b.style.getPropertyValue("--farm-tianshu-seat-y"))).toEqual(["","","",device === "desktop" ? "-1.9268%" : "-1.1772%","",""]);
       expect(selected.querySelector("img")?.getAttribute("style")).toContain("--farm-tianshu-foot-y: 92.4479%");
       expect(selected.querySelector("img")?.getAttribute("style")).toContain("--farm-tianshu-foot-x: 49.8047%");

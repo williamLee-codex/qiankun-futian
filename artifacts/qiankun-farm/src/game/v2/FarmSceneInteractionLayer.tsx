@@ -417,14 +417,13 @@ export function FarmSceneInteractionLayer(props: {
               const pot = props.state.pots.find(p => p.species === land.id);
               const level = pot ? ["黃", "玄", "地", "天", "仙", "神"].indexOf(pot.grade) + 1 : 0;
               const displayPosition = position(layout.pots[i]);
-              // The centre of the approved pedestal's gold inlay is (773,388)
-              // in its 1536×1024 asset. Convert through the unchanged desktop
-              // and mobile pedestal's contained background bounds.
+              // Keep the pedestal and vertical contact point fixed. Only the
+              // vine and caption sit left of the previous gold-inlay anchor.
               const isTianshu = land.id === 4;
               const foot = isTianshu ? TIANSHU_VISIBLE_FOOT[level - 1] : undefined;
               const displayStyle = isTianshu ? {
                 ...displayPosition,
-                "--farm-tianshu-seat-x": "12.7116%",
+                "--farm-tianshu-seat-x": "1.7116%",
                 "--farm-tianshu-seat-y": desktop ? "-1.9268%" : "-1.1772%",
               } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}
