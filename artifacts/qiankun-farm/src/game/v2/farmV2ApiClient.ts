@@ -1,4 +1,4 @@
-import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
+import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 export type FarmSeedRecovery = {requestId:string;landId:number;packs:number};
 export type FarmCoinBalances = {
