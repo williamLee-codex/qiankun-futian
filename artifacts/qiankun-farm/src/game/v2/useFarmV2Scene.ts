@@ -1,3 +1,4 @@
+import { parseFarmSpiritOverview, type FarmSpiritOverview } from "./farmSpiritOverview";
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
@@ -12,6 +13,7 @@ import type { Plot, CropInventory } from "../types";
 type Snapshot = {
   features?: { localCoins?: boolean };
   caveLingyun?: unknown;
+  spiritOverview?: unknown;
   player: {
     firstFarmEnteredAt?: string | null;
     missionState?: import("./missionRuntime").MissionState;
@@ -32,6 +34,7 @@ type Snapshot = {
 
 type SceneData = {
   caveLingyun: CaveLingyunSnapshot | null;
+  spiritOverview?: FarmSpiritOverview | null;
   localCoins?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
@@ -138,6 +141,10 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         if (sequence !== readSequence.current) return false;
         setData((current) => ({
           ...nextData,
+          spiritOverview: parseFarmSpiritOverview(snapshot.spiritOverview) ??
+            (!directRead && snapshot.spiritOverview === undefined &&
+              current?.pets?.activePetId === nextData.pets?.activePetId &&
+              current?.pets?.activeUntil === nextData.pets?.activeUntil ? current?.spiritOverview : null),
           caveLingyun: resolveCaveLingyunSnapshot({
             value: snapshot.caveLingyun,
             directRead,

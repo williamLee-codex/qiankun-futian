@@ -1,4 +1,5 @@
 import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
+import { activeFarmSpirit, type FarmSpiritOverview } from "./farmSpiritOverview";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
 const unavailableWallet = async (): Promise<{ coins: number }> => { throw new Error("WALLET_UNAVAILABLE"); };
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -61,6 +62,7 @@ export function FarmWorkshopPanel(props: {
   busy: boolean;
   transact: ComponentProps<typeof PotSynthesisGrid>["transact"];
   refreshPotInventory?: () => Promise<boolean>;
+  spiritOverview?: FarmSpiritOverview | null;
 }) {
   const [friends, setFriends] = useState<{ id: string }[]>(props.initialFriends ?? []),
     [friendLoading, setFriendLoading] = useState(false),
@@ -275,6 +277,14 @@ export function FarmWorkshopPanel(props: {
           const directId = pet.id === "尋星犬" || pet.id === "辟邪狻猊" ? pet.id : null;
           const requirement = pet.acquisition.kind === "coins" ? `${cost} 金幣` :
             pet.acquisition.kind === "crystals" ? `${cost} 水晶` : `累積儲值滿 ${cost} 水晶`;
+          const confirmed = activeFarmSpirit(props.spiritOverview, clock);
+          const fixed = props.spiritOverview?.fixedYieldEnabled ? (confirmed?.id === pet.id ? "生效中" : "上陣時生效") : "尚未啟用";
+          const abilities = {
+            尋星犬: [{name:"前五田收成 +10%",status:fixed},{name:"播種時 10% 機率不扣種子",status:"尚未啟用"}],
+            辟邪狻猊: [{name:"被好友借運時，作物損失減少 30%",status:confirmed?.id===pet.id?"生效中":"上陣時生效"}],
+            噬時諦聽: [{name:"主動借運有 50% 機率取得 2 倍作物",status:"尚未啟用"}],
+            乾坤麒麟: [{name:"前五田收成 +15%",status:fixed},{name:"黃至天級盆栽合成有 10% 機率多得 1 盆",status:"尚未啟用"}],
+          }[pet.id];
           return <div className="farm-four-stage farm-four-pets" role="list" aria-label="靈獸圖鑑">
             <div role="listitem">
             <PanelArtwork desktop="pets.png" mobile="pet-mobile.png" pet />
@@ -302,18 +312,13 @@ export function FarmWorkshopPanel(props: {
               directId ? <button type="button" className="farm-four-control farm-four-pet-acquire" style={artBox(17,78.7,26.5,6)} disabled={props.busy}
                 onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
                 <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}</div>
-            <div className="farm-four-mobile-pet-profile">
-              <img src={verifiedArt + pet.id + ".webp"} alt={`${pet.id}立繪`} />
-              <p>{pet.id} · {requirement}取得</p>
-              <p>{{
-                尋星犬: "目前無額外田地增益",
-                辟邪狻猊: "減少被借收的作物",
-                噬時諦聽: "借收時有機會選取第二田",
-                乾坤麒麟: "有機會阻擋借收",
-              }[pet.id]}</p>
-            </div>
-            <img aria-label={`${pet.id}靈獸說明`} className="farm-four-pet-description" style={artBox(50.5,11,37,79)} src={verifiedArt + pet.id + "-description.webp"}
-              alt={`${pet.id}正式能力說明圖`} width={1024} height={1536} />
+            <aside className="farm-spirit-profile" aria-label={pet.id + "靈獸新版能力"}>
+              <img src={verifiedArt + pet.id + ".webp"} alt={pet.id + "立繪"} />
+              <div className="farm-spirit-profile-copy">
+                <h3>{pet.id}</h3><p>{requirement}取得</p>
+                <ul>{abilities.map(item => <li key={item.name}><strong>{item.name}</strong><small>{item.status}</small></li>)}</ul>
+              </div>
+            </aside>
             <div className="farm-four-pet-pager" role="group" aria-label="切換靈獸">
               <button type="button" className="farm-four-pet-arrow is-prev" aria-label="上一隻靈獸" onClick={() => movePet(-1)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>

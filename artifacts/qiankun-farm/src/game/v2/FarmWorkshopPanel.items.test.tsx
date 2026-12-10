@@ -64,11 +64,11 @@ describe("Pets card catalogue", () => {
       <FarmWorkshopPanel tab="靈寵" warehouse={warehouse} busy={false} transact={async () => true} pets={{ owned: [], activePetId: null, activeUntil: null }} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "乾坤麒麟" }));
-    expect(screen.getByAltText("乾坤麒麟正式能力說明圖")).toBeTruthy();
+    expect(screen.getByLabelText("乾坤麒麟靈獸新版能力")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "尋星犬" }));
-    expect(screen.queryByAltText("乾坤麒麟正式能力說明圖")).toBeNull();
-    expect(screen.getByLabelText("尋星犬靈獸說明")).toBeTruthy();
-    expect(screen.getByAltText("尋星犬正式能力說明圖")).toBeTruthy();
+    expect(screen.queryByLabelText("乾坤麒麟靈獸新版能力")).toBeNull();
+    expect(screen.getByLabelText("尋星犬靈獸新版能力")).toBeTruthy();
+    expect(screen.getAllByAltText("尋星犬立繪")).toHaveLength(1);
     cleanup();
   });
 });
@@ -99,8 +99,10 @@ describe("Individual scene pet selection", () => {
     const list=screen.getByRole("list",{name:"靈獸圖鑑"});
     expect(list.querySelectorAll('[role="listitem"]')).toHaveLength(1);
     expect(screen.queryByAltText(`${pet.id}正式角色圖片`)).toBeNull();
-    expect(screen.getByAltText(`${pet.id}正式能力說明圖`)).toBeTruthy();
-    for(const other of FARM_V2_PETS.filter(item=>item.id!==pet.id)) expect(screen.queryByAltText(`${other.id}正式能力說明圖`)).toBeNull();
+    expect(screen.queryByAltText(`${pet.id}正式能力說明圖`)).toBeNull();
+    expect(screen.getAllByAltText(`${pet.id}立繪`)).toHaveLength(1);
+    expect(screen.getByLabelText(`${pet.id}靈獸新版能力`)).toBeTruthy();
+    for(const other of FARM_V2_PETS.filter(item=>item.id!==pet.id)) expect(screen.queryByLabelText(`${other.id}靈獸新版能力`)).toBeNull();
     cleanup();
   });
 });
