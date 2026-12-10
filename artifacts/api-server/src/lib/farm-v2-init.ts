@@ -1,7 +1,8 @@
 import { localCoinsEnabled } from "./farm-v2-local-coins";
 import { assertFarmAuthorityFence } from "./farm-v2-authority-context";
 import { eq, sql } from "drizzle-orm";
-import { db, farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
+import { createOrdinaryChaosMailbox } from "./farm-v2-ordinary-chaos-mail";
+import { db, pool, farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { createInitialFarmAccess } from "../../../qiankun-farm/src/game/v2/accessRuntime";
 import { createInitialLandEntities } from "../../../qiankun-farm/src/game/v2/landRuntime";
 import { createMissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -12,6 +13,8 @@ import {
   encodeFarmAccessState,
   encodeFarmPetState,
 } from "./farm-v2-json-codecs";
+
+const ordinaryChaosMailbox = createOrdinaryChaosMailbox((sql, params) => pool.query(sql, params));
 
 export async function ensureFarmV2PlayerInitialized(input: {
   userId: string;
@@ -100,7 +103,15 @@ export async function ensureFarmV2PlayerInitialized(input: {
     if (lands.length !== 6) throw new Error("FARM_INITIALIZATION_INCOMPLETE");
     return { player, lands };
   });
-  return localCoinsEnabled()
-    ? { ...snapshot, features: { localCoins: true } }
+  const localCoins = localCoinsEnabled();
+  // Only Land 6 owners have a 72-hour anchor. No early-land request needs the probe.
+  const inboxMode = snapshot.player.chaosSeedState
+    ? await ordinaryChaosMailbox.mode().catch(() => undefined) : undefined;
+  const ordinaryChaosInbox = inboxMode === "inbox" || inboxMode === "paused";
+  return localCoins || ordinaryChaosInbox
+    ? {...snapshot, features:{
+       ...(localCoins ? {localCoins:true} : {}),
+       ...(ordinaryChaosInbox ? {ordinaryChaosInbox:true} : {}),
+     }}
     : snapshot;
 }
