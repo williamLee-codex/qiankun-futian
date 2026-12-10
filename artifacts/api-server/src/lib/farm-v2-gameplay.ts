@@ -1,3 +1,4 @@
+import {readFarmFriendBonusInTransaction} from "./farm-v2-friend-bonus";
 import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { additiveFarmHarvestCutoverMs } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
@@ -141,6 +142,11 @@ export function settleFarmV2Farmer(input: Input) {
         (harvestCutoverMs !== undefined ? row.plantedAt : row.maturesAt)?.getTime() ?? now,
       ));
       const effects = automated.length ? await readFarmerEffectsAt(tx,input.userId,earliestSow,now,harvestCutoverMs) : undefined;
+      // A new batch starting now is eligible. Previously elapsed sow times
+      // must not inherit a friend count observed only at this login.
+      const liveSow = effects?.growthAt && effects.harvestSourceAt && harvestCutoverMs!==undefined
+        && automated.some(row=>row.lifecycle==="EMPTY" || row.maturesAt?.getTime()===now);
+      const friendshipPercentNow=liveSow ? (await readFarmFriendBonusInTransaction(tx,input.userId))?.percent : undefined;
       let warehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
       const harvestCarry:HarvestCarry[]=[];
@@ -157,6 +163,7 @@ export function settleFarmV2Farmer(input: Input) {
           growthAt: effects?.growthAt,
           harvestSourceAt:effects?.harvestSourceAt,
           harvestCutoverMs,
+          friendshipPercentNow,
           onActivity: (activity) => {
             if (activity.occurredAt > now - 24 * 3_600_000 && activity.occurredAt <= now)
               farmerActivity.push(activity);

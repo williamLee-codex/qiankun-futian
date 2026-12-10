@@ -4,6 +4,7 @@ import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { readFarmFriendBonusInTransaction } from "./farm-v2-friend-bonus";
 import { executeAuthenticatedFarmV2Sow } from "./farm-v2-sow-policy";
 import { planFarmV2QuickAction, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import type { FarmLandId } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
@@ -82,8 +83,9 @@ export async function runFarmV2QuickAction(input: Input) {
         warehouse = { ...warehouse, seeds };
       }
 
+      const friendshipPercent = sow.length ? (await readFarmFriendBonusInTransaction(tx, input.userId))?.percent : undefined;
       for (const landId of sow.sort((a, b) => a - b)) {
-        const result = executeAuthenticatedFarmV2Sow({state: {land: lands.get(landId)!, warehouse, missions}, now});
+        const result = executeAuthenticatedFarmV2Sow({state: {land: lands.get(landId)!, warehouse, missions}, now, friendshipPercent});
         lands.set(landId, result.land);
         warehouse = result.warehouse;
         missions = result.missions;

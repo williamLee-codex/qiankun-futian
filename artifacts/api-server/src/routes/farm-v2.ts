@@ -22,7 +22,8 @@ import { pool } from "@workspace/db";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
 import { readFarmV2Friends, visitFarmV2Cave } from "../lib/farm-v2-friends";
-import { projectFarmV2BonusSources } from "../lib/farm-v2-bonus-snapshot";
+import { projectFarmV2BonusSources, projectFarmV2FriendBonusCount } from "../lib/farm-v2-bonus-snapshot";
+import { farmFriendBonusEnabled } from "../lib/farm-v2-friend-bonus";
 import { mutateFarmV2Workshop } from "../lib/farm-v2-workshop";
 import {
   claimFarmV2ChaosSeeds,
@@ -399,8 +400,14 @@ router.get(
 // launch session again; do not open an asset authorization transaction.
 router.get("/farm/v2/bonuses", async (_req, res) => {
   try {
-    const { friends } = await readFarmV2Friends(String(res.locals.launchToken));
-    res.json(projectFarmV2BonusSources(friends, String(res.locals.authenticatedUserId)));
+    const actor=String(res.locals.authenticatedUserId);
+    if(farmFriendBonusEnabled()){
+      const {rows}=await pool.query("select farm_v2_rewards.read_verified_friend_count($1) as count",[actor]);
+      res.json(projectFarmV2FriendBonusCount(rows[0]?.count,true));
+    } else {
+      const { friends } = await readFarmV2Friends(String(res.locals.launchToken));
+      res.json(projectFarmV2BonusSources(friends,actor));
+    }
   } catch {
     res.status(503).json({ error: "FARM_BONUS_AUTHORITY_UNAVAILABLE" });
   }

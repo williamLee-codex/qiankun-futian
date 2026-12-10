@@ -92,3 +92,46 @@ it("credits the owner's fraction when a friend assists without moving the remain
   expect(result.helperWarehouse.harvestSettlementV1).toBeUndefined();
   expect(result.helperWarehouse.crops[2]).toBe(2);
 });
+
+it("adds the frozen friend percentage to the original quantity, not to the multiplied result",()=>{
+ const original=setup();
+ const planted=executeSowTransaction({state:original,now:start,friendshipPercent:1,additiveHarvest:true});
+ const partial={...planted,land:{...planted.land,plantedQuantity:3}};
+ const r=harvest(partial);
+ expect(r.harvestCarry).toMatchObject({cropHundredths:1851,carryIn:0,carryOut:51,creditedQuantity:18});
+ expect(harvest(maturePart(original,start,3)).harvestCarry?.cropHundredths).toBe(1848);
+});
+
+it("uses the same frozen friend percentage if the harvested crop is assisted",async()=>{
+ const {executeLockedAssistLandTransaction}=await import("./assistLandTransaction");
+ const {createFriendInteractionState}=await import("./friendInteractionRuntime");
+ const state={...setup(),land:createInitialLandEntities(new Set([1,2]))[1]};
+ const planted=executeSowTransaction({state,now:start,friendshipPercent:2,additiveHarvest:true});
+ const now=planted.land.maturesAt!;
+ const result=executeLockedAssistLandTransaction({
+  interactionState:createFriendInteractionState(now),friendUid:"friend",now,mutualFriends:true,targetFarmerActive:false,
+  land:{...planted.land,plantedQuantity:3},ownerWarehouse:planted.warehouse,helperWarehouse:createEmptyFarmWarehouse(),
+  ownerFirstFarmEnteredAt:start,additiveHarvest:true,
+ });
+ expect(result.ownerWarehouse.harvestSettlementV1?.carryByLand[2]).toBe(54);
+});
+
+it("stamps live automatic sowing and later credits its verified friend bonus without guessing old friend counts",async()=>{
+ const {executeFarmerLandTransaction}=await import("./farmerLandTransaction");
+ const {createFarmerState}=await import("./farmerRuntime");
+ const {warehouse,land}=setup();
+ const active={...createFarmerState(),entitled:true};
+ const historicalSources=()=>({planter:{growth:0,harvest:1},formation:{growth:20,harvest:15}});
+ const initial=executeFarmerLandTransaction({farmer:active,warehouse,land,firstFarmEnteredAt:start,now:start,
+  friendshipPercentNow:1,harvestCutoverMs:start,growthAt:()=>12_000_000,harvestSourceAt:historicalSources});
+ expect(initial.land.maturesAt).toBe(start+Math.ceil(14_400_000*100/121));
+ expect(initial.warehouse.harvestSettlementV1?.batchByLand[1]).toMatchObject({friendshipPercent:1});
+ const mature=initial.land.maturesAt!;
+ const settled=executeFarmerLandTransaction({farmer:active,warehouse:initial.warehouse,
+  land:{...initial.land,plantedQuantity:3},firstFarmEnteredAt:start,now:mature+1000,
+  friendshipPercentNow:9,harvestCutoverMs:start,growthAt:()=>12_000_000,harvestSourceAt:historicalSources});
+ expect(settled.harvestCarry?.cropHundredths).toBe(1851);
+ // The next replayed batch actually started before now, so the new friend count
+ // cannot be backdated when Core has no historical receipt for that time.
+ expect(settled.warehouse.harvestSettlementV1?.batchByLand[1]?.friendshipPercent).toBeUndefined();
+});

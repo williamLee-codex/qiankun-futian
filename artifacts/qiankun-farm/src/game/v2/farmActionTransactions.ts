@@ -20,15 +20,21 @@ export function executeSowTransaction(input: {
   /** Server-selected only. Applies when creating a new batch, never to an existing timestamp. */
   additivePlanterGrowth?: boolean;
   additiveHarvest?: boolean;
+  friendshipPercent?: number;
 }): FarmActionState {
   const { land, warehouse } = input.state;
   const availableSeeds = warehouse.seeds[land.landId];
   const bonuses = formationBonuses(warehouse, input.now);
   // Preserve the already-approved millisecond ceiling inside plantFullBatch.
   // Sum only the speed percentages here; this never changes any harvest ratio.
-  const growth = input.additivePlanterGrowth === true
-    ? totalFieldBonusPercent(readFieldBonusSources(warehouse, land.landId, input.now, bonuses)).growth
-    : null;
+  const friendshipPercent = input.friendshipPercent;
+  const sources = input.additivePlanterGrowth || friendshipPercent !== undefined
+    ? readFieldBonusSources(warehouse, land.landId, input.now, bonuses) : null;
+  const growth = sources ? totalFieldBonusPercent({
+    formation: sources.formation,
+    ...(input.additivePlanterGrowth ? {planter:sources.planter} : {}),
+    ...(friendshipPercent === undefined ? {} : {friends:{growth:friendshipPercent,harvest:friendshipPercent}}),
+  }).growth : null;
   const planted = plantFullBatch({
     land: input.state.land,
     availableSeeds,
@@ -37,7 +43,7 @@ export function executeSowTransaction(input: {
   });
 
   const sownWarehouse = input.additiveHarvest
-    ? stampFarmHarvestBatch(warehouse, planted.land)
+    ? stampFarmHarvestBatch(warehouse, planted.land, undefined, friendshipPercent)
     : forgetFarmHarvestBatch(warehouse, planted.land);
   return {
     land: planted.land,

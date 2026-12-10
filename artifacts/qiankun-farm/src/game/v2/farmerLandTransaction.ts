@@ -5,7 +5,8 @@ import type { FarmWarehouse } from "./warehouseRuntime";
 import { depositHarvest } from "./warehouseRuntime";
 import { applyNewbieHarvestMultiplier } from "./timeRuntime";
 import { applyHarvestYield, formationBonuses } from "./formationEffects";
-import { FARM_V2_LANDS } from "./canonicalLandData";
+import { FARM_V2_LANDS, growthDurationMs } from "./canonicalLandData";
+import { calculateUnroundedFieldBonus } from "./farmAdditiveFieldBonuses";
 import { creditFarmHarvestCarry, forgetFarmHarvestBatch, stampFarmHarvestBatch, type HarvestCarry } from "./farmHarvestCarry";
 import type { FarmerGrowthAt, FarmerHarvestSourceAt } from "./farmerGrowthSchedule";
 
@@ -19,6 +20,7 @@ export function executeFarmerLandTransaction(input: {
   onActivity?: (event: FarmerActivity) => void;
   harvestCutoverMs?: number;
   harvestSourceAt?: FarmerHarvestSourceAt;
+  friendshipPercentNow?: number;
 }): {
   land: FarmLandEntity;
   warehouse: FarmWarehouse;
@@ -37,13 +39,23 @@ export function executeFarmerLandTransaction(input: {
   const harvestCutoverMs = input.harvestCutoverMs;
   const sourceAt = input.harvestSourceAt;
   const hasAdditiveHistory = harvestCutoverMs !== undefined && !!sourceAt;
+  const friendshipAt = (plantedAt:number) =>
+    hasAdditiveHistory && growthAt && plantedAt===input.now ? input.friendshipPercentNow : undefined;
   const settlement = settleFarmerLand({
     farmer: input.farmer,
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
     onActivity: input.onActivity,
-    durationAt: growthAt ? plantedAt => growthAt(landId,plantedAt) : undefined,
+    durationAt: growthAt ? plantedAt => {
+      const friend = friendshipAt(plantedAt);
+      const source = friend===undefined ? undefined : sourceAt?.(landId,plantedAt);
+      if(!source || friend===undefined) return growthAt(landId,plantedAt);
+      const duration=calculateUnroundedFieldBonus(growthDurationMs(landId),0,{
+        ...source,friends:{growth:friend,harvest:friend},
+      }).growthMs;
+      return Math.ceil(duration.numerator/duration.denominator);
+    } : undefined,
     onHarvest: growthAt || hasAdditiveHistory ? (quantity, maturedAt, plantedAt) => {
       const land = {...input.land,plantedAt};
       if (hasAdditiveHistory && plantedAt >= harvestCutoverMs!) {
@@ -78,7 +90,8 @@ export function executeFarmerLandTransaction(input: {
     additiveWarehouse = forgetFarmHarvestBatch(additiveWarehouse,input.land);
     if (hasAdditiveHistory && settlement.land.plantedAt !== null && settlement.land.plantedAt >= harvestCutoverMs!) {
       const sources = sourceAt(landId,settlement.land.plantedAt);
-      if (sources) additiveWarehouse=stampFarmHarvestBatch(additiveWarehouse,settlement.land,sources.planter.harvest);
+      if (sources) additiveWarehouse=stampFarmHarvestBatch(additiveWarehouse,settlement.land,sources.planter.harvest,
+        friendshipAt(settlement.land.plantedAt));
     }
   }
 

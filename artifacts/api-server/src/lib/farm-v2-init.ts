@@ -106,14 +106,16 @@ export async function ensureFarmV2PlayerInitialized(input: {
   });
   const additiveHarvest = additiveFarmHarvestEnabled();
   const localCoins = localCoinsEnabled();
+  const additivePlanterGrowth = process.env.FARM_V2_PLANTER_GROWTH_ENABLED==="1";
   // Only Land 6 owners have a 72-hour anchor. No early-land request needs the probe.
   const inboxMode = snapshot.player.chaosSeedState
     ? await ordinaryChaosMailbox.mode().catch(() => undefined) : undefined;
   const ordinaryChaosInbox = inboxMode === "inbox" || inboxMode === "paused";
-  return localCoins || additiveHarvest || ordinaryChaosInbox
+  return localCoins || additiveHarvest || additivePlanterGrowth || ordinaryChaosInbox
     ? {...snapshot, features:{
        ...(localCoins ? {localCoins:true} : {}),
        ...(additiveHarvest ? {additiveHarvest:true} : {}),
+       ...(additivePlanterGrowth ? {additivePlanterGrowth:true} : {}),
        ...(ordinaryChaosInbox ? {ordinaryChaosInbox:true} : {}),
      }}
     : snapshot;

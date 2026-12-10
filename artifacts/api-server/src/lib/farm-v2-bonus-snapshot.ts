@@ -1,3 +1,5 @@
+import {parseVerifiedFriendCount} from "./farm-v2-friend-bonus";
+
 const FRIEND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Project only trusted shared-friend records; never return identifiers. */
@@ -11,8 +13,11 @@ export function projectFarmV2BonusSources(friends: unknown, actorId: string) {
       throw new Error("FARM_BONUS_AUTHORITY_UNAVAILABLE");
     peers.add(id.toLowerCase());
   }
-  const activeFriendCount = peers.size;
-  const percent = Math.floor(activeFriendCount / 5);
+  return projectFarmV2FriendBonusCount(peers.size,false);
+}
+
+export function projectFarmV2FriendBonusCount(count:unknown,applied:boolean) {
+  const {activeFriendCount,percent}=parseVerifiedFriendCount(count);
   return {
     fieldBonusSources: {
       // No structured, published activity source is wired here. An announcement
@@ -20,7 +25,7 @@ export function projectFarmV2BonusSources(friends: unknown, actorId: string) {
       activities: [],
       friendship: {
         activeFriendCount,
-        applied: false as const,
+        applied,
         growthPercent: percent,
         harvestPercent: percent,
       },

@@ -53,3 +53,16 @@ describe("new authenticated batches can use additive planter growth", () => {
     expect(legacy.land.maturesAt).toBe(now + 12_000_000);
   });
 });
+
+it("uses a verified +1% at sow across all six lands without changing seed cost",()=>{
+ const {warehouse,lands,missions}=fixture();
+ for(const land of lands){
+   const result=executeSowTransaction({state:{land,warehouse,missions},now,friendshipPercent:1,additivePlanterGrowth:true,additiveHarvest:true});
+   const baseline=executeSowTransaction({state:{land,warehouse,missions},now,additivePlanterGrowth:true,additiveHarvest:true});
+   expect(result.land.maturesAt!).toBeLessThan(baseline.land.maturesAt!);
+   expect(result.warehouse.seeds).toEqual(baseline.warehouse.seeds);
+   expect(result.warehouse.harvestSettlementV1?.batchByLand[land.landId]).toMatchObject({friendshipPercent:1});
+ }
+ const first=executeSowTransaction({state:{land:lands[0],warehouse,missions},now,friendshipPercent:1,additivePlanterGrowth:true,additiveHarvest:true});
+ expect(first.land.maturesAt).toBe(now+Math.ceil(14_400_000*100/146));
+});

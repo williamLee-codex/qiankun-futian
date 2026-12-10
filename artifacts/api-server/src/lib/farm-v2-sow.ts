@@ -1,5 +1,6 @@
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
+import { readFarmFriendBonusInTransaction } from "./farm-v2-friend-bonus";
 import { executeAuthenticatedFarmV2Sow } from "./farm-v2-sow-policy";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -35,6 +36,7 @@ export async function sowFarmV2Land(input: {
           missions: player.missionState as MissionState,
         },
         now: now.getTime(),
+        friendshipPercent: (await readFarmFriendBonusInTransaction(tx, input.userId))?.percent,
       });
 
       const persistedLand = farmV2LandEntityToPersistence(result.land);
