@@ -18,7 +18,7 @@ import { FarmNewbieBoost } from "./FarmNewbieBoost";
 import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
-import type { FarmSeedRecovery } from "./farmV2ApiClient";
+import type { FarmChaosCrystalCycle, FarmSeedRecovery } from "./farmV2ApiClient";
 import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
 import { FarmRecurringTasksPanel } from "./FarmRecurringTasksPanel";
 import { FarmRewardTasksDialog } from "./FarmRewardTasksDialog";
@@ -97,6 +97,8 @@ export function FarmV2AuthenticatedView(props: {
     readCharmInventory,
     upgradePlanterPot,
     redeemRandomYellowPot,
+    redeemRandomEarthPot,
+    syncChaosCrystal,
     useTalisman,
     claimRecurringTask,
     claimSignInToday,
@@ -109,7 +111,8 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
-  const chaosPending = data?.chaos && chaosAccess
+  const ordinaryChaosInbox = chaosAccess && data?.ordinaryChaosInbox === true;
+  const chaosPending = !ordinaryChaosInbox && data?.chaos && chaosAccess
     ? settleChaosSeeds({ state: data.chaos, accessActive: true, now: Date.now() }).pending : 0;
   const [walletOpen, setWalletOpen] = useState(false);
   const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
@@ -168,14 +171,20 @@ export function FarmV2AuthenticatedView(props: {
   const activeVisitAction = useRef(false);
   const [friendSettled, setFriendSettled] = useState(false);
   const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
-  const potInboxButton = useRef<HTMLButtonElement>(null);
+  const farmInboxTrigger = useRef<HTMLButtonElement>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
+  function openFarmInbox(trigger: HTMLButtonElement) {
+    if (!embeddedFarm) return;
+    farmInboxTrigger.current = trigger;
+    window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin);
+  }
   useEffect(() => {
     if (!embeddedFarm) return;
     const restore = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent ||
           event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
-      potInboxButton.current?.focus({ preventScroll: true });
+      if (farmInboxTrigger.current?.isConnected) farmInboxTrigger.current.focus({ preventScroll: true });
+      farmInboxTrigger.current = null;
     };
     window.addEventListener("message", restore);
     return () => window.removeEventListener("message", restore);
@@ -248,7 +257,31 @@ export function FarmV2AuthenticatedView(props: {
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
   const [planterUpgrade, setPlanterUpgrade] = useState<PlanterUpgradeItem | null>(null);
-  const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
+  const [potVoucherGrade, setPotVoucherGrade] = useState<"黃" | "地" | null>(null);
+  const [chaosCrystalCycle, setChaosCrystalCycle] = useState<FarmChaosCrystalCycle | null>(null);
+  const crystalOnDisplay = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed);
+  const crystalDisplayKey = crystalOnDisplay ? crystalOnDisplay.id + ":" + crystalOnDisplay.grade : "";
+  const syncActiveCrystal = panelOpen && panelTab === "盆栽" && !visit && Boolean(data) &&
+    Number.isSafeInteger(charmInventory?.random_earth_pot) && typeof syncChaosCrystal === "function";
+  useEffect(() => {
+    setChaosCrystalCycle(null);
+    if (!syncActiveCrystal) return;
+    let active = true;
+    let inFlight = false;
+    const run = async () => {
+      if (!active || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const cycle = await syncChaosCrystal();
+        if (active) setChaosCrystalCycle(cycle);
+      } catch { if (active) setChaosCrystalCycle(null); }
+      finally { inFlight = false; }
+    };
+    void run();
+    const timer = window.setInterval(run, 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", run); };
+  }, [syncActiveCrystal, crystalDisplayKey, syncChaosCrystal]);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
   const ownActivePlots = visit ? null : data?.plots;
@@ -777,20 +810,22 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
+          : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"
           : isPlanterUpgradeItem(item.id) ? charmInventory?.planterUpgradeUsable===true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
-          if (item.id==="random_yellow_pot") {
-            setRandomYellowPotVoucherOpen(true);
+          if (item.id==="random_yellow_pot" || item.id==="random_earth_pot") {
+            setPotVoucherGrade(item.id==="random_earth_pot" ? "地" : "黃");
           } else if (isPlanterUpgradeItem(item.id)) {
             setPlanterUpgrade(item.id);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
         }} />}
-      {randomYellowPotVoucherOpen && <FarmRandomYellowPotVoucherDialog
-        onClose={() => setRandomYellowPotVoucherOpen(false)}
-        onRedeem={redeemRandomYellowPot}
+      {potVoucherGrade && <FarmRandomYellowPotVoucherDialog
+        grade={potVoucherGrade}
+        onClose={() => setPotVoucherGrade(null)}
+        onRedeem={potVoucherGrade === "地" ? redeemRandomEarthPot : redeemRandomYellowPot}
         onRefresh={async () => {
           const refreshed = await refresh();
           setCharmInventory(await readCharmInventory());
@@ -860,9 +895,9 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
-          {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
+          {panelTab === "盆栽" && embeddedFarm && <button type="button"
             className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
-            onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
+            onClick={event => openFarmInbox(event.currentTarget)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m4 7 8 6 8-6" />
             </svg>
@@ -904,6 +939,7 @@ export function FarmV2AuthenticatedView(props: {
               transact={workshop}
               refreshPotInventory={refresh}
               spiritOverview={data.spiritOverview}
+              chaosCrystalCycle={chaosCrystalCycle}
             />
         </DialogContent>
       </Dialog>
@@ -923,7 +959,9 @@ export function FarmV2AuthenticatedView(props: {
         failed={id => farmerErrors?.[id as FarmLandId] ?? false}
         configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
-        plots={data.plots} chaosPending={chaosPending} claimChaos={() => { void execute("claimChaos", 6); }}
+        plots={data.plots} chaosPending={chaosPending} ordinaryChaosInbox={ordinaryChaosInbox}
+        openChaosInbox={embeddedFarm ? openFarmInbox : undefined}
+        claimChaos={() => { if (!ordinaryChaosInbox) void execute("claimChaos", 6); }}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}

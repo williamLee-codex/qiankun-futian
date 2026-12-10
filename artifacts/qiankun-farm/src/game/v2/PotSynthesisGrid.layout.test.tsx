@@ -51,7 +51,12 @@ describe("responsive synthesis recipe details", () => {
       fireEvent.click(choice!);
       const bonus = expected[land.id - 1][index];
       const effect = recipe.getByLabelText("盆栽作用").textContent;
-      expect(effect).toMatch(new RegExp(`靈韻 \\+${bonus}\\s*[·・]\\s*好友上限 \\+${bonus}(?!\\d)`));
+      if (land.id === 6) {
+        expect(effect).toContain(`靈韻 +${bonus}`);
+        expect(effect).not.toContain("好友上限");
+      } else {
+        expect(effect).toMatch(new RegExp(`靈韻 \\+${bonus}\\s*[·・]\\s*好友上限 \\+${bonus}(?!\\d)`));
+      }
       expect(recipe.getByRole("img").getAttribute("src")).toMatch(new RegExp(`/images/plants/${land.id}-${index+1}\\.webp$`));
     }
   }, 15000);
@@ -79,4 +84,25 @@ describe("responsive synthesis recipe details", () => {
     expect(materials.getByText("99 / 10")).toBeTruthy();
     expect(materials.getByText("1000 / 600")).toBeTruthy();
   });
+});
+
+it("shows the displayed Chaos Crystal's server cycle rather than the selected recipe grade", async () => {
+  const chaosCrystalCycle = { status:"ready" as const, displayedGrade:"仙" as const,
+    remainingActiveMs:37*3600000, completedCycles:1, pendingCycles:0, deliveredCycles:0,
+    cycleRewards:{chaosSeeds:3,earthPotVouchers:0},
+  };
+  const {rerender}=render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet}
+    transact={execute} chaosCrystalCycle={chaosCrystalCycle} />);
+  await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
+  expect(screen.getByLabelText("盆栽作用").textContent).not.toContain("720");
+  fireEvent.click(screen.getByRole("button", {name:/混沌晶華 黃階盆栽/}));
+  const effect=screen.getByLabelText("盆栽作用");
+  expect(effect.textContent).toContain("仙階展示｜剩 37 小時");
+  expect(effect.textContent).toContain("種子 ×3・地級券 ×0");
+  expect(effect.textContent).toContain("累積 720 小時寄站內信");
+  expect(effect.textContent).not.toContain("好友上限");
+  rerender(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute}
+    chaosCrystalCycle={{...chaosCrystalCycle,displayedGrade:null,cycleRewards:null}} />);
+  expect(effect.textContent).toContain("暫停｜剩 37 小時");
+  expect(effect.textContent).not.toContain("種子 ×3");
 });

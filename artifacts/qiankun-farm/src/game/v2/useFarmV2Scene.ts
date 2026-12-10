@@ -11,7 +11,7 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
-  features?: { localCoins?: boolean };
+  features?: { localCoins?: boolean; ordinaryChaosInbox?: boolean };
   caveLingyun?: unknown;
   spiritOverview?: unknown;
   player: {
@@ -36,6 +36,7 @@ type SceneData = {
   caveLingyun: CaveLingyunSnapshot | null;
   spiritOverview?: FarmSpiritOverview | null;
   localCoins?: boolean;
+  ordinaryChaosInbox?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
   missions?: import("./missionRuntime").MissionState;
@@ -145,6 +146,8 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
             (!directRead && snapshot.spiritOverview === undefined &&
               current?.pets?.activePetId === nextData.pets?.activePetId &&
               current?.pets?.activeUntil === nextData.pets?.activeUntil ? current?.spiritOverview : null),
+          ordinaryChaosInbox: snapshot.features?.ordinaryChaosInbox === true ||
+            (!directRead && snapshot.features?.ordinaryChaosInbox === undefined && current?.ordinaryChaosInbox === true),
           caveLingyun: resolveCaveLingyunSnapshot({
             value: snapshot.caveLingyun,
             directRead,
@@ -359,8 +362,17 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
   }, [api]);
+  const syncChaosCrystal = useCallback(() => {
+    if (!api) throw new Error("AUTH_REQUIRED");
+    return api.syncChaosCrystal();
+  }, [api]);
   return {
     readCharmInventory,
+    syncChaosCrystal,
+    redeemRandomEarthPot: async () => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.redeemRandomEarthPot();
+    },
     redeemRandomYellowPot: async () => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.redeemRandomYellowPot();

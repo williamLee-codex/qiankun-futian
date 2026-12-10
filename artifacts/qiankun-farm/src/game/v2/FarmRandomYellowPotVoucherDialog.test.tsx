@@ -91,3 +91,49 @@ it("does not lose the pending identity when the server sends a malformed success
     new Headers(fetchMock.mock.calls[2][1].headers).get("x-request-id"),
   );
 });
+
+it("redeems a random Earth voucher using its own replay identity and checks the confirmed grade", async () => {
+  const earth = { ...reward, grade: "地" };
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))
+    .mockResolvedValueOnce(Response.json({ status: "recovery_required" }))
+    .mockResolvedValueOnce(Response.json({ status: "redeemed", reward }))
+    .mockResolvedValueOnce(Response.json({ status: "already_redeemed", reward: earth }))
+    .mockResolvedValueOnce(Response.json({ status: "redeemed", reward: earth }))
+    .mockResolvedValueOnce(Response.json({ status: "redeemed", reward }));
+  vi.stubGlobal("fetch", fetchMock);
+  const api = createFarmV2Api({ baseUrl: "https://example.test/api", launchToken: "token" });
+  await expect(api.redeemRandomEarthPot()).resolves.toEqual({ status: "recovery_required" });
+  await expect(api.redeemRandomEarthPot()).rejects.toThrow("FARM_VOUCHER_RECEIPT_INVALID");
+  await expect(api.redeemRandomEarthPot()).resolves.toEqual({ status: "already_redeemed", reward: earth });
+  await expect(api.redeemRandomEarthPot()).resolves.toEqual({ status: "redeemed", reward: earth });
+  await api.redeemRandomYellowPot();
+  const earthCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/random-earth-pot"));
+  expect(earthCalls).toHaveLength(4);
+  const ids = earthCalls.map(([, init]) => {
+    const id = JSON.parse(init.body).requestId;
+    expect(new Headers(init.headers).get("x-request-id")).toBe(id);
+    return id;
+  });
+  expect(ids.slice(0,3)).toEqual([ids[0], ids[0], ids[0]]);
+  expect(ids[3]).not.toBe(ids[0]);
+});
+
+it("shows a separate Earth voucher and displays the real grade and species after it is redeemed", async () => {
+  const bag = treasureBagSlots(warehouse, "/farm-v2/", {...balances, random_earth_pot:2, earth_upgrade:1});
+  expect(bag.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({id:"random_earth_pot",name:"隨機地級盆栽符",icon:"/farm-v2/images/farm/items/random-earth-pot.png",quantity:2}),
+    expect.objectContaining({id:"earth_upgrade",name:"地級盆栽升級符",quantity:1}),
+  ]));
+  const redeem = vi.fn().mockResolvedValueOnce({ status:"recovery_required" })
+    .mockResolvedValueOnce({status:"already_redeemed",reward:{...reward,grade:"地"}});
+  const refresh=vi.fn().mockResolvedValue(undefined);
+  render(<FarmRandomYellowPotVoucherDialog grade="地" onClose={vi.fn()} onRedeem={redeem} onRefresh={refresh}/>);
+  expect(screen.getByRole("dialog",{name:"隨機地級盆栽符"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"確認兌換 1 張"}));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"確認兌換 1 張"}));
+  expect((await screen.findByRole("status")).textContent).toContain("混沌晶華・地級盆栽 ×1");
+  expect(screen.getByRole("img",{name:"混沌晶華地級盆栽"}).getAttribute("src")).toMatch(/images\/plants\/6-3\.webp$/);
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
