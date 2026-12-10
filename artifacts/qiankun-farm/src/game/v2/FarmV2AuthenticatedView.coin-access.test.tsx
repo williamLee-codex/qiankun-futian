@@ -173,3 +173,23 @@ it("opens friend actions without transacting, and offers only mature allowed fie
   expect(await screen.findByRole("dialog",{name:"好友"})).toBeTruthy();
   expect(screen.getByRole("button",{name:"參觀洞府"})).toBeTruthy();
 });
+
+it("shows timed mail instead of the capped direct claim when the server activates ordinary Chaos inbox", async () => {
+  const warehouse = { seeds: {1:0,2:0,3:0,4:0,5:0,6:7}, crops: {1:0,2:0,3:0,4:0,5:0,6:0} };
+  const mutate = vi.fn().mockResolvedValue(true);
+  showFarm(false, { mutate, data: { warehouse, ordinaryChaosInbox: true, ...mapServerWarehouse(warehouse),
+    chaos: { anchorAt: Date.now() - 12 * 24 * 60 * 60 * 1000, processedCycle: 0, pending: 2 },
+    plots: mapServerLands([1,2,3,4,5,6].map(landId => ({
+      landId, lifecycle:"EMPTY", accessActive:true, plantedQuantity:0, plantedAt:null, maturesAt:null
+    }))),
+  } });
+  fireEvent.click(screen.getByRole("button", { name: "福田耕作" }));
+  const panel = within(await screen.findByRole("dialog", { name:"福田耕作" }));
+  const sixth = within(panel.getByRole("group", { name:"黑金晶土" }));
+  expect(sixth.getByText("每72小時寄信")).toBeTruthy();
+  expect(sixth.getByText("站內信領取")).toBeTruthy();
+  expect(sixth.queryByRole("button", {name:"領取混沌種子"})).toBeNull();
+  expect(sixth.queryByText(/待領.*顆/)).toBeNull();
+  expect(sixth.getByLabelText("黑金晶土種子庫存").textContent).toBe("7");
+  expect(mutate).not.toHaveBeenCalled();
+});

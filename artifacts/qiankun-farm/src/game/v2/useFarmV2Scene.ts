@@ -10,7 +10,7 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
-  features?: { localCoins?: boolean };
+  features?: { localCoins?: boolean; ordinaryChaosInbox?: boolean };
   caveLingyun?: unknown;
   player: {
     firstFarmEnteredAt?: string | null;
@@ -33,6 +33,7 @@ type Snapshot = {
 type SceneData = {
   caveLingyun: CaveLingyunSnapshot | null;
   localCoins?: boolean;
+  ordinaryChaosInbox?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
   missions?: import("./missionRuntime").MissionState;
@@ -138,6 +139,8 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         if (sequence !== readSequence.current) return false;
         setData((current) => ({
           ...nextData,
+          ordinaryChaosInbox: snapshot.features?.ordinaryChaosInbox === true ||
+            (!directRead && snapshot.features?.ordinaryChaosInbox === undefined && current?.ordinaryChaosInbox === true),
           caveLingyun: resolveCaveLingyunSnapshot({
             value: snapshot.caveLingyun,
             directRead,

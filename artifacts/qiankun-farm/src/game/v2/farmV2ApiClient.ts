@@ -38,7 +38,7 @@ export type FarmV2Warehouse = {
 };
 
 export type FarmV2State = {
-  features?: { localCoins?: boolean };
+  features?: { localCoins?: boolean; ordinaryChaosInbox?: boolean };
   player: {
     userId?: string;
     warehouseState: FarmV2Warehouse;

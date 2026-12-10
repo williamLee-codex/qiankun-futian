@@ -108,7 +108,8 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
-  const chaosPending = data?.chaos && chaosAccess
+  const ordinaryChaosInbox = chaosAccess && data?.ordinaryChaosInbox === true;
+  const chaosPending = !ordinaryChaosInbox && data?.chaos && chaosAccess
     ? settleChaosSeeds({ state: data.chaos, accessActive: true, now: Date.now() }).pending : 0;
   const [walletOpen, setWalletOpen] = useState(false);
   const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
@@ -167,14 +168,20 @@ export function FarmV2AuthenticatedView(props: {
   const activeVisitAction = useRef(false);
   const [friendSettled, setFriendSettled] = useState(false);
   const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
-  const potInboxButton = useRef<HTMLButtonElement>(null);
+  const farmInboxTrigger = useRef<HTMLButtonElement>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
+  function openFarmInbox(trigger: HTMLButtonElement) {
+    if (!embeddedFarm) return;
+    farmInboxTrigger.current = trigger;
+    window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin);
+  }
   useEffect(() => {
     if (!embeddedFarm) return;
     const restore = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent ||
           event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
-      potInboxButton.current?.focus({ preventScroll: true });
+      if (farmInboxTrigger.current?.isConnected) farmInboxTrigger.current.focus({ preventScroll: true });
+      farmInboxTrigger.current = null;
     };
     window.addEventListener("message", restore);
     return () => window.removeEventListener("message", restore);
@@ -859,9 +866,9 @@ export function FarmV2AuthenticatedView(props: {
           aria-describedby={undefined}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
-          {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
+          {panelTab === "盆栽" && embeddedFarm && <button type="button"
             className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
-            onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
+            onClick={event => openFarmInbox(event.currentTarget)}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m4 7 8 6 8-6" />
             </svg>
@@ -921,7 +928,9 @@ export function FarmV2AuthenticatedView(props: {
         failed={id => farmerErrors?.[id as FarmLandId] ?? false}
         configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
-        plots={data.plots} chaosPending={chaosPending} claimChaos={() => { void execute("claimChaos", 6); }}
+        plots={data.plots} chaosPending={chaosPending} ordinaryChaosInbox={ordinaryChaosInbox}
+        openChaosInbox={embeddedFarm ? openFarmInbox : undefined}
+        claimChaos={() => { if (!ordinaryChaosInbox) void execute("claimChaos", 6); }}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
