@@ -41,7 +41,7 @@ export type FarmV2Warehouse = {
 export type FarmV2State = {
   fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources;
   farmerHarvestCarry?: HarvestCarry[];
-  features?: { localCoins?: boolean; additiveHarvest?: boolean };
+  features?: { localCoins?: boolean; additiveHarvest?: boolean; ordinaryChaosInbox?: boolean };
   player: {
     userId?: string;
     warehouseState: FarmV2Warehouse;

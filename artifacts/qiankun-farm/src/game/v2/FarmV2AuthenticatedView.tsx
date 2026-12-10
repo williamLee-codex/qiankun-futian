@@ -109,7 +109,7 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
-  const chaosPending = data?.chaos && chaosAccess
+  const chaosPending = data?.chaos && chaosAccess && !data.ordinaryChaosInbox
     ? settleChaosSeeds({ state: data.chaos, accessActive: true, now: Date.now() }).pending : 0;
   const [walletOpen, setWalletOpen] = useState(false);
   const [seedRecoveries, setSeedRecoveries] = useState<FarmSeedRecovery[]>([]);
@@ -887,7 +887,7 @@ export function FarmV2AuthenticatedView(props: {
         failed={id => farmerErrors?.[id as FarmLandId] ?? false}
         configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
-        plots={data.plots} chaosPending={chaosPending} claimChaos={() => { void execute("claimChaos", 6); }}
+        plots={data.plots} chaosPending={chaosPending} chaosInbox={data.ordinaryChaosInbox} claimChaos={() => { void execute("claimChaos", 6); }}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}
