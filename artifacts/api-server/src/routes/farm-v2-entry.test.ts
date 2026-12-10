@@ -12,6 +12,7 @@ vi.mock("@workspace/db", () => ({
   pool: { query: vi.fn(), connect: vi.fn() },
 }));
 vi.mock("../lib/farm-v2-quick-action", () => ({ runFarmV2QuickAction: vi.fn() }));
+vi.mock("../lib/farm-v2-recovery-queue", () => ({ runFarmV2RecoverySweep: vi.fn() }));
 vi.mock("../lib/farm-v2-init", () => ({
   ensureFarmV2PlayerInitialized: initialize,
 }));
@@ -348,17 +349,32 @@ it.each([
       return {} as never;
     });
     initialize.mockImplementation(async () => ({
-      player: { crops: settled ? 20 : 0, effectivePaidCrystals: paid },
+      player: {
+        crops: settled ? 20 : 0,
+        effectivePaidCrystals: paid,
+        warehouseState: {workshop:{pots:[
+          {id:"displayed",species:6,grade:"天",displayed:settled},
+          {id:"storage",species:4,grade:"神",displayed:false},
+        ]}},
+      },
       lands: [],
     }));
     const response = await fetch(`${base}/api/farm/v2/state${refreshPaid ? "?refreshPaid=1" : ""}`, {
       headers: { authorization: "Bearer credential" },
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      player: { crops: 20, effectivePaidCrystals: refreshPaid ? 1000 : recent ? 99 : 600 },
+    expect(await response.json()).toMatchObject({
+      player: {crops:20,effectivePaidCrystals:refreshPaid ? 1000 : recent ? 99 : 600},
       lands: [],
+      caveLingyun: {
+        total:15,max:120,lightTier:0,unlockedCount:1,nextRequired:5,
+        displayed: expect.arrayContaining([
+          {species:6,grade:"天",contribution:15},
+          {species:4,grade:null,contribution:0},
+        ]),
+      },
     });
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(authority).toHaveBeenCalledTimes(refreshFromCore ? 1 : 0);
     expect(reconcileFarmV2PaidAccessFromCore).toHaveBeenCalledTimes(
       refreshFromCore ? 1 : 0,
@@ -410,3 +426,30 @@ it.each([false, true])(
     expect(authority).toHaveBeenCalledTimes(legacy ? 1 : 0);
   },
 );
+
+it("keeps an authenticated recovery sweep successful when its optional inbox sweep fails", async () => {
+  vi.stubEnv("FARM_V2_RECOVERY_CRON_SECRET", "test-recovery-only");
+  const { runFarmV2RecoverySweep } = await import("../lib/farm-v2-recovery-queue");
+  const { pool } = await import("@workspace/db");
+  const legacy = { examined: 2, recovered: 1 };
+  vi.mocked(runFarmV2RecoverySweep).mockResolvedValueOnce(legacy as never);
+  vi.mocked(pool.query).mockRejectedValueOnce(new Error("simulated inbox failure"));
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const response = await fetch(`${base}/api/farm/v2/recovery/sweep`, {
+    headers: { authorization: "Bearer test-recovery-only" },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(legacy);
+  expect(runFarmV2RecoverySweep).toHaveBeenCalledTimes(1);
+  expect(warning).toHaveBeenCalledWith("FARM_CRYSTAL_INBOX_SWEEP_UNAVAILABLE");
+});
+
+it("does not touch either sweep when the cron credential is missing", async () => {
+  vi.stubEnv("FARM_V2_RECOVERY_CRON_SECRET", "test-recovery-only");
+  const { runFarmV2RecoverySweep } = await import("../lib/farm-v2-recovery-queue");
+  const { pool } = await import("@workspace/db");
+  const response = await fetch(`${base}/api/farm/v2/recovery/sweep`);
+  expect(response.status).toBe(403);
+  expect(runFarmV2RecoverySweep).not.toHaveBeenCalled();
+  expect(pool.query).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { randomInt } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
@@ -185,6 +186,7 @@ export function mutateFarmV2Friend(input: {
           ownerWarehouse,
           helperWarehouse: actorWarehouse,
           ownerFirstFarmEnteredAt: target.firstFarmEnteredAt.getTime(),
+          additiveHarvest: additiveFarmHarvestEnabled(),
         });
         actorNext = result.helperWarehouse;
         ownerNext = result.successful ? (await redeemArmedDouble(tx, {actorId: input.userId, ownerId: input.targetId,requestId: input.requestId,landId: main.landId,warehouse: result.ownerWarehouse})).warehouse : result.ownerWarehouse;

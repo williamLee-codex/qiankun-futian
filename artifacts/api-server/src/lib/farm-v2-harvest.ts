@@ -1,3 +1,4 @@
+import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
@@ -38,6 +39,7 @@ export async function harvestFarmV2Land(input: {
         },
         firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
         now: now.getTime(),
+        additiveHarvest: additiveFarmHarvestEnabled(),
       });
 
       const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: result.land.landId, warehouse: result.warehouse});
@@ -60,6 +62,7 @@ export async function harvestFarmV2Land(input: {
         warehouse: doubled.warehouse,
         missions: result.missions,
         creditedQuantity: result.creditedQuantity + doubled.bonus,
+        ...(result.harvestCarry ? {harvestCarry:{...result.harvestCarry,creditedQuantity:result.creditedQuantity+doubled.bonus}} : {}),
       };
     },
   });

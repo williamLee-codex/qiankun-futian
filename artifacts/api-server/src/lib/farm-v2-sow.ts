@@ -1,6 +1,6 @@
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
-import { executeSowTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { executeAuthenticatedFarmV2Sow } from "./farm-v2-sow-policy";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
 import { farmV2LandEntityToPersistence, farmV2LandRowToEntity } from "./farm-v2-mappers";
@@ -28,7 +28,7 @@ export async function sowFarmV2Land(input: {
       const [landRow] = await tx.select().from(farmV2LandTable).where(and(eq(farmV2LandTable.userId, input.userId), eq(farmV2LandTable.landId, input.landId))).for("update").limit(1);
       if (!landRow) throw new Error("FARM_LAND_NOT_FOUND");
 
-      const result = executeSowTransaction({
+      const result = executeAuthenticatedFarmV2Sow({
         state: {
           land: farmV2LandRowToEntity(landRow),
           warehouse: player.warehouseState as FarmWarehouse,
