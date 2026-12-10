@@ -502,3 +502,29 @@ it("bonus snapshot uses only the verified session and opens no mutation or local
   expect(failed.headers.get("cache-control")).toBe("private, no-store");
   expect(await failed.json()).toEqual({error:"FARM_BONUS_AUTHORITY_UNAVAILABLE"});
 });
+
+it.each(["inbox","paused","legacy"] as const)("ordinary chaos claim in %s mode uses the locked server route",async mode=>{
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED","1");
+  vi.stubEnv("PLATFORM_BASE_URL","https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET","test-only");
+  const actor="00000000-0000-4000-8000-000000000011";
+  const {pool}=await import("@workspace/db");
+  const {claimFarmV2ChaosSeeds}=await import("../lib/farm-v2-gameplay");
+  const real=globalThis.fetch;
+  vi.spyOn(globalThis,"fetch").mockImplementation((input,init)=>
+    String(input).startsWith("https://platform.test")
+      ? Promise.resolve(Response.json({userId:actor,appId:"qiankun-futian"})) : real(input,init));
+  vi.mocked(pool.query).mockResolvedValueOnce({rows:[{allowed:true}]} as never);
+  const receipt=mode==="inbox"?{status:"inbox",queued:2,pendingInbox:2}:{status:mode};
+  vi.mocked(pool.query).mockResolvedValueOnce({rows:[{result:receipt}]} as never);
+  vi.mocked(claimFarmV2ChaosSeeds).mockResolvedValueOnce({claimed:1} as never);
+  authority.mockImplementation(async (_input, run)=>run());
+  const response=await fetch(`${base}/api/farm/v2/chaos/claim`,{
+   method:"POST", headers:{authorization:"Bearer verified","x-request-id":"ordinary-chaos-test","content-type":"application/json"},
+   body:JSON.stringify({userId:"untrusted-actor",quantity:100})});
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(mode==="legacy"?{claimed:1}:receipt);
+  expect(pool.query).toHaveBeenCalledWith("select farm_v2_rewards.queue_ordinary_chaos($1) as result",[actor]);
+  if(mode==="legacy") expect(claimFarmV2ChaosSeeds).toHaveBeenCalledTimes(1);
+  else expect(claimFarmV2ChaosSeeds).not.toHaveBeenCalled();
+});

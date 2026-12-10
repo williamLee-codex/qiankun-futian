@@ -1,5 +1,6 @@
 import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
+import { createOrdinaryChaosMailbox } from "../lib/farm-v2-ordinary-chaos-mail";
 import { createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-planter-rewards";
 import { useFarmV2MysticPotUpgrade, useFarmV2PlanterUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
@@ -127,7 +128,12 @@ const farmRecoverySweep: RequestHandler = async (req, res, next) => {
       return undefined;
     });
     res.setHeader("Cache-Control", "no-store");
-    res.json(chaosCrystalInbox ? {...result,chaosCrystalInbox} : result);
+    const ordinaryChaosInbox = await ordinaryChaosMailbox.sweep().catch(() => {
+      console.warn("FARM_ORDINARY_CHAOS_INBOX_SWEEP_UNAVAILABLE");
+      return undefined;
+    });
+    res.json({...result,...(chaosCrystalInbox ? {chaosCrystalInbox} : {}),
+      ...(ordinaryChaosInbox && ordinaryChaosInbox.status!=="legacy" ? {ordinaryChaosInbox} : {})});
   } catch (error) {
     next(error);
   }
@@ -452,6 +458,20 @@ router.post(
       launchToken: String(res.locals.launchToken),
       requestId: "farm-v2:core-paid-refresh:v1",
     });
+    // Only an explicitly legacy database may enter the old warehouse-credit path.
+    // Busy, paused or failed mail settlement must never fall through.
+    const ordinary = await ordinaryChaosMailbox.queue(userId);
+    if(ordinary.status!=="legacy") {
+      res.setHeader("Cache-Control","no-store");
+      if(ordinary.status==="ineligible" || ordinary.status==="unverified_identity") {
+        res.status(403).json({error:"LAND_NOT_ACCESSIBLE"});
+      } else if(ordinary.status==="busy") {
+        res.status(409).json({error:"CONCURRENT_WALLET_OPERATION"});
+      } else {
+        res.json(ordinary);
+      }
+      return;
+    }
     res.json(
       await claimFarmV2ChaosSeeds({
         userId,
@@ -869,6 +889,7 @@ router.post("/farm/v2/consumables/random-yellow-pot", async (req, res, next) => 
 });
 
 // These routes use the authenticated launch actor; request bodies cannot select a player.
+const ordinaryChaosMailbox = createOrdinaryChaosMailbox((sql, params) => pool.query(sql, params));
 const farmPlanterRewards = createFarmPlanterRewards((sql, params) => pool.query(sql, params));
 
 router.post("/farm/v2/consumables/random-earth-pot", async (req, res, next) => {
