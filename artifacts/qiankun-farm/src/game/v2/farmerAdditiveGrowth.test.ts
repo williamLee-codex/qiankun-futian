@@ -4,7 +4,7 @@ import { createInitialLandEntities, type FarmLandEntity } from "./landRuntime";
 import { createFarmerState } from "./farmerRuntime";
 import { executeFarmerLandTransaction } from "./farmerLandTransaction";
 import { PREMIUM_FORMATION_ID } from "./formationCatalog";
-import { createFarmerGrowthSchedule, type FarmerGrowthSnapshot } from "./farmerGrowthSchedule";
+import { createFarmerGrowthSchedule, createFarmerEffectSchedule, type FarmerGrowthSnapshot } from "./farmerGrowthSchedule";
 
 const T = Date.UTC(2026, 11, 10);
 const H = 3_600_000;
@@ -78,4 +78,23 @@ describe("Farmer offline growth uses the sources known at each actual planting",
     expect(result.creditedHarvestQuantity).toBe(140);
     expect(result.warehouse.crops[1]).toBe(140);
   });
+});
+
+it("credits only the verified spirit active at each automatic harvest, not the spirit active at next login", () => {
+  const sources = createFarmerEffectSchedule({ sourceVersion:2, activeFromMs:T, baseline:neutral, events:[] });
+  const input = { farmer, land:{...empty,lifecycle:"GROWING" as const,plantedQuantity:20,plantedAt:T,maturesAt:T+4*H},
+    warehouse, firstFarmEnteredAt:T-10*24*H, now:T+13*H,
+    ...sources, harvestCutoverMs:T,
+    spiritHarvestAt: (id: number, at: number): 0 | 10 | 15 => {
+      if (id > 5) return 0;
+      return at < T+8*H ? 10 : at >= T+9*H ? 15 : 0;
+    },
+  };
+  const got = executeFarmerLandTransaction(input);
+  expect(got.completedCycles).toBe(3);
+  expect(got.creditedHarvestQuantity).toBe(65); // 22 + 20 (expired) + 23
+  expect(got.warehouse.crops[1]).toBe(65);
+  expect(got.harvestCarry).toMatchObject({landId:1,cropHundredths:6500,carryOut:0,creditedQuantity:65});
+  const unknown = executeFarmerLandTransaction({...input,spiritHarvestAt:undefined});
+  expect(unknown.creditedHarvestQuantity).toBe(60);
 });

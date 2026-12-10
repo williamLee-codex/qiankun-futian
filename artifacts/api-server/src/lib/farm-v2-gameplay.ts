@@ -11,6 +11,7 @@ import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
 import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
 import { readFarmerEffectsAt } from "./farm-v2-farmer-growth-history";
+import { readFarmerSpiritAt } from "./farm-v2-farmer-spirit-history";
 import {
   setFarmerLandEnabled,
   type FarmerActivity,
@@ -142,6 +143,9 @@ export function settleFarmV2Farmer(input: Input) {
         (harvestCutoverMs !== undefined ? row.plantedAt : row.maturesAt)?.getTime() ?? now,
       ));
       const effects = automated.length ? await readFarmerEffectsAt(tx,input.userId,earliestSow,now,harvestCutoverMs) : undefined;
+      const harvestDue = harvestCutoverMs !== undefined && now >= harvestCutoverMs && effects?.harvestSourceAt &&
+        automated.some(row => row.maturesAt && row.maturesAt.getTime() <= now);
+      const spiritHarvestAt = harvestDue ? await readFarmerSpiritAt(tx,input.userId,earliestSow,now) : undefined;
       // A new batch starting now is eligible. Previously elapsed sow times
       // must not inherit a friend count observed only at this login.
       const liveSow = effects?.growthAt && effects.harvestSourceAt && harvestCutoverMs!==undefined
@@ -162,6 +166,7 @@ export function settleFarmV2Farmer(input: Input) {
           now,
           growthAt: effects?.growthAt,
           harvestSourceAt:effects?.harvestSourceAt,
+          spiritHarvestAt,
           harvestCutoverMs,
           friendshipPercentNow,
           onActivity: (activity) => {

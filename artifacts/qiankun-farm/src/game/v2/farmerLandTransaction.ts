@@ -8,6 +8,7 @@ import { applyHarvestYield, formationBonuses } from "./formationEffects";
 import { FARM_V2_LANDS, growthDurationMs } from "./canonicalLandData";
 import { calculateUnroundedFieldBonus } from "./farmAdditiveFieldBonuses";
 import { creditFarmHarvestCarry, forgetFarmHarvestBatch, stampFarmHarvestBatch, type HarvestCarry } from "./farmHarvestCarry";
+import type { FarmerSpiritHarvestAt } from "./farmerSpiritSchedule";
 import type { FarmerGrowthAt, FarmerHarvestSourceAt } from "./farmerGrowthSchedule";
 
 export function executeFarmerLandTransaction(input: {
@@ -20,6 +21,7 @@ export function executeFarmerLandTransaction(input: {
   onActivity?: (event: FarmerActivity) => void;
   harvestCutoverMs?: number;
   harvestSourceAt?: FarmerHarvestSourceAt;
+  spiritHarvestAt?: FarmerSpiritHarvestAt;
   friendshipPercentNow?: number;
 }): {
   land: FarmLandEntity;
@@ -68,6 +70,7 @@ export function executeFarmerLandTransaction(input: {
             warehouse:additiveWarehouse,land,rawQuantity:quantity,
             firstFarmEnteredAt:input.firstFarmEnteredAt,harvestedAt:maturedAt,
             formationPercentAtHarvest:matureSources.formation.harvest,
+            spiritHarvestPercent:input.spiritHarvestAt?.(landId,maturedAt),
           });
           if (!harvest) throw new Error("FARM_FARMER_HARVEST_SNAPSHOT_MISSING");
           additiveWarehouse = harvest.warehouse;
