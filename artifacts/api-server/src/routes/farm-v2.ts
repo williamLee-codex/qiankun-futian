@@ -1,3 +1,5 @@
+import { farmV2SpiritOverview } from "../lib/farm-v2-spirit-overview";
+import { farmV2LandRowToEntity } from "../lib/farm-v2-mappers";
 import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { createOrdinaryChaosMailbox } from "../lib/farm-v2-ordinary-chaos-mail";
@@ -105,7 +107,8 @@ async function mutationResponse<T extends object>(
     },
     read: async () => {
       const current=await ensureFarmV2PlayerInitialized({userId});
-      return farmerHarvestCarry?.length ? {...current,farmerHarvestCarry} : current;
+      const projected = {...current,spiritOverview:projectSpiritOverview(current)};
+      return farmerHarvestCarry?.length ? {...projected,farmerHarvestCarry} : projected;
     },
   });
 }
@@ -377,7 +380,8 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json({...state,caveLingyun:computeCaveLingyun(state.player.warehouseState),
+      const spiritOverview = projectSpiritOverview(state);
+      res.json({...state,caveLingyun:computeCaveLingyun(state.player.warehouseState),spiritOverview,
         ...(settled?.harvestCarry?.length?{farmerHarvestCarry:settled.harvestCarry}:{}),
       });
     } catch (error) {
@@ -818,6 +822,17 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
     next(error);
   }
 },true));
+
+function projectSpiritOverview(state: Awaited<ReturnType<typeof ensureFarmV2PlayerInitialized>>) {
+  return farmV2SpiritOverview({
+    petState:state.player.petState,
+    qualification:farmAuthorityContext.getStore()?.qualification ?? state.player.effectivePaidCrystals,
+    now:Date.now(),
+    warehouse:state.player.warehouseState as Parameters<typeof farmV2SpiritOverview>[0]["warehouse"],
+    lands:state.lands.map(farmV2LandRowToEntity),
+    firstFarmEnteredAt:state.player.firstFarmEnteredAt instanceof Date ? state.player.firstFarmEnteredAt.getTime() : null,
+  });
+}
 
 const mysticPotUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_mystic_pot(text,text,text)'),'EXECUTE'),false)";
 const planterUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_planter_pot(text,text,text,text)'),'EXECUTE'),false) AND coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_planter_upgrades(text)'),'EXECUTE'),false)";
