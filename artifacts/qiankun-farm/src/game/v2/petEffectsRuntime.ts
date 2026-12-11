@@ -1,5 +1,4 @@
 import type { FarmPetId, FarmPetState } from './petRuntime';
-import { settlePetActivity } from './petRuntime';
 
 export interface ActiveFarmPetEffects {
   suanniProtection: boolean;
@@ -8,7 +7,11 @@ export interface ActiveFarmPetEffects {
 }
 
 export function getActiveFarmPetId(state: FarmPetState, now: number): FarmPetId | null {
-  return settlePetActivity(state, now).activePetId;
+  const { activePetId, activeUntil, owned } = state;
+  // Incomplete persisted records must not grant an indefinite active effect.
+  if (!activePetId || !owned.has(activePetId) || typeof activeUntil !== 'number' ||
+      !Number.isSafeInteger(activeUntil) || !Number.isSafeInteger(now) || activeUntil <= now) return null;
+  return activePetId;
 }
 
 export function getActiveFarmPetEffects(
