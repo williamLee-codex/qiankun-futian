@@ -1,4 +1,6 @@
 import { readFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
+import { createOrdinaryChaosMailbox } from "../lib/farm-v2-ordinary-chaos-mail";
+import { createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-planter-rewards";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { useFarmV2MysticPotUpgrade, validFarmMysticPotId } from "../lib/farm-v2-mystic-pot-upgrade";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
@@ -26,7 +28,7 @@ import {
   configureFarmV2Farmer,
   settleFarmV2Farmer as rawsettleFarmV2Farmer,
 } from "../lib/farm-v2-gameplay";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { withFarmAuthority } from "../lib/farm-v2-authority";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
 import { sowFarmV2Land as rawsowFarmV2Land } from "../lib/farm-v2-sow";
@@ -126,14 +128,36 @@ const farmRecoverySweep: RequestHandler = async (req, res, next) => {
       return;
     }
     const result = await runFarmV2RecoverySweep({ limit: 20 });
+    const chaosCrystalInbox = await farmPlanterRewards.sweepChaosInbox().catch(() => {
+      // The existing recovery response must survive an independent mail failure.
+      console.warn("FARM_CRYSTAL_INBOX_SWEEP_UNAVAILABLE");
+      return undefined;
+    });
     res.setHeader("Cache-Control", "no-store");
-    res.json(result);
+    res.json(chaosCrystalInbox ? {...result,chaosCrystalInbox} : result);
   } catch (error) {
     next(error);
   }
 };
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
+// Independent, bounded delivery check; ordinary rewards do not wait for the
+// operator recovery schedule or for the player to visit Farm.
+router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const expected=Buffer.from(process.env.CRON_SECRET ?? "");
+  const supplied=Buffer.from(req.header("authorization")?.match(/^Bearer (.+)$/i)?.[1] ?? "");
+  if (!expected.length || expected.length!==supplied.length || !timingSafeEqual(expected,supplied)) {
+    res.status(403).json({error:"ORDINARY_CHAOS_SWEEP_FORBIDDEN"});
+    return;
+  }
+  try {
+    res.json(await ordinaryChaosMailbox.sweep() ?? {status:"legacy",processed:0,failed:0});
+  } catch {
+    console.warn("FARM_ORDINARY_CHAOS_INBOX_SWEEP_UNAVAILABLE");
+    res.status(503).json({error:"FARM_ORDINARY_CHAOS_INBOX_UNAVAILABLE"});
+  }
+});
 // Operator-only transaction health. Closed unless an operator key is set, and
 // never reachable from a player session.
 const farmTransactionHealth: RequestHandler = async (req, res, next) => {
@@ -434,6 +458,20 @@ router.post(
       launchToken: String(res.locals.launchToken),
       requestId: "farm-v2:core-paid-refresh:v1",
     });
+    // Only an explicitly legacy database may enter the old warehouse-credit path.
+    // Busy, paused or failed mail settlement must never fall through.
+    const ordinary = await ordinaryChaosMailbox.queue(userId);
+    if(ordinary.status!=="legacy") {
+      res.setHeader("Cache-Control","no-store");
+      if(ordinary.status==="ineligible" || ordinary.status==="unverified_identity") {
+        res.status(403).json({error:"LAND_NOT_ACCESSIBLE"});
+      } else if(ordinary.status==="busy") {
+        res.status(409).json({error:"CONCURRENT_WALLET_OPERATION"});
+      } else {
+        res.json(ordinary);
+      }
+      return;
+    }
     res.json(
       await claimFarmV2ChaosSeeds({
         userId,
@@ -822,6 +860,39 @@ router.post("/farm/v2/consumables/random-yellow-pot", async (req, res, next) => 
   }
 });
 
+// These routes use the authenticated launch actor; request bodies cannot select a player.
+const ordinaryChaosMailbox = createOrdinaryChaosMailbox((sql, params) => pool.query(sql, params));
+const farmPlanterRewards = createFarmPlanterRewards((sql, params) => pool.query(sql, params));
+
+router.post("/farm/v2/consumables/random-earth-pot", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json(await farmPlanterRewards.redeemEarth(String(res.locals.authenticatedUserId ?? ""),
+      req.body, req.header("x-request-id")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({error:error.message}); return;
+    }
+    next(error);
+  }
+});
+
+router.post("/farm/v2/chaos-crystal/sync", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length !== 0)) {
+    res.status(400).json({error:"INVALID_FARM_CHAOS_CRYSTAL_REQUEST"}); return;
+  }
+  try {
+    res.json(await farmPlanterRewards.settleChaos(String(res.locals.authenticatedUserId ?? "")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({error:error.message}); return;
+    }
+    next(error);
+  }
+});
+
+
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
@@ -832,7 +903,8 @@ router.get("/farm/v2/consumables", async (_req, res, next) => {
     }
     const enabled = process.env.FARM_V2_TALISMAN_ENABLED === "1";
     const result = enabled ? await pool.query("select farm_v2_rewards.read_active_talismans($1) as active", [String(res.locals.authenticatedUserId)]) : null;
-    res.json({...data.items,usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+    const earthVouchers = await farmPlanterRewards.readEarthBalance(String(res.locals.authenticatedUserId ?? ""));
+    res.json({...data.items,...(earthVouchers === undefined ? {} : {random_earth_pot:earthVouchers}),usable:enabled && recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
       mysticUpgradeUsable: read.rows[0]?.mystic_upgrade_usable === true,
       activeEffects: result?.rows[0]?.active ?? {protectionExpiresAt:null,doubleLandIds:[]} });
   } catch (error) { next(error); }
