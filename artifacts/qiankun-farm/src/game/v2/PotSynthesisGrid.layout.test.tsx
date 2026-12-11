@@ -84,3 +84,27 @@ describe("responsive synthesis recipe details", () => {
     expect(materials.getByText("1000 / 600")).toBeTruthy();
   });
 });
+
+it("shows the displayed Chaos Crystal's server cycle rather than the selected recipe grade", async () => {
+  const chaosCrystalCycle = { status:"ready" as const, displayedGrade:"仙" as const,
+    remainingActiveMs:37*3600000, completedCycles:1, pendingCycles:0, deliveredCycles:0,
+    cycleRewards:{chaosSeeds:3,earthPotVouchers:0},
+  };
+  const {rerender}=render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet}
+    transact={execute} chaosCrystalCycle={chaosCrystalCycle} />);
+  await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
+  expect(screen.getByLabelText("盆栽作用").textContent).not.toContain("720");
+  fireEvent.click(screen.getByRole("button", {name:/混沌晶華 黃階盆栽/}));
+  const effect=screen.getByLabelText("盆栽作用");
+  expect(effect.textContent).toContain("仙階展示｜剩 37 小時");
+  expect(effect.textContent).toContain("種子 ×3・地級券 ×0");
+  expect(effect.textContent).toContain("累積 720 小時寄站內信");
+  const shown = screen.getByRole("button", { name: "混沌晶華 仙階盆栽，持有 1，展示中" });
+  expect(within(shown).getByText("展示中")).toBeTruthy();
+  expect(shown.getAttribute("aria-pressed")).toBe("false");
+  expect(effect.textContent).not.toContain("好友上限");
+  rerender(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute}
+    chaosCrystalCycle={{...chaosCrystalCycle,displayedGrade:null,cycleRewards:null}} />);
+  expect(effect.textContent).toContain("暫停｜剩 37 小時");
+  expect(effect.textContent).not.toContain("種子 ×3");
+});

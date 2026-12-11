@@ -63,6 +63,7 @@ export function FarmWorkshopPanel(props: {
   transact: ComponentProps<typeof PotSynthesisGrid>["transact"];
   refreshPotInventory?: () => Promise<boolean>;
   spiritOverview?: FarmSpiritOverview | null;
+  chaosCrystalCycle?: ComponentProps<typeof PotSynthesisGrid>["chaosCrystalCycle"];
 }) {
   const [friends, setFriends] = useState<{ id: string }[]>(props.initialFriends ?? []),
     [friendLoading, setFriendLoading] = useState(false),
@@ -157,7 +158,7 @@ export function FarmWorkshopPanel(props: {
             )}
           </section>
         )}
-        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} refreshFarm={props.refreshPotInventory} />}
+        {tab === "盆栽" && <PotSynthesisGrid warehouse={props.warehouse} busy={props.busy} readWallet={props.readWallet ?? unavailableWallet} transact={props.transact} refreshFarm={props.refreshPotInventory} chaosCrystalCycle={props.chaosCrystalCycle} />}
         {tab === "洞府" && (
           <>
             <h3>洞府陳設管理</h3>

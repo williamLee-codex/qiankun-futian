@@ -4,7 +4,7 @@ import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountFor
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
 import "./potSynthesisGrid.css";
 import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
-import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
+import type { FarmChaosCrystalCycle, SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { potDisplayBonus } from "./potDisplayRuntime";
 import { getExchangeRate, getSynthesisMaterials } from "./canonicalEconomyData";
 
@@ -18,6 +18,7 @@ export function PotSynthesisGrid(props: {
   readWallet: () => Promise<{ coins: number }>;
   transact: (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => Promise<boolean>;
   refreshFarm?: () => Promise<boolean>;
+  chaosCrystalCycle?: FarmChaosCrystalCycle | null;
 }) {
   const [selected, setSelected] = useState<Selection>({ species: 1, level: 1 });
   const [useDisplayed, setUseDisplayed] = useState(false);
@@ -91,6 +92,11 @@ export function PotSynthesisGrid(props: {
     "--pot-source-top": (-artY / artH * 100) + "%",
   } as CSSProperties;
   const materialCount = selected.level === 0 ? props.warehouse.crops[selected.species] : available;
+  const serverCycle = props.chaosCrystalCycle;
+  const crystal = selected.species === 6 &&
+    (serverCycle?.status === "ready" || serverCycle?.status === "recovery_required") ? serverCycle : null;
+  const elapsedHours = crystal ? Math.ceil(crystal.remainingActiveMs / 3600000) : 0;
+  const cycleHours = crystal && elapsedHours === 0 ? "未滿 1 小時" : `剩 ${elapsedHours} 小時`;
   const discovered = state.potGallery[`${selected.species}:${grade}`] !== undefined;
   let recipeValid = selected.level > 0;
   if (recipeValid) {
@@ -205,8 +211,12 @@ export function PotSynthesisGrid(props: {
                 <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
               </div>
             </> : <>
-              <div className="pot-effects" aria-label="盆栽作用">
-                <small>同種限一盆；取下即失效。靈韻合計上限 120。</small>
+              <div className={crystal ? "pot-effects pot-effects-crystal" : "pot-effects"} aria-label="盆栽作用">
+                {crystal ? <>
+                  <p><strong>{crystal.displayedGrade ? crystal.displayedGrade + "階展示" : "暫停"}｜{cycleHours}</strong></p>
+                  {crystal.cycleRewards && <p>種子 ×{crystal.cycleRewards.chaosSeeds}・地級券 ×{crystal.cycleRewards.earthPotVouchers}</p>}
+                  <small>累積 720 小時寄站內信</small>
+                </> : <small>同種限一盆；取下即失效。靈韻合計上限 120。</small>}
               </div>
               {sourceGrade && displayed && !useDisplayed && <small>另有 1 盆展示中，未列入可用數量。</small>}
               {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}
