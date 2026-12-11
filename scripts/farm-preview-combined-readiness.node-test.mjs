@@ -26,12 +26,14 @@ test('only a verified TLS peer receives a SELECT for catalog release checks', as
         assert.match(sql,/^SELECT /);
         assert.deepEqual(values,['farm_test']);
         return {rows:[{ dedicated_runtime:true, ordinary_mail:false, crystal_mail:true,
-          earth_voucher:true, rank_upgrade:false, rank_balance:false, ignored:'not reflected' }]};
+          earth_voucher:true, rank_upgrade:false, rank_balance:false, ignored:'not reflected', rank_balance_installed:true, inbox_core:true, owner_binding:true }]};
       }, end:async()=>{ended=true;} };
   });
   assert.ok(queried && ended);
   assert.deepEqual(actual,{status:'schema_incomplete',checks:{ordinary_mail:false,crystal_mail:true,
-    earth_voucher:true,rank_upgrade:false,rank_balance:false}});
+    earth_voucher:true,rank_upgrade:false,rank_balance:false},
+    installed:{ordinary_mail:false,crystal_mail:false,earth_voucher:false,rank_upgrade:false,rank_balance:true},
+    prerequisites:{inbox_core:true,owner_binding:true,eligible_paid:false,consumables_base:false}});
 });
 test('a rejected TLS or connection error returns a constant without exposing details', async () => {
   assert.deepEqual(await inspectFarmPreview(env,async()=>({connection:{stream:{encrypted:true,authorized:false}},

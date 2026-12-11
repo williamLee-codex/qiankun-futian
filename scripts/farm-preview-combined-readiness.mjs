@@ -10,10 +10,19 @@ const catalogs = Object.freeze({
   rank_upgrade: 'farm_v2_rewards.upgrade_planter_pot(text,text,text,text)',
   rank_balance: 'farm_v2_rewards.read_planter_upgrades(text)',
 });
+const foundation = Object.freeze({
+  inbox_core: 'core.inbox_enqueue(uuid,text,text,text,text,text,jsonb,text,timestamptz,timestamptz)',
+  owner_binding: 'public.farm_v2_resolve_verified_wallet_owner(text)',
+  eligible_paid: 'public.farm_v2_effective_paid_crystals(uuid)',
+  consumables_base: 'farm_v2_rewards.read_consumables(text)',
+});
 const sql = "SELECT current_database() = $1 AND current_user = 'farm_v2_runtime' AS dedicated_runtime, " +
-  Object.entries(catalogs).map(([key,routine]) =>
-    `coalesce(has_function_privilege(current_user,to_regprocedure('${routine}'),'EXECUTE'),false) AS ${key}`
-  ).join(", ");
+  [...Object.entries(catalogs).flatMap(([key,routine]) => [
+    `to_regprocedure('${routine}') IS NOT NULL AS ${key}_installed`,
+    `coalesce(has_function_privilege(current_user,to_regprocedure('${routine}'),'EXECUTE'),false) AS ${key}`,
+  ]), ...Object.entries(foundation).map(([key,routine]) =>
+    `to_regprocedure('${routine}') IS NOT NULL AS ${key}`
+  )].join(", ");
 
 async function connect(config) {
   const require = createRequire(new URL('../lib/db/package.json',import.meta.url));
@@ -40,7 +49,9 @@ export async function inspectFarmPreview(env, open = connect) {
     const { rows } = await client.query(sql,[env.FARM_V2_PREVIEW_DB_NAME]);
     if (rows[0]?.dedicated_runtime !== true) return { status:'binding_not_verified' };
     const checks = Object.fromEntries(Object.keys(catalogs).map(key=>[key,rows[0]?.[key]===true]));
-    return { status:Object.values(checks).every(Boolean)?'schema_present':'schema_incomplete',checks };
+    const installed = Object.fromEntries(Object.keys(catalogs).map(key=>[key,rows[0]?.[key+'_installed']===true]));
+    const prerequisites = Object.fromEntries(Object.keys(foundation).map(key=>[key,rows[0]?.[key]===true]));
+    return { status:[...Object.values(checks),...Object.values(prerequisites)].every(Boolean)?'schema_present':'schema_incomplete',checks,installed,prerequisites };
   } catch {
     // Never expose a connection string, hostname, database name or error body.
     return { status:'connection_not_verified' };
