@@ -496,3 +496,51 @@ it("adds the committed spirit status only to requested mutation snapshots, not t
   expect(settleFarmV2Farmer).toHaveBeenCalledTimes(1);
   expect(receipt).not.toHaveProperty("snapshot");
 });
+
+it("unauthenticated callers cannot get bonus data and the rejection is uncached", async () => {
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  const { readFarmV2Friends } = await import("../lib/farm-v2-friends");
+  const result = await fetch(`${base}/api/farm/v2/bonuses`);
+  expect(result.status).toBe(401);
+  expect(result.headers.get("cache-control")).toBe("private, no-store");
+  expect(readFarmV2Friends).not.toHaveBeenCalled();
+});
+
+it("bonus snapshot uses only the verified session and opens no mutation or local database transaction", async () => {
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  vi.stubEnv("PLATFORM_BASE_URL", "https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET", "test-only");
+  const { readFarmV2Friends } = await import("../lib/farm-v2-friends");
+  const { pool } = await import("@workspace/db");
+  const realFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+    String(input).startsWith("https://platform.test")
+      ? Promise.resolve(Response.json({ userId: "00000000-0000-4000-8000-000000000001", appId: "qiankun-futian" }))
+      : realFetch(input, init),
+  );
+  vi.mocked(readFarmV2Friends).mockResolvedValue({
+    friends: Array.from({ length: 5 }, (_, i) => ({ id: `abcdef00-0000-4000-8000-${String(i).padStart(12, "0")}` })),
+  });
+  const result = await fetch(`${base}/api/farm/v2/bonuses?activeFriendCount=999&userId=other&targetId=other`, {
+    headers: { authorization: "Bearer verified" },
+  });
+  expect(result.status).toBe(200);
+  expect(result.headers.get("cache-control")).toBe("private, no-store");
+  expect(await result.json()).toEqual({
+    fieldBonusSources: {
+      activities: [],
+      friendship: { activeFriendCount: 5, applied: false, growthPercent: 1, harvestPercent: 1 },
+    },
+  });
+  expect(readFarmV2Friends).toHaveBeenCalledExactlyOnceWith("verified");
+  expect(pool.connect).not.toHaveBeenCalled();
+  expect(pool.query).not.toHaveBeenCalled();
+  expect(authority).not.toHaveBeenCalled();
+
+  // A bridge error is not equivalent to an authoritative zero friend count.
+  vi.mocked(readFarmV2Friends).mockRejectedValueOnce(new Error("PRIVATE_BRIDGE_DETAILS"));
+  const failed = await fetch(`${base}/api/farm/v2/bonuses`, {headers:{authorization:"Bearer verified"}});
+  expect(failed.status).toBe(503);
+  expect(failed.headers.get("cache-control")).toBe("private, no-store");
+  expect(await failed.json()).toEqual({error:"FARM_BONUS_AUTHORITY_UNAVAILABLE"});
+});
