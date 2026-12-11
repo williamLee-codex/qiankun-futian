@@ -26,7 +26,7 @@ vi.mock("../lib/farm-v2-coin-land-unlock", () => ({
 }));
 vi.mock("../lib/farm-v2-harvest", () => ({ harvestFarmV2Land: vi.fn() }));
 vi.mock("../lib/farm-v2-talisman", () => ({ useFarmV2Talisman: vi.fn() }));
-vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), validFarmMysticPotId: vi.fn() }));
+vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), useFarmV2PlanterUpgrade: vi.fn(), validFarmPlanterUpgradeItem: vi.fn(), validFarmMysticPotId: vi.fn() }));
 vi.mock("../lib/farm-v2-seed-purchase", () => ({
   purchaseFarmV2SeedPacks: vi.fn(),
 }));
@@ -95,6 +95,7 @@ const paths = [
   "crops/6/exchange",
   "consumables/use",
   "consumables/mystic-pot",
+  "consumables/planter-upgrade",
   "internal/effective-paid/reconcile",
 ];
 it.each(paths)(
@@ -495,4 +496,37 @@ it("adds the committed spirit status only to requested mutation snapshots, not t
   expect(initialize).toHaveBeenCalledTimes(1);
   expect(settleFarmV2Farmer).toHaveBeenCalledTimes(1);
   expect(receipt).not.toHaveProperty("snapshot");
+});
+
+it.each([false, true])("keeps Earth vouchers separate from Earth upgrade stock when upgrade usable is %s", async (usable) => {
+  const { pool } = await import("@workspace/db");
+  const userId = "00000000-0000-0000-0000-000000000001";
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  vi.stubEnv("FARM_V2_TALISMAN_ENABLED", "0");
+  vi.stubEnv("PLATFORM_BASE_URL", "https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET", "test-only");
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    String(input).startsWith("https://platform.test")
+      ? Response.json({ userId, appId: "qiankun-futian" })
+      : original(input, init));
+  vi.mocked(pool.query).mockImplementation((async (statement: string) => {
+    if (statement.includes("read_consumables($1)")) {
+      return { rows: [{ result: { status: "ready", items: { earth_upgrade: 0, mystic_upgrade: 1 } },
+        planter_upgrade_usable: usable, planter_upgrade_readable: true }] };
+    }
+    if (statement.includes("to_regprocedure('farm_v2_rewards.read_earth_pot_voucher_balance(text)')")) {
+      return { rows: [{ enabled: true }] };
+    }
+    if (statement.includes("read_earth_pot_voucher_balance($1)")) {
+      return { rows: [{ result: { status: "ready", quantity: 5 } }] };
+    }
+    if (statement.includes("read_planter_upgrades($1)")) {
+      return { rows: [{ result: { status: "ready", earth_upgrade: 2 } }] };
+    }
+    return { rows: [{}] };
+  }) as never);
+  const response = await fetch(base + "/api/farm/v2/consumables", { headers: { authorization: "Bearer credential" } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ planterUpgradeUsable: usable, random_earth_pot: 5, earth_upgrade: 2, mystic_upgrade: 1 });
 });
