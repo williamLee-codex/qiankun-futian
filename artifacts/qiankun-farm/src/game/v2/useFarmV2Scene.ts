@@ -1,3 +1,4 @@
+import { collectFarmHarvestReceipts, type FarmHarvestReceipt } from "./farmHarvestReceipts";
 import { parseFarmSpiritOverview, type FarmSpiritOverview } from "./farmSpiritOverview";
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -11,6 +12,7 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
+  farmerHarvestCarry?: unknown;
   fieldBonusSources?: unknown;
   features?: { localCoins?: boolean; ordinaryChaosInbox?: boolean };
   caveLingyun?: unknown;
@@ -34,6 +36,7 @@ type Snapshot = {
 };
 
 type SceneData = {
+  harvestReceipts?: FarmHarvestReceipt[];
   fieldBonusSources?: unknown;
   caveLingyun: CaveLingyunSnapshot | null;
   spiritOverview?: FarmSpiritOverview | null;
@@ -128,7 +131,11 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
             return api!.readState({ refreshPaid });
           },
         );
+        const mutationReceipt = mutationResult && typeof mutationResult === "object" && "harvestCarry" in mutationResult
+          ? mutationResult.harvestCarry : undefined;
+        const harvestReceipts = collectFarmHarvestReceipts(mutationReceipt, snapshot.farmerHarvestCarry);
         const nextData = {
+          harvestReceipts,
           fieldBonusSources: snapshot.fieldBonusSources,
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
           localCoins: snapshot.features?.localCoins,

@@ -1,0 +1,32 @@
+.farm-v2-receipt-status {
+  position: fixed;
+  z-index: 48;
+  inset-inline: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  width: min(34rem, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px 12px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  border: 1px solid #b99b64;
+  border-radius: 10px;
+  background: #1f1834;
+  color: #f7e8c8;
+  font: 500 12px/1.35 "Noto Sans TC", system-ui, sans-serif;
+  text-align: left;
+}
+.farm-v2-receipt-status > div + div { margin-top: 4px; }
+.farm-v2-receipt-status strong { display: block; font-size: 13px; }
+.farm-v2-receipt-status span { display: block; }
+@media (min-width: 768px) {
+  .farm-v2-receipt-status { font-size: 13px; }
+  .farm-v2-receipt-status strong { font-size: 14px; }
+}
+.farm-v2-receipt-status[data-batch] > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 8px;
+}
+.farm-v2-receipt-status p { margin: 6px 0 0; color: #e5d7ae; }

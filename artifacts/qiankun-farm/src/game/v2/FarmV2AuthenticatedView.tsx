@@ -1,3 +1,5 @@
+import { FarmHarvestReceiptStatus } from "./FarmHarvestReceiptStatus";
+import type { FarmHarvestReceipt } from "./farmHarvestReceipts";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
 import { isPlanterUpgradeItem, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
@@ -331,6 +333,15 @@ export function FarmV2AuthenticatedView(props: {
   }, [panelOpen, panelTab]);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [harvestReceipts, setHarvestReceipts] = useState<FarmHarvestReceipt[]>([]);
+  useEffect(() => {
+    if (data?.harvestReceipts?.length) setHarvestReceipts(data.harvestReceipts);
+  }, [data?.harvestReceipts]);
+  useEffect(() => {
+    if (!harvestReceipts.length) return;
+    const timeout = window.setTimeout(() => setHarvestReceipts([]), harvestReceipts.length > 3 ? 14_000 : 9500);
+    return () => window.clearTimeout(timeout);
+  }, [harvestReceipts]);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
@@ -872,7 +883,7 @@ export function FarmV2AuthenticatedView(props: {
                     setNotice(details.length ? details.join("；")+"。" : "靈田瞬收符已生效。");
                   } else setNotice(selectedCharm.id === "double_harvest" ? "雙倍符已生效，下次成功收成時套用。" : "全田保護已生效。");
                 await refreshTasks();
-                await refresh();
+                await refresh(selectedCharm.id === "instant_harvest" ? result : undefined);
               } catch(error) {
                 const code=error instanceof Error?error.message:"";
                 setCharmNotice(code==="FARM_TALISMAN_NO_STOCK"?"沒有可用的符咒。":
@@ -1017,6 +1028,7 @@ export function FarmV2AuthenticatedView(props: {
       {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
         onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
       {notice && <p role="status">{notice}</p>}
+      <FarmHarvestReceiptStatus receipts={harvestReceipts} />
       <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
         <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>智慧收播補種</DialogTitle>
