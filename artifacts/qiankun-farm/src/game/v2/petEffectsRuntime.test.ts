@@ -50,3 +50,18 @@ describe("Farm V2 active pet effects", () => {
     );
   });
 });
+
+it("counts only a currently active owned dog or Qilin on lands 1–5",async()=>{
+ const {deterministicFarmSpiritYieldPercent}=await import("./petEffectsRuntime");
+ const now=1000;
+ const dog={owned:new Set(["尋星犬"] as const),activePetId:"尋星犬" as const,activeUntil:now+120};
+ const qilin={owned:new Set(["乾坤麒麟"] as const),activePetId:"乾坤麒麟" as const,activeUntil:now+300};
+ for(let land=1;land<=5;land++){
+   expect(deterministicFarmSpiritYieldPercent(dog,land,now)).toBe(10);
+   expect(deterministicFarmSpiritYieldPercent(qilin,land,now)).toBe(15);
+ }
+ expect(deterministicFarmSpiritYieldPercent(qilin,6,now)).toBe(0);
+ expect(deterministicFarmSpiritYieldPercent(dog,1,now+120)).toBe(0);
+ expect(deterministicFarmSpiritYieldPercent({...dog,activeUntil:null},1,now)).toBe(0);
+ expect(deterministicFarmSpiritYieldPercent({...dog,owned:new Set<never>()},1,now)).toBe(0);
+});

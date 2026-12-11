@@ -1,3 +1,5 @@
+import { creditFarmHarvestCarry, forgetFarmHarvestBatch } from "./farmHarvestCarry";
+import type { FarmLandEntity } from "./landRuntime";
 import type { FarmLandId } from './canonicalLandData';
 import { isNewbieHarvestWindow } from './timeRuntime';
 import type { FarmWarehouse } from './warehouseRuntime';
@@ -48,6 +50,8 @@ export function executeAssistHarvestTransaction(input: {
   /** FORMATION-EFFECT-001: the owner's yield and the helper's pet assist. */
   ownerBonuses?: FormationBonuses;
   helperBonuses?: FormationBonuses;
+  additiveLand?: FarmLandEntity;
+  ownerSpiritHarvestPercent?: 0|10|15;
 }): AssistHarvestActionResult {
   const base = executeAssistAction({
     interactionState: input.interactionState,
@@ -71,7 +75,15 @@ export function executeAssistHarvestTransaction(input: {
 
   const multiplier = input.ownerFirstFarmEnteredAt !== null &&
     isNewbieHarvestWindow(input.ownerFirstFarmEnteredAt, input.now) ? 6 : 1;
-  const ownerHarvestQuantity = applyHarvestYield(
+  const additive = input.additiveLand ? creditFarmHarvestCarry({
+    warehouse: input.ownerWarehouse,
+    land: input.additiveLand,
+    rawQuantity: base.settlement.ownerHarvestQuantity,
+    firstFarmEnteredAt: input.ownerFirstFarmEnteredAt,
+    harvestedAt: input.now,
+    spiritHarvestPercent:input.ownerSpiritHarvestPercent,
+  }) : null;
+  const ownerHarvestQuantity = additive?.creditedQuantity ?? applyHarvestYield(
     base.settlement.ownerHarvestQuantity,
     input.ownerBonuses ?? NEUTRAL_FORMATION_BONUSES,
   ) * multiplier;
@@ -83,7 +95,10 @@ export function executeAssistHarvestTransaction(input: {
 
   return {
     interactionState: base.interactionState,
-    ownerWarehouse: addCrop(input.ownerWarehouse, landId, ownerHarvestQuantity),
+    ownerWarehouse: additive?.warehouse ?? addCrop(
+      input.additiveLand ? forgetFarmHarvestBatch(input.ownerWarehouse,input.additiveLand) : input.ownerWarehouse,
+      landId, ownerHarvestQuantity,
+    ),
     helperWarehouse: addCrop(input.helperWarehouse, landId, helperBonusQuantity),
     ownerHarvestQuantity,
     helperBonusQuantity,

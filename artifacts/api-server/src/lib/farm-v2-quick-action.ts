@@ -1,7 +1,13 @@
+import { verifiedFarmSpiritYieldPercent } from "./farm-v2-spirit-yield";
+import { farmAuthorityContext } from "./farm-v2-authority-context";
+import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
+import { additiveFarmHarvestEnabled } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
-import { executeOwnerHarvestTransaction, executeSowTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { readFarmFriendBonusInTransaction } from "./farm-v2-friend-bonus";
+import { executeAuthenticatedFarmV2Sow } from "./farm-v2-sow-policy";
 import { planFarmV2QuickAction, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import type { FarmLandId } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -45,14 +51,19 @@ export async function runFarmV2QuickAction(input: Input) {
       const quote = plan.purchases.map(entry => `${entry.landId}:${entry.packs}`).join(",");
       const awaitingApproval = input.action === "smart" && input.approval === undefined && quote !== "";
       const changed = new Set<FarmLandId>();
+      const harvestCarry: HarvestCarry[] = [];
       for (const landId of plan.harvest) {
         const result = executeOwnerHarvestTransaction({
           state: {land: lands.get(landId)!, warehouse, missions},
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
           now,
+          additiveHarvest: additiveFarmHarvestEnabled(),
+          spiritHarvestPercent:verifiedFarmSpiritYieldPercent(player.petState,farmAuthorityContext.getStore()?.qualification??player.effectivePaidCrystals,landId,now),
         });
         lands.set(landId, result.land);
-        warehouse = (await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId, warehouse: result.warehouse})).warehouse;
+        const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId, warehouse: result.warehouse});
+        warehouse = doubled.warehouse;
+        if (result.harvestCarry) harvestCarry.push({...result.harvestCarry,creditedQuantity:result.creditedQuantity+doubled.bonus});
         missions = result.missions;
         changed.add(landId);
       }
@@ -75,8 +86,9 @@ export async function runFarmV2QuickAction(input: Input) {
         warehouse = { ...warehouse, seeds };
       }
 
+      const friendshipPercent = sow.length ? (await readFarmFriendBonusInTransaction(tx, input.userId))?.percent : undefined;
       for (const landId of sow.sort((a, b) => a - b)) {
-        const result = executeSowTransaction({state: {land: lands.get(landId)!, warehouse, missions}, now});
+        const result = executeAuthenticatedFarmV2Sow({state: {land: lands.get(landId)!, warehouse, missions}, now, friendshipPercent});
         lands.set(landId, result.land);
         warehouse = result.warehouse;
         missions = result.missions;
@@ -101,6 +113,7 @@ export async function runFarmV2QuickAction(input: Input) {
       }
       return {
         harvested: plan.harvest,
+        ...(harvestCarry.length ? {harvestCarry} : {}),
         sown: sow,
         confirmation: awaitingApproval ? {quote, purchases: plan.purchases} : null,
       };

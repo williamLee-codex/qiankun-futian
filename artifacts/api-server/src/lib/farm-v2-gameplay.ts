@@ -1,3 +1,6 @@
+import {readFarmFriendBonusInTransaction} from "./farm-v2-friend-bonus";
+import type { HarvestCarry } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
+import { additiveFarmHarvestCutoverMs } from "./farm-v2-harvest-policy";
 import { redeemArmedDouble } from "./farm-v2-active-talisman-effect";
 import { recordFarmAttendance } from "../../../qiankun-farm/src/game/v2/formationSourcesRuntime";
 import { and, eq } from "drizzle-orm";
@@ -7,6 +10,8 @@ import { decodeFarmAccessState } from "./farm-v2-json-codecs";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
 import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
+import { readFarmerEffectsAt } from "./farm-v2-farmer-growth-history";
+import { readFarmerSpiritAt } from "./farm-v2-farmer-spirit-history";
 import {
   setFarmerLandEnabled,
   type FarmerActivity,
@@ -130,11 +135,26 @@ export function settleFarmV2Farmer(input: Input) {
       if (!player.firstFarmEnteredAt)
         throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
       const previousWarehouse = player.warehouseState as FarmWarehouse;
+      const automated = farmer.entitled ? rows.filter(
+        row => row.accessActive && farmer.enabledByLand[row.landId as FarmLandId],
+      ) : [];
+      const harvestCutoverMs=additiveFarmHarvestCutoverMs();
+      const earliestSow = Math.min(now, ...automated.map(row =>
+        (harvestCutoverMs !== undefined ? row.plantedAt : row.maturesAt)?.getTime() ?? now,
+      ));
+      const effects = automated.length ? await readFarmerEffectsAt(tx,input.userId,earliestSow,now,harvestCutoverMs) : undefined;
+      const harvestDue = harvestCutoverMs !== undefined && now >= harvestCutoverMs && effects?.harvestSourceAt &&
+        automated.some(row => row.maturesAt && row.maturesAt.getTime() <= now);
+      const spiritHarvestAt = harvestDue ? await readFarmerSpiritAt(tx,input.userId,earliestSow,now) : undefined;
+      // A new batch starting now is eligible. Previously elapsed sow times
+      // must not inherit a friend count observed only at this login.
+      const liveSow = effects?.growthAt && effects.harvestSourceAt && harvestCutoverMs!==undefined
+        && automated.some(row=>row.lifecycle==="EMPTY" || row.maturesAt?.getTime()===now);
+      const friendshipPercentNow=liveSow ? (await readFarmFriendBonusInTransaction(tx,input.userId))?.percent : undefined;
       let warehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
-      // No previous-day assignment is invented for a catch-up. The DB trigger
-      // applies the authoritative 05:00 Taipei window; a rolling 24h bound
-      // keeps this evidence small even when the player was absent for months.
+      const harvestCarry:HarvestCarry[]=[];
+      // The DB applies the authoritative Taipei 05:00 boundary; omit old catch-up events.
       const farmerActivity: FarmerActivity[] = [];
       for (const row of rows) {
         const land = farmV2LandRowToEntity(row);
@@ -144,8 +164,13 @@ export function settleFarmV2Farmer(input: Input) {
           warehouse,
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
           now,
+          growthAt: effects?.growthAt,
+          harvestSourceAt:effects?.harvestSourceAt,
+          spiritHarvestAt,
+          harvestCutoverMs,
+          friendshipPercentNow,
           onActivity: (activity) => {
-            if (activity.occurredAt > now - 24 * 3600000 && activity.occurredAt <= now)
+            if (activity.occurredAt > now - 24 * 3_600_000 && activity.occurredAt <= now)
               farmerActivity.push(activity);
           },
         });
@@ -155,6 +180,7 @@ export function settleFarmV2Farmer(input: Input) {
           const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: land.landId, warehouse});
           warehouse = doubled.warehouse;
           creditedQuantity += doubled.bonus;
+          if(result.harvestCarry) harvestCarry.push({...result.harvestCarry,creditedQuantity:result.harvestCarry.creditedQuantity+doubled.bonus});
         }
         if (JSON.stringify(land) === JSON.stringify(result.land)) continue;
         await tx
@@ -174,7 +200,7 @@ export function settleFarmV2Farmer(input: Input) {
         .update(farmV2PlayerStateTable)
         .set({ warehouseState: warehouse, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
-      return { warehouse, creditedQuantity, farmerActivity };
+      return { warehouse, creditedQuantity, farmerActivity, ...(harvestCarry.length?{harvestCarry}:{}) };
     },
   });
 }

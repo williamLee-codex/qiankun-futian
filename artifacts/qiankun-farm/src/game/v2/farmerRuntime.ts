@@ -66,7 +66,10 @@ export function settleFarmerLand(input: {
   land: FarmLandEntity;
   seedsAvailable: number;
   now: number;
+  /** Unknown periods and old clients keep the canonical legacy duration. */
+  durationAt?: (plantedAt: number) => number | undefined;
   onActivity?: (event: FarmerActivity) => void;
+  onHarvest?: (quantity: number, maturedAt: number, plantedAt: number) => void;
 }): FarmerLandSettlement {
   const { farmer, land, now } = input;
   let seedsRemaining = input.seedsAvailable;
@@ -84,6 +87,11 @@ export function settleFarmerLand(input: {
 
   const capacity = def.capacity;
   const growthMs = def.growthHours * 60 * 60 * 1000;
+  const durationAt = (start: number) => {
+    const duration = input.durationAt?.(start) ?? growthMs;
+    if (!Number.isSafeInteger(duration) || duration < 1) throw new Error("INVALID_FARMER_GROWTH_DURATION");
+    return duration;
+  };
   let plantedAt = land.plantedAt;
   let maturesAt = land.maturesAt;
   let lifecycle = land.lifecycle;
@@ -98,7 +106,7 @@ export function settleFarmerLand(input: {
   ) {
     seedsRemaining -= capacity;
     plantedAt = now;
-    maturesAt = now + growthMs;
+    maturesAt = now + durationAt(now);
     lifecycle = "GROWING";
     plantedQuantity = capacity;
     input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: now });
@@ -122,20 +130,21 @@ export function settleFarmerLand(input: {
   // Harvest the already-planted batch first.
   harvestedQuantity += plantedQuantity;
   completedCycles += 1;
-  if (plantedQuantity > 0)
-    input.onActivity?.({ event: "harvest", species: land.landId, quantity: plantedQuantity, occurredAt: maturesAt });
+  input.onHarvest?.(plantedQuantity, maturesAt, plantedAt);
+  if (plantedQuantity > 0) input.onActivity?.({ event: "harvest", species: land.landId, quantity: plantedQuantity, occurredAt: maturesAt });
 
   // Replant only complete batches. Each fully elapsed subsequent cycle can be
   // harvested; the first not-yet-mature batch remains growing.
   let nextPlantAt = maturesAt;
   while (seedsRemaining >= capacity) {
     seedsRemaining -= capacity;
-    const nextMaturesAt = nextPlantAt + growthMs;
+    const nextMaturesAt = nextPlantAt + durationAt(nextPlantAt);
     input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: nextPlantAt });
 
     if (now >= nextMaturesAt) {
       harvestedQuantity += capacity;
       completedCycles += 1;
+      input.onHarvest?.(capacity, nextMaturesAt, nextPlantAt);
       input.onActivity?.({ event: "harvest", species: land.landId, quantity: capacity, occurredAt: nextMaturesAt });
       nextPlantAt = nextMaturesAt;
       continue;
