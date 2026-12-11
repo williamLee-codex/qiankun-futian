@@ -27,6 +27,22 @@ describe("planter upgrade selector", () => {
     expect(upgrade).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
   });
+  it("separates a displayed and stored Chaos Crystal of the same eligible tier", async () => {
+    const upgrade = vi.fn(async () => {});
+    render(<FarmMysticPotUpgradeDialog item="mystic_upgrade" pots={[
+      {...pots[5], id:"crystal-show", grade:"玄", displayed:true},
+      {...pots[5], id:"crystal-stored", grade:"玄", displayed:false},
+      {...pots[5], id:"crystal-earth", grade:"地", displayed:false},
+    ]} onClose={vi.fn()} onUpgrade={upgrade} />);
+    const group = screen.getByRole("group", {name:"混沌晶華：2 盆，1 盆展示中"});
+    expect(group.querySelectorAll("option")).toHaveLength(2);
+    expect(screen.getByRole("option",{name:/展示中/})).toHaveProperty("value","crystal-show");
+    expect(screen.getByRole("option",{name:/未展示/})).toHaveProperty("value","crystal-stored");
+    expect(screen.queryByText(/地級 ·/)).toBeNull();
+    fireEvent.change(screen.getByRole("combobox"),{target:{value:"crystal-stored"}});
+    fireEvent.click(screen.getByRole("button",{name:"使用 1 張升級符"}));
+    await waitFor(()=>expect(upgrade).toHaveBeenCalledExactlyOnceWith("crystal-stored"));
+  });
   it("blocks duplicate clicks and confirms only after a valid response", async () => {
     let finish!: () => void;
     const upgrade = vi.fn(() => new Promise<void>(done => {finish=done;}));

@@ -20,6 +20,9 @@ export function FarmMysticPotUpgradeDialog({ item, pots, onClose, onUpgrade }: {
   const submitting=useRef(false);
   const eligible=pots.filter(pot => pot.grade.replace("黄","黃") === rule.from && FARM_V2_LANDS.some(land => land.id===pot.species));
   const selected=eligible.find(pot=>pot.id===potId);
+  const groups=FARM_V2_LANDS.map(land=>({
+    name:land.cropName, species:land.id, pots:eligible.filter(pot=>pot.species===land.id),
+  })).filter(group=>group.pots.length>0);
   async function upgrade() {
     if (!selected || submitting.current) return;
     submitting.current=true;
@@ -46,9 +49,12 @@ export function FarmMysticPotUpgradeDialog({ item, pots, onClose, onUpgrade }: {
         <label htmlFor={id}>選擇{from}盆栽</label>
         <select id={id} value={selected?.id ?? ""} disabled={busy} onChange={event=>setPotId(event.target.value)}>
           <option value="">請選擇</option>
-          {eligible.map((pot,index)=><option key={pot.id} value={pot.id}>
-            {FARM_V2_LANDS.find(land=>land.id===pot.species)?.cropName} · {from} · {pot.displayed?"展示中":"未展示"} · #{index+1}
-          </option>)}
+          {groups.map(group=><optgroup key={group.species} label={
+            `${group.name}：${group.pots.length} 盆，${group.pots.filter(pot=>pot.displayed).length} 盆展示中`}>
+            {group.pots.map((pot,index)=><option key={pot.id} value={pot.id}>
+              {group.name} · {from} · {pot.displayed?"展示中":"未展示"} · #{index+1}
+            </option>)}
+          </optgroup>)}
         </select>
         <button type="button" disabled={busy||!selected} onClick={()=>void upgrade()}>使用 1 張升級符</button>
       </>}
