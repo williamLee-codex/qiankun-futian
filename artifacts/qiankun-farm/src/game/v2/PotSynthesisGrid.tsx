@@ -158,10 +158,13 @@ export function PotSynthesisGrid(props: {
         <div className="pot-grid" aria-label="六物種七階總覽">
         {Array.from({ length: 7 }, (_, level) => [<strong className="pot-grade-heading" key={`grade-${level}`}>{level === 0 ? "靈植" : POT_GRADES[level - 1] + "階"}</strong>, ...FARM_V2_LANDS.map(l => {
           const s = { species: l.id, level }; const g = POT_GRADES[level - 1];
-          const count = level === 0 ? props.warehouse.crops[l.id] : state.pots.filter(p => p.species === l.id && p.grade === g).length;
+          const pots = level === 0 ? [] : state.pots.filter(p => p.species === l.id && p.grade === g);
+          const count = level === 0 ? props.warehouse.crops[l.id] : pots.length;
+          const onDisplay = pots.some(p => p.displayed);
           const active = selected.species === l.id && selected.level === level;
-          return <button type="button" key={`${l.id}-${level}`} className={`pot-grid-cell${active ? " selected" : ""}`} style={{ borderColor: gradeColors[level] }} aria-pressed={active} aria-label={`${l.cropName} ${level === 0 ? "靈植" : g + "階盆栽"}，持有 ${count}`} disabled={stage === "working" || props.busy || placementPending || shortages.length > 0} onClick={() => select(s)}>
+          return <button type="button" key={`${l.id}-${level}`} className={`pot-grid-cell${active ? " selected" : ""}${onDisplay ? " pot-grid-cell-displayed" : ""}`} style={{ borderColor: gradeColors[level] }} aria-pressed={active} aria-label={`${l.cropName} ${level === 0 ? "靈植" : g + "階盆栽"}，持有 ${count}${onDisplay ? "，展示中" : ""}`} disabled={stage === "working" || props.busy || placementPending || shortages.length > 0} onClick={() => select(s)}>
             <img src={imageFor(s)} alt="" width="128" height="192" loading="eager"/><small>{count}</small>
+            {onDisplay && <span className="pot-grid-display-badge" aria-hidden="true">展示中</span>}
           </button>;
         })]).flat()}
       </div></div>

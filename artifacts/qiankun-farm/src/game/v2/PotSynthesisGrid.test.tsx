@@ -1,12 +1,45 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { PotSynthesisGrid } from './PotSynthesisGrid';
 import type {WorkshopWarehouse} from './workshopRuntime';
 const base=():WorkshopWarehouse=>({seeds:{1:0,2:0,3:0,4:0,5:0,6:0},crops:{1:3,2:0,3:0,4:0,5:0,6:0},workshop:{pots:[],decor:[],potGallery:{},decorGallery:{},materials:{蘊靈砂:1,九霄玉髓:0}}});
 afterEach(cleanup);
 describe('42-slot synthesis interaction',()=>{
  it('shows every species and level, including unowned pots',()=>{render(<PotSynthesisGrid warehouse={base()} busy={false} readWallet={async()=>({coins:3})} transact={async()=>true}/>);expect(screen.getAllByRole('button',{name:/持有/})).toHaveLength(42);expect(screen.getAllByRole('img')).toHaveLength(1)});
+ it('marks only displayed species and grades, separately from the selected recipe', async () => {
+  const w = base();
+  w.workshop!.pots = [
+   { id: 'selected-in-storage', species: 1, grade: '黃', displayed: false, acquiredAt: 1 },
+   { id: 'shown-first', species: 1, grade: '玄', displayed: true, acquiredAt: 2 },
+   { id: 'same-grade-in-storage', species: 1, grade: '玄', displayed: false, acquiredAt: 3 },
+   { id: 'shown-sixth', species: 6, grade: '神', displayed: true, acquiredAt: 4 },
+  ];
+  const gridName = '六物種七階總覽';
+  const props = { busy: false, readWallet: async () => ({ coins: 3 }), transact: async () => true };
+  const view = render(<PotSynthesisGrid {...props} warehouse={w} />);
+  const grid = within(screen.getByLabelText(gridName));
+  const first = grid.getByRole('button', { name: '曜金粟 玄階盆栽，持有 2，展示中' });
+  const sixth = grid.getByRole('button', { name: '混沌晶華 神階盆栽，持有 1，展示中' });
+  expect(within(first).getByText('展示中')).toBeTruthy();
+  expect(within(sixth).getByText('展示中')).toBeTruthy();
+  expect(grid.getAllByText('展示中')).toHaveLength(2);
+  expect(grid.getByRole('button', { name: '曜金粟 黃階盆栽，持有 1' }).getAttribute('aria-pressed')).toBe('true');
+  expect(first.getAttribute('aria-pressed')).toBe('false');
+  expect(grid.getByRole('button', { name: '曜金粟 靈植，持有 3' })).toBeTruthy();
+  fireEvent.click(grid.getByRole('button', { name: '混沌晶華 地階盆栽，持有 0' }));
+  expect(grid.getAllByText('展示中')).toHaveLength(2);
+
+  const updated = { ...w, workshop: { ...w.workshop!, pots: w.workshop!.pots.map(p => ({
+   ...p, displayed: p.id === 'selected-in-storage',
+  })) } };
+  view.rerender(<PotSynthesisGrid {...props} warehouse={updated} />);
+  expect(grid.getAllByText('展示中')).toHaveLength(1);
+  expect(grid.getByRole('button', { name: '曜金粟 黃階盆栽，持有 1，展示中' })).toBeTruthy();
+  expect(grid.getByRole('button', { name: '曜金粟 玄階盆栽，持有 2' })).toBeTruthy();
+  expect(grid.getByRole('button', { name: '混沌晶華 神階盆栽，持有 1' })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(/讀取金幣/)).toBeNull());
+ });
  it('blocks missing materials even when the wallet is sufficient',async()=>{const w=base();w.workshop!.materials.蘊靈砂=0;render(<PotSynthesisGrid warehouse={w} busy={false} readWallet={async()=>({coins:100})} transact={async()=>true}/>);await waitFor(()=>expect(screen.getByRole('button',{name:'合成黃階盆栽'}).hasAttribute('disabled')).toBe(true));expect(screen.getByText(/暫不可合成/)).toBeTruthy()});
  it('checks actual coins and submits once without inventing success',async()=>{let finish!:(ok:boolean)=>void;const transact=vi.fn(()=>new Promise<boolean>(r=>{finish=r}));render(<PotSynthesisGrid warehouse={base()} busy={false} readWallet={async()=>({coins:3})} transact={transact}/>);const button=screen.getByRole('button',{name:'合成黃階盆栽'});await waitFor(()=>expect(button.hasAttribute('disabled')).toBe(false));fireEvent.click(button);fireEvent.click(button);expect(transact).toHaveBeenCalledTimes(1);expect(transact).toHaveBeenCalledWith({kind:'synthesize',species:1,grade:'黃',useDisplayed:false},expect.any(Function));expect(screen.queryByText(/合成成功/)).toBeNull();finish(true);await screen.findByText(/合成成功/)});
  it('keeps uncertain transaction separate from success',async()=>{render(<PotSynthesisGrid warehouse={base()} busy={false} readWallet={async()=>({coins:3})} transact={async()=>false}/>);const button=screen.getByRole('button',{name:'合成黃階盆栽'});await waitFor(()=>expect(button.hasAttribute('disabled')).toBe(false));fireEvent.click(button);await screen.findByText(/尚未確認合成結果/);expect(button.hasAttribute("disabled")).toBe(true)});
@@ -64,7 +97,7 @@ it('distinguishes two owned Chaos Mystic pots from the one on display and allows
  ];
  const transact=vi.fn(async()=>true);
  render(<PotSynthesisGrid warehouse={w} busy={false} readWallet={async()=>({coins:100})} transact={transact}/>);
- fireEvent.click(screen.getByRole('button',{name:'混沌晶華 玄階盆栽，持有 2'}));
+ fireEvent.click(screen.getByRole('button',{name:'混沌晶華 玄階盆栽，持有 2，展示中'}));
  fireEvent.click(screen.getByRole('button',{name:'查看地階合成配方'}));
  expect(screen.getByText('另有 1 盆展示中，未列入可用數量。')).toBeTruthy();
  const button=screen.getByRole('button',{name:'合成地階盆栽'});
