@@ -11,6 +11,7 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
+  fieldBonusSources?: unknown;
   features?: { localCoins?: boolean };
   caveLingyun?: unknown;
   spiritOverview?: unknown;
@@ -33,6 +34,7 @@ type Snapshot = {
 };
 
 type SceneData = {
+  fieldBonusSources?: unknown;
   caveLingyun: CaveLingyunSnapshot | null;
   spiritOverview?: FarmSpiritOverview | null;
   localCoins?: boolean;
@@ -126,6 +128,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           },
         );
         const nextData = {
+          fieldBonusSources: snapshot.fieldBonusSources,
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
           localCoins: snapshot.features?.localCoins,
           firstFarmEnteredAt: snapshot.player.firstFarmEnteredAt
@@ -359,7 +362,12 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
   }, [api]);
+  const readFieldBonusSources = useCallback(() => {
+    if (!api) return Promise.reject(new Error("AUTH_REQUIRED"));
+    return api.readFieldBonusSources();
+  }, [api]);
   return {
+    readFieldBonusSources,
     readCharmInventory,
     redeemRandomYellowPot: async () => {
       if (!api) throw new Error("AUTH_REQUIRED");
