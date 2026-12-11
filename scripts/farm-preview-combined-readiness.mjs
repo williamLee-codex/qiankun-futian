@@ -16,12 +16,25 @@ const foundation = Object.freeze({
   eligible_paid: 'public.farm_v2_effective_paid_crystals(uuid)',
   consumables_base: 'farm_v2_rewards.read_consumables(text)',
 });
+// Resolve exact routine signatures from public catalogs. Casting a qualified
+// name to regprocedure would require USAGE on that routine's schema and
+// abort diagnosis precisely when that schema has not been granted.
+function routineOid(signature) {
+  const parsed = /^([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)\(([a-z0-9_,]*)\)$/.exec(signature);
+  if (!parsed) throw new Error("UNEXPECTED_PREVIEW_CATALOG_SIGNATURE");
+  const [,schema,name,arguments_] = parsed;
+  const types = arguments_.split(',').map(arg=>arg==='timestamptz'?'timestamp with time zone':arg).join(', ');
+  return `SELECT p.oid FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = '${schema}' AND p.proname = '${name}' AND p.prokind = 'f'
+      AND pg_catalog.oidvectortypes(p.proargtypes) = '${types}'`;
+}
 const sql = "SELECT current_database() = $1 AND current_user = 'farm_v2_runtime' AS dedicated_runtime, " +
   [...Object.entries(catalogs).flatMap(([key,routine]) => [
-    `to_regprocedure('${routine}') IS NOT NULL AS ${key}_installed`,
-    `coalesce(has_function_privilege(current_user,to_regprocedure('${routine}'),'EXECUTE'),false) AS ${key}`,
+    `EXISTS(${routineOid(routine)}) AS ${key}_installed`,
+    `coalesce(pg_catalog.has_function_privilege(current_user,(${routineOid(routine)}),'EXECUTE'),false) AS ${key}`,
   ]), ...Object.entries(foundation).map(([key,routine]) =>
-    `to_regprocedure('${routine}') IS NOT NULL AS ${key}`
+    `EXISTS(${routineOid(routine)}) AS ${key}`
   )].join(", ");
 
 async function connect(config) {

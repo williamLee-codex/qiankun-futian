@@ -24,6 +24,10 @@ test('only a verified TLS peer receives a SELECT for catalog release checks', as
       query:async (sql, values) => {
         queried=true;
         assert.match(sql,/^SELECT /);
+        assert.match(sql,/pg_catalog\.pg_proc/);
+        assert.match(sql,/pg_catalog\.pg_namespace/);
+        assert.match(sql,/pg_catalog\.oidvectortypes/);
+        assert.doesNotMatch(sql,/to_regprocedure/);
         assert.deepEqual(values,['farm_test']);
         return {rows:[{ dedicated_runtime:true, ordinary_mail:false, crystal_mail:true,
           earth_voucher:true, rank_upgrade:false, rank_balance:false, ignored:'not reflected', rank_balance_installed:true, inbox_core:true, owner_binding:true }]};
