@@ -45,6 +45,7 @@ export type FarmV2Warehouse = {
 };
 
 export type FarmV2State = {
+  fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources;
   features?: { localCoins?: boolean; ordinaryChaosInbox?: boolean };
   player: {
     userId?: string;
@@ -458,6 +459,8 @@ export function createFarmV2Api(input: {
             ]
           : [];
       }),
+    readFieldBonusSources: () =>
+      request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     visitCave: (id: string, recordVisit = true) =>

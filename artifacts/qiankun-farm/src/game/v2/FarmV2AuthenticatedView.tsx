@@ -86,6 +86,7 @@ export function FarmV2AuthenticatedView(props: {
     readSeedRecoveries,
     resumeSeedPurchase,
     readFriends,
+    readFieldBonusSources,
     readWallet,
     firstPurchaseApi,
     configureFarmerLand, farmerPending, farmerErrors,
@@ -805,7 +806,9 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       {friendRetries}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
-        plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
+        plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
+        activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
+        readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
