@@ -485,10 +485,12 @@ it("adds the committed spirit status only to requested mutation snapshots, not t
   expect(await (await call("")).json()).toEqual(receipt);
   expect(initialize).not.toHaveBeenCalled();
   expect(settleFarmV2Farmer).not.toHaveBeenCalled();
+  const carry = [{ landId: 2, cropHundredths: 1848, creditedQuantity: 18, carryIn: 0, carryOut: 48 }];
+  vi.mocked(settleFarmV2Farmer).mockResolvedValueOnce({ harvestCarry: carry } as never);
   const updated = await call("?snapshot=1");
   expect(updated.status).toBe(200);
   expect(await updated.json()).toEqual({ ...receipt, snapshot: {
-    ...stored, spiritOverview: {
+    ...stored, farmerHarvestCarry: carry, spiritOverview: {
       active: { id: "辟邪狻猊", untilMs: until },
       owned: ["辟邪狻猊"], borrowProtectionPercent: 30, fixedYieldEnabled: false, fields: [],
     },

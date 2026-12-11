@@ -101,6 +101,25 @@ it.skipIf(!local)("offline and manual harvest use verified spirit effects and co
       (SELECT count(*)::int FROM farm_v2_mutation WHERE user_id=$1 AND request_id='fixed-yield-manual-1') AS requests
       FROM farm_v2_player_state WHERE user_id=$1`, [manualOwner])).rows[0];
     expect(settled).toEqual({ first_land: "4", carry: "25", requests: 1 });
+    // A catch-up can contain legacy and fractional batches of the same field.
+    // The player-facing count must equal what was deposited, not only the newer batch.
+    const mixed = "00000000-0000-4000-8000-000000000081";
+    const mixedWarehouse = createEmptyFarmWarehouse();
+    mixedWarehouse.seeds[1] = 20;
+    await pool.query(`INSERT INTO public.farm_v2_player_state(user_id,first_farm_entered_at,effective_paid_crystals,
+        access_state,warehouse_state,mission_state,pet_state,farmer_state)
+        VALUES($1,$2,999,'{}',$3::jsonb,'{}',$4::jsonb,$5::jsonb)`,
+      [mixed, new Date(start - 10 * 24 * H), JSON.stringify(mixedWarehouse),
+        companion("尋星犬", now + H), JSON.stringify(farmer)]);
+    await pool.query(`INSERT INTO public.farm_v2_land(user_id,land_id,lifecycle,access_active,planted_quantity,planted_at,matures_at)
+        SELECT $1,x,CASE WHEN x=1 THEN 'GROWING' ELSE 'LOCKED' END,x=1,CASE WHEN x=1 THEN 20 ELSE 0 END,
+          CASE WHEN x=1 THEN $2::timestamptz END,CASE WHEN x=1 THEN $3::timestamptz END
+        FROM generate_series(1,6) AS x`,
+      [mixed, new Date(start - H), new Date(start + H)]);
+    const mixedResult = await settleFarmV2Farmer({userId: mixed, requestId:"mixed-carry-receipt", now: start + 6 * H});
+    expect(mixedResult.creditedQuantity).toBe(42);
+    expect(mixedResult.warehouse.crops[1]).toBe(42);
+    expect(mixedResult.harvestCarry).toMatchObject([{landId:1, creditedQuantity:42, carryOut:0}]);
 
   } finally { await pool.end(); }
 });

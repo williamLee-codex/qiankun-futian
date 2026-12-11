@@ -180,7 +180,7 @@ export function settleFarmV2Farmer(input: Input) {
           const doubled = await redeemArmedDouble(tx, {actorId: input.userId, requestId: input.requestId, landId: land.landId, warehouse});
           warehouse = doubled.warehouse;
           creditedQuantity += doubled.bonus;
-          if(result.harvestCarry) harvestCarry.push({...result.harvestCarry,creditedQuantity:result.harvestCarry.creditedQuantity+doubled.bonus});
+          if(result.harvestCarry) harvestCarry.push({...result.harvestCarry,creditedQuantity:result.creditedHarvestQuantity+doubled.bonus});
         }
         if (JSON.stringify(land) === JSON.stringify(result.land)) continue;
         await tx

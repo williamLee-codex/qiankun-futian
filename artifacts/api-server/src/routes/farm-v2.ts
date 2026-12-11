@@ -112,7 +112,10 @@ async function mutationResponse<T extends object>(
     mutate: async () => result,
     settle: () =>
       settleFarmV2Farmer({ userId, requestId: "login-settle:" + randomUUID() }),
-    read: async () => withCurrentSpiritStatus(await ensureFarmV2PlayerInitialized({ userId })),
+    read: async (settled) => ({
+      ...withCurrentSpiritStatus(await ensureFarmV2PlayerInitialized({ userId })),
+      ...(settled?.harvestCarry?.length ? { farmerHarvestCarry: settled.harvestCarry } : {}),
+    }),
   });
 }
 // Scheduled recovery sweep. It runs without a player session because it repairs
@@ -375,7 +378,7 @@ router.get(
           requestId: paidRefreshRequestId,
         });
       }
-      await settleFarmV2Farmer({
+      const settled = await settleFarmV2Farmer({
         userId,
         requestId: "login-settle:" + randomUUID(),
       });
@@ -383,7 +386,11 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json({ ...withCurrentSpiritStatus(state), caveLingyun: computeCaveLingyun(state.player.warehouseState) });
+      res.json({
+        ...withCurrentSpiritStatus(state),
+        caveLingyun: computeCaveLingyun(state.player.warehouseState),
+        ...(settled?.harvestCarry?.length ? { farmerHarvestCarry: settled.harvestCarry } : {}),
+      });
     } catch (error) {
       next(error);
     }

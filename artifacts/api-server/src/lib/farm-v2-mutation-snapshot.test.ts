@@ -24,3 +24,16 @@ it("does not return a snapshot when mutation or settlement fails", async () => {
   }
   expect(reads).toBe(0);
 });
+
+it("passes only the newly committed farmer settlement to the snapshot reader", async () => {
+  const farmer = { harvestCarry: [{ landId: 1, creditedQuantity: 4, carryIn: 95, carryOut: 25 }] };
+  const result = await completeFarmV2Mutation({
+    mutate: async () => ({ harvestCarry: [{ landId: 2, creditedQuantity: 18 }] }),
+    settle: async () => farmer,
+    read: async (settled: typeof farmer) => ({ farmerHarvestCarry: settled?.harvestCarry }),
+  });
+  expect(result).toEqual({
+    harvestCarry: [{ landId: 2, creditedQuantity: 18 }],
+    snapshot: { farmerHarvestCarry: farmer.harvestCarry },
+  });
+});
