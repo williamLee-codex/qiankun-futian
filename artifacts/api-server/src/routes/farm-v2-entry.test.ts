@@ -26,7 +26,7 @@ vi.mock("../lib/farm-v2-coin-land-unlock", () => ({
 }));
 vi.mock("../lib/farm-v2-harvest", () => ({ harvestFarmV2Land: vi.fn() }));
 vi.mock("../lib/farm-v2-talisman", () => ({ useFarmV2Talisman: vi.fn() }));
-vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), validFarmMysticPotId: vi.fn() }));
+vi.mock("../lib/farm-v2-mystic-pot-upgrade", () => ({ useFarmV2MysticPotUpgrade: vi.fn(), useFarmV2PlanterUpgrade: vi.fn(), validFarmPlanterUpgradeItem: vi.fn(), validFarmMysticPotId: vi.fn() }));
 vi.mock("../lib/farm-v2-seed-purchase", () => ({
   purchaseFarmV2SeedPacks: vi.fn(),
 }));
@@ -95,6 +95,7 @@ const paths = [
   "crops/6/exchange",
   "consumables/use",
   "consumables/mystic-pot",
+  "consumables/planter-upgrade",
   "internal/effective-paid/reconcile",
 ];
 it.each(paths)(
@@ -495,4 +496,31 @@ it("adds the committed spirit status only to requested mutation snapshots, not t
   expect(initialize).toHaveBeenCalledTimes(1);
   expect(settleFarmV2Farmer).toHaveBeenCalledTimes(1);
   expect(receipt).not.toHaveProperty("snapshot");
+});
+
+it("keeps known Earth upgrade stock visible when new upgrades are paused", async () => {
+  const { pool } = await import("@workspace/db");
+  const userId = "00000000-0000-0000-0000-000000000001";
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  vi.stubEnv("FARM_V2_TALISMAN_ENABLED", "0");
+  vi.stubEnv("PLATFORM_BASE_URL", "https://platform.test");
+  vi.stubEnv("REPLIT_APP_SHARED_SECRET", "test-only");
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    String(input).startsWith("https://platform.test")
+      ? Response.json({ userId, appId: "qiankun-futian" })
+      : original(input, init));
+  vi.mocked(pool.query).mockImplementation((async (statement: string) => {
+    if (statement.includes("read_consumables($1)")) {
+      return { rows: [{ result: { status: "ready", items: { earth_upgrade: 0, mystic_upgrade: 1 } },
+        planter_upgrade_usable: false, planter_upgrade_readable: true }] };
+    }
+    if (statement.includes("read_planter_upgrades($1)")) {
+      return { rows: [{ result: { status: "ready", earth_upgrade: 2 } }] };
+    }
+    return { rows: [{}] };
+  }) as never);
+  const response = await fetch(base + "/api/farm/v2/consumables", { headers: { authorization: "Bearer credential" } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ planterUpgradeUsable: false, earth_upgrade: 2, mystic_upgrade: 1 });
 });
