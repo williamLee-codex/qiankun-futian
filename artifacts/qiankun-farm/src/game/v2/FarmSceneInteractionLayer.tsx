@@ -46,6 +46,7 @@ export function FarmSceneInteractionLayer(props: {
   onFormationOpen?: (anchor: HTMLButtonElement) => void;
   ownCaveDecor?: {
     label: (slot: number) => string | undefined;
+    artwork?: (slot: number) => {path:string;grade:string} | undefined;
     choose: (slot: number, anchor: HTMLButtonElement) => void;
     remove: (slot: number) => void;
     canRemove: (slot: number) => boolean;
@@ -270,7 +271,8 @@ export function FarmSceneInteractionLayer(props: {
               </button>
             )}
             {lingyun !== undefined && caveSlot !== null && <>
-              <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
+              <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)}
+                decorArt={!props.readOnly ? props.ownCaveDecor?.artwork?.(caveSlot) : undefined} busy={props.busy}
                 contributionRef={lingyunTrigger}
                 onClose={closeCaveDisplay}
                 onBrowse={delta => {
@@ -292,6 +294,8 @@ export function FarmSceneInteractionLayer(props: {
             {decorSlots.map(([x, y], i) => {
               const slot = i + 1;
               const name = caveSlotName(slot);
+              const artwork = !props.readOnly && lingyun?.slots.some(s => s.slot === slot && s.unlocked)
+                ? props.ownCaveDecor?.artwork?.(slot) : undefined;
               return <button key={i} type="button" className="farm-v2-decor"
                 aria-label={`${!props.readOnly && props.ownCaveDecor && slot === 6 ? "限定陳設位" : `洞府陳設位 ${slot}`}：${name ?? "空位"}`}
                 aria-pressed={lingyun !== undefined ? caveSlot === slot : undefined}
@@ -310,7 +314,9 @@ export function FarmSceneInteractionLayer(props: {
                     caveDisplayOpener.current = event.currentTarget;
                     setCaveSlot(slot);
                   } else section("洞府");
-                }}>{name}</button>;
+                }}>{artwork && <img className="farm-v2-limited-display-art" src={artwork.path} alt=""
+                  width={512} height={512} loading="lazy" decoding="async" draggable={false} />}
+                  {name}</button>;
             })}
           </>
         ) : (

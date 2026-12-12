@@ -1,4 +1,5 @@
 import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
+import { earnedLimitedDecorInventory } from "./farmV2LimitedDecorArt";
 import { RELEASED_DECOR } from "./decorCatalog";
 import { getFormationDefinition, type FormationBonusRatios } from "./formationCatalog";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
@@ -46,6 +47,8 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
   const items: InventorySlot[] = [];
   if (!state) return { items, unavailable: true };
   const art = base + "images/farm/";
+
+  items.push(...earnedLimitedDecorInventory(warehouse,base));
 
   for (const decor of state.decor) {
     const catalog = RELEASED_DECOR.find(entry => entry.id === decor.catalogId);

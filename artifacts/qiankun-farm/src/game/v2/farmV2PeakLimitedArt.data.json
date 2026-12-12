@@ -1,0 +1,128 @@
+[
+  {
+    "achievement": "farm_complete",
+    "grade": "珍品",
+    "name": "五穀玉盞",
+    "file": "farm_complete-rare.webp"
+  },
+  {
+    "achievement": "farm_complete",
+    "grade": "仙品",
+    "name": "豐穰仙鼎",
+    "file": "farm_complete-immortal.webp"
+  },
+  {
+    "achievement": "farm_complete",
+    "grade": "神品",
+    "name": "乾坤豐穰鼎",
+    "file": "farm_complete-divine.webp"
+  },
+  {
+    "achievement": "divine_plants",
+    "grade": "珍品",
+    "name": "百草靈盆",
+    "file": "divine_plants-rare.webp"
+  },
+  {
+    "achievement": "divine_plants",
+    "grade": "仙品",
+    "name": "萬植仙壇",
+    "file": "divine_plants-immortal.webp"
+  },
+  {
+    "achievement": "divine_plants",
+    "grade": "神品",
+    "name": "六靈造化樹",
+    "file": "divine_plants-divine.webp"
+  },
+  {
+    "achievement": "aura_complete",
+    "grade": "珍品",
+    "name": "凝華玉珠",
+    "file": "aura_complete-rare.webp"
+  },
+  {
+    "achievement": "aura_complete",
+    "grade": "仙品",
+    "name": "九霄靈輪",
+    "file": "aura_complete-immortal.webp"
+  },
+  {
+    "achievement": "aura_complete",
+    "grade": "神品",
+    "name": "混元聚靈珠",
+    "file": "aura_complete-divine.webp"
+  },
+  {
+    "achievement": "all_beasts",
+    "grade": "珍品",
+    "name": "靈獸玉印",
+    "file": "all_beasts-rare.webp"
+  },
+  {
+    "achievement": "all_beasts",
+    "grade": "仙品",
+    "name": "四象仙尊",
+    "file": "all_beasts-immortal.webp"
+  },
+  {
+    "achievement": "all_beasts",
+    "grade": "神品",
+    "name": "四靈鎮世碑",
+    "file": "all_beasts-divine.webp"
+  },
+  {
+    "achievement": "all_formations",
+    "grade": "珍品",
+    "name": "玄元陣石",
+    "file": "all_formations-rare.webp"
+  },
+  {
+    "achievement": "all_formations",
+    "grade": "仙品",
+    "name": "三才仙盤",
+    "file": "all_formations-immortal.webp"
+  },
+  {
+    "achievement": "all_formations",
+    "grade": "神品",
+    "name": "三元天道盤",
+    "file": "all_formations-divine.webp"
+  },
+  {
+    "achievement": "collection_complete",
+    "grade": "珍品",
+    "name": "藏珍玉匣",
+    "file": "collection_complete-rare.webp"
+  },
+  {
+    "achievement": "collection_complete",
+    "grade": "仙品",
+    "name": "琳琅仙閣",
+    "file": "collection_complete-immortal.webp"
+  },
+  {
+    "achievement": "collection_complete",
+    "grade": "神品",
+    "name": "諸天萬寶殿",
+    "file": "collection_complete-divine.webp"
+  },
+  {
+    "achievement": "heaven_complete",
+    "grade": "珍品",
+    "name": "天道玉璽",
+    "file": "heaven_complete-rare.webp"
+  },
+  {
+    "achievement": "heaven_complete",
+    "grade": "仙品",
+    "name": "諸天仙座",
+    "file": "heaven_complete-immortal.webp"
+  },
+  {
+    "achievement": "heaven_complete",
+    "grade": "神品",
+    "name": "萬法歸元神座",
+    "file": "heaven_complete-divine.webp"
+  }
+]

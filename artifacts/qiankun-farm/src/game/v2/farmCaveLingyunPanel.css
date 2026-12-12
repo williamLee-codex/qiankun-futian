@@ -319,3 +319,68 @@
   letter-spacing: .015em;
   text-shadow: 0 1px 2px #100802;
 }
+
+/* Show the original transparent award without replacing the cave or its plaque. */
+.farm-cave-award-thumb {
+  appearance: none; display: inline-grid; place-items: center; padding: 0;
+  background: none; border: 0; color: inherit; cursor: zoom-in;
+}
+.farm-cave-award-zoom-shade { z-index: 1100; }
+.farm-cave-award-zoom {
+  position: fixed; z-index: 1101; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: grid; justify-items: center; gap: 3px; box-sizing: border-box;
+  max-width: calc(100vw - 16px); padding: 8px 12px;
+  color: #ffecb6; background: #1e142c; border: 1px solid #b78c52; border-radius: 10px;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; text-align: center;
+}
+.farm-cave-award-zoom h2 { margin: 0; font-size: 16px; line-height: 22px; }
+.farm-cave-award-zoom img {
+  inline-size: min(calc(100vw - 44px), calc(100dvh - 96px), 430px);
+  block-size: auto; aspect-ratio: 1; object-fit: contain;
+}
+.farm-cave-award-zoom > button {
+  min-width: 96px; min-height: 40px; border: 1px solid #ac8754; border-radius: 6px;
+  background: #352547; color: #ffecb6; font-size: 14px; font-weight: 650;
+}
+.farm-cave-award-zoom > button:focus-visible { outline: 2px solid #ffe7a0; outline-offset: 2px; }
+.farm-cave-award-portrait {
+  inline-size: clamp(58px, 17vw, 100px);
+  block-size: clamp(58px, 17vw, 100px);
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px #090510ab);
+}
+.farm-cave-award-grade {
+  color: #f2cb83;
+  display: inline-block;
+  margin-inline-start: .6em;
+  font-size: .83em;
+}
+.farm-v2-decor > .farm-v2-limited-display-art {
+  position: absolute;
+  inset: auto auto 58% 50%;
+  transform: translateX(-50%);
+  inline-size: min(68%, 114px);
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px #08050baf);
+}
+@media (orientation: landscape) and (max-width: 767px) and (max-height: 420px) {
+  /* Keep the sixth-slot artwork and both full touch targets in one short panel. */
+  .farm-cave-display-card:has(.farm-cave-award-portrait) .farm-lingyun-carousel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .farm-cave-display-card:has(.farm-cave-award-portrait) .farm-lingyun-selected {
+    grid-area: 1 / 1 / auto / -1;
+    grid-template-columns: 50px minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 1px 4px;
+    text-align: start;
+  }
+  .farm-cave-display-card:has(.farm-cave-award-portrait) .farm-lingyun-arrow { justify-self: center; }
+  .farm-cave-display-card:has(.farm-cave-award-portrait) .farm-lingyun-inplace-summary { font-size: 10px; }
+  .farm-cave-award-thumb { grid-row: 1 / span 3; }
+  .farm-cave-award-portrait { inline-size: 48px; block-size: 48px; }
+}

@@ -1,0 +1,98 @@
+[
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "珍藏",
+    "rarity": "珍",
+    "name": "春華玉瓶",
+    "file": "01.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "天道總榜",
+    "rarity": "珍",
+    "name": "春華玉燈",
+    "file": "02.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "功德",
+    "rarity": "珍",
+    "name": "百花仙庭",
+    "file": "03.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "天道總榜",
+    "rarity": "神",
+    "name": "回春神樹",
+    "file": "04.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "福田收入",
+    "rarity": "珍",
+    "name": "春雨仙壺",
+    "file": "05.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "靈韻",
+    "rarity": "珍",
+    "name": "青竹玉屏",
+    "file": "06.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "靈植",
+    "rarity": "珍",
+    "name": "春蘭玉盞",
+    "file": "07.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "珍藏",
+    "rarity": "仙",
+    "name": "紫藤仙廊",
+    "file": "08.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "福田收成",
+    "rarity": "珍",
+    "name": "春泉玉池",
+    "file": "09.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "勤修",
+    "rarity": "珍",
+    "name": "春山畫卷",
+    "file": "10.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "天道總榜",
+    "rarity": "仙",
+    "name": "星辰仙儀",
+    "file": "11.webp"
+  },
+  {
+    "period": "2027-Q1",
+    "edition": "2027-spring",
+    "board": "仙緣活躍",
+    "rarity": "珍",
+    "name": "雙燕迎春",
+    "file": "12.webp"
+  }
+]

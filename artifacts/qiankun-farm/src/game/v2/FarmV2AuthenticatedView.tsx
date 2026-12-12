@@ -6,7 +6,7 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
-import { caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
+import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
@@ -594,7 +594,7 @@ export function FarmV2AuthenticatedView(props: {
     setFriendSettled(false);
     setPanelOpen(true);
   }
-  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag) : [];
+  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL) : [];
   if (visit?.startInCave) {
     return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
       <FarmSceneInteractionLayer key={visit.key} plots={mapServerLands(visit.scene.lands)}
@@ -782,6 +782,7 @@ export function FarmV2AuthenticatedView(props: {
         caveLingyun={data.caveLingyun ?? null}
         ownCaveDecor={{
           label: slot => caveDecorLabel(data.warehouse, slot),
+          artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL),
           choose: (slot, anchor) => {
             if (busy || !data.caveLingyun?.slots.some(s => s.slot === slot && s.unlocked)) return;
             caveBagOpener.current = anchor;
