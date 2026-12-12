@@ -965,20 +965,7 @@ span.farm-v2-cave-formation { pointer-events: none; }
 .farm-v2-crop-bed[data-crop-art="loaded"] :is(.farm-v2-crop-fallback,.farm-v2-crop-seed) { visibility:hidden; }
 
 
-.farm-v2-scene-tools-anchor .farm-v2-corner-tools > .farm-v2-daily-activity-launcher {
-  flex-direction: column;
-  gap: 2px;
-  border: 1px solid #a58244;
-  border-radius: 16%;
-  background: radial-gradient(ellipse at 50% 15%, #535435, #192d26 72%);
-  color: #ffe4a7;
-  font-family: system-ui, "Noto Sans TC", sans-serif;
-  font-size: clamp(10px, 1.1vw, 16px);
-  font-weight: 800;
-  line-height: 1.12;
-  white-space: nowrap;
-}
-.farm-v2-daily-activity-launcher svg { width: 38%; height: 38%; }
+.farm-v2-corner-tools > .farm-v2-daily-activity-launcher { position: relative; }
 .farm-v2-operation-dialog.farm-v2-daily-activity-dialog {
   width: min(94vw, 530px);
   padding: clamp(12px, 3vw, 22px);

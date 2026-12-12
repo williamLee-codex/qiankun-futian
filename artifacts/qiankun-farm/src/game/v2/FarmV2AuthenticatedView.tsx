@@ -838,12 +838,8 @@ export function FarmV2AuthenticatedView(props: {
         <button type="button" className="farm-v2-newcomer-launcher" aria-label="查看新手六倍公告" title="新手六倍" onClick={()=>setNewcomerNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/newcomer-6x-icon.png`} alt="新手六倍" /></button>
         <button type="button" className="farm-v2-first-recharge-launcher" aria-label="查看首儲獎勵公告" title="首儲獎勵" onClick={()=>setFirstRechargeNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/first-recharge-icon.png`} alt="首儲獎勵" /></button>
         <button ref={dailyActivityTarget} type="button" className="farm-v2-daily-activity-launcher" aria-haspopup="dialog"
-          disabled={busy||loading} onClick={()=>openPanel("獎勵任務")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-            <path d="M7 4h13a1 1 0 0 1 1 1v3h-4V5a1 1 0 0 1 1-1M17 8v11H5v-3H2V6a2 2 0 0 1 2-2h3m1 5h5m-5 4h5"/>
-            <path d="M5 16h8v3"/>
-          </svg>
-          <span>獎勵任務</span>
+          aria-label="獎勵任務" title="獎勵任務" disabled={busy||loading} onClick={()=>openPanel("獎勵任務")}>
+          <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/reward-tasks-icon.webp`} alt="" draggable={false} />
           {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
