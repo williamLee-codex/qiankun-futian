@@ -558,3 +558,41 @@
   .farm-four-pets .farm-four-pet-arrow::before { width:72%; }
   .farm-spirit-profile img { align-self:start; height:78%; }
 }
+
+/* Secondary controls belong inside the cultivation artwork, never over the Farm scene. */
+.farm-four-cultivation-footer {
+  position: absolute;
+  z-index: 6;
+  inset: auto 6% 3.2%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1.25cqw, 12px);
+}
+.farm-four-cultivation-footer .farm-four-recover-seeds {
+  position: static;
+  min-height: 24px;
+  transform: none;
+}
+.farm-four-dialog.farm-four-farmer-receipt { width: min(92vw, 470px); }
+.farm-four-farmer-receipt-card {
+  padding: clamp(13px, 4vw, 22px);
+  border: 1px solid #ba9a62;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #293e30, #14221b);
+  box-shadow: 0 12px 45px #070f0b90;
+  color: #fff1cf;
+  font: 500 clamp(13px, 3.8vw, 15px)/1.55 "Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+.farm-four-farmer-receipt-card > p { margin: .3rem 0 .75rem; color: #ead5ac; }
+.farm-four-farmer-receipt-card ul { margin: 0; padding: 0; list-style: none; border-block: 1px solid #b395624b; }
+.farm-four-farmer-receipt-card li { padding: .43em .12em; overflow-wrap: anywhere; }
+.farm-four-farmer-receipt-card li + li { border-top: 1px solid #b395624b; }
+.farm-four-farmer-receipt-card button {
+  margin-top: .9rem;
+  min-height: 36px;
+  padding-inline: .9rem;
+  border: 1px solid #c5a56e;
+  border-radius: 5px;
+  background: #443821;
+  color: #fff1cf;
+}

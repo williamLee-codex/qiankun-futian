@@ -346,7 +346,6 @@ export function FarmV2AuthenticatedView(props: {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
-  const [dismissedFarmerReceipt, setDismissedFarmerReceipt] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
@@ -1053,6 +1052,7 @@ export function FarmV2AuthenticatedView(props: {
         configure={(id, enabled) => { void configureFarmerLand(id as FarmLandId, enabled); }} />
       <CultivationArtPanel open={cultivationOpen} close={() => setCultivationOpen(false)} busy={busy || loading}
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
+        farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
         openChaosInbox={embeddedFarm ? trigger => {
           cultivationInboxButton.current = trigger;
@@ -1110,17 +1110,13 @@ export function FarmV2AuthenticatedView(props: {
       {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
         onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
       {notice && <p role="status">{notice}</p>}
-      {(receiptNotice || (data.farmerHarvestNotice && data.farmerHarvestNotice !== dismissedFarmerReceipt)) &&
+      {receiptNotice &&
         <section className="farm-v2-harvest-carry" aria-label="收成明細">
           <div role="status" aria-atomic="true" className="farm-v2-harvest-carry__content">
-            <strong>{receiptNotice ? "收成明細" : "農夫收成明細"}</strong>
-            <ul>{(receiptNotice ?? data.farmerHarvestNotice ?? "").split("；").map((line, index) =>
-              <li key={index}>{line}</li>)}</ul>
+            <strong>收成明細</strong>
+            <ul>{receiptNotice.split("；").map((line, index) => <li key={index}>{line}</li>)}</ul>
           </div>
-          <button type="button" aria-label="關閉收成明細" onClick={() => {
-            if (receiptNotice) setReceiptNotice(null);
-            else setDismissedFarmerReceipt(data.farmerHarvestNotice ?? null);
-          }}>×</button>
+          <button type="button" aria-label="關閉收成明細" onClick={() => setReceiptNotice(null)}>×</button>
         </section>}
       <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
         <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>

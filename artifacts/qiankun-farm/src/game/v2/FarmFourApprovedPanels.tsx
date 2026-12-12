@@ -1,5 +1,5 @@
 import type { FarmOrdinaryChaosDelivery } from "./farmOrdinaryChaosDelivery";
-import type { CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { type FarmV2QuickAction, FARM_V2_QUICK_ACTION_GATES } from "./farmV2QuickActionPlan";
@@ -53,19 +53,44 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pe
   </Dialog>;
 }
 
-export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos, onSeedRecovery, ordinaryChaosDelivery = "legacy", openChaosInbox}: Common & {
+export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos, onSeedRecovery, farmerReceipt, ordinaryChaosDelivery = "legacy", openChaosInbox}: Common & {
   count: (plot: Plot) => number; quantity: (id: number) => number; setQuantity: (id: number, n: number) => void;
   buy: (id: number, n: number) => void; sow: (id: number) => void; manage: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
   labels: Record<FarmV2QuickAction, string>;
-  chaosPending: number; claimChaos: () => void; onSeedRecovery?: () => void;
+  chaosPending: number; claimChaos: () => void; onSeedRecovery?: () => void; farmerReceipt?: string | null;
   ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery; openChaosInbox?: (trigger: HTMLButtonElement) => void;
 }) {
+  const [readingFarmerReceipt, setReadingFarmerReceipt] = useState(false);
+  const receiptEntry = useRef<HTMLButtonElement>(null);
+  const receiptBack = useRef<HTMLButtonElement>(null);
+  const returnToReceiptEntry = useRef(false);
+  const showFarmerReceipt = readingFarmerReceipt && !!farmerReceipt;
+  useEffect(() => { if (!open) setReadingFarmerReceipt(false); }, [open]);
+  useLayoutEffect(() => {
+    if (showFarmerReceipt) receiptBack.current?.focus({preventScroll:true});
+    else if (returnToReceiptEntry.current) {
+      returnToReceiptEntry.current = false;
+      receiptEntry.current?.focus({preventScroll:true});
+    }
+  }, [showFarmerReceipt]);
+  function backToCultivation() {
+    returnToReceiptEntry.current = true;
+    setReadingFarmerReceipt(false);
+  }
   const ordinaryChaosInbox = ordinaryChaosDelivery !== "legacy";
   const ordinaryChaosLabel = ordinaryChaosDelivery === "inbox" ? "每72小時寄信"
     : ordinaryChaosDelivery === "paused" ? "寄信暫停"
     : ordinaryChaosDelivery === "unavailable" ? "寄信狀態未確認" : "每 72 小時可領";
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}>
-    <DialogContent className="farm-four-dialog [&>button.absolute]:hidden" aria-describedby={undefined}>
+    <DialogContent className={showFarmerReceipt ? "farm-four-dialog farm-four-farmer-receipt [&>button.absolute]:hidden" : "farm-four-dialog [&>button.absolute]:hidden"}
+      aria-describedby={undefined}
+      onEscapeKeyDown={event => { if (showFarmerReceipt) { event.preventDefault(); backToCultivation(); } }}>
+      {showFarmerReceipt ? <section className="farm-four-farmer-receipt-card">
+        <DialogTitle>農夫收成明細</DialogTitle>
+        <p>括號內的小數保留到下次收成。</p>
+        <ul>{(farmerReceipt ?? "").split("；").map((line,index) => <li key={index}>{line}</li>)}</ul>
+        <button ref={receiptBack} type="button" onClick={backToCultivation}>返回耕作</button>
+      </section> : <>
       <DialogTitle className="sr-only">福田耕作</DialogTitle>
       <div className="farm-four-stage farm-four-cultivation-stage">
         <PanelArtwork desktop="cultivation.png" mobile="cultivation-mobile.webp" />
@@ -129,8 +154,13 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           style={artBox(11.4+i*19.5,80.4,18.8,9)}
           disabled={busy || !plots.some(plot => plot.id+1===FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)}
           onClick={() => quick(action)}><span className="farm-four-mobile-label">{labels[action]}</span></button>)}</div>
-        {onSeedRecovery && <button className="farm-four-recover-seeds" type="button" disabled={busy} onClick={onSeedRecovery}>查核未完成買種子</button>}
+        <div className="farm-four-cultivation-footer">
+          {farmerReceipt && <button ref={receiptEntry} className="farm-four-recover-seeds" type="button"
+            onClick={() => setReadingFarmerReceipt(true)}>農夫收成明細</button>}
+          {onSeedRecovery && <button className="farm-four-recover-seeds" type="button" disabled={busy} onClick={onSeedRecovery}>查核未完成買種子</button>}
+        </div>
       </div>
+      </>}
     </DialogContent>
   </Dialog>;
 }

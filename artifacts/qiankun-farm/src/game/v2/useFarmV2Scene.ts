@@ -21,6 +21,7 @@ type Snapshot = {
   caveLingyun?: unknown;
   spiritOverview?: unknown;
   player: {
+    userId?: string;
     firstFarmEnteredAt?: string | null;
     missionState?: import("./missionRuntime").MissionState;
     petState?: {
@@ -82,6 +83,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     null,
   );
   const [data, setData] = useState<SceneData | null>(null);
+  const latestFarmerReceipt = useRef<{api: typeof api; owner: string; summary: string} | null>(null);
   const [failure, setError] = useState<string | FarmV2ApiError | null>(null);
   const error = failure instanceof FarmV2ApiError ? failure.code : failure;
   const errorDetails = failure instanceof FarmV2ApiError ? failure.details : undefined;
@@ -153,8 +155,19 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           ...mapServerWarehouse(snapshot.player.warehouseState),
         };
         if (sequence !== readSequence.current) return false;
+        const owner = snapshot.player.userId;
+        const previousReceipt = latestFarmerReceipt.current;
+        if (previousReceipt && (previousReceipt.api !== api || previousReceipt.owner !== owner)) {
+          latestFarmerReceipt.current = null;
+        }
+        if (typeof owner === "string" && owner && nextData.farmerHarvestNotice) {
+          latestFarmerReceipt.current = {api, owner, summary: nextData.farmerHarvestNotice};
+        }
+        const savedReceipt = latestFarmerReceipt.current;
+        const retainedReceipt = savedReceipt && savedReceipt.api === api && owner === savedReceipt.owner ? savedReceipt.summary : null;
         setData((current) => ({
           ...nextData,
+          farmerHarvestNotice: nextData.farmerHarvestNotice ?? retainedReceipt,
           chaosCrystalMail: snapshot.features?.chaosCrystalMail === true ||
             (!directRead && snapshot.features?.chaosCrystalMail === undefined && current?.chaosCrystalMail === true),
           ordinaryChaosDelivery: resolveFarmOrdinaryChaosDelivery(snapshot.features, directRead, current?.ordinaryChaosDelivery),
@@ -327,6 +340,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       setBusy(false);
     }
     readSequence.current += 1;
+    latestFarmerReceipt.current = null;
     setLoading(false);
     setData(null);
     setReauthenticateUrl(api.getReauthenticationUrl());
