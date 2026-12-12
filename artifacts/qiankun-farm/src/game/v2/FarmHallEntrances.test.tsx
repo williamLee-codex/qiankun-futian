@@ -35,3 +35,22 @@ it("does not add hall scenes or the bonus artwork to the exterior warmup queue",
                "images/farm/bonus-board/mobile.webp":"c","images/farm/four-approved/ordinary.webp":"d"};
   expect(farmWarmupPaths(paths,false)).toEqual(["images/farm/four-approved/ordinary.webp"]);
 });
+
+it.each([false,true])("moves the mountain to the southwest bridge approach only (desktop=%s)", desktop=>{
+  match(desktop);
+  const open=vi.fn();
+  const {container}=render(<FarmSceneInteractionLayer {...fixture} onExpansionOpen={open}/>);
+  const mountain=screen.getByRole("button",{name:"靈山"}) as HTMLButtonElement;
+  const x=parseFloat(mountain.style.left), y=parseFloat(mountain.style.top);
+  expect(x).toBeGreaterThanOrEqual(22); expect(x).toBeLessThanOrEqual(34);
+  expect(y).toBeGreaterThanOrEqual(80); expect(y).toBeLessThanOrEqual(93);
+  const heaven=screen.getByRole("button",{name:"天道殿"}) as HTMLButtonElement;
+  const merit=screen.getByRole("button",{name:"功德殿"}) as HTMLButtonElement;
+  expect(heaven.style.top).toBe(desktop?"4.35%":"9.9%");
+  expect(merit.style.top).toBe(desktop?"5.1%":"21.25%");
+  const terrace=container.querySelector<HTMLImageElement>(".farm-v2-mountain-terrace");
+  expect(terrace?.getAttribute("src")).toContain("/mountain-terrace/"+(desktop?"desktop":"mobile")+".webp");
+  expect(terrace?.getAttribute("alt")).toBe("");
+  fireEvent.click(mountain);
+  expect(open).toHaveBeenCalledWith("mountain",mountain);
+});

@@ -14,7 +14,7 @@ import { formationArtwork as formationArt } from "./formationArtwork";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
-import { expansionEntryAnchors, expansionEntryNames, type FarmExpansionEntry, type FarmExpansionOpen } from "./farmV2ExpansionEntries";
+import { expansionEntryAnchors, expansionEntryNames, mountainTerraceRegions, type FarmExpansionEntry, type FarmExpansionOpen } from "./farmV2ExpansionEntries";
 // Percentage of hotspot height occupied by transparent pixels under each pot.
 const POT_TRANSPARENT_FEET = [
   [10.182, 9.297, 8.411, 7.747, 6.862, 6.862],
@@ -243,6 +243,12 @@ export function FarmSceneInteractionLayer(props: {
             />
           </picture>
         )}
+        {!interior && <img
+          className="farm-v2-mountain-terrace"
+          src={`${import.meta.env.BASE_URL ?? "/"}images/farm/mountain-terrace/${desktop ? "desktop" : "mobile"}.webp`}
+          style={position(mountainTerraceRegions[desktop ? "desktop" : "mobile"])}
+          alt="" aria-hidden="true" decoding="async" draggable={false}
+        />}
         {interior ? (
           <>
             <picture>
