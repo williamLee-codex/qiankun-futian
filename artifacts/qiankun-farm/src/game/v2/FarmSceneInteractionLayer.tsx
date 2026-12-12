@@ -14,6 +14,7 @@ import { formationArtwork as formationArt } from "./formationArtwork";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
 import type { ScenePublicState } from "./publicCave";
+import { expansionEntryAnchors, expansionEntryNames, type FarmExpansionEntry, type FarmExpansionOpen } from "./farmV2ExpansionEntries";
 // Percentage of hotspot height occupied by transparent pixels under each pot.
 const POT_TRANSPARENT_FEET = [
   [10.182, 9.297, 8.411, 7.747, 6.862, 6.862],
@@ -59,6 +60,7 @@ export function FarmSceneInteractionLayer(props: {
   warehouseTargetRef?: Ref<HTMLButtonElement>;
   onReturnHome?: () => void;
   onRefresh?: () => unknown;
+  onExpansionOpen?: FarmExpansionOpen;
 }) {
   const visitingCave = props.readOnly === true && props.startInCave === true;
   const [desktop, setDesktop] = useState(
@@ -321,6 +323,16 @@ export function FarmSceneInteractionLayer(props: {
           </>
         ) : (
           <>
+            {!props.readOnly && props.onExpansionOpen &&
+              (Object.keys(expansionEntryNames) as FarmExpansionEntry[]).map(entry=>{
+                const {x,y,w,h}=expansionEntryAnchors[desktop?"desktop":"mobile"][entry];
+                return <button type="button" key={entry} disabled={props.busy}
+                  className="farm-v2-hall-entry" aria-haspopup="dialog" data-expansion-entry={entry}
+                  style={{left:x+"%",top:y+"%",width:w+"%",height:h+"%"}}
+                  onClick={event=>props.onExpansionOpen?.(entry,event.currentTarget)}>
+                  <span>{expansionEntryNames[entry]}</span>
+                </button>;
+              })}
             {!props.readOnly && (
               <>
                 <button className="farm-v2-warehouse-building"

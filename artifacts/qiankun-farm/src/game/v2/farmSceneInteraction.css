@@ -1122,3 +1122,24 @@ span.farm-v2-cave-formation { pointer-events: none; }
   .farm-v2-operation-dialog:has(.pot-synthesis) > .farm-v2-pot-inbox-trigger { right: 59px; top: 7px; }
   .farm-v2-operation-dialog:has(.pot-synthesis):has(> .farm-v2-pot-inbox-trigger) nav { padding-inline-end: 93px; }
 }
+.farm-v2-canvas.exterior button.farm-v2-hall-entry {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  z-index: 4; background: transparent; border: none; box-shadow: none;
+  font: 700 clamp(.72rem,1.2vw,1.02rem)/1.2 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+.farm-v2-hall-entry > span {
+  pointer-events: none;
+  color: #ffe6a1;
+  background: #362317;
+  padding: .12em .4em;
+  border: 1px solid #bb8a40;
+  border-radius: .22em;
+  white-space: nowrap;
+}

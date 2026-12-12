@@ -1,0 +1,28 @@
+[role="dialog"].farm-v2-hall-tour {
+  --hall-picture-ratio: 1672 / 941;
+  position:fixed; inset:50% auto auto 50%; translate:-50% -50%; transform:none;
+  width:min(1120px,calc(100vw - 12px),calc((100dvh - 64px) * 1.776833));
+  max-width:none; min-width:0; max-height:calc(100dvh - 8px);
+  padding:0; gap:0; border:0; overflow:hidden; background:#18221c;
+  color:#ffebba; animation:none; transition:none;
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+.farm-v2-hall-tour-heading {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:8px; padding:0 12px; min-height:48px;
+  background:linear-gradient(110deg,#1a2b24,#2b3020);
+}
+.farm-v2-hall-tour-heading h2 {font-size:clamp(14px,4vw,21px); letter-spacing:.09em; margin:0;}
+.farm-v2-hall-tour-heading button {
+  min-height:36px; min-width:78px; padding:3px 9px; border:1px solid #b39252; border-radius:5px;
+  color:inherit; background:#233d31; white-space:nowrap;
+}
+.farm-v2-hall-tour-heading button:focus-visible,.farm-v2-hall-entry:focus-visible {outline:2px solid #ffdf86; outline-offset:2px;}
+.farm-v2-hall-tour picture {display:block; aspect-ratio:var(--hall-picture-ratio); }
+.farm-v2-hall-tour picture img {width:100%;height:100%;display:block;object-fit:contain;}
+@media (max-width:767px) {
+  [role="dialog"].farm-v2-hall-tour {
+    --hall-picture-ratio: 941 / 1672;
+    width:min(calc(100vw - 8px),calc((100dvh - 64px) * .562799));
+  }
+}

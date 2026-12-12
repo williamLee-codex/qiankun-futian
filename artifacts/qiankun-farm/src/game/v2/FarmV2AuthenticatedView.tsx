@@ -13,6 +13,7 @@ import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
 import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
+import { FarmHallSceneTour, type FarmHallVisit } from "./FarmHallSceneTour";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
 import { FarmCoinShortfallNotice, farmWalletShortfallScope } from "./FarmCoinShortfallNotice";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
@@ -349,6 +350,7 @@ export function FarmV2AuthenticatedView(props: {
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
+  const [hallVisit, setHallVisit] = useState<FarmHallVisit|null>(null);
   const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
@@ -773,6 +775,7 @@ export function FarmV2AuthenticatedView(props: {
       <div className="farm-v2-scene-tools-anchor" ref={sceneToolsAnchor}>
       <FarmBackgroundImageWarmup blocked={busy || loading} />
       <FarmSceneInteractionLayer
+        onExpansionOpen={(entry,source) => setHallVisit({entry,source})}
         onFarmerOpen={() => setFarmerOpen(true)}
         onCultivationOpen={() => setCultivationOpen(true)}
         onBonusOpen={() => setBonusOpen(true)} bonusTargetRef={bonusTarget}
@@ -846,6 +849,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
+      {hallVisit && <FarmHallSceneTour visit={hallVisit} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}

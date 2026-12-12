@@ -28,6 +28,8 @@ export function farmWarmupPaths(files: object, wide: boolean) {
     !/[\\?#:%]/.test(path) &&
     !MAIN_SCENE.test("/" + path) &&
     !UNUSED_ART.test(path) &&
+    // These large scene and dashboard images are requested only when opened.
+    !/^images\/farm\/(?:halls|bonus-board)\//.test(path) &&
     !path.includes("-" + opposite + ".") &&
     !(!wide && /\/(?:cultivation|farmer|pets)\.png$/.test(path)) &&
     !(/cave-scene-.*\.png$/.test(path) && (path.replace(/\.png$/, ".webp") in files)),
