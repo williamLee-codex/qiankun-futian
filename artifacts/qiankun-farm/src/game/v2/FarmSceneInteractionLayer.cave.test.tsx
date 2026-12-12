@@ -146,13 +146,14 @@ it("keeps cave display read-only for visitors", () => {
 it("keeps the equipped guardian on the exterior only, leaving the cave scenery and controls intact", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   render(<FarmSceneInteractionLayer plots={[]} state={{ pots: [], decor: [], activeFormation: "FORMATION_PREMIUM_V2", activeFormationExpiresAt: null }} ownerLabel="我的福田" busy={false} onSection={vi.fn()} />);
-  expect(screen.getByRole("status", { name: /護陣運作中：太虛星河大陣/ })).toBeTruthy();
+  expect(document.querySelector(".farm-v2-formation-gate[aria-hidden=true] img")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "進入洞府" }));
   expect(screen.getByAltText(/洞府內景/)).toBeTruthy();
   expect(screen.getAllByRole("button", { name: /洞府陳設位/ })).toHaveLength(6);
-  expect(document.querySelector(".farm-v2-cave-formation,.farm-v2-cave-formation-aura,.farm-v2-formation-gate")).toBeNull();
+  expect(document.querySelector(".farm-v2-cave-formation-aura,.farm-v2-formation-gate")).toBeNull();
+  expect(screen.getByRole("button", { name: "靈陣" }).textContent).toBe("激活中");
   fireEvent.click(screen.getByRole("button", { name: "返回農場" }));
-  expect(screen.getByRole("status", { name: /護陣運作中：太虛星河大陣/ })).toBeTruthy();
+  expect(document.querySelector(".farm-v2-formation-gate[aria-hidden=true] img")).toBeTruthy();
 });
 
 it("shows no formation effect when nothing is equipped", () => {

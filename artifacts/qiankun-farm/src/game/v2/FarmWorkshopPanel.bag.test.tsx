@@ -70,3 +70,13 @@ describe("Qiankun bag initial render", () => {
     expect(new Set(keys).size).toBe(36);
   });
 });
+
+it("does not reopen a formation panel from a workshop shortcut or the treasure bag",()=>{
+  const r=render(<FarmWorkshopPanel tab="靈寵" warehouse={warehouse} busy={false} transact={async()=>true}/>);
+  expect(screen.queryByRole("button",{name:/^護陣$/})).toBeNull();
+  r.rerender(<FarmWorkshopPanel tab="乾坤寶囊" warehouse={warehouse} busy={false} transact={async()=>true}/>);
+  fireEvent.click(screen.getByRole("button",{name:/^大陣$/}));
+  expect(screen.getByText(/請進入洞府點選「靈陣」/)).toBeTruthy();
+  expect(screen.queryByRole("button",{name:/前往護陣管理/})).toBeNull();
+  r.unmount();
+});

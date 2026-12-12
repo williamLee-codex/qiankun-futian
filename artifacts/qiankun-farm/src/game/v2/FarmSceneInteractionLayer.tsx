@@ -10,7 +10,6 @@ import { MOBILE_DECK_LABEL_Y, MOBILE_DECK_VISIBLE_INLAY, SCENE_LAYOUTS, type Sce
 import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
-import { FORMATION_NAMES } from "./formationSourcesRuntime";
 import { formationArtwork as formationArt } from "./formationArtwork";
 import type { Plot } from "../types";
 import "./farmSceneInteraction.css";
@@ -44,6 +43,7 @@ export function FarmSceneInteractionLayer(props: {
   pendingLandAction?: { landId: number; kind: "sow" | "harvest" | "purchaseSeeds" };
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
   onSection?: (section: string) => void;
+  onFormationOpen?: (anchor: HTMLButtonElement) => void;
   ownCaveDecor?: {
     label: (slot: number) => string | undefined;
     choose: (slot: number, anchor: HTMLButtonElement) => void;
@@ -153,8 +153,14 @@ export function FarmSceneInteractionLayer(props: {
   useEffect(() => {
     if (formationExpired && !props.busy) props.onRefresh?.();
   }, [formationExpired, props.busy, props.onRefresh]);
-  const taixuPointerInside = useRef(true);
-  const taixuActive = !formationExpired && props.state.activeFormation === "FORMATION_PREMIUM_V2";
+  const activeFormation = formationExpired ? null : props.state.activeFormation;
+  const exteriorFormationArt = activeFormation ? formationArt(activeFormation) : null;
+  const formationStatus = activeFormation ? "激活中" : "未激活";
+  const formationStatusId = useId();
+  // Calibrate to the original painted 靈陣 plaque and purple platform, not the centre dais.
+  const interiorFormationRegion = desktop
+    ? { x: 35.5, y: 78.7, w: 29, h: 17.3 }
+    : { x: 29.5, y: 73.0, w: 41, h: 17.5 };
   const layout = desktop ? SCENE_LAYOUTS.desktop : SCENE_LAYOUTS.mobile;
   const position = (r: SceneRegion) => ({
     left: r.x + "%",
@@ -248,6 +254,21 @@ export function FarmSceneInteractionLayer(props: {
             />
             </picture>
             <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => visitingCave ? props.onReturnHome?.() : setInterior(false)}>{visitingCave ? "返回我的福田" : "返回農場"}</button>
+            {props.readOnly ? (
+              <span className="farm-v2-cave-formation" style={position(interiorFormationRegion)} data-formation-active={Boolean(activeFormation)}>
+                <span className="farm-v2-cave-formation-status">{formationStatus}</span>
+              </span>
+            ) : (
+              <button type="button" className="farm-v2-cave-formation"
+                style={position(interiorFormationRegion)} disabled={props.busy}
+                aria-label="靈陣" aria-haspopup="dialog" aria-describedby={formationStatusId}
+                data-formation-active={Boolean(activeFormation)}
+                onClick={event => props.onFormationOpen
+                  ? props.onFormationOpen(event.currentTarget)
+                  : section("護陣")}>
+                <span id={formationStatusId} className="farm-v2-cave-formation-status">{formationStatus}</span>
+              </button>
+            )}
             {lingyun !== undefined && caveSlot !== null && <>
               <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)} busy={props.busy}
                 contributionRef={lingyunTrigger}
@@ -308,19 +329,10 @@ export function FarmSceneInteractionLayer(props: {
                 </button>
               </>
             )}
-            {props.state.activeFormation && !formationExpired && formationArt(props.state.activeFormation) && (
-              <span
-                className="farm-v2-formation-gate"
-                style={position(props.state.activeFormation === "FORMATION_PREMIUM_V2" ? layout.taixuPlatform : layout.formationDisplay)}
-                role="status"
-                aria-label={`洞府入口護陣運作中：${FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}`}
-              >
-                <img src={formationArt(props.state.activeFormation)!} alt="" aria-hidden="true" draggable={false} />
-                <span className="farm-v2-hotspot-label farm-v2-formation-scene-label"
-                  style={props.state.activeFormation === "FORMATION_PREMIUM_V2"
-                    ? { left: `${(layout.taixuLabelCenterX - layout.taixuPlatform.x) / layout.taixuPlatform.w * 100}%` }
-                    : undefined}
-                  aria-hidden="true">{FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣"}激活</span>
+            {exteriorFormationArt && (
+              <span className="farm-v2-formation-gate" aria-hidden="true"
+                style={position(activeFormation === "FORMATION_PREMIUM_V2" ? layout.taixuPlatform : layout.formationDisplay)}>
+                <img src={exteriorFormationArt} alt="" draggable={false} />
               </span>
             )}
             <button
@@ -330,33 +342,6 @@ export function FarmSceneInteractionLayer(props: {
               onClick={() => setInterior(true)}
             >
               進入洞府
-            </button>
-            <button
-              className="farm-v2-formation"
-              style={taixuActive
-                ? { ...position(layout.taixuPlatform), clipPath: "ellipse(50% 50%)" }
-                : position(layout.formation)}
-              disabled={props.readOnly || props.busy}
-              aria-label={`${props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") + "運作中" : "護陣平台"}，開啟護陣管理`}
-              title={props.state.activeFormation && !formationExpired ? (FORMATION_NAMES[props.state.activeFormation] ?? "洞府護陣") : "護陣平台"}
-              onPointerDown={taixuActive ? (event) => {
-                // Mobile browsers can retarget a near miss to a button.
-                // Pointerdown retains the real touch position; click may not.
-                const button = event.currentTarget;
-                taixuPointerInside.current = button.contains(
-                  button.ownerDocument.elementFromPoint(event.clientX, event.clientY),
-                );
-              } : undefined}
-              onClick={(event) => {
-                const pointerInside = taixuPointerInside.current;
-                taixuPointerInside.current = true;
-                if (!taixuActive || event.detail === 0 || pointerInside) section("護陣");
-              }}
-            >
-              {/* The approved scene artwork already contains the platform.
-                  Keep its interactive hotspot, but do not paint a fixed,
-                  oversized formation illustration over the farm scene.
-                  Formation selection and bonuses remain server-authoritative. */}
             </button>
             {!props.readOnly && props.onBonusOpen && <button type="button" ref={props.bonusTargetRef}
               className="farm-v2-field-bonus-trigger" aria-label="查看福田加成" title="查看福田加成"

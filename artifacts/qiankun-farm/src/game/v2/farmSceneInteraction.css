@@ -128,7 +128,6 @@ body:has(.farm-v2-authenticated-view) {
   opacity: 0.75;
 }
 .farm-v2-cave,
-.farm-v2-formation,
 .farm-v2-pot,
 .farm-v2-pet,
 .farm-v2-decor {
@@ -138,24 +137,9 @@ body:has(.farm-v2-authenticated-view) {
 /* Fixed scene stacking, bottom to top: cave base art < 太虛星河大陣 < pots.
    Every layer declares its own level so DOM order can never decide overlap. */
 .farm-v2-scene-original { z-index: 0; }
-.farm-v2-formation { z-index: 2; }
 .farm-v2-platform-pot { z-index: 3; }
 .farm-v2-pot-entry { z-index: 4; }
 .farm-v2-cave { z-index: 5; }
-.farm-v2-formation {
-  padding: 0;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: transparent !important;
-}
-.farm-v2-formation img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 0 12px #7fb6ff55);
-}
 .farm-v2-land {
   position: absolute;
   display: flex;
@@ -758,13 +742,39 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   filter: drop-shadow(0 0 12px #7fd7ff44);
 }
 
-.farm-v2-formation-scene-label {
-  position:absolute; top:92%; left:50%; transform:translateX(-50%);
-  width:max-content; white-space:nowrap; text-align:center;
-  color:#ffe18d; text-shadow:0 2px 3px #16130d,0 0 5px #16130d;
-  font:700 clamp(11px,1.25vw,16px)/1.3 "Noto Sans TC","Microsoft JhengHei",sans-serif;
+/* Transparent hit area over the original interior rune illustration. */
+.farm-v2-canvas.interior .farm-v2-cave-formation {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 44%;
+  background: transparent;
+  box-shadow: none;
 }
-
+.farm-v2-cave-formation:focus-visible {
+  outline: 2px solid #ffe3a0;
+  outline-offset: 2px;
+}
+span.farm-v2-cave-formation { pointer-events: none; }
+.farm-v2-cave-formation-status {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.12em 0.58em 0.16em;
+  border-radius: 999px;
+  background: #1b1322e6;
+  color: #f1e6d5;
+  font: 700 clamp(10px, 1.3cqw, 15px)/1.2 "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.farm-v2-cave-formation[data-formation-active="true"] .farm-v2-cave-formation-status {
+  color: #ffe7a1;
+}
+.farm-v2-interaction.mobile .farm-v2-cave-formation-status { top: 31%; }
 
 /* Single-plot details: one compact surface, without the retired nested operation card. */
 .farm-v2-field-dialog.farm-v2-operation-dialog {
@@ -1047,9 +1057,6 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
 }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-pot-entry { translate:-50% -99.1%; }
 
-.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-formation-scene-label {
-  font-size:clamp(9px,2.2vw,11px); line-height:1.1; translate:0 11px;
-}
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-hotspot-label,
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-farmer-single > span {
   font-size:clamp(8px,2.2vw,10px); line-height:1.1;

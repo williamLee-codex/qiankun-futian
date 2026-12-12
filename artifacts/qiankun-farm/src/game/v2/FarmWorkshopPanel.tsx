@@ -98,7 +98,7 @@ export function FarmWorkshopPanel(props: {
   return (
     <section aria-label="福田倉庫與洞府管理" className={tab === "護陣" ? "farm-formation-workshop" : undefined}>
       {tab !== "乾坤寶囊" && tab !== "盆栽" && <nav>
-        {["盆栽", "洞府", "任務", "靈寵", "護陣", "好友"].map((t) => (
+        {["盆栽", "洞府", "任務", "靈寵", "好友"].map((t) => (
           <button
             key={t}
             onClick={() => (props.onTabChange ?? setLocalTab)(t)}
@@ -147,8 +147,7 @@ export function FarmWorkshopPanel(props: {
                   icon: `${import.meta.env.BASE_URL ?? "/"}images/farm/formations/taixu-xinghe-formation.webp`,
                 }))} />
                 <p>
-                  裝備、卸下與購買資格一律在護陣管理介面處理，與農場主頁的大陣熱區開啟同一個介面。
-                  <button type="button" onClick={() => (props.onTabChange ?? setLocalTab)("護陣")}>前往護陣管理</button>
+                  裝備、卸下或購買大陣，請進入洞府點選「靈陣」。
                 </p>
               </>
             )}

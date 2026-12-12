@@ -260,6 +260,7 @@ export function FarmV2AuthenticatedView(props: {
   const [caveSaving, setCaveSaving] = useState(false);
   const caveSubmitting = useRef(false);
   const caveBagOpener = useRef<HTMLButtonElement | null>(null);
+  const formationOpener = useRef<HTMLButtonElement | null>(null);
   function closeCaveBag() {
     if (caveSubmitting.current) return;
     const opener = caveBagOpener.current;
@@ -825,6 +826,10 @@ export function FarmV2AuthenticatedView(props: {
         onPlotClick={handlePlotClick}
         onPetSelect={(petId) => openPanel("靈寵", petId)}
         onSection={openPanel}
+        onFormationOpen={anchor => {
+          formationOpener.current = anchor;
+          openPanel("護陣");
+        }}
       />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /></button>
@@ -959,6 +964,14 @@ export function FarmV2AuthenticatedView(props: {
         <DialogContent
           className={panelTab === "靈寵" ? "farm-v2-operation-dialog farm-v2-pet-dialog farm-four-dialog" : panelTab === "護陣" ? "farm-v2-operation-dialog farm-formation-dialog" : "farm-v2-operation-dialog"}
           aria-describedby={undefined}
+          onCloseAutoFocus={event => {
+            const anchor = formationOpener.current;
+            formationOpener.current = null;
+            if (anchor?.isConnected) {
+              event.preventDefault();
+              anchor.focus({preventScroll:true});
+            }
+          }}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
           {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
