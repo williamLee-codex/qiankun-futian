@@ -3,8 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const measured = [[350,666],[400,682],[451,690],[550,690],[600,682],[646,666]] as const;
-it("follows the front outer arc on mobile, opens the central path, and keeps the sign clear", () => {
+const measured = [[350,678],[394,692],[445,706],[555,706],[602,693],[642,672]] as const;
+it("places each original flower stand halfway past the stone lip on mobile, leaving the central aisle open", () => {
   vi.stubGlobal("matchMedia",() => ({matches:false,addEventListener(){},removeEventListener(){}}));
   const {container}=render(<FarmSceneInteractionLayer ownerLabel="福田" plots={[]} state={{pots:[],decor:[],activeFormation:null}} busy={false}/>);
   const pots=[...container.querySelectorAll<HTMLButtonElement>("[data-pedestal-species]")];
@@ -16,7 +16,7 @@ it("follows the front outer arc on mobile, opens the central path, and keeps the
   expect(ys[3]).toBeGreaterThan(ys[4]);
   expect(ys[4]).toBeGreaterThan(ys[5]);
   const xs = pots.map(pot => parseFloat(pot.style.left) * 941 / 100);
-  expect(xs[3] - xs[2]).toBeGreaterThan(90);
+  expect(xs[3] - xs[2]).toBeGreaterThanOrEqual(105);
   for (let i=0;i<pots.length;i++){
     expect(parseFloat(pots[i].style.left)*941/100).toBeCloseTo(measured[i][0],1);
     expect(parseFloat(pots[i].style.top)*1672/100).toBeCloseTo(measured[i][1],1);
