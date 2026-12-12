@@ -1,4 +1,5 @@
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
+import "./farmHarvestReceipt.css";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
 import { isPlanterUpgradeItem, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
@@ -342,6 +343,8 @@ export function FarmV2AuthenticatedView(props: {
   }, [panelOpen, panelTab]);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
+  const [dismissedFarmerReceipt, setDismissedFarmerReceipt] = useState<string | null>(null);
   const [selectedLand, setSelectedLand] = useState<number | null>(null);
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
@@ -393,10 +396,11 @@ export function FarmV2AuthenticatedView(props: {
 
   async function runQuick(action: FarmV2QuickAction, approval?: string | null) {
     setNotice(null);
+    setReceiptNotice(null);
     const result = await quickAction(action, approval);
     if (!result) return;
     setQuickQuote(result.confirmation);
-    setNotice(describeFarmHarvestReceipts(result.harvestCarry, result.harvested ?? []));
+    setReceiptNotice(describeFarmHarvestReceipts(result.harvestCarry, result.harvested ?? []));
     for (const landId of result.harvested ?? []) playLandFlight("harvest", landId, undefined, true);
     for (const landId of result.sown ?? []) playLandFlight("sow", landId, undefined, true);
   }
@@ -484,6 +488,7 @@ export function FarmV2AuthenticatedView(props: {
     if (actionInFlight.current || busy) return;
     actionInFlight.current = true;
     setNotice(null);
+    setReceiptNotice(null);
     const showFeedback =
       operation === "sow" ||
       operation === "harvest" ||
@@ -513,7 +518,8 @@ export function FarmV2AuthenticatedView(props: {
     setLandFeedback(
       ok && showFeedback ? { landId, kind: operation, confirmed: true } : null,
     );
-    setNotice(ok ? harvestReceipt : "操作未確認，請檢查錯誤並重新讀取。");
+    if (ok) setReceiptNotice(harvestReceipt);
+    else setNotice("操作未確認，請檢查錯誤並重新讀取。");
   }
 
   // A direct /farm-v2/ visit may have no farm cookie even when the platform
@@ -922,7 +928,11 @@ export function FarmV2AuthenticatedView(props: {
                       receipt ?? "",
                       accelerated ? `${accelerated} 田縮短 4 小時` : "",
                     ].filter(Boolean);
-                    setNotice(details.length ? details.join("；")+"。" : "靈田瞬收符已生效。");
+                    const message = details.length ? details.join("；")+"。" : "靈田瞬收符已生效。";
+                    if (receipt) {
+                      setNotice(null);
+                      setReceiptNotice(message);
+                    } else setNotice(message);
                   } else setNotice(selectedCharm.id === "double_harvest" ? "雙倍符已生效，下次成功收成時套用。" : "全田保護已生效。");
                 await refreshTasks();
                 await refresh();
@@ -1084,9 +1094,19 @@ export function FarmV2AuthenticatedView(props: {
       {error && !coinShortfall && <p role="alert">{farmV2ErrorMessage(error)}</p>}
       {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
         onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
-      {(notice || data.farmerHarvestNotice) && <p role="status">{notice}
-        {data.farmerHarvestNotice && <>{notice && <br/>}農夫：{data.farmerHarvestNotice}</>}
-      </p>}
+      {notice && <p role="status">{notice}</p>}
+      {(receiptNotice || (data.farmerHarvestNotice && data.farmerHarvestNotice !== dismissedFarmerReceipt)) &&
+        <section className="farm-v2-harvest-carry" aria-label="收成明細">
+          <div role="status" aria-atomic="true" className="farm-v2-harvest-carry__content">
+            <strong>{receiptNotice ? "收成明細" : "農夫收成明細"}</strong>
+            <ul>{(receiptNotice ?? data.farmerHarvestNotice ?? "").split("；").map((line, index) =>
+              <li key={index}>{line}</li>)}</ul>
+          </div>
+          <button type="button" aria-label="關閉收成明細" onClick={() => {
+            if (receiptNotice) setReceiptNotice(null);
+            else setDismissedFarmerReceipt(data.farmerHarvestNotice ?? null);
+          }}>×</button>
+        </section>}
       <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
         <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>智慧收播補種</DialogTitle>

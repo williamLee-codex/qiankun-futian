@@ -24,7 +24,7 @@ function show(mature = false, desktop = true) {
     return { x, y, width, height, left:x, top:y, right:x+width, bottom:y+height, toJSON(){} };
   });
   let finish!: (ok: boolean) => void;
-  const mutate = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const mutate = vi.fn((_operation: string, _land: number, _quantity?: number, _onReceipt?: (message: string) => void) => new Promise<boolean>(resolve => { finish = resolve; }));
   const warehouse = { seeds:{1:20,2:0,3:0,4:0,5:0,6:0}, crops:{1:0,2:0,3:0,4:0,5:0,6:0} };
   scene.mockReturnValue({ loading:false, busy:false, error:null, mutate, pendingWorkshop:[], pendingFriends:[],
     data:{ warehouse, ...mapServerWarehouse(warehouse), plots:mapServerLands([1,2,3,4,5,6].map(landId => ({
@@ -90,4 +90,17 @@ it("clears pending visuals and permits original-intent retry after an unexpected
   fireEvent.click(screen.getByRole("button", { name: "翡翠凡土，待播種" }));
   expect(v.mutate).toHaveBeenCalledTimes(2);
   await act(async () => { v.finish(false); await vi.advanceTimersByTimeAsync(420); });
+});
+
+it("keeps confirmed fractional harvest in a dismissible receipt instead of a footer notice", async () => {
+  const v = show(true);
+  fireEvent.click(screen.getByRole("button",{name:"翡翠凡土，已成熟"}));
+  expect(screen.queryByRole("region",{name:"收成明細"})).toBeNull();
+  const callback = v.mutate.mock.calls.at(-1)?.[3];
+  expect(callback).toBeTypeOf("function");
+  await act(async () => { callback!("第 1 田入庫 18 株（留存 0.48 株）"); v.finish(true); });
+  const receipt = screen.getByRole("region",{name:"收成明細"});
+  expect(receipt.textContent).toContain("第 1 田入庫 18 株（留存 0.48 株）");
+  fireEvent.click(screen.getByRole("button",{name:"關閉收成明細"}));
+  expect(screen.queryByRole("region",{name:"收成明細"})).toBeNull();
 });

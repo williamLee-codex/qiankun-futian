@@ -1,0 +1,46 @@
+.farm-v2-harvest-carry {
+  position: fixed;
+  z-index: 45;
+  inset-inline: 0;
+  inset-block-end: max(12px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  width: min(38rem, calc(100% - 24px));
+  margin-inline: auto;
+  padding: 8px 10px 9px 14px;
+  box-sizing: border-box;
+  color: #fff1ce;
+  border: 1px solid #b89b5c;
+  border-radius: 10px;
+  background: linear-gradient(125deg, #263b2d, #101e18);
+  box-shadow: 0 5px 20px #090e0db3, inset 0 0 0 2px #ead19e13;
+  font: 500 clamp(11px, 2.6vw, 14px)/1.42 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+.farm-v2-harvest-carry__content { flex: 1; min-width: 0; }
+.farm-v2-harvest-carry strong { color: #f1d99d; font-weight: 750; }
+.farm-v2-harvest-carry ul {
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px 12px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.farm-v2-harvest-carry button {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid #b89b5c65;
+  border-radius: 7px;
+  background: #19291f;
+  color: inherit;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+}
+.farm-v2-harvest-carry button:focus-visible { outline: 2px solid #f6de9b; outline-offset: 2px; }
+@media (min-width: 530px) {
+  .farm-v2-harvest-carry ul:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -83,3 +83,20 @@
   .farm-bonus-sources > div,.farm-bonus-total { padding:.09em .16em; }
   .farm-bonus-table :is(th,td) { padding:.1em .16em; }
 }
+
+@media (min-width:500px) and (max-height:400px) {
+  .farm-bonus-board {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    padding:8px;
+    gap:3px 6px;
+    font-size:11px;
+    line-height:1.17;
+  }
+  .farm-bonus-board h2 { font-size:16px; }
+  .farm-bonus-board p#farm-bonus-notes { line-height:1.2; }
+  .farm-bonus-sources > div, .farm-bonus-total {
+    grid-template-columns:4.8em minmax(0,1fr);
+    padding:.14em .18em;
+  }
+  .farm-bonus-table :is(th,td) { padding:.14em .16em; }
+}
