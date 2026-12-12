@@ -61,8 +61,8 @@ describe("Farm V2 scene alignment", () => {
         expect(parseFloat(selected.style.left) * 941 / 100).toBeCloseTo(EXPECTED.mobile.pot[0]);
         expect(parseFloat(selected.style.top) * 1672 / 100).toBeCloseTo(EXPECTED.mobile.pot[1]);
         const sign = screen.getByRole("button", {name:"盆栽合成"}) as HTMLButtonElement;
-        expect(parseFloat(sign.style.left) * 941 / 100).toBeCloseTo(698);
-        expect(parseFloat(sign.style.top) * 1672 / 100).toBeCloseTo(677);
+        expect(parseFloat(sign.style.left) * 941 / 100).toBeCloseTo(694);
+        expect(parseFloat(sign.style.top) * 1672 / 100).toBeCloseTo(659);
         expect(buttons.every(b => b.style.getPropertyValue("--mobile-pot-foot-y").endsWith("%"))).toBe(true);
       } else {
       expect([selected.style.left, selected.style.top]).toEqual(EXPECTED.desktop.pot);

@@ -1027,19 +1027,31 @@ span.farm-v2-cave-formation { pointer-events: none; }
   left: var(--farm-tianshu-seat-x);
 }
 
-/* Mobile deck coordinates are measured on the actual stone. Each button's
-   bottom centre is the shared ground point, independent of asset alpha. */
+/* Mobile button, artwork and pedestal stay separate. The contact shadow
+   belongs on the stand top and uses the same visible-foot anchor as the pot. */
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-platform-pot { translate:-50% -100%; }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot .farm-v2-approved-pedestal {
   inset:auto; left:50%; top:100%; width:100%; height:auto; aspect-ratio:3 / 2;
   translate:-50% -85.6%; filter:drop-shadow(0 1px 2px #22150590);
 }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot:has(> img)::before {
+  content:"";
+  position:absolute;
+  left:var(--mobile-pot-inlay-x); top:var(--mobile-pot-inlay-y);
+  width:53%; height:6%;
+  translate:-50% -42%;
+  border-radius:50%;
+  background:radial-gradient(ellipse,#1c100adc 8%,#2c190a86 50%,#2c190a00 76%);
+  pointer-events:none;
+  z-index:1;
+}
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot img {
   left:var(--mobile-pot-inlay-x); top:var(--mobile-pot-inlay-y); bottom:auto; height:100%; width:auto; max-width:none;
   scale:none; translate:calc(-1 * var(--mobile-pot-foot-x)) calc(-1 * var(--mobile-pot-foot-y));
+  z-index:2;
 }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot small {
-  left:50%; top:var(--mobile-pot-label-y); translate:-50% -50%;
+  left:50%; top:var(--mobile-pot-label-y); translate:-50% -50%; z-index:3;
   font-size:clamp(6px, 1.7vw, 7.5px); font-weight:500; line-height:1;
   text-shadow:0 1px 2px #14100de0; pointer-events:none;
 }
@@ -1051,11 +1063,11 @@ span.farm-v2-cave-formation { pointer-events: none; }
   content:"";
   position:absolute;
   left:49%; top:98.8%;
-  width:21%; height:6%;
+  width:28%; height:8%;
   translate:-50% -50%;
   z-index:-1;
   border-radius:50%;
-  background:radial-gradient(ellipse,#211507dc 10%,#21150700 73%);
+  background:radial-gradient(ellipse,#1e1409ee 10%,#23180866 52%,#21150700 76%);
   pointer-events:none;
 }
 

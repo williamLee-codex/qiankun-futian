@@ -35,9 +35,10 @@ const MOBILE_STAND_WIDTH = 52;
 const MOBILE_ART_HEIGHT = 88;
 // Follow the approved arc, keeping the quieter captions directly below each stand.
 export const MOBILE_DECK_LABEL_Y = [4, 8, 13, 13, 8, 5].map(p => 100 + (p / MOBILE_ART_HEIGHT) * 100);
-// The diamond inlay is the visual seating point of the 1536 × 1024 illustration.
-export const MOBILE_DECK_VISIBLE_INLAY_X = 772 / 1536 * 100;
-export const MOBILE_DECK_VISIBLE_INLAY = 100 * (1 - MOBILE_STAND_WIDTH * (2 / 3) * (0.856 - 391 / 1024) / MOBILE_ART_HEIGHT);
+// Seat the load-bearing foot just forward of the gold motif, inside the
+// flat top face of the 1536 × 1024 stand (not on the decorative rim).
+export const MOBILE_DECK_VISIBLE_INLAY_X = 768 / 1536 * 100;
+export const MOBILE_DECK_VISIBLE_INLAY = 100 * (1 - MOBILE_STAND_WIDTH * (2 / 3) * (0.856 - 478 / 1024) / MOBILE_ART_HEIGHT);
 // Percent coordinates measured independently against the approved originals.
 // Keep the complete image visible; never use cover/cropped coordinates.
 export const SCENE_LAYOUTS = {
@@ -73,8 +74,8 @@ export const SCENE_LAYOUTS = {
       mobileDeckRegion(602, 693, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
       mobileDeckRegion(642, 672, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
     ],
-    // Anchor the existing stake tip into the painted moss beside the right lantern.
-    potEntry: mobileDeckRegion(698, 677, 61, 64),
+    // Plant the stake on the lit moss behind the right cliff edge, not on the lower rock face.
+    potEntry: mobileDeckRegion(694, 659, 61, 64),
     pets: [
       region(3, 43.7, 13.5, 3.5),
       region(23, 43.1, 13.5, 3.5),

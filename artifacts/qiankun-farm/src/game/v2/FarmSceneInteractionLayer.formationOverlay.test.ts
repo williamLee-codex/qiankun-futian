@@ -47,7 +47,7 @@ it("keeps desktop placements and anchors the mobile pots and sign on the stone",
   expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
     [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[60.1,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
   ]);
-  expect(mobilePixels(SCENE_LAYOUTS.mobile.potEntry)).toEqual([698,677,61,64]);
+  expect(mobilePixels(SCENE_LAYOUTS.mobile.potEntry)).toEqual([694,659,61,64]);
   expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);
 });
 
