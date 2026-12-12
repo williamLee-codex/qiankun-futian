@@ -5,7 +5,7 @@ import { FarmV2AuthenticatedView } from "./FarmV2AuthenticatedView";
 import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 const { scene } = vi.hoisted(() => ({ scene: vi.fn() }));
 vi.mock("./useFarmV2Scene", () => ({ useFarmV2Scene: scene }));
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function showFarm(secondUnlocked = false, overrides = {}) {
   vi.stubGlobal("matchMedia", () => ({ matches:true,addEventListener(){},removeEventListener(){} }));
   const warehouse = { seeds: {1:0,2:10,3:0,4:0,5:0,6:0}, crops: {1:0,2:0,3:0,4:0,5:0,6:0} };
@@ -173,3 +173,26 @@ it("opens friend actions without transacting, and offers only mature allowed fie
   expect(await screen.findByRole("dialog",{name:"好友"})).toBeTruthy();
   expect(screen.getByRole("button",{name:"參觀洞府"})).toBeTruthy();
 });
+
+it.each([["inbox","每72小時寄信"],["paused","寄信暫停"],["unavailable","寄信狀態未確認"]] as const)(
+  "keeps prior mail reachable without claiming stock in %s", async (ordinaryChaosDelivery, message) => {
+    const warehouse = { seeds: {1:0,2:0,3:0,4:0,5:0,6:7}, crops: {1:0,2:0,3:0,4:0,5:0,6:0} };
+    const mutate = vi.fn().mockResolvedValue(true);
+    const postMessage = vi.fn();
+    vi.spyOn(window, "parent", "get").mockReturnValue({postMessage} as unknown as Window);
+    showFarm(false,{mutate,data:{warehouse,ordinaryChaosDelivery,...mapServerWarehouse(warehouse),
+      chaos:{anchorAt:Date.now()-12*86400000,processedCycle:0,pending:2},
+      plots:mapServerLands([1,2,3,4,5,6].map(landId=>({
+        landId,lifecycle:"EMPTY",accessActive:true,plantedQuantity:0,plantedAt:null,maturesAt:null,
+      }))),
+    }});
+    fireEvent.click(screen.getByRole("button",{name:"福田耕作"}));
+    const sixth=within(within(await screen.findByRole("dialog",{name:"福田耕作"})).getByRole("group",{name:"黑金晶土"}));
+    expect(sixth.getByText(message)).toBeTruthy();
+    fireEvent.click(sixth.getByRole("button",{name:"查看站內信領取混沌種子"}));
+    expect(postMessage).toHaveBeenCalledWith({type:"qiankun-farm-v2:open-inbox"}, window.location.origin);
+    expect(sixth.queryByRole("button",{name:"領取混沌種子"})).toBeNull();
+    expect(sixth.getByLabelText("黑金晶土種子庫存").textContent).toBe("7");
+    expect(mutate).not.toHaveBeenCalled();
+  },
+);

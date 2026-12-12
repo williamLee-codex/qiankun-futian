@@ -1,3 +1,4 @@
+import { resolveFarmOrdinaryChaosDelivery, type FarmOrdinaryChaosFeature, type FarmOrdinaryChaosDelivery } from "./farmOrdinaryChaosDelivery";
 import { parseFarmSpiritOverview, type FarmSpiritOverview } from "./farmSpiritOverview";
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -12,7 +13,7 @@ import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
   fieldBonusSources?: unknown;
-  features?: { localCoins?: boolean };
+  features?: { localCoins?: boolean } & FarmOrdinaryChaosFeature;
   caveLingyun?: unknown;
   spiritOverview?: unknown;
   player: {
@@ -38,6 +39,7 @@ type SceneData = {
   caveLingyun: CaveLingyunSnapshot | null;
   spiritOverview?: FarmSpiritOverview | null;
   localCoins?: boolean;
+  ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
   missions?: import("./missionRuntime").MissionState;
@@ -144,6 +146,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         if (sequence !== readSequence.current) return false;
         setData((current) => ({
           ...nextData,
+          ordinaryChaosDelivery: resolveFarmOrdinaryChaosDelivery(snapshot.features, directRead, current?.ordinaryChaosDelivery),
           spiritOverview: parseFarmSpiritOverview(snapshot.spiritOverview) ??
             (!directRead && snapshot.spiritOverview === undefined &&
               current?.pets?.activePetId === nextData.pets?.activePetId &&
