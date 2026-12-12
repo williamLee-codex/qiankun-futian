@@ -5,12 +5,31 @@ import { workshopState, planWorkshopMutation, type WorkshopCommand, type Worksho
 import "./potSynthesisGrid.css";
 import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
 import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
+import { nextPotAbilityForGrade, potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
 import { potDisplayBonus } from "./potDisplayRuntime";
 import { getExchangeRate, getSynthesisMaterials } from "./canonicalEconomyData";
 
 type Selection = { species: FarmLandId; level: number };
 const gradeColors = ["#b7e3b0", "#d5c36a", "#70b9ef", "#c19bef", "#efcd73", "#f08d8d", "#dfc5ff"];
 const imageFor = (s: Selection) => `${import.meta.env.BASE_URL ?? "/"}images/plants/${s.species}-${s.level}.webp`;
+
+function abilityTitle(ability: PotAbility): string {
+  switch (ability.kind) {
+    case "growth": return `第 ${ability.fields[0]}～${ability.fields[ability.fields.length - 1]} 田生長速度`;
+    case "yield": return `第 ${ability.fields[0]}～${ability.fields[ability.fields.length - 1]} 田產量`;
+    case "friends": return "好友上限";
+    case "chaos": return "混沌種子與隨機地級盆栽符";
+  }
+}
+
+function abilityValue(ability: PotAbility): string {
+  switch (ability.kind) {
+    case "growth":
+    case "yield": return `+${ability.percent}%`;
+    case "friends": return `+${ability.slots}`;
+    case "chaos": return `種子 ${ability.chaosSeeds} 顆、盆栽符 ${ability.earthVouchers} 張`;
+  }
+}
 
 export function PotSynthesisGrid(props: {
   warehouse: WorkshopWarehouse;
@@ -46,6 +65,8 @@ export function PotSynthesisGrid(props: {
   const exchange = getExchangeRate(selected.species);
   const yellowReady = props.warehouse.crops[selected.species] >= required && heldMaterial(material) >= materialCost && coins !== null && coins >= cost;
   const bonus = potDisplayBonus(selected.species, grade);
+  const ability = potAbilityForGrade(selected.species, grade);
+  const nextAbility = nextPotAbilityForGrade(selected.species, grade);
   const recipeRef = useRef<HTMLElement>(null);
   const overviewRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -205,8 +226,16 @@ export function PotSynthesisGrid(props: {
                 <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
               </div>
             </> : <>
-              <div className="pot-effects" aria-label="盆栽作用">
-                <small>同種限一盆；取下即失效。靈韻合計上限 120。</small>
+              <div className="pot-effects pot-ability-compare" data-ability={ability.kind} aria-label="盆栽作用">
+                <p className="pot-ability-heading">
+                  <strong>展示功效：{abilityTitle(ability)}</strong>
+                  {ability.kind === "chaos" && <small>累計展示 {ability.displayedHours} 小時，站內信發放</small>}
+                </p>
+                <p className="pot-ability-ranks">
+                  <span>{grade}階 {abilityValue(ability)}</span>
+                  {nextAbility && <small>下一階 {nextAbility.grade}階 {abilityValue(nextAbility.ability)}</small>}
+                </p>
+                <small>核定值，同種限一盆。</small>
               </div>
               {sourceGrade && displayed && !useDisplayed && <small>另有 1 盆展示中，未列入可用數量。</small>}
               {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}

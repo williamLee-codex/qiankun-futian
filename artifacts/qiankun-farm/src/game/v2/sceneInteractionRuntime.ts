@@ -53,7 +53,7 @@ export const SCENE_LAYOUTS = {
     ],
     cave: region(43.5, 24, 21.0, 10.5),
     pots: [region(34, 36.5, 6, 4.8), region(38, 37.1, 6, 4.8), region(42, 37.5, 6, 4.8), region(58.4, 37.5, 6, 4.8), region(63.2, 37.1, 6, 4.8), region(68, 36.5, 6, 4.8)],
-    potEntry: region(52, 37.5, 9, 5),
+    potEntry: region(46.5, 37.8, 9, 4.2),
     pets: [
       region(3, 43.7, 13.5, 3.5),
       region(23, 43.1, 13.5, 3.5),
@@ -65,6 +65,7 @@ export const SCENE_LAYOUTS = {
     taixuPlatform: region(38.15, 36.3, 31.2, 6.15),
     taixuLabelCenterX: 52.3,
     bonusCircle: region(40.05, 62.8, 0, 0),
+    cultivationCircle: region(62.0, 62.8, 0, 0),
     warehouse: region(63, 42.8, 31, 10.1),
     warehouseAnnex: region(88, 50.5, 11, 9.2),
   },
@@ -101,7 +102,9 @@ export const SCENE_LAYOUTS = {
     formationDisplay: region(44.4, 24.95, 22.6, 4.8),
     taixuPlatform: region(39.45, 24.65, 32.5, 6.75),
     taixuLabelCenterX: 53.6,
-    bonusCircle: region(42.6, 60.05, 0, 0),
+    // Original 1215×1295 art: centers 522,772 and 751,772.
+    bonusCircle: region(42.96, 59.61, 0, 0),
+    cultivationCircle: region(61.81, 59.61, 0, 0),
     warehouse: region(67.2, 35.8, 26.5, 12.0),
     warehouseAnnex: region(88.7, 45.8, 10.8, 10.1),
   },

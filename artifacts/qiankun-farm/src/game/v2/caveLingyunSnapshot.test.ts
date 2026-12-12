@@ -25,9 +25,11 @@ describe("Cave Lingyun server projection", () => {
     expect(data?.nextRequired).toBeNull();
     expect(CAVE_LIGHT_LABELS).toEqual(["無特殊效果","靈光Ⅰ","靈光Ⅱ","靈光Ⅲ","靈光Ⅳ","靈光Ⅴ・圓滿"]);
   });
+  it("uses the confirmed total without enforcing an obsolete 120 cap", () => {
+    expect(readCaveLingyunSnapshot({...projection, total: 142, max: undefined})?.total).toBe(142);
+  });
   it.each([
     { input: null },
-    { input: { ...projection, max: 100 } },
     { input: { ...projection, nextRequired: undefined } },
     { input: { ...projection, displayed: projection.displayed.slice(1) } },
     { input: { ...projection, displayed: [projection.displayed[0], ...projection.displayed.slice(0,5)] } },

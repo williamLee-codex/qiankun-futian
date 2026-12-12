@@ -32,7 +32,7 @@ export function FarmCaveDisplayBrowser(props: {
   return <section aria-label="洞府靈韻與展示位" className="farm-lingyun-interior">
     <div className="farm-lingyun-display-header">
       {snapshot && slot ? <div className="farm-lingyun-inplace-summary">
-        <span>洞府靈韻 <b>{snapshot.total}／{snapshot.max}</b></span>
+        <span>洞府靈韻 <b>{snapshot.total}</b></span>
         <span><CaveLightLabel tier={snapshot.lightTier} /></span>
       </div> : <p className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</p>}
       <button type="button" className="farm-lingyun-display-close" aria-label="關閉展示位面板" onClick={props.onClose}>
@@ -82,7 +82,7 @@ export function FarmCaveLingyunPanel(props: {
       <DialogTitle>盆栽靈韻貢獻</DialogTitle>
       {!snapshot ? <DialogDescription className="farm-lingyun-unavailable">暫時無法讀取洞府靈韻。</DialogDescription> : <>
         <DialogDescription className="farm-lingyun-summary">
-          <span>靈韻總值 <b>{snapshot.total}／{snapshot.max}</b></span>
+          <span>靈韻總值 <b>{snapshot.total}</b></span>
           <span><CaveLightLabel tier={snapshot.lightTier} /></span>
         </DialogDescription>
         <section aria-label="六種展示盆栽">

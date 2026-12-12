@@ -1,3 +1,4 @@
+import { MOBILE_POT_LABEL_DROP, MOBILE_POT_VISIBLE_FOOT } from "./mobilePotPedestals";
 import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
 import { FarmCaveDisplayBrowser, FarmCaveLingyunPanel } from "./FarmCaveLingyunPanel";
@@ -352,7 +353,11 @@ export function FarmSceneInteractionLayer(props: {
               style={{left: layout.bonusCircle.x + "%", top: layout.bonusCircle.y + "%"}} onClick={props.onBonusOpen}>
               <span aria-hidden="true">加成</span>
             </button>}
-            {props.onCultivationOpen && <button className="farm-four-cultivation-entry" type="button" onClick={props.onCultivationOpen}>福田耕作</button>}
+            {!props.readOnly && props.onCultivationOpen && (
+              <button className="farm-v2-field-bonus-trigger farm-four-cultivation-entry" type="button" aria-label="福田耕作"
+                style={{left: layout.cultivationCircle.x + "%", top: layout.cultivationCircle.y + "%"}}
+                onClick={props.onCultivationOpen}><span aria-hidden="true">耕作</span></button>
+            )}
             {props.onFarmerOpen && !props.state.farmer?.entitled &&
               <button className="farm-four-farmer-entry" type="button" onClick={props.onFarmerOpen}>專屬農夫</button>}
             {/* One entitled farmer is a single character, not one clone per field. */}
@@ -434,13 +439,19 @@ export function FarmSceneInteractionLayer(props: {
               // caption centered on that pedestal's visible gold inlay.
               const isTianshu = land.id === 4;
               const foot = isTianshu ? TIANSHU_VISIBLE_FOOT[level - 1] : undefined;
-              const displayStyle = isTianshu ? {
+              const mobileFoot=level>0?MOBILE_POT_VISIBLE_FOOT[i]?.[level-1]:undefined;
+              const displayStyle = !desktop ? {
+                ...displayPosition,
+                "--mobile-pot-label-drop": MOBILE_POT_LABEL_DROP[i]+"px",
+                "--mobile-pot-foot-x": (mobileFoot?.[0]??50)+"%",
+                "--mobile-pot-foot-y": (mobileFoot?.[1]??90)+"%",
+              } as CSSProperties : isTianshu ? {
                 ...displayPosition,
                 "--farm-tianshu-seat-x": "12.7116%",
                 "--farm-tianshu-seat-y": desktop ? "-1.9268%" : "-1.1772%",
               } as CSSProperties : displayPosition;
               return <button key={land.id} className={"farm-v2-platform-pot" + (i === 5 ? " farm-v2-platform-pot-front" : land.id === 4 ? " farm-v2-platform-pot-tianshu" : "")}
-                style={displayStyle}
+                style={displayStyle} data-pedestal-species={land.id}
                 aria-label={`${land.cropName}展示位，${pot ? pot.grade + "階盆栽" : "空位"}，開啟盆栽合成`}
                 title={`${land.cropName} · ${pot ? pot.grade + "階" : "空位"}`}
                 disabled={props.busy || props.readOnly}

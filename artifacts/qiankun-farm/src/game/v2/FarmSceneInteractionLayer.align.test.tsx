@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, fireEvent, screen } from "@testing-library/react";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import type { Plot, CropId } from "../types";
 import type { PotAsset } from "./workshopRuntime";
@@ -14,7 +14,7 @@ const EXPECTED = {
   mobile: { size: [941,1672], front: [[282,1017.5], [479,1017.5], [677.5,1017], [236.5,1186], [481,1188], [724.5,1187]], pot: ["58.4%","37.5%"] },
 } as const;
 const cropIds: CropId[] = ["feicui","youying","yaozi","yaojin","zhusha","heijin"];
-function renderScene(device: keyof typeof EXPECTED) {
+function renderScene(device: keyof typeof EXPECTED, actions = {}) {
   vi.stubGlobal("matchMedia", () => ({ matches: device === "desktop", addEventListener() {}, removeEventListener() {} }));
   const plots: Plot[] = cropIds.map((cropId,id) => ({
     id, name: cropId, unlocked: true, unlockCoins: null, unlockCrystals: null, state: id % 2 ? "growing" : "ready",
@@ -22,11 +22,22 @@ function renderScene(device: keyof typeof EXPECTED) {
     cropEmoji: "", harvestCount: 2, seedBuyRate: "", growthHours: 1, yieldCrystal: false, readyAt: null, borrowable: false,
   }));
   const pots: PotAsset[] = cropIds.map((_,i) => ({ id: "sample-"+i, species: (i+1) as PotAsset["species"], grade: "黃", acquiredAt: 0, displayed: true }));
-  return render(<FarmSceneInteractionLayer plots={plots} state={{ pots, decor: [], activeFormation: null }} ownerLabel="Test" busy={false}/>);
+  return render(<FarmSceneInteractionLayer plots={plots} state={{ pots, decor: [], activeFormation: null }} ownerLabel="Test" busy={false} {...actions}/>);
 }
 
 describe("Farm V2 scene alignment", () => {
   for (const device of ["desktop","mobile"] as const) {
+    it("opens the original controls from the artwork ovals on "+device, () => {
+      const onCultivationOpen = vi.fn(), onBonusOpen = vi.fn();
+      renderScene(device, { onCultivationOpen, onBonusOpen });
+      const farm = screen.getByRole("button", {name:"福田耕作"}) as HTMLButtonElement;
+      const bonus = screen.getByRole("button", {name:/加成/}) as HTMLButtonElement;
+      expect(farm.textContent).toBe("耕作");
+      expect([farm.style.left,farm.style.top]).toEqual(device === "desktop" ? ["61.81%","59.61%"] : ["62%","62.8%"]);
+      expect([bonus.style.left,bonus.style.top]).toEqual(device === "desktop" ? ["42.96%","59.61%"] : ["40.05%","62.8%"]);
+      fireEvent.click(farm); fireEvent.click(bonus);
+      expect(onCultivationOpen).toHaveBeenCalledOnce(); expect(onBonusOpen).toHaveBeenCalledOnce();
+    });
     it("centers both lines on the front edge of each plot on "+device, () => {
       const { container } = renderScene(device);
       const captions = [...container.querySelectorAll<HTMLElement>(".farm-v2-land-label-layer > .farm-v2-land-caption")];
@@ -47,10 +58,16 @@ describe("Farm V2 scene alignment", () => {
       expect(buttons).toHaveLength(6);
       const selected = buttons[3];
       expect([selected.style.left, selected.style.top]).toEqual(EXPECTED[device].pot);
+      if (device === "mobile") {
+        const sign = screen.getByRole("button", {name:"盆栽合成"}) as HTMLButtonElement;
+        expect([sign.style.left,sign.style.top]).toEqual(["46.5%","37.8%"]);
+        expect(buttons.every(b => b.style.getPropertyValue("--mobile-pot-foot-y").endsWith("%"))).toBe(true);
+      } else {
       expect(buttons.map(b => b.style.getPropertyValue("--farm-tianshu-seat-x"))).toEqual(["","","","12.7116%","",""]);
       expect(buttons.map(b => b.style.getPropertyValue("--farm-tianshu-seat-y"))).toEqual(["","","",device === "desktop" ? "-1.9268%" : "-1.1772%","",""]);
       expect(selected.querySelector("img")?.getAttribute("style")).toContain("--farm-tianshu-foot-y: 92.4479%");
       expect(selected.querySelector("img")?.getAttribute("style")).toContain("--farm-tianshu-foot-x: 49.8047%");
+      }
       buttons.forEach(b => {
         expect(b.querySelector("span.farm-v2-approved-pedestal")?.getAttribute("style")).toMatch(/flower-pedestal\.png/);
         expect(b.querySelector("img")).not.toBeNull();

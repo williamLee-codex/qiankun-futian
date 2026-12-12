@@ -55,5 +55,5 @@ export function friendCapacityFromDisplay(state: PotDisplayState): number {
 }
 
 export function lingyunFromDisplay(state: PotDisplayState): number {
-  return Math.min(120, totalDisplayedPotBonus(state));
+  return totalDisplayedPotBonus(state);
 }

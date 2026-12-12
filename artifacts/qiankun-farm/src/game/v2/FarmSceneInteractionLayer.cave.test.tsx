@@ -39,7 +39,8 @@ it.each([true, false])("only shows private Lingyun inside and browses the six re
   expect(platforms.every(button => button.getAttribute("aria-pressed") === "false")).toBe(true);
   fireEvent.click(platforms[0]);
   const board = within(screen.getByRole("region", {name: "洞府靈韻與展示位"}));
-  expect(board.getByText("10／120")).toBeTruthy();
+  expect(board.getByText("10",{exact:true})).toBeTruthy();
+  expect(board.queryByText("10／120")).toBeNull();
   expect(board.getByText("青石蒲團")).toBeTruthy();
   const selection = () => platforms.findIndex(b => b.getAttribute("aria-pressed") === "true") + 1;
   const check = (slot: number) => {

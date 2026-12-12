@@ -496,3 +496,11 @@
     justify-content: flex-start;
   }
 }
+
+.pot-effects.pot-ability-compare { display:grid; gap:2px; }
+.pot-ability-heading, .pot-ability-ranks { margin:0; display:flex; flex-wrap:wrap; gap:2px 8px; align-items:baseline; }
+.pot-ability-heading strong { color:#f1dea6; }
+.pot-ability-ranks > span { color:#ffe7a9; font-weight:700; }
+.pot-ability-compare[data-ability="chaos"] :is(.pot-ability-heading,.pot-ability-ranks) > * {
+  white-space:normal; overflow-wrap:anywhere;
+}

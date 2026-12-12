@@ -7,7 +7,6 @@ export const CAVE_LIGHT_LABELS = [
 const THRESHOLDS = [0, 20, 40, 60, 80, 100] as const;
 export type CaveLingyunSnapshot = {
   total: number;
-  max: 120;
   lightTier: 0 | 1 | 2 | 3 | 4 | 5;
   displayed: { species: FarmLandId; grade: PotGrade | null; contribution: number }[];
   slots: { slot: number; threshold: number; unlocked: boolean }[];
@@ -23,7 +22,7 @@ const integerIn = (value: unknown, low: number, high: number): value is number =
 
 export function readCaveLingyunSnapshot(value: unknown): CaveLingyunSnapshot | null {
   const raw = object(value);
-  if (!raw || !integerIn(raw.total, 0, 120) || raw.max !== 120 || !integerIn(raw.lightTier, 0, 5) ||
+  if (!raw || !integerIn(raw.total, 0, Number.MAX_SAFE_INTEGER) || !integerIn(raw.lightTier, 0, 5) ||
       !integerIn(raw.unlockedCount, 1, 6) ||
       !(raw.nextRequired === null || integerIn(raw.nextRequired, 1, 20)) ||
       !Array.isArray(raw.displayed) || raw.displayed.length !== 6 ||
@@ -33,7 +32,7 @@ export function readCaveLingyunSnapshot(value: unknown): CaveLingyunSnapshot | n
   const slots: CaveLingyunSnapshot["slots"] = [];
   for (const entry of raw.displayed) {
     const row = object(entry);
-    if (!row || !integerIn(row.species, 1, 6) || !integerIn(row.contribution, 0, 120) ||
+    if (!row || !integerIn(row.species, 1, 6) || !integerIn(row.contribution, 0, Number.MAX_SAFE_INTEGER) ||
       !(row.grade === null || POT_GRADES.includes(row.grade as PotGrade)) ||
       (row.grade === null && row.contribution !== 0) ||
       displayed.some((p) => p.species === row.species)) return null;
@@ -46,7 +45,7 @@ export function readCaveLingyunSnapshot(value: unknown): CaveLingyunSnapshot | n
     slots.push({ slot: row.slot, threshold: row.threshold as number, unlocked: row.unlocked });
   }
   return {
-    max: raw.max, total: raw.total, lightTier: raw.lightTier as CaveLingyunSnapshot["lightTier"],
+    total: raw.total, lightTier: raw.lightTier as CaveLingyunSnapshot["lightTier"],
     displayed: displayed.sort((a, b) => a.species - b.species), slots: slots.sort((a, b) => a.slot - b.slot),
     unlockedCount: raw.unlockedCount, nextRequired: raw.nextRequired,
   };

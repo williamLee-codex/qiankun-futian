@@ -39,7 +39,7 @@
   background: transparent;
   overflow: hidden;
 }
-.farm-four-control:not(:disabled):active, .farm-four-cultivation-entry:active, .farm-four-farmer-entry:active {
+.farm-four-control:not(:disabled):active, .farm-four-farmer-entry:active {
   translate: 0 2px;
   filter: brightness(.88);
 }
@@ -84,7 +84,7 @@
 }
 .farm-four-dialog > button.absolute { top: 1.8%; right: 8.4%; width: 6%; height: 8%; opacity: 0; }
 .farm-four-dialog > button.absolute:focus-visible { opacity: 1; }
-.farm-v2-canvas.exterior .farm-four-cultivation-entry, .farm-v2-canvas.exterior .farm-four-farmer-entry {
+.farm-v2-canvas.exterior .farm-four-farmer-entry {
   position: absolute;
   top: 45%;
   left: 35%;
@@ -100,7 +100,12 @@
   box-shadow: 0 2px 4px #160b08;
 }
 .farm-v2-canvas.exterior .farm-four-farmer-entry { left: 57%; top: 45%; }
-.farm-v2-interaction.mobile .farm-four-cultivation-entry { left: 37%; top: 48%; }
+/* Like the bonus disc, the cultivation control is only text over the original art.
+   A larger tap target is behind the surrounding plots, not above them. */
+.farm-v2-canvas.exterior button.farm-four-cultivation-entry {
+  width:44px; min-width:44px; height:44px; min-height:44px;
+  touch-action:manipulation;
+}
 .farm-v2-interaction.mobile .farm-four-farmer-entry { left: 56%; top: 51%; }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet { pointer-events:none; }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-pet-character {
@@ -516,13 +521,6 @@
   .farm-four-pets .farm-four-pet-info > output:nth-child(3) {
     left:41% !important; width:31% !important; font-size:clamp(10px,3.35cqw,15px);
   }
-}
-
-/* Unlike hotspots painted into the background, the cultivation entry owns its face. */
-.farm-v2-canvas.exterior button.farm-four-cultivation-entry:is(:hover, :focus-visible) {
-  background: linear-gradient(#8d5d35,#49301d);
-  border: 1px solid #d7ac6b;
-  box-shadow: 0 2px 4px #160b08;
 }
 
 .farm-four-recover-seeds { position:absolute; z-index:6; inset:auto auto 3.2% 50%; transform:translateX(-50%); border:0; background:#2b241ddb; color:#fceac2; font:inherit; font-size:clamp(10px,2.6cqw,13px); border-radius:4px; padding:.2em .45em; white-space:nowrap; cursor:pointer; }

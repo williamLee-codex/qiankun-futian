@@ -1030,12 +1030,28 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   left: var(--farm-tianshu-seat-x);
 }
 
-/* Keep the fourth label clear of the fifth label and the formation text. */
-@media (max-width: 767px) {
-  .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small { top: calc(22% + 12px); }
+/* Keep all six released platform positions. On the narrower viewport the
+   alpha-measured pot foot and label share their own platform's gold inlay. */
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot img {
+  left:12.7116%; top:-1.1772%; bottom:auto; height:127.5%; width:auto; max-width:none;
+  scale:none; translate:calc(-1 * var(--mobile-pot-foot-x)) calc(-1 * var(--mobile-pot-foot-y));
 }
-@media (max-width: 360px) {
-  .farm-v2-canvas.exterior .farm-v2-platform-pot-tianshu small { top: calc(22% + 9px); line-height: 1.05; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot small {
+  left:12.7116%; top:calc(22% + var(--mobile-pot-label-drop)); translate:-50% 0;
+  font-size:clamp(8px,2.2vw,10px); line-height:1;
+}
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-formation-scene-label {
+  font-size:clamp(9px,2.2vw,11px); line-height:1.1; translate:0 11px;
+}
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-hotspot-label,
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-farmer-single > span {
+  font-size:clamp(8px,2.2vw,10px); line-height:1.1;
+}
+.farm-v2-interaction.mobile .farm-v2-land-label-layer > .farm-v2-land-caption > strong {
+  font-size:clamp(8px,2.1vw,10px);
+}
+.farm-v2-interaction.mobile .farm-v2-land-label-layer > .farm-v2-land-caption > span {
+  font-size:clamp(8px,1.9vw,9px);
 }
 
 /* Keep the built-in close control on the title row, outside the copy. */

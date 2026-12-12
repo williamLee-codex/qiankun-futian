@@ -32,7 +32,10 @@ describe("responsive synthesis recipe details", () => {
     const art = within(recipe.getByRole("group", { name: "所選盆栽原圖" }));
     expect(art.getByRole("img").getAttribute("src")).toMatch(/\/images\/plants\/6-5\.webp$/);
     const details = within(recipe.getByRole("group", { name: "詳細說明與合成" }));
-    expect(details.getByLabelText("盆栽作用")).toBeTruthy();
+    expect(details.getByText(/展示功效：混沌種子與隨機地級盆栽符/)).toBeTruthy();
+    expect(details.getByText(/累計展示 720 小時，站內信發放/)).toBeTruthy();
+    expect(details.getByText(/仙階 種子 3 顆、盆栽符 0 張/)).toBeTruthy();
+    expect(details.queryByText(/靈韻合計上限/)).toBeNull();
     expect(details.queryByRole("list", { name: "合成所需材料" })).toBeNull();
     expect(details.queryByText(/首次取得圖鑑獎勵/)).toBeNull();
     expect(details.getByRole("button", { name: "合成仙階盆栽" }).closest(".pot-recipe-actions")).not.toBeNull();
@@ -41,6 +44,10 @@ describe("responsive synthesis recipe details", () => {
     expect(details.getByRole("button", { name: "查看黃階合成配方" })).toBeTruthy();
   });
   it("shows approved display effects and full original image for each of the 36 pots", async () => {
+    const effects = [
+      [1,3,6,10,15,25], [1,3,6,10,15,25], [5,10,15,20,30,50],
+      [1,3,6,10,15,25], [1,3,6,10,15,25], [1,1,2,2,3,3],
+    ];
     const expected = [
       [1,2,3,5,8,12], [1,2,3,5,8,12], [1,2,3,5,8,12],
       [2,4,6,10,16,24], [2,4,6,10,16,24], [3,6,9,15,24,36],
@@ -56,6 +63,8 @@ describe("responsive synthesis recipe details", () => {
       const bonus = expected[land.id - 1][index];
       const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
       expect(summary.getByText("靈韻 +" + bonus)).toBeTruthy();
+      const visibleEffect = within(recipe.getByLabelText("盆栽作用"));
+      expect(visibleEffect.getByText(new RegExp(grade + (land.id === 6 ? "階 種子 " : "階 [+-]") + effects[land.id-1][index]))).toBeTruthy();
       expect(recipe.getByRole("img").getAttribute("src")).toMatch(new RegExp(`/images/plants/${land.id}-${index+1}\\.webp$`));
     }
   }, 15000);
