@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountForYellow, sourcePotCountForUpgrade } from "./potRuntime";
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
@@ -6,6 +6,8 @@ import "./potSynthesisGrid.css";
 import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
 import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { nextPotAbilityForGrade, potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
+import { planterUpgradeForGrade, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
+import type { FarmCharmInventory } from "./treasureBagInventory";
 import { potDisplayBonus } from "./potDisplayRuntime";
 import { getExchangeRate, getSynthesisMaterials } from "./canonicalEconomyData";
 
@@ -37,8 +39,24 @@ export function PotSynthesisGrid(props: {
   readWallet: () => Promise<{ coins: number }>;
   transact: (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => Promise<boolean>;
   refreshFarm?: () => Promise<boolean>;
+  upgrade?: {
+    initialItem?: PlanterUpgradeItem;
+    inventory?: FarmCharmInventory | null;
+    submit: (item: PlanterUpgradeItem, potId: string) => Promise<void>;
+  };
 }) {
-  const [selected, setSelected] = useState<Selection>({ species: 1, level: 1 });
+  const [selected, setSelected] = useState<Selection>(() => {
+    const entry = props.upgrade?.initialItem;
+    if (!entry) return { species:1, level:1 };
+    const from = planterUpgradeRules[entry].from;
+    const owned = workshopState(props.warehouse).pots.find(pot => pot.grade.replace("黄","黃") === from &&
+      FARM_V2_LANDS.some(land => land.id === pot.species));
+    return { species:owned?.species ?? 1, level:POT_GRADES.indexOf(from)+1 };
+  });
+  const upgradeSelectionId = useId();
+  const [selectedUpgradePot, setSelectedUpgradePot] = useState("");
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeNotice, setUpgradeNotice] = useState("");
   const [useDisplayed, setUseDisplayed] = useState(false);
   const [coins, setCoins] = useState<number | null>(null);
   const [walletError, setWalletError] = useState(false);
@@ -52,6 +70,16 @@ export function PotSynthesisGrid(props: {
   const inventoryAvailable = props.warehouse.workshop !== undefined;
   const land = FARM_V2_LANDS[selected.species - 1];
   const grade = POT_GRADES[Math.max(0, selected.level - 1)];
+  const upgradeItem = selected.level ? planterUpgradeForGrade(grade) : undefined;
+  const ownedUpgradePots = upgradeItem ? state.pots.filter(pot =>
+    pot.species === selected.species && pot.grade.replace("黄","黃") === grade) : [];
+  const upgradePot = ownedUpgradePots.length === 1 ? ownedUpgradePots[0]
+    : ownedUpgradePots.find(pot => pot.id === selectedUpgradePot);
+  const upgradeRule = upgradeItem ? planterUpgradeRules[upgradeItem] : undefined;
+  const rawUpgradeCount = upgradeItem ? props.upgrade?.inventory?.[upgradeItem] : undefined;
+  const upgradeCount = props.upgrade?.inventory == null ? null
+    : typeof rawUpgradeCount === "number" && Number.isSafeInteger(rawUpgradeCount) && rawUpgradeCount >= 0 ? rawUpgradeCount : 0;
+  const upgradeOpen = props.upgrade?.inventory?.planterUpgradeUsable === true;
   const command = { kind: "synthesize", species: selected.species, grade, useDisplayed } as const;
   const { material, quantity: materialCost } = getSynthesisMaterials(Math.max(0, selected.level - 1));
   const sourceGrade = selected.level > 1 ? POT_GRADES[selected.level - 2] : undefined;
@@ -118,14 +146,40 @@ export function PotSynthesisGrid(props: {
     try { planWorkshopMutation(props.warehouse, command, "preview-only", Date.now()); }
     catch { recipeValid = false; }
   }
-  const ready = inventoryAvailable && recipeValid && coins !== null && coins >= cost && !props.busy && stage === "recipe" && !shortages.length;
+  const ready = inventoryAvailable && recipeValid && coins !== null && coins >= cost && !props.busy && !upgradeBusy && stage === "recipe" && !shortages.length;
   async function reloadWallet() {
     setCoins(null); setWalletError(false);
     try { const wallet = await props.readWallet(); if (!Number.isSafeInteger(wallet.coins) || wallet.coins < 0) throw Error(); setCoins(wallet.coins); }
     catch { setWalletError(true); }
   }
   useEffect(() => { let active = true; props.readWallet().then(w => { if (!Number.isSafeInteger(w.coins) || w.coins < 0) throw Error("INVALID_WALLET"); if (active) setCoins(w.coins); }).catch(() => { if (active) setWalletError(true); }); return () => { active = false; }; }, [props.readWallet]);
-  function select(s: Selection) { if (inFlight.current) return; setSelected(s); setUseDisplayed(false); if (stage !== "failed") setStage("recipe"); }
+  function select(s: Selection) {
+    if (inFlight.current) return;
+    setSelected(s); setUseDisplayed(false); setSelectedUpgradePot(""); setUpgradeNotice("");
+    if (stage !== "failed") setStage("recipe");
+  }
+  async function useUpgradeCharm() {
+    if (!props.upgrade || !upgradeItem || !upgradeRule || !upgradePot || !upgradeCount ||
+        !upgradeOpen || props.busy || stage === "failed" || inFlight.current) return;
+    inFlight.current = true;
+    setUpgradeBusy(true);
+    setUpgradeNotice("");
+    try {
+      await props.upgrade.submit(upgradeItem,upgradePot.id);
+      setSelected({...selected,level:POT_GRADES.indexOf(upgradeRule.to)+1});
+      setSelectedUpgradePot(""); setUseDisplayed(false); setStage("recipe");
+      setUpgradeNotice(`${land.cropName}已升為${upgradeRule.to}級。`);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      setUpgradeNotice(code === "FARM_TALISMAN_NO_STOCK" ? "這個品階的升級符已用完，請更新庫存。"
+        : code === "FARM_MYSTIC_POT_NOT_ELIGIBLE" ? "這盆已不符合升級條件，請更新庫存後再選。"
+        : code === "FARM_MYSTIC_POT_UPGRADE_NOT_OPEN" ? "升級服務暫未開放，持有數量保留。"
+        : "升級結果尚未確認。請先重新讀取農田及寶囊；同一盆栽重試不重複扣符。");
+    } finally {
+      inFlight.current = false;
+      setUpgradeBusy(false);
+    }
+  }
   async function changePlacement(pot: ReturnType<typeof workshopState>["pots"][number]) {
     if (props.busy || inFlight.current || stage === "working" || stage === "failed" || shortages.length) return;
     inFlight.current = true;
@@ -183,7 +237,7 @@ export function PotSynthesisGrid(props: {
           const count = level === 0 ? props.warehouse.crops[l.id] : pots.length;
           const onDisplay = pots.some(p => p.displayed);
           const active = selected.species === l.id && selected.level === level;
-          return <button type="button" key={`${l.id}-${level}`} className={`pot-grid-cell${active ? " selected" : ""}${onDisplay ? " pot-grid-cell-displayed" : ""}`} style={{ borderColor: gradeColors[level] }} aria-pressed={active} aria-label={`${l.cropName} ${level === 0 ? "靈植" : g + "階盆栽"}，持有 ${count}${onDisplay ? "，展示中" : ""}`} disabled={stage === "working" || props.busy || placementPending || shortages.length > 0} onClick={() => select(s)}>
+          return <button type="button" key={`${l.id}-${level}`} className={`pot-grid-cell${active ? " selected" : ""}${onDisplay ? " pot-grid-cell-displayed" : ""}`} style={{ borderColor: gradeColors[level] }} aria-pressed={active} aria-label={`${l.cropName} ${level === 0 ? "靈植" : g + "階盆栽"}，持有 ${count}${onDisplay ? "，展示中" : ""}`} disabled={stage === "working" || props.busy || placementPending || upgradeBusy || shortages.length > 0} onClick={() => select(s)}>
             <img src={imageFor(s)} alt="" width="128" height="192" loading="eager"/><small>{count}</small>
             {onDisplay && <span className="pot-grid-display-badge" aria-hidden="true">展示中</span>}
           </button>;
@@ -235,12 +289,34 @@ export function PotSynthesisGrid(props: {
                   <span>{grade}階 {abilityValue(ability)}</span>
                   {nextAbility && <small>下一階 {nextAbility.grade}階 {abilityValue(nextAbility.ability)}</small>}
                 </p>
-                <small>核定值，同種限一盆。</small>
+                <small className="pot-ability-rule">核定值，同種限一盆。</small>
               </div>
-              {sourceGrade && displayed && !useDisplayed && <small>另有 1 盆展示中，未列入可用數量。</small>}
+              {props.upgrade && upgradeRule && <section className="pot-charm-upgrade" aria-label="在合成介面使用升級符">
+                <div className="pot-charm-row">
+                  <strong>{upgradeCount === null ? "升級符數量確認中" : `升級符 ${upgradeCount} 張`}</strong>
+                  <small>{upgradeRule.from}級 → {upgradeRule.to}級</small>
+                </div>
+                {upgradeCount !== null && upgradeCount > 0 && (!upgradeOpen
+                  ? <small>升級服務暫未開放，已領取的符保留。</small>
+                  : !ownedUpgradePots.length ? <small>尚未持有這種{grade}級盆栽。</small>
+                  : <>
+                    {ownedUpgradePots.length > 1 && <select id={upgradeSelectionId} aria-label="指定要升級的盆栽"
+                      value={selectedUpgradePot} disabled={upgradeBusy || props.busy}
+                      onChange={event=>setSelectedUpgradePot(event.target.value)}>
+                      <option value="">指定要升級的盆栽</option>
+                      {ownedUpgradePots.map((pot,i)=><option key={pot.id} value={pot.id}>
+                        {pot.displayed ? "展示中" : "未展示"} ・ 第 {i+1} 盆
+                      </option>)}
+                    </select>}
+                    <button type="button" disabled={!upgradePot || upgradeBusy || props.busy || stage==="working" || stage==="failed" || placementPending || shortages.length>0}
+                      aria-label={`使用${upgradeRule.name}：將這一盆${upgradeRule.from}升為${upgradeRule.to}`}
+                      onClick={() => void useUpgradeCharm()}>{upgradeBusy ? "確認升級中…" : `使用升級符：剩餘 ${upgradeCount} 張`}</button>
+                  </>)}
+              </section>}
+              {sourceGrade && displayed && !useDisplayed && <small className="pot-source-display-note">另有 1 盆展示中，未列入可用數量。</small>}
               {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}
               {placementStatus && <p role="status" aria-live="polite">{placementStatus}</p>}
-              {!shortages.length && <p role="status" aria-live="polite">{stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，產品已入庫。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣"}</p>}
+              {!shortages.length && <p className={upgradeNotice ? "pot-charm-notice" : undefined} role="status" aria-live="polite">{upgradeNotice || (stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，產品已入庫。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣")}</p>}
               {shortages.length > 0 && <div role="alert">
                 <p>材料不足，合成未執行。請更新盤點後，再查看庫存。</p>
                 <ul>{shortages.map(item => <li key={item.name}>{item.name}：需求 {item.required}、持有 {item.held}、缺少 {item.missing}</li>)}</ul>

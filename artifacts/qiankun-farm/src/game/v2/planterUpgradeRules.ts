@@ -7,6 +7,15 @@ export const planterUpgradeRules = {
   earth_upgrade: {name:"地級盆栽升級符",...planterUpgradeTiers.earth_upgrade,file:null,source:undefined},
 } as const;
 
+export function planterUpgradeForGrade(grade: string): PlanterUpgradeItem | undefined {
+  switch (grade.replace("黄","黃")) {
+    case "黃": return "yellow_upgrade";
+    case "玄": return "mystic_upgrade";
+    case "地": return "earth_upgrade";
+    default: return undefined;
+  }
+}
+
 export function isPlanterUpgradeItem(item: string): item is PlanterUpgradeItem {
   return Object.prototype.hasOwnProperty.call(planterUpgradeRules,item);
 }

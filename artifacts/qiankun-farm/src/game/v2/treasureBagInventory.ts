@@ -117,7 +117,7 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
         description:enabled ? `將 1 盆${upgrade.from}級盆栽升為同品種的${upgrade.to}級，展示中的盆栽留在原位。` : "尚未開放使用。已領取的數量保留。",
         detail:{
           source:upgrade.source,
-          use:enabled ? `選擇${upgrade.from}級盆栽並確認，升級成功才扣 1 張。` : undefined,
+          use:`在「盆栽合成」選擇${upgrade.from}級盆栽，再按使用升級符。升級成功才扣 1 張。`,
           limit:enabled ? `限六種${upgrade.from}級盆栽，不適用於其他品階。` : undefined,
         },
       });

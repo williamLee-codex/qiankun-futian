@@ -57,3 +57,11 @@ it("separates all approved upgrades from the random voucher and shows Earth only
   expect(result.items.find(item=>item.id==="earth_upgrade")?.detail?.source).toBeUndefined();
   expect(treasureBagSlots(warehouse,"/",{...stock,earth_upgrade:0}).items.some(item=>item.id==="earth_upgrade")).toBe(false);
 });
+
+it("always names the synthesis interface in owned charm instructions, including before writes are opened", () => {
+  const stock={farm_protection_1h:0,double_harvest:0,instant_harvest:0,yellow_upgrade:1,mystic_upgrade:2,mysticUpgradeUsable:true};
+  const result=treasureBagSlots(warehouse,"/",stock);
+  for(const item of result.items) expect(item.detail?.use).toContain("盆栽合成");
+  expect(result.items[0].detail?.use).toContain("黃級");
+  expect(result.items[1].detail?.use).toContain("玄級");
+});

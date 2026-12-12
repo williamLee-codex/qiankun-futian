@@ -504,3 +504,50 @@
 .pot-ability-compare[data-ability="chaos"] :is(.pot-ability-heading,.pot-ability-ranks) > * {
   white-space:normal; overflow-wrap:anywhere;
 }
+
+.pot-charm-upgrade { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; align-items:center; margin:0; }
+.pot-charm-row { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.5em; }
+.pot-charm-row > strong { color:#ffe4a6; }
+.pot-charm-upgrade button,.pot-charm-upgrade select { min-height:44px; min-width:0; max-width:100%; border:1px solid #a18748; border-radius:6px; background:#332719; color:#ffe9bd; padding:2px 8px; }
+.pot-charm-upgrade select { grid-column:1/-1; }
+.pot-charm-notice { color:#ffe7af; }
+/* Keep the upgrade target tappable when the short-phone recipe rule shrinks ordinary buttons. */
+.farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-charm-upgrade button:not(.pot-craft-button) { min-height:45px; }
+.pot-charm-upgrade:has(select) .pot-charm-row { grid-column:1/-1; }
+.pot-charm-upgrade select { grid-column:auto; width:100%; }
+
+@media (max-width:360px) and (max-height:520px) {
+  .farm-v2-operation-dialog:has(.pot-charm-upgrade) {
+    max-height:calc(100dvh - 4px);
+    overflow:auto;
+  }
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) { --pot-thumb:15px; }
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) > header { min-block-size:31px; padding-inline-end:46px; }
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) > header p { position:absolute; clip-path:inset(50%); }
+  .pot-synthesis:has(.pot-charm-upgrade) .pot-recipe-art {
+    height:min(100px,var(--pot-visible-height,var(--pot-art)));
+    width:calc(min(100px,var(--pot-visible-height,var(--pot-art))) * var(--pot-art-ratio));
+  }
+  .pot-synthesis:has(.pot-charm-upgrade) :is(.pot-ability-rule,.pot-source-display-note) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
+}
+@media (max-width:360px) and (max-height:520px) {
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) { --pot-thumb:14px; }
+  /* The visible action already says how many charms are left. */
+  .pot-charm-upgrade:has(button) .pot-charm-row {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
+}
+@media (min-width:361px) and (max-width:760px) and (max-height:880px) {
+  .pot-synthesis:has(.pot-charm-upgrade) .pot-recipe-art {
+    height:min(22dvh,var(--pot-visible-height,var(--pot-art)));
+    width:calc(min(22dvh,var(--pot-visible-height,var(--pot-art))) * var(--pot-art-ratio));
+  }
+}
+@media (min-width:761px) and (min-height:650px) {
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) {
+    --pot-thumb:clamp(30px,calc((100dvh - 130px) / 7),72px);
+  }
+  .pot-synthesis:has(.pot-charm-upgrade) .pot-recipe-details { gap:4px; }
+}
