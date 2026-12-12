@@ -58,7 +58,7 @@ for (const desktop of [true, false]) {
 it("flies a mature crop to the warehouse door and removes feedback on server failure", async () => {
   const v = show(true);
   fireEvent.click(screen.getByRole("button",{name:"翡翠凡土，已成熟"}));
-  expect(v.mutate).toHaveBeenCalledWith("harvest",1,undefined);
+  expect(v.mutate).toHaveBeenCalledWith("harvest",1,undefined,expect.any(Function));
   expect(v.flight()?.querySelector("img")?.getAttribute("src")).toContain("images/plants/1-0.webp");
   expect(v.flight()?.style.left).toBe("225px");
   expect(v.flight()?.style.top).toBe("340px");

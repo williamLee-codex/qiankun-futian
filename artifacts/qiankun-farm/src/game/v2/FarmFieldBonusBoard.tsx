@@ -1,3 +1,4 @@
+import type {FarmHarvestCarryOverview} from "./farmHarvestCarryOverview";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { activeFarmSpirit, confirmedFarmSpiritBorrowProtection, spiritRate, type FarmSpiritOverview } from "./farmSpiritOverview";
@@ -22,7 +23,7 @@ const taipeiDeadline = new Intl.DateTimeFormat("zh-TW", {
 
 export function FarmFieldBonusBoard({
   open,onOpenChange,warehouse,plots,firstEntered,onReturnFocus,spiritOverview,
-  activeTalismans, fieldBonusSources, readBonusSources,
+  activeTalismans, fieldBonusSources, readBonusSources, harvestCarryOverview,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,6 +34,7 @@ export function FarmFieldBonusBoard({
   spiritOverview?: FarmSpiritOverview | null;
   activeTalismans?: FarmActiveTalismanEffects;
   fieldBonusSources?: unknown;
+  harvestCarryOverview?:FarmHarvestCarryOverview|null;
   readBonusSources?: () => Promise<{fieldBonusSources?: unknown}>;
 }) {
   const [now, setNow] = useState(Date.now);
@@ -57,6 +59,7 @@ export function FarmFieldBonusBoard({
     );
     return () => { active = false; };
   }, [open, readBonusSources]);
+  const newBatches=harvestCarryOverview?.active===true;
   const report = farmFieldBonusSummary(warehouse, plots, firstEntered, now);
   const { friendship, activities } = readFarmFieldBonusSources(remote ? remote.value : fieldBonusSources, now);
   const protectionUntil = activeTalismans?.protectionExpiresAt ? Date.parse(activeTalismans.protectionExpiresAt) : 0;
@@ -79,14 +82,14 @@ export function FarmFieldBonusBoard({
       <DialogTitle>福田加成</DialogTitle>
       <dl className="farm-bonus-sources" aria-label="加成來源">
         <div><dt>守護大陣</dt><dd>{report.activeFormation ?? "未啟用"}{report.activeFormation && <small>成熟速度 +{report.growth}% · 收成 +{report.harvest}% · 售出金幣 +{report.coin}%</small>}</dd></div>
-        <div><dt>展示盆栽</dt><dd>靈韻 +{report.lingyun} · 好友上限 +{report.extraFriends}<small>不影響成熟或收成</small></dd></div>
+        <div><dt>展示盆栽</dt><dd>靈韻 +{report.lingyun} · 好友上限 +{report.extraFriends}<small>{newBatches?"適用田別的加成列於下方":"不影響目前新播種的成熟或收成"}</small></dd></div>
         <div><dt>靈獸加成</dt><dd>{!spiritOverview ? "尚無已確認的靈獸加成" :
           !spirit ? "目前沒有靈獸上陣" :
           rate ? <>{spirit.id}・前五田收成 +{rate}%<small>第六田不適用</small></> :
           spirit.id === "辟邪狻猊" ? (confirmedFarmSpiritBorrowProtection(spiritOverview, now)
             ? "辟邪狻猊・借運減損 30%，不增加產量" : "辟邪狻猊・借運減損未確認") :
           <>{spirit.id}・{spiritRate(spirit.id) ? "固定增產尚未啟用" : "不增加田地產量"}</>}</dd></div>
-        <div><dt>新手加成</dt><dd>{report.newbie ? "收成 ×6（收成時仍有效才適用）" : "目前未生效"}</dd></div>
+        <div><dt>新手加成</dt><dd>{report.newbie ? (newBatches?"原始收成 +500%（收成時仍有效才適用）":"收成 ×6（收成時仍有效才適用）") : "目前未生效"}</dd></div>
         <div><dt>活動加成</dt><dd>{activities.length ? <>
           {activities.slice(0, 2).map(event => <div className="farm-bonus-event" key={event.id}>
             <span className="farm-bonus-event-name" title={event.title}>{event.title}</span>
@@ -110,17 +113,29 @@ export function FarmFieldBonusBoard({
           </>}
         </> : "目前未生效"}</dd></div>
       </dl>
-      <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : "農田合計"}</strong><span>成熟速度 +{report.growth}% · 收成 +{report.harvest}%{report.newbie && !rate ? "，取整後 ×6" : ""}
-        {rate > 0 && <small>前五田新版批次另計靈獸 +{rate}% · 第六田不加</small>}</span></p>
+      <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : "農田合計"}</strong>
+        {newBatches ? <span>大陣、盆栽等同類加成相加；已播田照原排程。</span> :
+          <span>成熟速度 +{report.growth}% · 收成 +{report.harvest}%{report.newbie && !rate ? "，取整後 ×6" : ""}
+           {rate > 0 && <small>前五田另計靈獸 +{rate}% · 第六田不加</small>}</span>}
+      </p>
       <table className="farm-bonus-table" aria-label="六田原始和加成後數值">
         <thead><tr><th scope="col">農田</th><th scope="col">成熟時間<span>原始 → 加成後</span></th><th scope="col">滿田收成<span>原始 → 加成後</span></th></tr></thead>
-        <tbody>{report.rows.map(row => <tr key={row.id}>
-          <th scope="row">{row.name}{!row.unlocked && <small>未解鎖</small>}</th>
-          <td>{duration(row.baseMs)} <span aria-hidden="true">→</span> <strong>{duration(row.nextMs)}</strong>{row.recordedMs != null && row.recordedMs !== row.nextMs && <small>本批 {duration(row.recordedMs)}</small>}</td>
-          <td>{row.baseYield} <span aria-hidden="true">→</span> <strong>{estimateFor(row.id)?.estimate ?? row.currentYield}</strong> 株{estimateFor(row.id) && <small>含靈獸 +{rate}%</small>}</td>
-        </tr>)}</tbody>
+        <tbody>{report.rows.map(row => {
+          const carry=harvestCarryOverview?.fields.find(cell=>cell.id===row.id);
+          const nextMs=carry?.nextMs??row.nextMs;
+          const plants=carry?.exactPlants;
+          const estimate=plants===undefined?estimateFor(row.id)?.estimate??row.currentYield:plants/100;
+          return <tr key={row.id}>
+            <th scope="row">{row.name}{!row.unlocked && <small>未解鎖</small>}</th>
+            <td>{duration(row.baseMs)} <span aria-hidden="true">→</span> <strong>{duration(nextMs)}</strong>{row.recordedMs != null && row.recordedMs !== nextMs && <small>本批 {duration(row.recordedMs)}</small>}</td>
+            <td>{row.baseYield} <span aria-hidden="true">→</span> <strong>{estimate}</strong> 株
+              {carry && carry.carry>0 ? <small>同田留存 {(carry.carry/100).toFixed(2)} 株</small> :
+                (!newBatches && estimateFor(row.id) && <small>含靈獸 +{rate}%</small>)}
+            </td>
+          </tr>;
+        })}</tbody>
       </table>
-      <DialogDescription id="farm-bonus-notes">成熟時間以現在播種計算；已播的作物沿用原排程。滿田產量以目前加成估算，入庫量以收成當時為準。「含靈獸」僅標在伺服器已確認的新版批次。{additionalApplied && "新增來源未併入估算。"}</DialogDescription>
+      <DialogDescription id="farm-bonus-notes">成熟時間以現在播種計算；已播的作物沿用原排程。{newBatches ? "表列滿田產量為目前估算；實收整株入庫，餘額留同一田下次。" : "滿田產量以目前加成估算，入庫量以收成當時為準。"}{additionalApplied && "新增來源未併入估算。"}</DialogDescription>
     </DialogContent>
   </Dialog>;
 }

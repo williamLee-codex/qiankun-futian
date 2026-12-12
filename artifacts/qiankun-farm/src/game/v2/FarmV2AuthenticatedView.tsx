@@ -841,6 +841,7 @@ export function FarmV2AuthenticatedView(props: {
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
+        harvestCarryOverview={data.harvestCarryOverview}
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
@@ -1083,7 +1084,9 @@ export function FarmV2AuthenticatedView(props: {
       {error && !coinShortfall && <p role="alert">{farmV2ErrorMessage(error)}</p>}
       {coinShortfall && <FarmCoinShortfallNotice key={coinShortfall} scope={coinShortfall} details={errorDetails} read={readWallet} busy={busy || loading}
         onConvert={(direction) => { setWalletDirection(direction); setWalletOpen(true); }} />}
-      {notice && <p role="status">{notice}</p>}
+      {(notice || data.farmerHarvestNotice) && <p role="status">{notice}
+        {data.farmerHarvestNotice && <>{notice && <br/>}農夫：{data.farmerHarvestNotice}</>}
+      </p>}
       <Dialog open={quickQuote !== null} onOpenChange={open => { if (!open && !busy) setQuickQuote(null); }}>
         <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>智慧收播補種</DialogTitle>

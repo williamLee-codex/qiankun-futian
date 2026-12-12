@@ -1,3 +1,4 @@
+import {readFarmHarvestCarryOverview,type FarmHarvestCarryOverview} from "./farmHarvestCarryOverview";
 import { resolveFarmOrdinaryChaosDelivery, type FarmOrdinaryChaosFeature, type FarmOrdinaryChaosDelivery } from "./farmOrdinaryChaosDelivery";
 import { parseFarmSpiritOverview, type FarmSpiritOverview } from "./farmSpiritOverview";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
@@ -13,6 +14,8 @@ import { mapServerLands, mapServerWarehouse } from "./farmV2SceneAdapter";
 import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
+  harvestCarryOverview?:unknown;
+  farmerHarvestCarry?:unknown;
   fieldBonusSources?: unknown;
   features?: { localCoins?: boolean; chaosCrystalMail?: boolean } & FarmOrdinaryChaosFeature;
   caveLingyun?: unknown;
@@ -36,6 +39,8 @@ type Snapshot = {
 };
 
 type SceneData = {
+  harvestCarryOverview?:FarmHarvestCarryOverview|null;
+  farmerHarvestNotice?:string|null;
   fieldBonusSources?: unknown;
   caveLingyun: CaveLingyunSnapshot | null;
   spiritOverview?: FarmSpiritOverview | null;
@@ -132,6 +137,8 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           },
         );
         const nextData = {
+          harvestCarryOverview:readFarmHarvestCarryOverview(snapshot.harvestCarryOverview),
+          farmerHarvestNotice:describeFarmHarvestReceipts(snapshot.farmerHarvestCarry,[1,2,3,4,5,6]),
           fieldBonusSources: snapshot.fieldBonusSources,
           warehouse: snapshot.player.warehouseState as WorkshopWarehouse,
           localCoins: snapshot.features?.localCoins,

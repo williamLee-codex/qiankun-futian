@@ -48,7 +48,7 @@
 .farm-bonus-table { table-layout:fixed; }
 .farm-bonus-table th:first-child { width:24%; }
 .farm-bonus-table :is(th,td):nth-child(2) { width:48%; }
-@media (min-width:700px) {
+@media (min-width:700px), (min-width:500px) and (max-height:440px) {
   .farm-bonus-board {
     grid-template-columns:minmax(210px,.9fr) minmax(0,1.6fr);
     grid-template-areas:"title title" "sources rows" "total rows" "notes notes";
