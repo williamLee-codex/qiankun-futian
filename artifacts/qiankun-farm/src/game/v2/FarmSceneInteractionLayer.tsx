@@ -6,7 +6,7 @@ import type { CaveLingyunSnapshot } from "./caveLingyunSnapshot";
 import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import { FarmFieldCropArt, getFarmCropStage } from "./FarmFieldCropArt";
 import { useCallback, useEffect, useId, useState, useRef, type Ref } from "react";
-import { MOBILE_DECK_LABEL_Y, MOBILE_DECK_VISIBLE_INLAY, SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
+import { MOBILE_DECK_LABEL_Y, MOBILE_DECK_VISIBLE_INLAY, MOBILE_DECK_VISIBLE_INLAY_X, SCENE_LAYOUTS, type SceneRegion } from "./sceneInteractionRuntime";
 import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import { DECOR_CATALOG } from "./decorCatalog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
@@ -438,6 +438,7 @@ export function FarmSceneInteractionLayer(props: {
               const displayStyle = !desktop ? {
                 ...displayPosition,
                 "--mobile-pot-label-y": `${MOBILE_DECK_LABEL_Y[i]}%`,
+                "--mobile-pot-inlay-x": `${MOBILE_DECK_VISIBLE_INLAY_X}%`,
                 "--mobile-pot-inlay-y": `${MOBILE_DECK_VISIBLE_INLAY}%`,
                 "--mobile-pot-foot-x": (mobileFoot?.[0]??50)+"%",
                 "--mobile-pot-foot-y": (mobileFoot?.[1]??90)+"%",

@@ -1048,14 +1048,29 @@ span.farm-v2-cave-formation { pointer-events: none; }
   translate:-50% -85.6%; filter:drop-shadow(0 1px 2px #22150590);
 }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot img {
-  left:50%; top:var(--mobile-pot-inlay-y); bottom:auto; height:100%; width:auto; max-width:none;
+  left:var(--mobile-pot-inlay-x); top:var(--mobile-pot-inlay-y); bottom:auto; height:100%; width:auto; max-width:none;
   scale:none; translate:calc(-1 * var(--mobile-pot-foot-x)) calc(-1 * var(--mobile-pot-foot-y));
 }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot small {
   left:50%; top:var(--mobile-pot-label-y); translate:-50% -50%;
-  font-size:clamp(7px,2.04vw,9px); line-height:1;
+  font-size:clamp(6px, 1.7vw, 7.5px); font-weight:500; line-height:1;
+  text-shadow:0 1px 2px #14100de0; pointer-events:none;
 }
-.farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-pot-entry { translate:-50% -99.1%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-pot-entry {
+  translate:-49% -98.8%;
+  isolation:isolate;
+}
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-pot-entry::before {
+  content:"";
+  position:absolute;
+  left:49%; top:98.8%;
+  width:21%; height:6%;
+  translate:-50% -50%;
+  z-index:-1;
+  border-radius:50%;
+  background:radial-gradient(ellipse,#211507dc 10%,#21150700 73%);
+  pointer-events:none;
+}
 
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-hotspot-label,
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-farmer-single > span {

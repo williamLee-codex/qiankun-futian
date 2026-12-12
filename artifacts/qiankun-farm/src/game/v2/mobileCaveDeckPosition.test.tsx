@@ -22,8 +22,8 @@ it("places each original flower stand halfway past the stone lip on mobile, leav
     expect(parseFloat(pots[i].style.top)*1672/100).toBeCloseTo(measured[i][1],1);
   }
   const sign=screen.getByRole("button",{name:"盆栽合成"}) as HTMLButtonElement;
-  expect(parseFloat(sign.style.left)*941/100).toBeCloseTo(704,1);
-  expect(parseFloat(sign.style.top)*1672/100).toBeCloseTo(658,1);
+  expect(parseFloat(sign.style.left)*941/100).toBeCloseTo(698,1);
+  expect(parseFloat(sign.style.top)*1672/100).toBeCloseTo(677,1);
 });
 
 it("keeps the six original desktop positions and the existing synthesis control", () => {
