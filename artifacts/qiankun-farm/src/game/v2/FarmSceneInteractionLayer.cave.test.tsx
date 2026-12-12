@@ -7,8 +7,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it.each([
   { desktop: true, other: [34.5, 40.3, 45.7, 65.8, 71.5] },
-  { desktop: false, other: [358, 400, 442, 581, 618] },
-])("moves only Tian Shu pedestal, plant and hit area to even out the three right seats ($desktop)", ({desktop, other}) => {
+  { desktop: false, other: [350, 400, 451, 600, 646] },
+])("keeps the Tian Shu pedestal and the neighboring seats anchored within their measured layout ($desktop)", ({desktop, other}) => {
   vi.stubGlobal("matchMedia", () => ({ matches: desktop, addEventListener() {}, removeEventListener() {} }));
   const {container} = render(<FarmSceneInteractionLayer plots={[]} state={{pots: [], decor: [], activeFormation: null}}
     ownerLabel="我的福田" busy={false} />);
@@ -16,7 +16,7 @@ it.each([
   const xs = seats.map(seat => Number.parseFloat(seat.style.left));
   expect(xs.filter((_,i) => i !== 3).map(x => desktop ? x : Math.round(x * 941 / 100))).toEqual(other);
   if (desktop) expect(xs[4] - xs[3]).toBeCloseTo(xs[5] - xs[4], 1);
-  else expect(Math.round(xs[3] * 941 / 100)).toBe(542);
+  else expect(Math.round(xs[3] * 941 / 100)).toBe(550);
   expect(seats[3].querySelector(".farm-v2-approved-pedestal")).toBeTruthy();
 });
 

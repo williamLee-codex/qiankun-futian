@@ -33,7 +33,8 @@ const mobileDeckRegion = (x: number, y: number, w: number, h: number) =>
   region(x / 941 * 100, y / 1672 * 100, w / 941 * 100, h / 1672 * 100);
 const MOBILE_STAND_WIDTH = 52;
 const MOBILE_ART_HEIGHT = 88;
-export const MOBILE_DECK_LABEL_Y = [16, 8, 22, 22, 8, 16].map(p => 100 + (p / MOBILE_ART_HEIGHT) * 100);
+// Follow the same arc, with enough vertical clearance for full names at 320px.
+export const MOBILE_DECK_LABEL_Y = [9, 15, 29, 29, 15, 9].map(p => 100 + (p / MOBILE_ART_HEIGHT) * 100);
 export const MOBILE_DECK_VISIBLE_INLAY = 100 * (1 - MOBILE_STAND_WIDTH * (2 / 3) * (0.856 - 0.375) / MOBILE_ART_HEIGHT);
 // Percent coordinates measured independently against the approved originals.
 // Keep the complete image visible; never use cover/cropped coordinates.
@@ -60,15 +61,18 @@ export const SCENE_LAYOUTS = {
       region(64.6, 64.3, 18.5, 7.2),
     ],
     cave: region(43.5, 24, 21.0, 10.5),
+    // Ground points trace the front stone rim on both sides of the stairway:
+    // the outer pots stand farther back; the inner pair stay equally forward.
     pots: [
-      mobileDeckRegion(358, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
-      mobileDeckRegion(400, 644, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
-      mobileDeckRegion(442, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
-      mobileDeckRegion(542, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
-      mobileDeckRegion(581, 644, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
-      mobileDeckRegion(618, 660, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(350, 666, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(400, 682, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(451, 690, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(550, 690, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(600, 682, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(646, 666, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
     ],
-    potEntry: mobileDeckRegion(661, 667, 61, 64),
+    // The existing sign stays at the right, just behind the sixth pot's rim.
+    potEntry: mobileDeckRegion(704, 658, 61, 64),
     pets: [
       region(3, 43.7, 13.5, 3.5),
       region(23, 43.1, 13.5, 3.5),

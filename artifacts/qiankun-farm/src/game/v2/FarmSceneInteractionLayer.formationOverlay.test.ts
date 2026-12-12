@@ -54,12 +54,12 @@ it("keeps desktop placements and anchors the mobile pots and sign on the stone",
   const mobilePixels = (r: typeof SCENE_LAYOUTS.mobile.potEntry) =>
     coords(r).map((n,i) => Math.round(n * (i % 2 === 0 ? 941 : 1672) / 100));
   expect(SCENE_LAYOUTS.mobile.pots.map(mobilePixels)).toEqual([
-    [358,663,52,88],[400,644,52,88],[442,663,52,88],[542,663,52,88],[581,644,52,88],[618,660,52,88],
+    [350,666,52,88],[400,682,52,88],[451,690,52,88],[550,690,52,88],[600,682,52,88],[646,666,52,88],
   ]);
   expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
     [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[60.1,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
   ]);
-  expect(mobilePixels(SCENE_LAYOUTS.mobile.potEntry)).toEqual([661,667,61,64]);
+  expect(mobilePixels(SCENE_LAYOUTS.mobile.potEntry)).toEqual([704,658,61,64]);
   expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);
 });
 
