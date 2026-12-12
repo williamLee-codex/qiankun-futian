@@ -234,3 +234,88 @@
   .farm-lingyun-pots { gap: 3px; }
   .farm-lingyun-pot-art { height: 22px; }
 }
+
+/* A small crafted display plaque, not a second scene or replacement artwork. */
+.farm-v2-canvas.interior > .farm-cave-display-card {
+  --cave-gold: #ffe0a0;
+  border: 1px solid #d0a86c;
+  border-radius: 20px 5px 18px 5px;
+  background:
+    radial-gradient(85% 66% at 50% 45%, #594069 0%, transparent 80%),
+    linear-gradient(160deg, #2c1d38, #151420 83%);
+  box-shadow: 0 7px 23px #0a0612d9, inset 0 0 0 3px #160f20, inset 0 0 0 4px #a983544f;
+  padding: 9px 12px;
+  gap: 5px;
+}
+.farm-cave-display-card .farm-lingyun-display-header { padding-left: 5px; }
+.farm-cave-display-card .farm-lingyun-inplace-summary b { font-size: 1.38em; font-variant-numeric: tabular-nums; }
+.farm-cave-display-card .farm-lingyun-carousel {
+  border-color: #ffd58d38;
+  background: radial-gradient(65% 80% at 50% 52%, #bd894423, transparent);
+}
+.farm-cave-display-card .farm-lingyun-selected h3 {
+  margin: 0;
+  color: var(--cave-gold);
+  font-size: clamp(13px, 3.4vw, 17px);
+  line-height: 1.25;
+  letter-spacing: .1em;
+}
+.farm-cave-display-item { max-width: 100%; color: #fff6de; font-weight: 650; }
+.farm-cave-display-emblem {
+  width: clamp(76px, 18vw, 106px);
+  color: #ffdc9b;
+  filter: drop-shadow(0 0 5px #f3b76065);
+}
+.farm-cave-display-emblem svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.farm-cave-display-emblem[data-locked="true"] { opacity: .66; filter: none; }
+.farm-cave-display-emblem .farm-cave-arch { opacity: .55; }
+.farm-v2-canvas.interior .farm-cave-display-card .farm-lingyun-inplace-actions > button {
+  min-height: 44px;
+  border-radius: 6px 3px;
+  letter-spacing: .02em;
+}
+.farm-v2-canvas.interior .farm-cave-display-card .farm-cave-display-primary {
+  color: #271823;
+  border-color: #f5d796;
+  background: linear-gradient(#f9dfa0, #c79456);
+  font-weight: 800;
+}
+.farm-v2-canvas.interior .farm-cave-display-card button:focus-visible { outline: 2px solid #fff0b2; outline-offset: 2px; }
+.farm-v2-canvas.interior .farm-cave-display-card .farm-cave-display-remove {
+  justify-self: center; min-height: 24px;
+  padding: 0 9px; color: #f9d5ac; background: transparent; border: 0; font: inherit; font-size: .87em; text-decoration: underline;
+}
+.farm-lingyun-board .farm-lingyun-summary {
+  border-color: #d6b37770;
+  border-radius: 14px 4px;
+  padding-inline: 11px;
+  background: radial-gradient(ellipse at 7% 0%, #765139, #251a30 57%);
+}
+.farm-lingyun-board .farm-lingyun-summary b { font-size: 1.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+.farm-lingyun-board .farm-lingyun-pots li {
+  border-radius: 25px 25px 5px 5px;
+  background: radial-gradient(ellipse at 50% 15%, #604549, #24192f 74%);
+}
+.farm-lingyun-board .farm-lingyun-pot-art img { filter: drop-shadow(0 3px 4px #0e071ba8); }
+@media (max-height: 520px) and (max-width: 767px) {
+  .farm-v2-interaction.mobile .farm-v2-canvas.interior > .farm-cave-display-card { padding: 5px 8px; gap: 3px; }
+  .farm-cave-display-card .farm-cave-display-emblem { width: 74px; }
+  .farm-cave-display-card .farm-lingyun-inplace-footer { display: none; }
+}
+
+/* Overlay only the baked lettering; leave the approved gold artwork and hit area intact. */
+.farm-cave-sixth-plaque {
+  position: absolute; z-index: 2; container-type: inline-size;
+  transform: translate(-50%,-50%);
+  display: grid; place-items: center; pointer-events: none;
+  border-radius: 18%;
+  color: #ffe8ac; background: radial-gradient(ellipse at 48% 60%, #21150a, #120c05 85%);
+}
+.farm-cave-sixth-plaque.is-mobile { left: 85.88%; top: 92.55%; width: 12.8%; height: 2.55%; }
+.farm-cave-sixth-plaque.is-desktop { left: 88.48%; top: 84.20%; width: 8.6%; height: 3.95%; }
+.farm-cave-sixth-plaque b {
+  font: 760 17cqw/1 "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  white-space: nowrap;
+  letter-spacing: .015em;
+  text-shadow: 0 1px 2px #100802;
+}

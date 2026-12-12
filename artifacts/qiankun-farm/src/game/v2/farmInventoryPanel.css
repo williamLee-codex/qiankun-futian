@@ -15,3 +15,50 @@
 
 .farm-art-inventory:has(.farm-inventory-ad-slot)[aria-label="乾坤倉庫"] .farm-inventory-item {grid-template-rows:minmax(0,72%) minmax(0,23%);}
 .farm-art-inventory[aria-label="乾坤倉庫"] .farm-inventory-item img {width:92%;}
+
+.farm-decor-bag-target, .farm-decor-bag-message {
+  position: absolute;
+  z-index: 3;
+  left: 16%;
+  width: 68%;
+  pointer-events: none;
+  text-align: center;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #ffedbf;
+  background: linear-gradient(90deg, transparent, #201027f2 14% 86%, transparent);
+}
+.farm-decor-bag-target {
+  display: grid;
+  place-items: center;
+  font-size: clamp(8px, 2.45cqw, 16px);
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: .05em;
+}
+.farm-decor-bag-message {
+  top: 57%;
+  padding-block: .55em;
+  font-size: clamp(10px, 3.4cqw, 22px);
+}
+.farm-art-inventory .farm-decor-bag-name {
+  position: absolute;
+  inset: auto 2% 4%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff2c7;
+  font-size: clamp(6px, 2.2cqw, 17px);
+  line-height: 1.25;
+  backdrop-filter: blur(2px);
+  text-shadow: 0 0 4px #12061e, 0 1px 2px #12061e;
+  pointer-events: none;
+}
+
+.farm-decor-bag .farm-inventory-item strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.farm-decor-bag .farm-inventory-item > span:first-child:not(.farm-decor-bag-name) {
+  display: grid; place-items: center; aspect-ratio: 1; height: min(81%, 36px);
+  border: 1px solid #e3b768; border-radius: 28%;
+  color: #ffe8ae; background: radial-gradient(circle at 55% 35%, #866157, #2a153e);
+  box-shadow: 0 0 6px #ffc77959; font-size: clamp(10px, 2.7cqw, 22px);
+}

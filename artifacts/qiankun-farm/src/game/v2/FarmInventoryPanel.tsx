@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import calibration from "../../../public/images/farm/inventory/grid-calibration.json";
 import "./farmInventoryPanel.css";
@@ -21,13 +22,14 @@ const adSlots = {
   "treasure-bag-mobile": [[81,1308,862,160]],
 };
 
-export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, onUse }: {
+export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, onUse, placement }: {
   kind: Kind;
   items: readonly InventorySlot[];
   unavailable: boolean;
   onClose: () => void;
   canUse?: (item: InventorySlot) => boolean;
   onUse?: (item: InventorySlot) => void;
+  placement?: { label: string; empty: string; pending: boolean; notice: string };
 }) {
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
   const [category, setCategory] = useState("全部");
@@ -69,7 +71,7 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
   const last = Math.max(0, Math.ceil(selected.length / capacity) - 1);
   const current = Math.min(page, last);
   const tabs = kind === "warehouse" ? ["全部","種子","作物","材料"] : ["全部","洞府","道具","寶箱"];
-  return <dialog ref={dialog} className="farm-art-inventory" aria-label={kind === "warehouse" ? "乾坤倉庫" : "乾坤寶囊"}
+  const contents = <dialog ref={dialog} className={`farm-art-inventory${placement ? " farm-decor-bag" : ""}`} aria-label={kind === "warehouse" ? "乾坤倉庫" : "乾坤寶囊"}
     onPointerDownCapture={event => {
       const target = event.target;
       if (preview?.mode === "touch" &&
@@ -112,7 +114,11 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
       onClick={() => {setCategory(name); setPage(0); setPreview(null);}}>
       {kind === "treasure-bag" && i === 1 && <span aria-hidden="true" style={{position:"absolute", inset:"12% 12%", display:"grid", placeItems:"center", borderRadius:"12%", color:"#f8e5a3", background:"radial-gradient(ellipse at center, #13091d 0 64%, #180b24e8 74%, transparent 100%)", fontFamily:"Noto Sans TC, Microsoft JhengHei, sans-serif", fontSize:mobile ? "5.1cqw" : "3.1cqw", fontWeight:750, textShadow:"0 .07em .08em #000", lineHeight:1, whiteSpace:"nowrap"}}>{name}</span>}
     </button>)}
-    <button type="button" autoFocus aria-label="關閉" className="farm-inventory-hotspot" style={box(controls[key][4])} onClick={onClose} />
+    {placement && <span className="farm-decor-bag-target" role="status" style={(() => {
+      const bottom = controls[key][0][1] + controls[key][0][3];
+      return { top: `${bottom / h * 100 + .34}%`, height: `${(y[0] - bottom) / h * 100 - .48}%` };
+    })()}>{placement.pending ? "正在保存陳設…" : placement.label}</span>}
+    <button type="button" autoFocus aria-label="關閉" disabled={placement?.pending} className="farm-inventory-hotspot" style={box(controls[key][4])} onClick={onClose} />
     {[-1,1].map((direction,i) => <button key={direction} type="button" aria-label={i ? "下一頁" : "上一頁"} className="farm-inventory-hotspot" style={box(controls[key][5+i])}
       disabled={i ? current === last : current === 0} onClick={() => {setPage(current + direction); setPreview(null);}} />)}
     {selected.slice(current * capacity, (current + 1) * capacity).map((item,i) => {
@@ -156,13 +162,19 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
           if (onUse && canUse?.(item)) { stopHold(); onUse(item); }
         }}>
         {item.icon ? <img src={item.icon} alt="" draggable={false} /> : <span aria-hidden="true">{item.symbol}</span>}
+        {placement && <span className="farm-decor-bag-name" aria-hidden="true">{item.name}</span>}
         <strong style={{fontSize: `min(1em, ${quantityWidth * 0.8 / quantity.length}cqw)`}}>{quantity}</strong>
       </button>;
     })}
     {adSlots[key].map((rect, index) => <div key={index} aria-hidden="true"
       data-farm-ad-placement={"farm-v2-" + key + "-" + (index + 1)}
       className="farm-inventory-ad-slot" style={box(rect)} />)}
+    {placement && (!items.length || placement.notice) && <div className="farm-decor-bag-message" role={placement.notice ? "alert" : "status"}>
+      {placement.notice || placement.empty}
+    </div>}
     {unavailable && <span className="farm-inventory-status" role="status">部分庫存暫無法確認</span>}
     {detail && preview && <FarmInventoryItemDetail item={detail} id={detailDomId} touch={preview.mode === "touch"} anchor={preview.anchor} />}
   </dialog>;
+  // Native modal must sit outside the scene siblings the cave deliberately hides.
+  return placement ? createPortal(contents, document.body) : contents;
 }

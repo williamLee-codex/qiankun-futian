@@ -4,6 +4,7 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
+import { caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
@@ -245,6 +246,19 @@ export function FarmV2AuthenticatedView(props: {
     }
   }
   const [panelOpen, setPanelOpen] = useState(false);
+  const [caveBag, setCaveBag] = useState<number | null>(null);
+  const [caveNotice, setCaveNotice] = useState("");
+  const [caveSaving, setCaveSaving] = useState(false);
+  const caveSubmitting = useRef(false);
+  const caveBagOpener = useRef<HTMLButtonElement | null>(null);
+  function closeCaveBag() {
+    if (caveSubmitting.current) return;
+    const opener = caveBagOpener.current;
+    caveBagOpener.current = null;
+    setCaveBag(null);
+    setCaveNotice("");
+    requestAnimationFrame(() => { if (opener?.isConnected) opener.focus({preventScroll:true}); });
+  }
   const [charmInventory, setCharmInventory] = useState<FarmCharmInventory | null | undefined>();
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
@@ -538,6 +552,7 @@ export function FarmV2AuthenticatedView(props: {
     setFriendSettled(false);
     setPanelOpen(true);
   }
+  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag) : [];
   if (visit?.startInCave) {
     return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
       <FarmSceneInteractionLayer key={visit.key} plots={mapServerLands(visit.scene.lands)}
@@ -723,6 +738,22 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
         caveLingyun={data.caveLingyun ?? null}
+        ownCaveDecor={{
+          label: slot => caveDecorLabel(data.warehouse, slot),
+          choose: (slot, anchor) => {
+            if (busy || !data.caveLingyun?.slots.some(s => s.slot === slot && s.unlocked)) return;
+            caveBagOpener.current = anchor;
+            setPanelOpen(false);
+            setCaveNotice("");
+            setCaveBag(slot);
+          },
+          canRemove: slot => slot <= 5 && workshopState(data.warehouse).decor.some(d => d.slot === slot),
+          remove: slot => {
+            if (busy || caveSubmitting.current || slot > 5) return;
+            const current = workshopState(data.warehouse).decor.find(d => d.slot === slot);
+            if (current) void workshop({kind:"placeDecor", decorId:current.id, slot:null});
+          },
+        }}
         state={{
           pots: workshopState(data.warehouse).pots.filter((p) => p.displayed),
           decor: workshopState(data.warehouse).decor,
@@ -790,6 +821,33 @@ export function FarmV2AuthenticatedView(props: {
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
+        }} />}
+      {caveBag !== null && <FarmInventoryPanel key={caveBag} kind="treasure-bag" items={caveOptions.map(choice => choice.item)}
+        unavailable={false} onClose={closeCaveBag}
+        placement={{
+          label: `選擇陳設品｜${caveDecorSlotName(caveBag)}`,
+          empty: caveBag === 6 ? "還沒有可放置的限定陳設品" : "寶囊沒有適合這一位的陳設品",
+          pending: caveSaving,
+          notice: caveNotice,
+        }}
+        canUse={item => !busy && !caveSubmitting.current && caveOptions.some(choice => choice.item.id === item.id)}
+        onUse={async item => {
+          if (busy || caveSubmitting.current || !data.caveLingyun?.slots.some(slot => slot.slot === caveBag && slot.unlocked)) return;
+          const choice = caveOptions.find(candidate => candidate.item.id === item.id);
+          if (!choice) return;
+          caveSubmitting.current = true;
+          setCaveSaving(true);
+          setCaveNotice("");
+          let saved = false;
+          try {
+            saved = await workshop(choice.command);
+          } catch { /* Keep the selected slot open so the same operation can be retried. */ }
+          finally {
+            caveSubmitting.current = false;
+            setCaveSaving(false);
+          }
+          if (saved) closeCaveBag();
+          else setCaveNotice("暫時無法確認保存，請重試同一件陳設品。");
         }} />}
       {randomYellowPotVoucherOpen && <FarmRandomYellowPotVoucherDialog
         onClose={() => setRandomYellowPotVoucherOpen(false)}

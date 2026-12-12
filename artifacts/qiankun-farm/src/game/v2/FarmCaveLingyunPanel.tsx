@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { POT_GRADES } from "./potRuntime";
 import { CAVE_LIGHT_LABELS, type CaveLingyunSnapshot } from "./caveLingyunSnapshot";
+import { caveDecorSlotName } from "./caveDecorPlacement";
 import "./farmCaveLingyunPanel.css";
 
 function CaveLightLabel({ tier }: { tier: CaveLingyunSnapshot["lightTier"] }) {
@@ -26,10 +27,13 @@ export function FarmCaveDisplayBrowser(props: {
   onBrowse: (delta: -1 | 1) => void;
   onContributions: () => void;
   onManage: () => void;
+  onChooseDecor?: (slot: number, anchor: HTMLButtonElement) => void;
+  onRemoveDecor?: () => void;
 }) {
   const snapshot = props.snapshot;
   const slot = snapshot?.slots.find((s) => s.slot === props.selection);
-  return <section aria-label="洞府靈韻與展示位" className="farm-lingyun-interior">
+  const styled = Boolean(props.onChooseDecor);
+  return <section aria-label="洞府靈韻與展示位" className={`farm-lingyun-interior${styled ? " farm-cave-display-card" : ""}`}>
     <div className="farm-lingyun-display-header">
       {snapshot && slot ? <div className="farm-lingyun-inplace-summary">
         <span>洞府靈韻 <b>{snapshot.total}</b></span>
@@ -45,8 +49,20 @@ export function FarmCaveDisplayBrowser(props: {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
         </button>
         <div className="farm-lingyun-selected" aria-live="polite" aria-atomic="true">
-          <b>第 {slot.slot} 位／{snapshot.slots.length}</b>
-          <span>{props.decorName ?? "空位"}</span>
+          {styled ? <>
+            <div className="farm-cave-display-emblem" aria-hidden="true" data-locked={!slot.unlocked}>
+              <svg viewBox="0 0 120 54">
+                <path className="farm-cave-arch" d="M32 47V32C32 15 44 4 60 4s28 11 28 28v15M21 48h78M33 52h54"/>
+                <path d="M24 24h6m-3-3v6m66-9h6m-3-3v6m-53 22h34l-4-7H47z"/>
+                {slot.unlocked
+                  ? <path d="m60 11 11 13-11 10-11-10zm0 5v14m-6-6h12"/>
+                  : <path d="M52 21v-4a8 8 0 0 1 16 0v4m-18 0h20v13H50zm10 5v3"/>}
+              </svg>
+            </div>
+            <h3>{caveDecorSlotName(slot.slot)}</h3>
+            <strong className="farm-cave-display-item">{props.decorName ?? "尚未放置"}</strong>
+          </> : <><b>第 {slot.slot} 位／{snapshot.slots.length}</b>
+          <span>{props.decorName ?? "空位"}</span></>}
           <span className="farm-lingyun-slot-requirement">
             <span>門檻 {slot.threshold} 靈韻</span> <strong>{slot.unlocked ? "已解鎖" : "未解鎖"}</strong>
           </span>
@@ -61,8 +77,14 @@ export function FarmCaveDisplayBrowser(props: {
       </div>
       <div className="farm-lingyun-inplace-actions">
         <button type="button" ref={props.contributionRef} aria-haspopup="dialog" onClick={props.onContributions}>盆栽貢獻</button>
-        <button type="button" disabled={props.busy || !slot.unlocked} onClick={props.onManage}>管理陳設</button>
+        {props.onChooseDecor ? <button type="button" className="farm-cave-display-primary" aria-haspopup="dialog"
+          disabled={props.busy || !slot.unlocked}
+          onClick={event => props.onChooseDecor?.(slot.slot, event.currentTarget)}>
+          {props.decorName ? "更換陳設品" : "放置陳設品"}
+        </button> : <button type="button" disabled={props.busy || !slot.unlocked} onClick={props.onManage}>管理陳設</button>}
       </div>
+      {styled && props.onRemoveDecor && <button type="button" className="farm-cave-display-remove" disabled={props.busy}
+        onClick={props.onRemoveDecor}>收回陳設品</button>}
     </>}
   </section>;
 }

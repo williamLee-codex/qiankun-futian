@@ -29,11 +29,14 @@ export type DecorAsset = {
   slot: number | null;
   acquiredAt: number;
 };
+export type LimitedDecorAsset = { id: string; name: string; acquiredAt: number; source: string };
 export type WorkshopState = {
   attendance?: import("./formationSourcesRuntime").AttendanceState;
   friendInteractions?: import("./friendInteractionRuntime").FriendInteractionState;
   pots: PotAsset[];
   decor: DecorAsset[];
+  limitedDecor?: LimitedDecorAsset[];
+  limitedDecorDisplayId?: string;
   potGallery: Record<string, number>;
   decorGallery: Record<string, number>;
   materials: { 蘊靈砂: number; 九霄玉髓: number };
@@ -61,7 +64,8 @@ export type WorkshopCommand =
   | { kind: "displayPot"; potId: string }
   | { kind: "removePot"; species: number }
   | { kind: "buyDecor"; catalogId: string }
-  | { kind: "placeDecor"; decorId: string; slot: number | null };
+  | { kind: "placeDecor"; decorId: string; slot: number | null }
+  | { kind: "selectLimitedDecor"; decorId: string };
 export function workshopState(w: WorkshopWarehouse): WorkshopState {
   return (
     w.workshop ?? {

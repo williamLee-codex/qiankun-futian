@@ -44,6 +44,12 @@ export function FarmSceneInteractionLayer(props: {
   pendingLandAction?: { landId: number; kind: "sow" | "harvest" | "purchaseSeeds" };
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
   onSection?: (section: string) => void;
+  ownCaveDecor?: {
+    label: (slot: number) => string | undefined;
+    choose: (slot: number, anchor: HTMLButtonElement) => void;
+    remove: (slot: number) => void;
+    canRemove: (slot: number) => boolean;
+  };
   onCultivationOpen?: () => void;
   onBonusOpen?: () => void;
   bonusTargetRef?: Ref<HTMLButtonElement>;
@@ -73,6 +79,7 @@ export function FarmSceneInteractionLayer(props: {
   const lingyunTrigger = useRef<HTMLButtonElement>(null);
   const lingyun = props.readOnly ? undefined : props.caveLingyun;
   const caveSlotName = (slot: number) => {
+    if (!props.readOnly && props.ownCaveDecor) return props.ownCaveDecor.label(slot);
     const decor = props.state.decor.find(item => item.slot === slot);
     return decor ? DECOR_CATALOG.find(item => item.id === decor.catalogId)?.name ?? "已擺放陳設" : undefined;
   };
@@ -95,7 +102,7 @@ export function FarmSceneInteractionLayer(props: {
     caveExit.current?.focus();
     const escape = (event: KeyboardEvent) => {
       // Check before a dialog's handler can dismiss it on the same Escape.
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('dialog[open], [role="dialog"]')) {
         event.preventDefault();
         if (caveDisplayOpener.current) closeCaveDisplay();
         else if (visitingCave) props.onReturnHome?.();
@@ -252,17 +259,20 @@ export function FarmSceneInteractionLayer(props: {
                   setCaveSlot(slot => slot === null ? null : (slot - 1 + delta + count) % count + 1);
                 }}
                 onContributions={() => { setCaveDetail(null); setLingyunOpen(true); }}
-                onManage={() => { setCaveDetail(null); section("洞府"); }} />
+                onManage={() => { setCaveDetail(null); section("洞府"); }}
+                onChooseDecor={props.ownCaveDecor ? (slot, anchor) => { setCaveDetail(null); props.ownCaveDecor?.choose(slot, anchor); } : undefined}
+                onRemoveDecor={props.ownCaveDecor?.canRemove(caveSlot) ? () => props.ownCaveDecor?.remove(caveSlot) : undefined} />
               {lingyunOpen && <FarmCaveLingyunPanel
                 open={lingyunOpen} onOpenChange={setLingyunOpen} snapshot={lingyun}
                 onReturnFocus={() => (lingyunTrigger.current ?? caveExit.current)?.focus({ preventScroll: true })}
               />}
             </>}
+            {!props.readOnly && props.ownCaveDecor && <span aria-hidden="true" className={`farm-cave-sixth-plaque ${desktop ? "is-desktop" : "is-mobile"}`}><b>限定陳設位</b></span>}
             {decorSlots.map(([x, y], i) => {
               const slot = i + 1;
               const name = caveSlotName(slot);
               return <button key={i} type="button" className="farm-v2-decor"
-                aria-label={`洞府陳設位 ${slot}：${name ?? "空位"}`}
+                aria-label={`${!props.readOnly && props.ownCaveDecor && slot === 6 ? "限定陳設位" : `洞府陳設位 ${slot}`}：${name ?? "空位"}`}
                 aria-pressed={lingyun !== undefined ? caveSlot === slot : undefined}
                 aria-describedby={caveDetail?.slot === slot && caveCatalog ? caveTooltipId : undefined}
                 data-cave-decor-occupied={Boolean(name) || undefined}
