@@ -4,7 +4,7 @@ import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountFor
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
 import "./potSynthesisGrid.css";
 import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
-import type { SynthesisMaterialShortage } from "./farmV2ApiClient";
+import type { FarmChaosCrystalCycle, SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { nextPotAbilityForGrade, potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
 import { planterUpgradeForGrade, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import type { FarmCharmInventory } from "./treasureBagInventory";
@@ -39,6 +39,7 @@ export function PotSynthesisGrid(props: {
   readWallet: () => Promise<{ coins: number }>;
   transact: (command: WorkshopCommand, onShortage?: (shortages: SynthesisMaterialShortage[]) => void) => Promise<boolean>;
   refreshFarm?: () => Promise<boolean>;
+  chaosCrystalCycle?: FarmChaosCrystalCycle | null;
   upgrade?: {
     initialItem?: PlanterUpgradeItem;
     inventory?: FarmCharmInventory | null;
@@ -95,6 +96,11 @@ export function PotSynthesisGrid(props: {
   const bonus = potDisplayBonus(selected.species, grade);
   const ability = potAbilityForGrade(selected.species, grade);
   const nextAbility = nextPotAbilityForGrade(selected.species, grade);
+  const crystal = selected.species === 6 && props.chaosCrystalCycle;
+  const hours = crystal ? Math.ceil(crystal.remainingActiveMs / 3_600_000) : 0;
+  const delivery = crystal && (crystal.mailDelivery === "paused" ? "寄信暫停，已寄可領"
+    : crystal.status === "recovery_required" || crystal.mailDelivery === "delayed" ? "寄信待重試，獎勵保留"
+    : crystal.mailDelivery === "active" ? "累計展示 720 小時，站內信發放" : "寄信狀態未確認");
   const recipeRef = useRef<HTMLElement>(null);
   const overviewRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -222,7 +228,7 @@ export function PotSynthesisGrid(props: {
       }
     } finally { inFlight.current = false; }
   }
-  return <section className="pot-synthesis" aria-label="42 格靈植與盆栽合成">
+  return <section className="pot-synthesis" data-crystal-clock={crystal ? "visible" : undefined} aria-label="42 格靈植與盆栽合成">
     {!inventoryAvailable && <p role="alert">伺服器尚未提供盆栽及合成材料庫存，已停止合成與擺放操作，請重新讀取農田。</p>}
     <header><h3>靈植合成圖鑑</h3><p>六種靈植 · 六階盆栽</p></header>
     <div className="pot-synthesis-layout">
@@ -283,8 +289,12 @@ export function PotSynthesisGrid(props: {
               <div className="pot-effects pot-ability-compare" data-ability={ability.kind} aria-label="盆栽作用">
                 <p className="pot-ability-heading">
                   <strong>展示功效：{abilityTitle(ability)}</strong>
-                  {ability.kind === "chaos" && <small>累計展示 {ability.displayedHours} 小時，站內信發放</small>}
+                  {ability.kind === "chaos" && <small>{props.chaosCrystalCycle === null ? "寄信狀態未確認"
+                    : delivery || `累計展示 ${ability.displayedHours} 小時，站內信發放`}</small>}
                 </p>
+                {crystal && <p className="pot-ability-ranks">
+                  {crystal.displayedGrade ? `${crystal.displayedGrade}階展示・${hours ? `剩 ${hours} 小時` : "未滿 1 小時"}` : "未展示，計時暫停"}
+                </p>}
                 <p className="pot-ability-ranks">
                   <span>{grade}階 {abilityValue(ability)}</span>
                   {nextAbility && <small>下一階 {nextAbility.grade}階 {abilityValue(nextAbility.ability)}</small>}

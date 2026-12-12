@@ -93,3 +93,16 @@ describe("responsive synthesis recipe details", () => {
     expect(materials.getByText("1000 / 600")).toBeTruthy();
   });
 });
+
+it("shows actual display timer while delivery is paused and never guesses it for other planters", async () => {
+  const view=render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute}
+    chaosCrystalCycle={{status:"ready",displayedGrade:"仙",remainingActiveMs:20*3600000,mailDelivery:"paused"}} />);
+  expect(screen.queryByText("寄信暫停，已寄可領")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:/混沌晶華 仙階盆栽/}));
+  expect(screen.getByText("寄信暫停，已寄可領")).toBeTruthy();
+  expect(screen.getByText("仙階展示・剩 20 小時")).toBeTruthy();
+  view.rerender(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute}
+    chaosCrystalCycle={{status:"ready",displayedGrade:"仙",remainingActiveMs:20*3600000,mailDelivery:"unknown"}} />);
+  expect(screen.getByText("寄信狀態未確認")).toBeTruthy();
+  expect(screen.queryByText("累計展示 720 小時，站內信發放")).toBeNull();
+});

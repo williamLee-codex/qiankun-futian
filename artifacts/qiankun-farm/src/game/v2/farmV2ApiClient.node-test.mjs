@@ -209,3 +209,24 @@ test('recovery cannot overwrite a different unresolved purchase key',async()=>{
  const api=createFarmV2Api({baseUrl:'https://farm.example/api/farm-backend/',launchToken:'browser-session'});await assert.rejects(api.purchaseSeeds(1,1));
  await assert.rejects(api.resumeSeedPurchase({requestId:'another-original',landId:1,packs:1}),/FARM_SEED_RECOVERY_CONFLICT/);assert.equal(ids.length,2);assert.equal(new Set(ids).size,1);
 });
+
+test("earth voucher preserves one ID through unresolved and wrong-grade receipts", async () => {
+  globalThis.location={origin:"https://farm.example"};
+  const requests = [];
+  globalThis.sessionStorage={getItem:()=>null,setItem:()=>{}};
+  globalThis.fetch=async (url,request)=>{
+    if(url.endsWith("/session")) return Response.json({userId:"synthetic",sessionToken:"cookie-session",reauthenticateUrl:"https://farm.example/launch"});
+    assert.match(url, /\/consumables\/random-earth-pot$/);
+    requests.push({header:request.headers["x-request-id"], body:JSON.parse(request.body)});
+    const i=requests.length;
+    if(i===1)return Response.json({status:"recovery_required"});
+    return Response.json({status:"already_redeemed",reward:{id:"receipt-pot",species:6,grade:i===2?"黃":"地"}});
+  };
+  const api=createFarmV2Api({baseUrl:"https://farm.example/api/farm-backend/",launchToken:"browser-session"});
+  assert.equal((await api.redeemRandomEarthPot()).status,"recovery_required");
+  await assert.rejects(api.redeemRandomEarthPot(),/FARM_VOUCHER_RECEIPT_INVALID/);
+  assert.equal((await api.redeemRandomEarthPot()).reward.grade,"地");
+  assert.ok(requests[0].header);
+  assert.equal(new Set(requests.map(x=>x.header)).size,1);
+  for(const request of requests) assert.equal(request.body.requestId,request.header);
+});

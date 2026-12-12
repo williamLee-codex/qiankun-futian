@@ -98,6 +98,8 @@ export function FarmV2AuthenticatedView(props: {
     readCharmInventory,
     upgradePlanterPot,
     redeemRandomYellowPot,
+    redeemRandomEarthPot,
+    readChaosCrystalCycle,
     useTalisman,
     claimRecurringTask,
     claimSignInToday,
@@ -268,7 +270,29 @@ export function FarmV2AuthenticatedView(props: {
   const [selectedCharm, setSelectedCharm] = useState<{id:FarmTalisman;name:string}|null>(null);
   const [charmBusy, setCharmBusy] = useState(false);
   const [upgradeEntry, setUpgradeEntry] = useState<PlanterUpgradeItem | undefined>();
-  const [randomYellowPotVoucherOpen, setRandomYellowPotVoucherOpen] = useState(false);
+  const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
+  const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
+  const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
+  const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
+  useEffect(() => {
+    if (!panelOpen || panelTab !== "盆栽" || !data?.chaosCrystalMail || !readChaosCrystalCycle) {
+      setChaosCrystalCycle(undefined);
+      return;
+    }
+    let current = true;
+    setChaosCrystalCycle(null);
+    void readChaosCrystalCycle().then(value => {
+      if (!current || !value || typeof value !== "object") return;
+      const row = value as import("./farmV2ApiClient").FarmChaosCrystalCycle;
+      if ((row.status !== "ready" && row.status !== "recovery_required") ||
+        (row.displayedGrade !== null && !["黃","玄","地","天","仙","神"].includes(row.displayedGrade)) ||
+        !Number.isSafeInteger(row.remainingActiveMs) || row.remainingActiveMs < 0 || row.remainingActiveMs > 720*3_600_000)
+        return;
+      setChaosCrystalCycle({...row, mailDelivery: ["active","paused","delayed","unknown"].includes(row.mailDelivery)
+        ? row.mailDelivery : "unknown"});
+    }, () => {});
+    return () => { current = false; };
+  }, [panelOpen, panelTab, data?.chaosCrystalMail, crystalDisplayId, crystalDisplayGrade, readChaosCrystalCycle]);
   const [charmNotice,setCharmNotice] = useState("");
   const charmSubmitting=useRef(false);
   const ownActivePlots = visit ? null : data?.plots;
@@ -816,11 +840,12 @@ export function FarmV2AuthenticatedView(props: {
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
+          : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"
           : isPlanterUpgradeItem(item.id) ? true : charmInventory?.usable===true && ["farm_protection_1h","instant_harvest","double_harvest"].includes(item.id)}
         onUse={item => {
           setPanelOpen(false);
-          if (item.id==="random_yellow_pot") {
-            setRandomYellowPotVoucherOpen(true);
+          if (item.id==="random_yellow_pot" || item.id==="random_earth_pot") {
+            setVoucherGrade(item.id==="random_earth_pot" ? "地" : "黃");
           } else if (isPlanterUpgradeItem(item.id)) {
             openPanel("盆栽", null, item.id);
           } else {
@@ -854,9 +879,9 @@ export function FarmV2AuthenticatedView(props: {
           if (saved) closeCaveBag();
           else setCaveNotice("暫時無法確認保存，請重試同一件陳設品。");
         }} />}
-      {randomYellowPotVoucherOpen && <FarmRandomYellowPotVoucherDialog
-        onClose={() => setRandomYellowPotVoucherOpen(false)}
-        onRedeem={redeemRandomYellowPot}
+      {voucherGrade && <FarmRandomYellowPotVoucherDialog key={voucherGrade} grade={voucherGrade}
+        onClose={() => setVoucherGrade(null)}
+        onRedeem={voucherGrade === "地" ? redeemRandomEarthPot : redeemRandomYellowPot}
         onRefresh={async () => {
           const refreshed = await refresh();
           setCharmInventory(await readCharmInventory());
@@ -960,6 +985,7 @@ export function FarmV2AuthenticatedView(props: {
               busy={busy || loading}
               transact={workshop}
               refreshPotInventory={refresh}
+              chaosCrystalCycle={panelTab === "盆栽" && data.chaosCrystalMail ? (chaosCrystalCycle ?? null) : undefined}
               planterUpgrade={panelTab==="盆栽" ? {
                 initialItem:upgradeEntry,inventory:charmInventory,
                 submit:async (item,potId) => {

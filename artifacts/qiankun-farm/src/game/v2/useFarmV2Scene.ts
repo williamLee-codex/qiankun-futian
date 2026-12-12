@@ -13,7 +13,7 @@ import type { Plot, CropInventory } from "../types";
 
 type Snapshot = {
   fieldBonusSources?: unknown;
-  features?: { localCoins?: boolean } & FarmOrdinaryChaosFeature;
+  features?: { localCoins?: boolean; chaosCrystalMail?: boolean } & FarmOrdinaryChaosFeature;
   caveLingyun?: unknown;
   spiritOverview?: unknown;
   player: {
@@ -40,6 +40,7 @@ type SceneData = {
   spiritOverview?: FarmSpiritOverview | null;
   localCoins?: boolean;
   ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery;
+  chaosCrystalMail?: boolean;
   firstFarmEnteredAt?: number | null;
   warehouse: WorkshopWarehouse;
   missions?: import("./missionRuntime").MissionState;
@@ -146,6 +147,8 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         if (sequence !== readSequence.current) return false;
         setData((current) => ({
           ...nextData,
+          chaosCrystalMail: snapshot.features?.chaosCrystalMail === true ||
+            (!directRead && snapshot.features?.chaosCrystalMail === undefined && current?.chaosCrystalMail === true),
           ordinaryChaosDelivery: resolveFarmOrdinaryChaosDelivery(snapshot.features, directRead, current?.ordinaryChaosDelivery),
           spiritOverview: parseFarmSpiritOverview(snapshot.spiritOverview) ??
             (!directRead && snapshot.spiritOverview === undefined &&
@@ -361,6 +364,10 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.claimRecurringTask(period, taskId, periodKey);
   }, [api]);
+  const readChaosCrystalCycle = useCallback(() => {
+    if (!api) return Promise.reject(new Error("AUTH_REQUIRED"));
+    return api.readChaosCrystalCycle();
+  }, [api]);
   const readCharmInventory = useCallback(() => {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
@@ -372,6 +379,11 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   return {
     readFieldBonusSources,
     readCharmInventory,
+    readChaosCrystalCycle,
+    redeemRandomEarthPot: async () => {
+      if (!api) throw new Error("AUTH_REQUIRED");
+      return api.redeemRandomEarthPot();
+    },
     redeemRandomYellowPot: async () => {
       if (!api) throw new Error("AUTH_REQUIRED");
       return api.redeemRandomYellowPot();
