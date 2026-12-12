@@ -100,7 +100,7 @@ it("gives all six fields the same visible mature height, regardless of planting 
           }));
           const heights = [...html.matchAll(/data-crop-visible-height="([^"]+)"/g)].map(m => Number(m[1]));
           expect(heights).toHaveLength(quantity);
-          for (const height of heights) expect(height/target).toBeCloseTo(stage/100);
+          for (const height of heights) expect(height/target).toBeCloseTo(({25:.1,50:.3,75:.6,100:1})[stage]);
         }
       }
       const plant = getFarmCropImageStyle(landId, target, layout.plotArtSize[0]);
@@ -111,7 +111,7 @@ it("gives all six fields the same visible mature height, regardless of planting 
 });
 it("supplies visible artwork for field two before its growing crop image decodes or if it fails", () => {
   const layout = SCENE_LAYOUTS.mobile;
-  expect(getFarmCropVisibleHeight(0)).toBeCloseTo(10.8);
+  expect(getFarmCropVisibleHeight(0)).toBeCloseTo(5.4);
   for (const stage of [25, 50, 75, 100] as const) {
     const html = renderToStaticMarkup(createElement(FarmFieldCropArt, {
       landId: 2, stage, quantity: 1, soil: layout.plotSoil[1],
@@ -124,7 +124,7 @@ it("supplies visible artwork for field two before its growing crop image decodes
   }
 });
 
-it("moves all six growing canopies ten percent toward the foreground without moving seeds or leaving the soil", () => {
+it("keeps the shared visible plant root within the soil at the ten-percent foreground offset", () => {
   for (const layout of Object.values(SCENE_LAYOUTS)) {
     for (const [i, soil] of layout.plotSoil.entries()) {
       const r = layout.lands[i], center = layout.plotArtCenters[i];

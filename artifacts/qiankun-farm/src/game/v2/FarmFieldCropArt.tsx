@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import type { SoilQuad, ScenePoint } from "./sceneInteractionRuntime";
+import { FARM_FIELD_GROWTH_ASSETS } from "./farmFieldGrowthAssets";
 
 export type FarmCropStage = 0 | 25 | 50 | 75 | 100;
 
@@ -48,26 +49,28 @@ function FarmSeedSprite({ landId, style }: { landId: number; style: CSSPropertie
   </svg>;
 }
 
-// Visible alpha bounds of the six 256x384 approved sprites; compensate for their different margins.
-const cropBounds = [
-  [22,27,236,349], [20,74,235,310], [21,47,235,346],
-  [20,29,236,357], [19,55,236,340], [20,47,234,337],
-] as const;
-/** Use the same scene-relative height in all plots; quantity controls only arrangement. */
-export function getFarmCropVisibleHeight(stage: FarmCropStage) {
-  // Approved 25% lift for all four growth stages. Seeds keep their existing height.
-  // The scene width scales the composition; count does not affect height.
-  return stage === 0 ? 10.8 : 67.5 * stage / 100;
+const stageIndex = {0:0,25:1,50:2,75:3,100:4} as const;
+const stageHeightScale = {25:.10,50:.30,75:.60,100:1} as const;
+const matureVisibleHeight = 67.5;
+
+/** The approved sizes are about the visible alpha bounds, never the full image. */
+export function getFarmCropVisibleHeight(stage: FarmCropStage, landId = 1) {
+  if (stage === 0) return landId === 6 ? 4.6 : 5.4;
+  return matureVisibleHeight * stageHeightScale[stage];
 }
 
-export function getFarmCropImageStyle(landId: number, visibleHeight: number, sceneWidth: number) {
-  const [x1,y1,x2,y2] = cropBounds[landId - 1] ?? cropBounds[0];
-  const drawScale = visibleHeight / (y2 - y1 + 1);
+function artAt(landId: number, stage: FarmCropStage) {
+  return (FARM_FIELD_GROWTH_ASSETS[landId-1] ?? FARM_FIELD_GROWTH_ASSETS[0])[stageIndex[stage]];
+}
+
+export function getFarmCropImageStyle(landId: number, visibleHeight: number, sceneWidth: number, stage: FarmCropStage = 100) {
+  const [,width,height,x1,y1,x2,y2] = artAt(landId,stage);
+  const scale = visibleHeight/(y2-y1);
   return {
     style: {
-      width: 256 * drawScale / sceneWidth * 100 + "cqw",
-      height: 384 * drawScale / sceneWidth * 100 + "cqw",
-      translate: -(x1+x2+1)/512*100 + "% " + (383-y2)/384*100 + "%",
+      width: width*scale/sceneWidth*100+"cqw",
+      height: height*scale/sceneWidth*100+"cqw",
+      translate: -(x1+x2)/(2*width)*100+"% "+(height-y2)/height*100+"%",
     } as CSSProperties,
   };
 }
@@ -120,11 +123,12 @@ export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box, s
   const rows = getFarmCropRows(quantity, landId);
   if (!rows.length) return null;
   const [shade,glow,leaf] = cropPalette[landId - 1] ?? cropPalette[0];
-  const positions = getFarmCropPositions(rows, soil, center, box, landId, stage === 0 ? 0 : .10);
+  const positions = getFarmCropPositions(rows, soil, center, box, landId, .10);
   const [sceneWidth] = sceneSize;
-  const visibleHeight = getFarmCropVisibleHeight(stage);
-  const art = (import.meta.env.BASE_URL ?? "/") + "images/plants/" + landId + "-0.webp";
-  const artLoaded = stage > 25 && loadedArt === art;
+  const visibleHeight = getFarmCropVisibleHeight(stage,landId);
+  const [asset] = artAt(landId,stage);
+  const art = (import.meta.env.BASE_URL ?? "/")+"images/plants/"+asset;
+  const artLoaded = loadedArt === art;
   const style = { "--farm-crop-shade":shade, "--farm-crop-glow":glow, "--farm-crop-leaf":leaf } as CSSProperties;
   return <span className="farm-v2-crop-stage farm-v2-crop-bed" data-stage={stage} data-quantity={quantity}
     data-crop-art={artLoaded ? "loaded" : "fallback"}
@@ -136,10 +140,10 @@ export function FarmFieldCropArt({ landId, stage, quantity, soil, center, box, s
         const smallPlantStyle = { width: (stage === 0 ? sprite : sprite * .75) + "cqw", height: sprite + "cqw" };
         return <span key={item} className="farm-v2-crop-unit" data-crop-visible-height={visibleHeight}
           style={{ left: x + "%", top: y + "%", width: w + "%", height: h + "%" }}>
-          {stage > 25 && <img src={art} alt="" draggable={false} decoding="async"
+          <img key={art} src={art} alt="" draggable={false} decoding="async"
             onLoad={(event) => { if (event.currentTarget.naturalWidth > 0) setLoadedArt(art); }}
             onError={() => setLoadedArt(previous => previous === art ? undefined : previous)}
-            style={getFarmCropImageStyle(landId, visibleHeight, sceneWidth).style} />}
+            style={getFarmCropImageStyle(landId, visibleHeight, sceneWidth, stage).style} />
           {stage === 0
             ? <FarmSeedSprite landId={landId} style={smallPlantStyle} />
             : <FarmVisibleSprout style={smallPlantStyle} compact={stage === 25} contrasting={landId === 2} />}

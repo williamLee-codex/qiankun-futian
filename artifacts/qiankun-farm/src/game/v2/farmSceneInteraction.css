@@ -954,7 +954,7 @@ span.farm-v2-cave-formation { pointer-events: none; }
   filter:drop-shadow(0 1px 1px #080803b0);
 }
 .farm-v2-crop-seed {
-  display:block;
+  display:block; position:absolute; left:50%; bottom:50%; translate:-50% 0;
   overflow:visible; filter:drop-shadow(0 1px 1px #120b08b8);
 }
 .farm-v2-crop-fallback {
@@ -962,7 +962,7 @@ span.farm-v2-cave-formation { pointer-events: none; }
   filter:drop-shadow(0 1px 1px #141004);
 }
 .farm-v2-crop-bed[data-crop-art="fallback"] .farm-v2-crop-unit > img,
-.farm-v2-crop-bed[data-crop-art="loaded"] .farm-v2-crop-fallback { visibility:hidden; }
+.farm-v2-crop-bed[data-crop-art="loaded"] :is(.farm-v2-crop-fallback,.farm-v2-crop-seed) { visibility:hidden; }
 
 
 .farm-v2-scene-tools-anchor .farm-v2-corner-tools > .farm-v2-daily-activity-launcher {
