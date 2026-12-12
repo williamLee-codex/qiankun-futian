@@ -1,5 +1,6 @@
 import { resolveFarmOrdinaryChaosDelivery, type FarmOrdinaryChaosFeature, type FarmOrdinaryChaosDelivery } from "./farmOrdinaryChaosDelivery";
 import { parseFarmSpiritOverview, type FarmSpiritOverview } from "./farmSpiritOverview";
+import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import type { FarmLandId } from "./canonicalLandData";
 import type { FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import type { FarmSeedRecovery } from "./farmV2ApiClient";
@@ -204,6 +205,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         | "unlockCoinLand",
       landId: number,
       quantity?: number,
+      onHarvestReceipt?: (notice:string) => void,
     ) => {
       if (!launchToken || mutationInFlight.current) return false;
       if (!Number.isInteger(landId) || landId < 1 || landId > 6) return false;
@@ -227,7 +229,12 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           else result = await api.exchangeCrops(landId, quantity!);
         }
         // Use the server's post-commit state; older responses require a read.
-        return await refresh(result);
+        const confirmed = await refresh(result);
+        if (confirmed && operation === "harvest" && result && typeof result === "object" && "harvestCarry" in result) {
+          const receipt = describeFarmHarvestReceipts(result.harvestCarry,[landId]);
+          if (receipt) onHarvestReceipt?.(receipt);
+        }
+        return confirmed;
       } catch (cause) {
         // Mutation failures do not invalidate the last confirmed farm snapshot.
         // In particular, insufficient local coins or a pending idempotent request

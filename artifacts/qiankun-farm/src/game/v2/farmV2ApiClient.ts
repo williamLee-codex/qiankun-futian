@@ -63,6 +63,7 @@ export type FarmV2MutationResult = {
   land: FarmV2Land;
   warehouse: FarmV2Warehouse;
   creditedQuantity?: number;
+  harvestCarry?: unknown;
 };
 
 export class FarmV2ApiError extends Error {
@@ -421,7 +422,7 @@ export function createFarmV2Api(input: {
       sessionPromise = null;
     },
     useTalisman: (item: import("./talismanEffects").FarmTalisman, landId: number | null) =>
-      request<{successful:boolean;creditedQuantity?:number;harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
+      request<{successful:boolean;creditedQuantity?:number;harvestCarry?:unknown;harvestedLandIds?:number[];acceleratedLandIds?:number[];protectionExpiresAt?:string}>("farm/v2/consumables/use","POST",{item,landId}),
     upgradePlanterPot: (itemId: PlanterUpgradeItem, potId: string) => request<{successful:true;potId:string;species:number;toGrade?:string}>("farm/v2/consumables/planter-upgrade", "POST", {itemId,potId}),
     redeemRandomYellowPot: () => request<FarmRandomYellowPotRedemption>(RANDOM_YELLOW_POT_REDEMPTION, "POST"),
     redeemRandomEarthPot: () => request<FarmRandomEarthPotRedemption>(RANDOM_EARTH_POT_REDEMPTION, "POST"),

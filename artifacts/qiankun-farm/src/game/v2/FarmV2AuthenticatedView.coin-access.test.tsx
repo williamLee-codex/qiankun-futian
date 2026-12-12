@@ -196,3 +196,19 @@ it.each([["inbox","每72小時寄信"],["paused","寄信暫停"],["unavailable",
     expect(mutate).not.toHaveBeenCalled();
   },
 );
+
+it("renders the server-confirmed same-land harvest remainder in the existing notice", async () => {
+  const warehouse = { seeds:{1:0,2:0,3:0,4:0,5:0,6:0}, crops:{1:0,2:0,3:0,4:0,5:0,6:0} };
+  const t = new Date(Date.now()-300000).toISOString();
+  const mutate = vi.fn(async (_op,_field,_qty,receipt) => {
+    receipt("第 1 田入庫 19 株（上次餘額 0.96，留存 0.44 株）");
+    return true;
+  });
+  showFarm(false,{mutate,data:{warehouse,...mapServerWarehouse(warehouse),plots:mapServerLands([1,2,3,4,5,6].map(landId=>({
+    landId, lifecycle:landId===1?"MATURE":"LOCKED",accessActive:landId===1,
+    plantedQuantity:landId===1?3:0,plantedAt:landId===1?t:null,maturesAt:landId===1?t:null,
+  })))}});
+  fireEvent.click(screen.getByRole("button",{name:/已成熟/}));
+  expect(await screen.findByText("第 1 田入庫 19 株（上次餘額 0.96，留存 0.44 株）")).toBeTruthy();
+  expect(mutate).toHaveBeenCalledExactlyOnceWith("harvest",1,undefined,expect.any(Function));
+});

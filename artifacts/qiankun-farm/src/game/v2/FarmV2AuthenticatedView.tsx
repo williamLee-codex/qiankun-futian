@@ -1,3 +1,4 @@
+import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
 import { isPlanterUpgradeItem, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
@@ -391,9 +392,11 @@ export function FarmV2AuthenticatedView(props: {
   }
 
   async function runQuick(action: FarmV2QuickAction, approval?: string | null) {
+    setNotice(null);
     const result = await quickAction(action, approval);
     if (!result) return;
     setQuickQuote(result.confirmation);
+    setNotice(describeFarmHarvestReceipts(result.harvestCarry, result.harvested ?? []));
     for (const landId of result.harvested ?? []) playLandFlight("harvest", landId, undefined, true);
     for (const landId of result.sown ?? []) playLandFlight("sow", landId, undefined, true);
   }
@@ -494,8 +497,11 @@ export function FarmV2AuthenticatedView(props: {
       playLandFlight(operation, landId, target);
     }
     let ok = false;
+    let harvestReceipt: string | null = null;
     try {
-      ok = await mutate(operation, landId, quantity);
+      ok = operation === "harvest"
+        ? await mutate(operation, landId, quantity, receipt => {harvestReceipt = receipt;})
+        : await mutate(operation, landId, quantity);
     } catch {
       // A rejected transport is an unknown result, never a confirmed rollback.
       // The API retains its original request key; only remove visual feedback.
@@ -507,7 +513,7 @@ export function FarmV2AuthenticatedView(props: {
     setLandFeedback(
       ok && showFeedback ? { landId, kind: operation, confirmed: true } : null,
     );
-    setNotice(ok ? null : "操作未確認，請檢查錯誤並重新讀取。");
+    setNotice(ok ? harvestReceipt : "操作未確認，請檢查錯誤並重新讀取。");
   }
 
   // A direct /farm-v2/ visit may have no farm cookie even when the platform
@@ -909,8 +915,10 @@ export function FarmV2AuthenticatedView(props: {
                 if(selectedCharm.id==="instant_harvest") {
                     const harvested=result.harvestedLandIds?.length ?? 0;
                     const accelerated=result.acceleratedLandIds?.length ?? 0;
+                    const receipt=describeFarmHarvestReceipts(result.harvestCarry,result.harvestedLandIds??[]);
                     const details=[
                       harvested ? `已收成 ${harvested} 田，共 ${result.creditedQuantity ?? 0} 株入庫` : "",
+                      receipt ?? "",
                       accelerated ? `${accelerated} 田縮短 4 小時` : "",
                     ].filter(Boolean);
                     setNotice(details.length ? details.join("；")+"。" : "靈田瞬收符已生效。");
