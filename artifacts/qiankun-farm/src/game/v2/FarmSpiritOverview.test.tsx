@@ -27,6 +27,37 @@ it("replaces the four original descriptions with the approved abilities and genu
   expect(screen.queryByAltText(/正式能力說明圖/)).toBeNull();
 });
 
+it("shows only the two server-enabled chances and respects their active window", () => {
+  const owned = ["尋星犬", "噬時諦聽", "乾坤麒麟"] as const;
+  const overview = {active:{id:"噬時諦聽" as const,untilMs}, owned, fixedYieldEnabled:true, fields:[]};
+  const settings = {tab:"靈寵",warehouse,busy:false,transact:async()=>true};
+  const {rerender} = render(<FarmWorkshopPanel {...settings} spiritOverview={overview}/>);
+  const choose = (pet: string) => fireEvent.click(screen.getByRole("button",{name:pet}));
+  const ability = (name: string) => within(screen.getByLabelText(/靈獸新版能力/)).getByText(name).closest("li")!.textContent;
+  const borrow = "主動借運有 50% 機率取得 2 倍作物";
+  const extra = "黃至天級盆栽合成有 10% 機率多得 1 盆";
+  choose("噬時諦聽");
+  expect(ability(borrow)).toContain("尚未啟用");
+  const enabled = {...overview,revisedChanceEnabled:true};
+  rerender(<FarmWorkshopPanel {...settings} spiritOverview={enabled}/>);
+  expect(ability(borrow)).toContain("生效中");
+  choose("乾坤麒麟");
+  expect(ability(extra)).toContain("上陣時生效");
+  rerender(<FarmWorkshopPanel {...settings} spiritOverview={{...enabled,active:{id:"乾坤麒麟",untilMs}}}/>);
+  expect(ability(extra)).toContain("生效中");
+  rerender(<FarmWorkshopPanel {...settings} spiritOverview={{...enabled,active:{id:"乾坤麒麟",untilMs:1}}}/>);
+  expect(ability(extra)).toContain("上陣時生效");
+  choose("尋星犬");
+  expect(ability("播種時 10% 機率不扣種子")).toContain("尚未啟用");
+});
+
+it("only accepts a boolean released-chance marker", () => {
+  const enabled = {...snapshot,revisedChanceEnabled:true};
+  expect(parseFarmSpiritOverview(enabled)).toEqual(enabled);
+  expect(parseFarmSpiritOverview({...enabled,revisedChanceEnabled:false})).not.toBeNull();
+  expect(parseFarmSpiritOverview({...enabled,revisedChanceEnabled:"true"})).toBeNull();
+});
+
 it("shows the verified spirit yield and its actual field estimate; unknown or expired status must not add production", () => {
   const plots=mapServerLands([1,2,3,4,5,6].map(landId=>({landId, lifecycle:landId===1?"GROWING":"EMPTY", accessActive:true,
     plantedQuantity:landId===1?20:0, plantedAt:landId===1?cropAt:null, maturesAt:landId===1?untilMs+22_000:null})));

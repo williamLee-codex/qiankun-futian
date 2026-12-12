@@ -282,12 +282,15 @@ export function FarmWorkshopPanel(props: {
             pet.acquisition.kind === "crystals" ? `${cost} 水晶` : `累積儲值滿 ${cost} 水晶`;
           const confirmed = activeFarmSpirit(props.spiritOverview, clock);
           const fixed = props.spiritOverview?.fixedYieldEnabled ? (confirmed?.id === pet.id ? "生效中" : "上陣時生效") : "尚未啟用";
+          const confirmedChance = props.spiritOverview?.revisedChanceEnabled === true
+            ? confirmed?.id === pet.id ? "生效中" : "上陣時生效"
+            : "尚未啟用";
           const abilities = {
             尋星犬: [{name:"前五田收成 +10%",status:fixed},{name:"播種時 10% 機率不扣種子",status:"尚未啟用"}],
             辟邪狻猊: [{name:"被好友借運時，作物損失減少 30%",status:confirmedFarmSpiritBorrowProtection(props.spiritOverview, clock) ? "生效中" :
               confirmed?.id===pet.id ? "生效未確認" : "上陣時生效"}],
-            噬時諦聽: [{name:"主動借運有 50% 機率取得 2 倍作物",status:"尚未啟用"}],
-            乾坤麒麟: [{name:"前五田收成 +15%",status:fixed},{name:"黃至天級盆栽合成有 10% 機率多得 1 盆",status:"尚未啟用"}],
+            噬時諦聽: [{name:"主動借運有 50% 機率取得 2 倍作物",status:confirmedChance}],
+            乾坤麒麟: [{name:"前五田收成 +15%",status:fixed},{name:"黃至天級盆栽合成有 10% 機率多得 1 盆",status:confirmedChance}],
           }[pet.id];
           return <div className="farm-four-stage farm-four-pets" role="list" aria-label="靈獸圖鑑">
             <div role="listitem">

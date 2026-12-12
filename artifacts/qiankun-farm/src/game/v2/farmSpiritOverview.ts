@@ -5,6 +5,7 @@ const pets = ["尋星犬","辟邪狻猊","噬時諦聽","乾坤麒麟"] as const
 export type FarmSpiritOverview = {
   active: { id: FarmPetId; untilMs: number } | null;
   fixedYieldEnabled: boolean;
+  revisedChanceEnabled?: boolean;
   owned?: readonly FarmPetId[];
   borrowProtectionPercent?: 0 | 30;
   fields: readonly { id: FarmLandId; percent: 10 | 15; estimate: number | null; cropAt: number | null }[];
@@ -15,6 +16,7 @@ export const spiritRate = (id: FarmPetId | undefined) => id === "尋星犬" ? 10
 export function parseFarmSpiritOverview(value: unknown): FarmSpiritOverview | null {
   const s = value as FarmSpiritOverview | null;
   if (!s || typeof s !== "object" || typeof s.fixedYieldEnabled !== "boolean" || !Array.isArray(s.fields)) return null;
+  if (s.revisedChanceEnabled !== undefined && typeof s.revisedChanceEnabled !== "boolean") return null;
   if (s.active !== null && (!s.active || !pets.includes(s.active.id) || !nonnegative(s.active.untilMs))) return null;
   if (s.owned !== undefined && (!Array.isArray(s.owned) || new Set(s.owned).size !== s.owned.length ||
       s.owned.some(id => !pets.includes(id)) || (s.active && !s.owned.includes(s.active.id)))) return null;
