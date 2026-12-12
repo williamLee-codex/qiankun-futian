@@ -114,7 +114,8 @@
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-pet-character img { object-position: center bottom; }
 .farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet .farm-v2-hotspot-label {
   position: absolute; top: 64%; left: 50%; transform: translateX(-50%);
-  pointer-events:none; width: max-content; color: #ffe18d; text-align: center; font-size: clamp(8px,1.15vw,14px);
+  pointer-events:none; width: max-content; color: #ffe18d; text-align: center;
+  font-size: clamp(10px, .92vw, 12px); font-weight: 650; line-height: 1.14; white-space: nowrap;
 }
 .farm-four-seed { position:absolute; object-fit:contain; pointer-events:none; }
 
@@ -141,8 +142,7 @@
 }
 
 /* Active guarding pet halo */
-.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet.active[data-owned="true"]::before {
-  content: "";
+.farm-v2-interaction .farm-v2-canvas.exterior .farm-v2-pet-guard-halo {
   position: absolute;
   left: calc(50% + var(--pet-shift, 0%));
   top: calc(100% - var(--pet-foot, 40%));
@@ -150,10 +150,10 @@
   width: 77%;
   height: clamp(10px, 31%, 20px);
   box-sizing: border-box;
-  border: clamp(2px, .22vw, 3px) solid #ffe188;
+  border: clamp(1px, .15vw, 2px) solid #fff3b3;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #ffda7633 0%, #ffc44d1a 59%, #ffd06266 100%);
-  box-shadow: 0 0 0 1px #653710, 0 0 6px #ffbd38dc, inset 0 0 5px #fff1a1bd;
+  background: transparent;
+  box-shadow: 0 0 6px #ffbe45ef, inset 0 0 4px #ffe78fdf;
   pointer-events: none;
 }
 /* End guarding pet halo */

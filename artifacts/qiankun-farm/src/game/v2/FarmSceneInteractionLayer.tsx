@@ -471,13 +471,14 @@ export function FarmSceneInteractionLayer(props: {
                 props.state.pets?.activePetId === pet &&
                 (props.state.pets.activeUntil ?? 0) > clock;
               const owned = props.state.pets?.owned.includes(pet) ?? false;
-              const status = active ? "守護中" : owned ? "休息中" : "未取得";
+
               return (
                 <div className={"farm-v2-pet" + (active ? " active" : "")}
                   data-pet-position={i + 1} data-owned={owned} key={pet} style={position(layout.pets[i])}>
+                  {owned && active && <span className="farm-v2-pet-guard-halo" aria-hidden="true" />}
                   <button type="button"
                     className={owned ? "farm-v2-pet-character" : "farm-v2-pet-platform-target"}
-                    aria-label={owned ? `${pet}・${status}` : `${pet}空平台・未取得`}
+                    aria-label={owned ? pet : `${pet}空平台・未取得`}
                     disabled={props.readOnly || props.busy}
                     onClick={() => props.onPetSelect ? props.onPetSelect(pet) : section("靈寵")}>
                     {owned && <span role="img" aria-label={pet}>
@@ -485,7 +486,7 @@ export function FarmSceneInteractionLayer(props: {
                     </span>}
                   </button>
                   <span className="farm-v2-hotspot-label" aria-hidden="true">
-                    {pet}{owned ? <><br />{status}</> : " 🔒"}
+                    {pet}
                   </span>
                 </div>
               );
