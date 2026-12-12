@@ -10,6 +10,7 @@ import type { FarmActiveTalismanEffects } from "./treasureBagInventory";
 import type { WorkshopWarehouse } from "./workshopRuntime";
 import type { Plot } from "../types";
 import "./farmFieldBonusBoard.css";
+import {FarmFieldBonusArtwork,FarmFieldBonusImage} from "./FarmFieldBonusArtwork";
 
 function duration(ms: number) {
   const total = Math.ceil(ms / 1000);
@@ -38,6 +39,10 @@ export function FarmFieldBonusBoard({
   readBonusSources?: () => Promise<{fieldBonusSources?: unknown}>;
 }) {
   const [now, setNow] = useState(Date.now);
+  const [artReady,setArtReady]=useState(false);
+  const [detail,setDetail]=useState<string|null>(null);
+  useEffect(()=>{if(!open)setDetail(null);},[open]);
+
   useEffect(() => {
     if (!open) return;
     setNow(Date.now());
@@ -76,21 +81,52 @@ export function FarmFieldBonusBoard({
       f.percent === rate && f.estimate !== null && f.cropAt === position.plantedAt) : null;
     return detail || null;
   };
+  const rows=report.rows.map(row=>{
+    const carry=harvestCarryOverview?.fields.find(cell=>cell.id===row.id);
+    const nextMs=carry?.nextMs??row.nextMs;
+    const plants=carry?.exactPlants;
+    const estimate=plants===undefined?estimateFor(row.id)?.estimate??row.currentYield:plants/100;
+    return {...row,carry,nextMs,estimate,baseTime:duration(row.baseMs),nextTime:duration(nextMs)};
+  });
+  const art=artReady&&detail===null;
+  const notes=[
+    "已播田沿用原排程",
+    newBatches?"估算產量，餘額留同一田":"估算產量，以入庫為準",
+    additionalApplied?"新增來源未併入估算":newBatches?"同類加成依現行規則相加":"各來源說明可點圖卡",
+  ];
+  const cards=[
+    {label:"守護大陣",short:"大陣",status:report.activeFormation?"已啟用":"未啟用"},
+    {label:"靈獸加成",short:"靈獸",status:spirit?"已上陣":"未上陣"},
+    {label:"展示盆栽",short:"盆栽",status:`靈韻+${report.lingyun}`},
+    {label:"現有種植排程",short:"排程",status:"照原排程"},
+    {label:"新手加成",short:"新手",status:report.newbie?"生效中":"未生效"},
+    {label:"好友加成",short:"好友",status:friendship?`${friendship.count}位`:remote?.failed?"待確認":"未生效"},
+    {label:"符咒加成",short:"符咒",status:protectionActive||doubleLands.length>0?"生效中":"未生效"},
+    {label:"活動加成",short:"活動",status:activities.length?`${activities.length}項`:"未生效"},
+  ];
+  const total={
+    yield:newBatches||additionalApplied?"依各田":`+${report.harvest}%`,
+    time:newBatches||additionalApplied?"依各田":`+${report.growth}%`,
+  };
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="farm-bonus-board" aria-describedby="farm-bonus-notes"
+    <DialogContent className={art?"farm-bonus-board farm-bonus-art-board":detail?"farm-bonus-board farm-bonus-live-detail":"farm-bonus-board"}
+      aria-describedby={art?"farm-bonus-art-notes":"farm-bonus-notes"}
       onCloseAutoFocus={event => { event.preventDefault(); onReturnFocus(); }}>
-      <DialogTitle>福田加成</DialogTitle>
+      <DialogTitle className={art?"sr-only":undefined}>福田加成</DialogTitle>
+      <FarmFieldBonusImage ready={art} onLoad={()=>setArtReady(true)} onError={()=>setArtReady(false)}/>
+      {art?<FarmFieldBonusArtwork cards={cards} rows={rows} total={total} notes={notes} onDetails={setDetail}/>:<>
+      {artReady&&detail!==null&&<button type="button" className="farm-bonus-return" onClick={()=>setDetail(null)}>返回加成儀錶板</button>}
       <dl className="farm-bonus-sources" aria-label="加成來源">
-        <div><dt>守護大陣</dt><dd>{report.activeFormation ?? "未啟用"}{report.activeFormation && <small>成熟速度 +{report.growth}% · 收成 +{report.harvest}% · 售出金幣 +{report.coin}%</small>}</dd></div>
-        <div><dt>展示盆栽</dt><dd>靈韻 +{report.lingyun} · 好友上限 +{report.extraFriends}<small>{newBatches?"適用田別的加成列於下方":"不影響目前新播種的成熟或收成"}</small></dd></div>
-        <div><dt>靈獸加成</dt><dd>{!spiritOverview ? "尚無已確認的靈獸加成" :
+        <div hidden={detail!==null&&detail!=="守護大陣"}><dt>守護大陣</dt><dd>{report.activeFormation ?? "未啟用"}{report.activeFormation && <small>成熟速度 +{report.growth}% · 收成 +{report.harvest}% · 售出金幣 +{report.coin}%</small>}</dd></div>
+        <div hidden={detail!==null&&detail!=="展示盆栽"}><dt>展示盆栽</dt><dd>靈韻 +{report.lingyun} · 好友上限 +{report.extraFriends}<small>{newBatches?"適用田別的加成列於下方":"不影響目前新播種的成熟或收成"}</small></dd></div>
+        <div hidden={detail!==null&&detail!=="靈獸加成"}><dt>靈獸加成</dt><dd>{!spiritOverview ? "尚無已確認的靈獸加成" :
           !spirit ? "目前沒有靈獸上陣" :
           rate ? <>{spirit.id}・前五田收成 +{rate}%<small>第六田不適用</small></> :
           spirit.id === "辟邪狻猊" ? (confirmedFarmSpiritBorrowProtection(spiritOverview, now)
             ? "辟邪狻猊・借運減損 30%，不增加產量" : "辟邪狻猊・借運減損未確認") :
           <>{spirit.id}・{spiritRate(spirit.id) ? "固定增產尚未啟用" : "不增加田地產量"}</>}</dd></div>
-        <div><dt>新手加成</dt><dd>{report.newbie ? (newBatches?"原始收成 +500%（收成時仍有效才適用）":"收成 ×6（收成時仍有效才適用）") : "目前未生效"}</dd></div>
-        <div><dt>活動加成</dt><dd>{activities.length ? <>
+        <div hidden={detail!==null&&detail!=="新手加成"}><dt>新手加成</dt><dd>{report.newbie ? (newBatches?"原始收成 +500%（收成時仍有效才適用）":"收成 ×6（收成時仍有效才適用）") : "目前未生效"}</dd></div>
+        <div hidden={detail!==null&&detail!=="活動加成"}><dt>活動加成</dt><dd>{activities.length ? <>
           {activities.slice(0, 2).map(event => <div className="farm-bonus-event" key={event.id}>
             <span className="farm-bonus-event-name" title={event.title}>{event.title}</span>
             <small>{event.effects
@@ -99,19 +135,20 @@ export function FarmFieldBonusBoard({
           </div>)}
           {activities.length > 2 && <small>另有 {activities.length - 2} 項活動，請見公告或站內信。</small>}
         </> : "目前未生效"}</dd></div>
-        <div><dt>好友加成</dt><dd>{friendship ? <>
+        <div hidden={detail!==null&&detail!=="好友加成"}><dt>好友加成</dt><dd>{friendship ? <>
           <span>{friendship.count} 位有效好友</span>
           <small>{friendship.effects
             ? `六田生長速度 +${friendship.effects.growthPercent}% · 收成 +${friendship.effects.harvestPercent}%`
             : "目前未生效"}</small>
         </> : remote?.failed ? "好友資料暫無法確認" : "目前未生效"}</dd></div>
-        <div><dt>符咒加成</dt><dd>{protectionActive || doubleLands.length ? <>
+        <div hidden={detail!==null&&detail!=="符咒加成"}><dt>符咒加成</dt><dd>{protectionActive || doubleLands.length ? <>
           {protectionActive && <div>保護符：全田保護，剩 {duration(protectionUntil - now)}</div>}
           {doubleLands.length > 0 && <>
             <div>雙倍符：額外給原始數量一次</div>
             <small>作用田：{doubleLands.map(land => land.landName).join("、")}</small>
           </>}
         </> : "目前未生效"}</dd></div>
+        {detail==="現有種植排程"&&<div><dt>現有種植排程</dt><dd>已播的作物沿用原排程；表列成熟時間依現在播種計算。</dd></div>}
       </dl>
       <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : "農田合計"}</strong>
         {newBatches ? <span>大陣、盆栽等同類加成相加；已播田照原排程。</span> :
@@ -120,11 +157,8 @@ export function FarmFieldBonusBoard({
       </p>
       <table className="farm-bonus-table" aria-label="六田原始和加成後數值">
         <thead><tr><th scope="col">農田</th><th scope="col">成熟時間<span>原始 → 加成後</span></th><th scope="col">滿田收成<span>原始 → 加成後</span></th></tr></thead>
-        <tbody>{report.rows.map(row => {
-          const carry=harvestCarryOverview?.fields.find(cell=>cell.id===row.id);
-          const nextMs=carry?.nextMs??row.nextMs;
-          const plants=carry?.exactPlants;
-          const estimate=plants===undefined?estimateFor(row.id)?.estimate??row.currentYield:plants/100;
+        <tbody>{rows.map(row => {
+          const {carry,nextMs,estimate}=row;
           return <tr key={row.id}>
             <th scope="row">{row.name}{!row.unlocked && <small>未解鎖</small>}</th>
             <td>{duration(row.baseMs)} <span aria-hidden="true">→</span> <strong>{duration(nextMs)}</strong>{row.recordedMs != null && row.recordedMs !== nextMs && <small>本批 {duration(row.recordedMs)}</small>}</td>
@@ -136,6 +170,7 @@ export function FarmFieldBonusBoard({
         })}</tbody>
       </table>
       <DialogDescription id="farm-bonus-notes">成熟時間以現在播種計算；已播的作物沿用原排程。{newBatches ? "表列滿田產量為目前估算；實收整株入庫，餘額留同一田下次。" : "滿田產量以目前加成估算，入庫量以收成當時為準。"}{additionalApplied && "新增來源未併入估算。"}</DialogDescription>
+      </>}
     </DialogContent>
   </Dialog>;
 }

@@ -1,0 +1,131 @@
+.farm-bonus-art-preload {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+  opacity: 0; pointer-events: none; inset: 0 auto auto 0;
+}
+.farm-bonus-board.farm-bonus-art-board {
+  --cab-x: 19.92%;
+  --cab-step: 9.37%;
+  --cab-top: 19.6%;
+  --cab-row: 24.95%;
+  --cab-w: 8.62%;
+  --cab-h: 23.3%;
+  --cab-label: 43%;
+  --ct-x: 54.55%;
+  --ct-y: 23.38%;
+  --ct-w: 42.05%;
+  --ct-h: 43.7%;
+  --ct-c1: 25.5%;
+  --ct-c2: 43.7%;
+  --cs-x: 15.9%;
+  --cs-y: 76.6%;
+  --cs-w: 35.1%;
+  --cs-h: 11.2%;
+  --cn-x: 62.4%;
+  --cn-y: 73.7%;
+  --cn-w: 30.7%;
+  --cn-h: 13.3%;
+  --cx: 96.7%;
+  --cy: 12.1%;
+  position:fixed; inset:50% auto auto 50%; translate:-50% -50%; transform:none;
+  animation:none !important; transition:none;
+  display: block; box-sizing: border-box; padding: 0; gap: 0;
+  inline-size: min(1120px, calc(100vw - 10px), calc((100dvh - 14px) * 1.80561555));
+  max-inline-size: none; block-size: auto; aspect-ratio: 1672 / 926; max-block-size: none;
+  overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  container-type: inline-size; color: #fff0bb; font-family: "Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+.farm-bonus-art-board > picture.farm-bonus-art-image, .farm-bonus-art-image > img {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; pointer-events: none;
+}
+.farm-bonus-art-board > button:last-child:not(.farm-bonus-art-close) { display: none; }
+.farm-bonus-art-card {
+  position: absolute; inset-inline-start: calc(var(--cab-x) + var(--bonus-column) * var(--cab-step));
+  inset-block-start: calc(var(--cab-top) + var(--bonus-row) * var(--cab-row));
+  translate: -50% 0; inline-size: var(--cab-w); block-size: var(--cab-h);
+  border: 0; background: transparent; color: #321b09; padding: 0; border-radius: 8px;
+  cursor: pointer;
+}
+.farm-bonus-art-card > span {
+  position: absolute; inset: auto 4% 2.5%; block-size: var(--cab-label);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: .04em; font-size: clamp(8px, 2.1cqw, 17px); line-height: 1.15;
+  white-space: nowrap;
+}
+.farm-bonus-art-card b { font-weight: 800; padding: 0; }
+.farm-bonus-art-card small { font-size: .82em; font-weight: 650; color:inherit; }
+.farm-bonus-art-card:focus-visible,.farm-bonus-art-close:focus-visible { outline: 2px solid #fff4c0; outline-offset: -2px; }
+.farm-bonus-art-close {
+  position: absolute; inset-inline-start: var(--cx); inset-block-start: var(--cy);
+  translate: -50% -50%; inline-size: max(42px,6cqw); block-size: max(42px,6cqw);
+  border-radius: 50%; border: 0; background: transparent; cursor: pointer;
+}
+.farm-bonus-art-table {
+  position: absolute; inset: var(--ct-y) auto auto var(--ct-x);
+  inline-size: var(--ct-w); block-size: var(--ct-h);
+  table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  font-size: clamp(8px, 1.55cqw, 16px); line-height: 1;
+  color: #fff2c7; text-align: center; font-variant-numeric:tabular-nums;
+}
+.farm-bonus-art-table col:first-child { width: var(--ct-c1); }
+.farm-bonus-art-table col:nth-child(2) { width: var(--ct-c2); }
+.farm-bonus-art-table :is(th,td) { padding: 0; border: 0; white-space: nowrap; }
+.farm-bonus-art-table th { font-weight: 620; }
+.farm-bonus-art-table tr { height: calc(100% / 7); }
+.farm-bonus-art-table thead th:not(:first-child) span { padding-inline-start: 34%; }
+.farm-bonus-art-table tbody th span { display: block; padding-inline-start: 47%; }
+.farm-bonus-art-table td strong { color: #ffe290; }
+.farm-bonus-art-table tr[data-locked=true] { color: #c9cfaf; }
+.farm-bonus-art-table tr[data-locked=true] td strong { color: inherit; }
+.farm-bonus-art-totals {
+  position: absolute; inset: var(--cs-y) auto auto var(--cs-x);
+  width: var(--cs-w); height: var(--cs-h); display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-auto-rows: 1fr; align-items: center; text-align: center;
+  font-size: clamp(8px,1.8cqw,18px); line-height: 1.2; color: #fff1c5; text-shadow: 0 1px 2px #392109;
+}
+.farm-bonus-art-totals > div { display: grid; margin-inline-start: 22%; }
+.farm-bonus-art-totals strong { font-size: 1.22em; font-weight: 800; }
+.farm-bonus-art-notes {
+  position: absolute; inset: var(--cn-y) auto auto var(--cn-x);
+  width: var(--cn-w); height: var(--cn-h); display: grid; grid-template-rows: repeat(3,minmax(0,1fr));
+  align-items: center; font-size: clamp(8px,1.55cqw,16px); line-height: 1.12;
+}
+.farm-bonus-art-notes > span { white-space: nowrap; }
+.farm-bonus-board .farm-bonus-return {
+  position:absolute; inset:8px 39px auto auto; padding:.22em .5em; min-height:26px; font-size:clamp(10px,2.8vw,13px);
+  color: #ffe5a5; background: #28503e; border:1px solid #a5854b; border-radius:6px;
+}
+@media (max-width:640px) and (orientation:portrait) {
+  .farm-bonus-board.farm-bonus-art-board {
+    --cab-x: 33.1%; --cab-step: 13.78%; --cab-top: 9.95%; --cab-row: 13.55%;
+    --cab-w: 12.8%; --cab-h: 12.7%; --cab-label: 34%;
+    --ct-x: 15.89%; --ct-y: 52.60%; --ct-w: 64.78%; --ct-h: 23.44%;
+    --ct-c1: 22.55%; --ct-c2: 39.23%;
+    --cs-x: 19.55%; --cs-y: 40.8%; --cs-w: 62.9%; --cs-h: 6.7%;
+    --cn-x: 28.35%; --cn-y: 79.8%; --cn-w: 48.5%; --cn-h: 8.4%;
+    --cx: 80.58%; --cy: 6.52%;
+    inline-size: min(560px, calc(100vw - 4px), calc((100dvh - 10px) * .88396946));
+    aspect-ratio: 1158 / 1310;
+  }
+  .farm-bonus-art-card > span { font-size: clamp(8px,2.75cqw,15px); }
+  .farm-bonus-art-table { font-size: clamp(8px,2.4cqw,14px); }
+  .farm-bonus-art-table thead th:not(:first-child) span { padding-inline-start: 35%; }
+  .farm-bonus-art-totals { font-size: clamp(8px,2.65cqw,15px); }
+  .farm-bonus-art-notes { font-size: clamp(8px,2.45cqw,14px); }
+}
+
+/* The focus view shows the tapped source, not the other seven blocks of copy. */
+.farm-bonus-board.farm-bonus-live-detail {
+  position: fixed; inset:50% auto auto 50%; translate:-50% -50%; transform:none;
+  animation:none !important; transition:none;
+  block-size:auto; align-content:start; min-block-size:0;
+}
+.farm-bonus-live-detail .farm-bonus-sources > div[hidden] { display:none !important; }
+.farm-bonus-board.farm-bonus-live-detail h2 { padding-inline-end: 130px; }
+@media (min-width:500px) and (max-height:400px) {
+  .farm-bonus-board.farm-bonus-live-detail {
+    grid-template-areas:"title title" "sources rows" "total rows" "notes rows";
+    padding:6px; gap:2px 6px;
+  }
+  .farm-bonus-live-detail :is(th,td) { padding:.1em .15em; }
+}
