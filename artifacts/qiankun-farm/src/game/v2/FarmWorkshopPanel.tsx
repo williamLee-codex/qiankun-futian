@@ -188,9 +188,8 @@ export function FarmWorkshopPanel(props: {
                       key={i}
                       value={i + 1}
                       disabled={
-                        i >= summary.unlockedSlots ||
-                        !RELEASED_DECOR.find((c) => c.id === d.catalogId)
-                          ?.allowedSlots.some((slot: number) => slot === i + 1)
+                        i === 5 || i >= summary.unlockedSlots ||
+                        !RELEASED_DECOR.some((c) => c.id === d.catalogId)
                       }
                     >
                       陳設位 {i + 1}（靈韻 {i * 20}）

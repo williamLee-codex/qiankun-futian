@@ -40,12 +40,11 @@ export function caveDecorChoices(w: WorkshopWarehouse, slot: number): Choice[] {
     }));
   }
   const current = state.decor.find(d => d.slot === slot);
-  const currentAllowed: readonly number[] = current ? catalogFor(current.catalogId)?.allowedSlots ?? [] : [];
+  const knownOccupant = !current || Boolean(catalogFor(current.catalogId));
   return state.decor.flatMap((asset): Choice[] => {
     const catalog = catalogFor(asset.catalogId);
-    const allowed: readonly number[] = catalog?.allowedSlots ?? [];
-    if (!catalog || asset.slot === slot || !allowed.includes(slot) ||
-        (current && asset.slot !== null && asset.slot !== 6 && !currentAllowed.includes(asset.slot))) return [];
+    if (!catalog || asset.slot === slot ||
+        (!knownOccupant && asset.slot !== null && asset.slot !== 6)) return [];
     return [{
       item: { id: "decor-" + asset.id, name: catalog.name, quantity: 1, category: "洞府",
         symbol: "❖", description: asset.slot === null ? "已持有・寶囊" : `已在${caveDecorSlotName(asset.slot)}`,

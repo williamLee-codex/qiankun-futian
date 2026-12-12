@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createEmptyFarmWarehouse } from "./warehouseRuntime";
 import { workshopState, type WorkshopWarehouse } from "./workshopRuntime";
+import { treasureBagSlots } from "./treasureBagInventory";
 import { caveDecorChoices, caveDecorLabel } from "./caveDecorPlacement";
 
 function fixture(): WorkshopWarehouse {
@@ -9,12 +10,18 @@ function fixture(): WorkshopWarehouse {
     {id:"legacy",catalogId:"DF012",slot:6,acquiredAt:1},
     {id:"owned",catalogId:"DF001",slot:null,acquiredAt:2},
     {id:"here",catalogId:"DF002",slot:1,acquiredAt:3},
-    {id:"wrong",catalogId:"DF010",slot:null,acquiredAt:4},
+    {id:"high",catalogId:"DF018",slot:null,acquiredAt:4},
   ], limitedDecor: [{id:"limited-1",name:"乾坤豐穰鼎",source:"peak",acquiredAt:5}] };
   return w;
 }
-it("lists only compatible owned articles, not the item already on the pedestal", () => {
-  expect(caveDecorChoices(fixture(), 1).map(x => x.command)).toEqual([{kind:"placeDecor",decorId:"owned",slot:1}]);
+it("includes known owned DF018 in slot 1 and excludes the article already there", () => {
+  expect(caveDecorChoices(fixture(), 1).map(x => x.command)).toEqual([
+    {kind:"placeDecor",decorId:"legacy",slot:1},
+    {kind:"placeDecor",decorId:"owned",slot:1},
+    {kind:"placeDecor",decorId:"high",slot:1},
+  ]);
+  const high = treasureBagSlots(fixture(), "/").items.find(item => item.id === "decor-high");
+  expect(high?.detail?.use).toBe("可放在任一已解鎖的一般陳設位（第 1～5 位）。");
   expect(caveDecorChoices(fixture(), 0)).toEqual([]);
 });
 it("reserves sixth position for owned rewards, preserves the legacy label until a real change", () => {

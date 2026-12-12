@@ -53,7 +53,7 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
       id:"decor-" + decor.id, name:catalog?.name ?? decor.catalogId, quantity:1,
       category:"道具", symbol:"🏮", description:"用於洞府陳設，可擺放或收回。",
       detail:catalog ? {
-        use:`可擺放在第 ${catalog.allowedSlots.join("、")} 位置。`,
+        use:"可放在任一已解鎖的一般陳設位（第 1～5 位）。",
         source:`洞府陳設商店，${catalog.price.toLocaleString("zh-TW")} 金幣。`,
         limit:catalog.repeatable ? undefined : "不可重複購買。",
       } : { use:"在洞府陳設管理操作。" },
