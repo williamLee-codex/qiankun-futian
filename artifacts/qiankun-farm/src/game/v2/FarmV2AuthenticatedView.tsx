@@ -246,9 +246,9 @@ export function FarmV2AuthenticatedView(props: {
   function openPanel(tab: string, petId: string | null = null, upgradeItem?: PlanterUpgradeItem) {
     setUpgradeEntry(upgradeItem);
     setFocusedPetId(petId);
-    const destination = tab === "每日任務" || tab === "福田任務" || (tab === "任務" && weeklyOpen) ? "獎勵任務" : tab;
+    const destination = tab === "每日任務" || tab === "獎勵任務" || tab === "福田任務" || (tab === "任務" && weeklyOpen) ? "福田任務" : tab;
     setPanelTab(destination);
-    if (destination === "獎勵任務" && canReadRecurring) void refreshTasks();
+    if (destination === "福田任務" && canReadRecurring) void refreshTasks();
     setPanelOpen(true);
     const inspection = tab === "福田倉庫" ? "warehouse" : tab === "靈寵" ? "pet" : null;
     if (inspection && inspectDailyActivity) {
@@ -842,8 +842,9 @@ export function FarmV2AuthenticatedView(props: {
         <button type="button" className="farm-v2-newcomer-launcher" aria-label="查看新手六倍公告" title="新手六倍" onClick={()=>setNewcomerNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/newcomer-6x-icon.png`} alt="新手六倍" /></button>
         <button type="button" className="farm-v2-first-recharge-launcher" aria-label="查看首儲獎勵公告" title="首儲獎勵" onClick={()=>setFirstRechargeNoticeOpen(true)}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/first-recharge-icon.png`} alt="首儲獎勵" /></button>
         <button ref={dailyActivityTarget} type="button" className="farm-v2-daily-activity-launcher" aria-haspopup="dialog"
-          aria-label="獎勵任務" title="獎勵任務" disabled={busy||loading} onClick={()=>openPanel("獎勵任務")}>
+          aria-label="福田任務" title="福田任務" disabled={busy||loading} onClick={()=>openPanel("福田任務")}>
           <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/reward-tasks-icon.webp`} alt="" draggable={false} />
+          <span className="farm-task-launcher-caption" aria-hidden="true">福田任務</span>
           {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
@@ -952,13 +953,13 @@ export function FarmV2AuthenticatedView(props: {
             }}>使用 1 張{selectedCharm.id==="instant_harvest" ? selectedCharm.name : ""}</button>
         </DialogContent>}
       </Dialog>
-      <FarmRewardTasksDialog open={panelOpen && panelTab === "獎勵任務"} onOpenChange={setPanelOpen} onFriends={() => openPanel("好友")}
+      <FarmRewardTasksDialog open={panelOpen && panelTab === "福田任務"} onOpenChange={setPanelOpen} onFriends={() => openPanel("好友")}
         onCloseAutoFocus={event => { event.preventDefault(); dailyActivityTarget.current?.focus({preventScroll:true}); }}>
-        <FarmDailyActivityPanel read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} onSnapshot={publishDailyBadge} />
-        <FarmRecurringTasksPanel snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
+        <FarmDailyActivityPanel board read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} onSnapshot={publishDailyBadge} />
+        <FarmRecurringTasksPanel board snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
           onRefresh={() => void refreshTasks()} onReward={refresh} />
       </FarmRewardTasksDialog>
-      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "獎勵任務"].includes(panelTab)} onOpenChange={open => {
+      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "福田任務"].includes(panelTab)} onOpenChange={open => {
         if (!open) ++visitSequence.current;
         setPanelOpen(open);
       }}>
