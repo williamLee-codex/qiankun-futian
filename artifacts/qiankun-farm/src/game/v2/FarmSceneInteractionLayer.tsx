@@ -245,7 +245,7 @@ export function FarmSceneInteractionLayer(props: {
         )}
         {!interior && <img
           className="farm-v2-mountain-terrace"
-          src={`${import.meta.env.BASE_URL ?? "/"}images/farm/mountain-terrace/${desktop ? "desktop" : "mobile"}.webp`}
+          src={`${import.meta.env.BASE_URL ?? "/"}images/farm/mountain-terrace/${desktop ? "desktop" : "mobile"}-v2.webp`}
           style={position(mountainTerraceRegions[desktop ? "desktop" : "mobile"])}
           alt="" aria-hidden="true" decoding="async" draggable={false}
         />}

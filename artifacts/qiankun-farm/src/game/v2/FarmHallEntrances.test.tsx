@@ -2,6 +2,7 @@
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, expect, it, vi} from "vitest";
 import {FarmSceneInteractionLayer} from "./FarmSceneInteractionLayer";
+import {mountainTerraceRegions} from "./farmV2ExpansionEntries";
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const fixture={ownerLabel:"隔離福田",plots:[],busy:false,state:{pots:[],decor:[],activeFormation:null}};
@@ -36,20 +37,21 @@ it("does not add hall scenes or the bonus artwork to the exterior warmup queue",
   expect(farmWarmupPaths(paths,false)).toEqual(["images/farm/four-approved/ordinary.webp"]);
 });
 
-it.each([false,true])("moves the mountain to the southwest bridge approach only (desktop=%s)", desktop=>{
+it.each([false,true])("puts the mountain at the existing southwest blossoms, left of the distinct terraces (desktop=%s)", desktop=>{
   match(desktop);
   const open=vi.fn();
   const {container}=render(<FarmSceneInteractionLayer {...fixture} onExpansionOpen={open}/>);
   const mountain=screen.getByRole("button",{name:"靈山"}) as HTMLButtonElement;
   const x=parseFloat(mountain.style.left), y=parseFloat(mountain.style.top);
-  expect(x).toBeGreaterThanOrEqual(22); expect(x).toBeLessThanOrEqual(34);
-  expect(y).toBeGreaterThanOrEqual(80); expect(y).toBeLessThanOrEqual(93);
+  expect(x).toBeGreaterThanOrEqual(13); expect(x).toBeLessThanOrEqual(20);
+  expect(x).toBeLessThan(mountainTerraceRegions[desktop?"desktop":"mobile"].x);
+  expect(y).toBeGreaterThanOrEqual(86); expect(y).toBeLessThanOrEqual(94);
   const heaven=screen.getByRole("button",{name:"天道殿"}) as HTMLButtonElement;
   const merit=screen.getByRole("button",{name:"功德殿"}) as HTMLButtonElement;
   expect(heaven.style.top).toBe(desktop?"4.35%":"9.9%");
   expect(merit.style.top).toBe(desktop?"5.1%":"21.25%");
   const terrace=container.querySelector<HTMLImageElement>(".farm-v2-mountain-terrace");
-  expect(terrace?.getAttribute("src")).toContain("/mountain-terrace/"+(desktop?"desktop":"mobile")+".webp");
+  expect(terrace?.getAttribute("src")).toContain("/mountain-terrace/"+(desktop?"desktop":"mobile")+"-v2.webp");
   expect(terrace?.getAttribute("alt")).toBe("");
   fireEvent.click(mountain);
   expect(open).toHaveBeenCalledWith("mountain",mountain);

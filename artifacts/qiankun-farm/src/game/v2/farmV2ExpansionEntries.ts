@@ -9,12 +9,12 @@ export const expansionEntryAnchors:Readonly<Record<"desktop"|"mobile",Record<Far
   desktop: {
     heaven:{x:8.8,y:4.35,w:8.1,h:6.6},
     merit:{x:19.65,y:5.1,w:6.3,h:6.2},
-    mountain:{x:31.3,y:83.7,w:10.7,h:5.7},
+    mountain:{x:16.6,y:88.4,w:9.6,h:5.3},
   },
   mobile: {
     heaven:{x:17.1,y:9.9,w:10.8,h:6.2},
     merit:{x:9.5,y:21.25,w:10.8,h:7.2},
-    mountain:{x:28.8,y:84.8,w:12.2,h:4.8},
+    mountain:{x:18.0,y:91.0,w:11.7,h:4.6},
   },
 };
 
