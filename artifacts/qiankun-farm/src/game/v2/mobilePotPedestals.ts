@@ -1,6 +1,5 @@
 // Anchor each visible resin foot over the matching base. Numbers were measured
 // from the unchanged six-by-six WebP alpha silhouettes (bottom opaque band).
-export const MOBILE_POT_LABEL_DROP = [0,14,0,0,14,0] as const;
 export const MOBILE_POT_VISIBLE_FOOT = [
  [[52.15, 88.02], [49.8, 88.8], [53.32, 89.84], [49.8, 90.62], [49.22, 91.67], [48.63, 91.67]],
  [[50.0, 88.8], [50.2, 92.19], [50.0, 92.45], [50.0, 91.41], [50.2, 92.71], [50.0, 91.93]],

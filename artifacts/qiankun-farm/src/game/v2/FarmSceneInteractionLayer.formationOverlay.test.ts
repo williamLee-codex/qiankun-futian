@@ -49,15 +49,17 @@ describe("Farm V2 formation scene regression", () => {
   });
 });
 
-it("pins the six pedestal positions and moves only the mobile synthesis sign", () => {
+it("keeps desktop placements and anchors the mobile pots and sign on the stone", () => {
   const coords = (r: typeof SCENE_LAYOUTS.mobile.potEntry) => [r.x,r.y,r.w,r.h];
-  expect(SCENE_LAYOUTS.mobile.pots.map(coords)).toEqual([
-    [34,36.5,6,4.8],[38,37.1,6,4.8],[42,37.5,6,4.8],[58.4,37.5,6,4.8],[63.2,37.1,6,4.8],[68,36.5,6,4.8],
+  const mobilePixels = (r: typeof SCENE_LAYOUTS.mobile.potEntry) =>
+    coords(r).map((n,i) => Math.round(n * (i % 2 === 0 ? 941 : 1672) / 100));
+  expect(SCENE_LAYOUTS.mobile.pots.map(mobilePixels)).toEqual([
+    [358,663,52,88],[400,644,52,88],[442,663,52,88],[542,663,52,88],[581,644,52,88],[618,660,52,88],
   ]);
   expect(SCENE_LAYOUTS.desktop.pots.map(coords)).toEqual([
     [34.5,28.5,4.5,5],[40.3,29.7,4.5,5],[45.7,30.7,4.5,5],[60.1,30.7,4.5,5],[65.8,29.7,4.5,5],[71.5,28.5,4.5,5],
   ]);
-  expect(coords(SCENE_LAYOUTS.mobile.potEntry)).toEqual([46.5,37.8,9,4.2]);
+  expect(mobilePixels(SCENE_LAYOUTS.mobile.potEntry)).toEqual([661,667,61,64]);
   expect(coords(SCENE_LAYOUTS.desktop.potEntry)).toEqual([68.4,23.7,6.2,5.8]);
 });
 

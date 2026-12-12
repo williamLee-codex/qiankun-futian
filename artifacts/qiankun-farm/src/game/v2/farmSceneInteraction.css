@@ -1030,16 +1030,23 @@ body:has(.farm-v2-interaction.cave-open) { overflow: hidden; }
   left: var(--farm-tianshu-seat-x);
 }
 
-/* Keep all six released platform positions. On the narrower viewport the
-   alpha-measured pot foot and label share their own platform's gold inlay. */
+/* Mobile deck coordinates are measured on the actual stone. Each button's
+   bottom centre is the shared ground point, independent of asset alpha. */
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-platform-pot { translate:-50% -100%; }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot .farm-v2-approved-pedestal {
+  inset:auto; left:50%; top:100%; width:100%; height:auto; aspect-ratio:3 / 2;
+  translate:-50% -85.6%; filter:drop-shadow(0 1px 2px #22150590);
+}
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot img {
-  left:12.7116%; top:-1.1772%; bottom:auto; height:127.5%; width:auto; max-width:none;
+  left:50%; top:var(--mobile-pot-inlay-y); bottom:auto; height:100%; width:auto; max-width:none;
   scale:none; translate:calc(-1 * var(--mobile-pot-foot-x)) calc(-1 * var(--mobile-pot-foot-y));
 }
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-platform-pot small {
-  left:12.7116%; top:calc(22% + var(--mobile-pot-label-drop)); translate:-50% 0;
-  font-size:clamp(8px,2.2vw,10px); line-height:1;
+  left:50%; top:var(--mobile-pot-label-y); translate:-50% -50%;
+  font-size:clamp(7px,2.04vw,9px); line-height:1;
 }
+.farm-v2-interaction.mobile .farm-v2-canvas.exterior button.farm-v2-pot-entry { translate:-50% -99.1%; }
+
 .farm-v2-interaction.mobile .farm-v2-canvas.exterior .farm-v2-formation-scene-label {
   font-size:clamp(9px,2.2vw,11px); line-height:1.1; translate:0 11px;
 }

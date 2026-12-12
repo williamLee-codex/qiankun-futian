@@ -27,6 +27,14 @@ const region = (x: number, y: number, w: number, h: number): SceneRegion => ({
   w,
   h,
 });
+// Mobile exterior art is 941 × 1672. These are ground-contact points on the
+// stone (not the old top-left of a button or the centre of a sprite file).
+const mobileDeckRegion = (x: number, y: number, w: number, h: number) =>
+  region(x / 941 * 100, y / 1672 * 100, w / 941 * 100, h / 1672 * 100);
+const MOBILE_STAND_WIDTH = 52;
+const MOBILE_ART_HEIGHT = 88;
+export const MOBILE_DECK_LABEL_Y = [16, 8, 22, 22, 8, 16].map(p => 100 + (p / MOBILE_ART_HEIGHT) * 100);
+export const MOBILE_DECK_VISIBLE_INLAY = 100 * (1 - MOBILE_STAND_WIDTH * (2 / 3) * (0.856 - 0.375) / MOBILE_ART_HEIGHT);
 // Percent coordinates measured independently against the approved originals.
 // Keep the complete image visible; never use cover/cropped coordinates.
 export const SCENE_LAYOUTS = {
@@ -52,8 +60,15 @@ export const SCENE_LAYOUTS = {
       region(64.6, 64.3, 18.5, 7.2),
     ],
     cave: region(43.5, 24, 21.0, 10.5),
-    pots: [region(34, 36.5, 6, 4.8), region(38, 37.1, 6, 4.8), region(42, 37.5, 6, 4.8), region(58.4, 37.5, 6, 4.8), region(63.2, 37.1, 6, 4.8), region(68, 36.5, 6, 4.8)],
-    potEntry: region(46.5, 37.8, 9, 4.2),
+    pots: [
+      mobileDeckRegion(358, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(400, 644, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(442, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(542, 663, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(581, 644, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+      mobileDeckRegion(618, 660, MOBILE_STAND_WIDTH, MOBILE_ART_HEIGHT),
+    ],
+    potEntry: mobileDeckRegion(661, 667, 61, 64),
     pets: [
       region(3, 43.7, 13.5, 3.5),
       region(23, 43.1, 13.5, 3.5),
