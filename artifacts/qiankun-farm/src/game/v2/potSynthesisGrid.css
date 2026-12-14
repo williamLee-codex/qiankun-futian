@@ -605,3 +605,109 @@
   .pot-synthesis[data-crystal-clock] .pot-recipe-actions { gap: 3px; }
   .farm-v2-operation-dialog .pot-synthesis[data-crystal-clock] .pot-recipe-actions button { min-height: 28px; padding: 2px 4px; }
 }
+
+/* Keep the recipe and grid in the same desktop row. The content, including
+   transaction notices, can size that row instead of escaping an absolute card. */
+@media (min-width: 761px) {
+  .pot-recipe-column { container-type: inline-size; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe {
+    position: static;
+    min-height: 100%;
+    grid-template-rows: auto 1fr;
+  }
+  .pot-grid { grid-auto-rows: minmax(var(--pot-thumb), 1fr); }
+  .pot-synthesis .pot-grid .pot-grid-cell { height: 100%; }
+  .pot-recipe-art {
+    --pot-fit-art-height: min(clamp(105px, 27dvh, 225px), 45cqw / var(--pot-art-ratio));
+    height: var(--pot-fit-art-height);
+    width: calc(var(--pot-fit-art-height) * var(--pot-art-ratio));
+  }
+  .pot-recipe-details { gap: 4px; }
+  .pot-recipe-actions:has(.pot-placement-action) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: 6px;
+  }
+}
+@media (min-width: 761px) and (max-height: 680px) {
+  .farm-v2-operation-dialog .pot-synthesis,
+  .farm-v2-operation-dialog .pot-synthesis:has(.pot-charm-upgrade) {
+    --pot-thumb: clamp(25px, calc((100dvh - 166px) / 7), 64px);
+  }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe {
+    --pot-copy: 12px;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe :is(p, small, li) { line-height: 1.25; }
+  .pot-recipe-summary { gap: 2px; padding: 2px 0; }
+  .pot-recipe-art { --pot-fit-art-height: min(clamp(85px, 22dvh, 150px), 45cqw / var(--pot-art-ratio)); }
+  .pot-recipe-details { gap: 3px; }
+}
+@media (max-width: 420px) and (max-height: 520px) {
+  .farm-v2-operation-dialog:has(.pot-synthesis) {
+    padding-block: 4px;
+    max-height: none;
+    overflow: visible;
+  }
+  .farm-v2-operation-dialog .pot-synthesis > header {
+    min-block-size: 21px;
+    margin-block-end: 1px;
+  }
+  .pot-recipe-art,
+  .pot-synthesis:has(.pot-charm-upgrade) .pot-recipe-art,
+  .pot-synthesis[data-crystal-clock] .pot-recipe-art {
+    height: min(81px, var(--pot-visible-height, var(--pot-art)));
+    width: calc(min(81px, var(--pot-visible-height, var(--pot-art))) * var(--pot-art-ratio));
+  }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe { padding-block: 3px; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe h4 { font-size: 13px; }
+  .pot-recipe-summary { padding-block: 0; gap: 1px; }
+  .pot-recipe-summary .pot-requirements li { padding-block: 0; }
+  .pot-recipe-details { gap: 1px; }
+  .pot-ability-compare .pot-ability-heading,
+  .pot-ability-compare .pot-ability-ranks { row-gap: 0; }
+}
+@media (max-width: 420px) and (max-height: 480px) {
+  .pot-grid { row-gap: 0; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe-summary :is(p, small, li) { line-height: 1.08; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe { gap: 1px; }
+  .pot-recipe-summary .pot-material-title { line-height: 1.15; }
+  .pot-synthesis .pot-grid .pot-grid-cell {
+    flex-direction: row;
+    justify-content: center;
+    padding-block: 0;
+  }
+  .pot-synthesis .pot-grid-cell img { width: 12px; height: 12px; }
+  .pot-synthesis .pot-grid-cell-displayed { justify-content: start; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-grid-cell-displayed small {
+    position: static;
+  }
+  .pot-synthesis .pot-grid-cell-displayed .pot-grid-display-badge {
+    inset-block-start: auto;
+    inset-block-end: 0;
+  }
+  .pot-synthesis .pot-recipe [role="alert"]:has(button) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 3px;
+    align-items: center;
+  }
+  .pot-synthesis .pot-recipe [role="alert"]:has(button) > p { grid-column: 1 / -1; }
+  .pot-synthesis .pot-recipe [role="alert"] ul { padding-inline-start: 12px; }
+  /* Keep the existing shortcuts above the last two species headings. */
+  .farm-v2-operation-dialog.farm-v2-operation-dialog:has(.pot-synthesis) > .farm-v2-pot-inbox-trigger,
+  .farm-v2-operation-dialog.farm-v2-operation-dialog:has(.pot-synthesis) > button.absolute {
+    inset-block-start: 1px;
+  }
+}
+
+
+/* Landscape/zoomed-in exceptional heights retain access without a visible bar. */
+@media (max-width: 420px) and (max-height: 440px) {
+  .farm-v2-operation-dialog:has(.pot-synthesis) {
+    max-height: calc(100dvh - 8px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+}
