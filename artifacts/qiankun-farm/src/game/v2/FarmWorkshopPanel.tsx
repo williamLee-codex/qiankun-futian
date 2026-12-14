@@ -20,6 +20,7 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
+import { ownedLinlangArtwork } from "./linlangCatalog";
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -70,6 +71,9 @@ export function FarmWorkshopPanel(props: {
     [friendLoading, setFriendLoading] = useState(false),
     [friendError, setFriendError] = useState("");
   const [localTab, setLocalTab] = useState("盆栽");
+  const [decorPage,setDecorPage]=useState(0);
+  const decorCataloguePageSize=6;
+  const lastDecorPage=Math.ceil(RELEASED_DECOR.length/decorCataloguePageSize)-1;
   const [festivalCode, setFestivalCode] = useState("");
   const [formationView, setFormationView] = useState<"裝備" | "玄天陣典" | "領取與兌換">("裝備");
   const [previewOwned, setPreviewOwned] = useState("");
@@ -199,26 +203,37 @@ export function FarmWorkshopPanel(props: {
             ))}
             <details>
               <summary>陳設商店（V2）</summary>
-              {RELEASED_DECOR.map((c) => (
-                <article key={c.id}>
-                  {c.name}・{c.price}金幣
-                  <button
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `購買${c.name}，成本${c.price}金幣；首次圖鑑獎勵30金幣。`,
+              <section aria-label="原有陳設商品" className="farm-linlang-legacy-shop">
+                <div className="farm-linlang-legacy-pieces">
+                {RELEASED_DECOR.slice(decorPage*decorCataloguePageSize,(decorPage+1)*decorCataloguePageSize).map((c) => {
+                  const artwork=ownedLinlangArtwork(c.id,import.meta.env.BASE_URL);
+                  return <article key={c.id}>
+                    {artwork?<img src={artwork.path} alt={c.name} width={1024} height={1024} loading="lazy" />:<span>{c.name}</span>}
+                    <span>{c.price} 金幣</span>
+                    <button type="button" aria-label={`購買${c.name}`}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `購買${c.name}，成本${c.price}金幣；首次圖鑑獎勵30金幣。`,
+                          )
                         )
-                      )
-                        void props.transact({
-                          kind: "buyDecor",
-                          catalogId: c.id,
-                        });
-                    }}
-                  >
-                    購買入倉
-                  </button>
-                </article>
-              ))}
+                          void props.transact({
+                            kind: "buyDecor",
+                            catalogId: c.id,
+                          });
+                      }}
+                    >
+                      購買入倉
+                    </button>
+                  </article>;
+                })}
+                </div>
+                <nav className="farm-linlang-pages" aria-label="原有商品翻頁">
+                  <button type="button" disabled={decorPage===0} aria-label="上一頁商品" onClick={()=>setDecorPage(decorPage-1)}>上一頁</button>
+                  <span>{decorPage+1}／{lastDecorPage+1}</span>
+                  <button type="button" disabled={decorPage===lastDecorPage} aria-label="下一頁商品" onClick={()=>setDecorPage(decorPage+1)}>下一頁</button>
+                </nav>
+              </section>
             </details>
           </>
         )}

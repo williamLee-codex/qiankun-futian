@@ -45,9 +45,10 @@ export function FarmSceneInteractionLayer(props: {
   onPlotClick?: (plot: Plot, target?: { x: number; y: number }) => void;
   onSection?: (section: string) => void;
   onFormationOpen?: (anchor: HTMLButtonElement) => void;
+  onLinlangOpen?: (anchor: HTMLButtonElement) => void;
   ownCaveDecor?: {
     label: (slot: number) => string | undefined;
-    artwork?: (slot: number) => {path:string;grade:string;embeddedLabel?:true} | undefined;
+    artwork?: (slot: number) => {path:string;grade?:string;embeddedLabel?:true} | undefined;
     choose: (slot: number, anchor: HTMLButtonElement) => void;
     remove: (slot: number) => void;
     canRemove: (slot: number) => boolean;
@@ -281,6 +282,7 @@ export function FarmSceneInteractionLayer(props: {
             {lingyun !== undefined && caveSlot !== null && <>
               <FarmCaveDisplayBrowser snapshot={lingyun} selection={caveSlot} decorName={caveSlotName(caveSlot)}
                 decorArt={!props.readOnly ? props.ownCaveDecor?.artwork?.(caveSlot) : undefined} busy={props.busy}
+                onLinlangOpen={!props.readOnly ? props.onLinlangOpen : undefined}
                 contributionRef={lingyunTrigger}
                 onClose={closeCaveDisplay}
                 onBrowse={delta => {

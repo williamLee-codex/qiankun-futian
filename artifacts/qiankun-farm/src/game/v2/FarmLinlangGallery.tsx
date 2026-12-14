@@ -1,0 +1,61 @@
+import {useEffect,useRef,useState} from "react";
+import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
+import {LINLANG_CATALOG,LINLANG_TOTAL,linlangArtwork,linlangDiscovery} from "./linlangCatalog";
+import type {WorkshopWarehouse} from "./workshopRuntime";
+import "./farmLinlangGallery.css";
+
+export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:{
+  warehouse:WorkshopWarehouse; open:boolean; onOpenChange:(open:boolean)=>void; onRestoreFocus?:()=>void;
+}) {
+  const [page,setPage]=useState(0);
+  const [detail,setDetail]=useState<string|null>(null);
+  const [focused,setFocused]=useState<string|null>(null);
+  const cards = useRef<HTMLDivElement|null>(null);
+  const known=linlangDiscovery(warehouse);
+  const last=Math.ceil(LINLANG_TOTAL/6)-1;
+  const active=LINLANG_CATALOG.find(entry=>entry.id===detail);
+  const art=(id:string)=>linlangArtwork(id,import.meta.env.BASE_URL);
+  function status(entry:typeof LINLANG_CATALOG[number]) {
+    if(entry.status==="pending")return "未開放取得";
+    return known===null?"尚無收藏資料":known.includes(entry.id)?"已收藏":"尚未收藏";
+  }
+  useEffect(()=>{
+    if(!open){setDetail(null);setPage(0);setFocused(null);}
+  },[open]);
+  useEffect(()=>{
+    if(open&&!detail&&focused) cards.current?.querySelector<HTMLButtonElement>(`[data-id="${focused}"]`)?.focus({preventScroll:true});
+  },[open,detail,focused]);
+  const close=()=>onOpenChange(false);
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="farm-lingyun-board farm-linlang-gallery [&>button.absolute]:hidden"
+      onCloseAutoFocus={event=>{if(onRestoreFocus){event.preventDefault();onRestoreFocus();}}}
+      onEscapeKeyDown={event=>{if(detail){event.preventDefault();setDetail(null);}}}>
+      <header className="farm-linlang-header">
+        <DialogTitle>琳琅閣</DialogTitle>
+        {known!==null&&<span aria-live="polite">已收藏 {known.length}／{LINLANG_TOTAL}</span>}
+        <button type="button" aria-label="關閉琳琅閣" onClick={close}>關閉</button>
+      </header>
+      <DialogDescription className="sr-only">既有陳設的圖鑑和收藏紀錄。</DialogDescription>
+      {active?<figure className="farm-linlang-portrait">
+        <img src={art(active.id)?.path} alt={active.name} width={1024} height={1024} draggable={false} />
+        <figcaption><span>{active.id}</span><span>{status(active)}</span></figcaption>
+        <button type="button" autoFocus onClick={()=>setDetail(null)}>返回圖鑑</button>
+      </figure>:<>
+        <div ref={cards} className="farm-linlang-cards" role="group" aria-label="陳設圖鑑">
+          {LINLANG_CATALOG.slice(page*6,page*6+6).map(entry=>
+            <button className="farm-linlang-card" key={entry.id} type="button" aria-label={`查看${entry.name}`}
+              data-id={entry.id}
+              onClick={()=>{setFocused(entry.id);setDetail(entry.id);}}>
+              <img src={art(entry.id)?.path} alt="" width={1024} height={1024} decoding="async" draggable={false}/>
+              <small>{status(entry)}</small>
+            </button>)}
+        </div>
+        <nav className="farm-linlang-pages" aria-label="圖鑑翻頁">
+          <button type="button" disabled={page===0} onClick={()=>{setFocused(null);setPage(page-1);}}>上一頁</button>
+          <span aria-live="polite">{page+1}／{last+1}</span>
+          <button type="button" disabled={page===last} onClick={()=>{setFocused(null);setPage(page+1);}}>下一頁</button>
+        </nav>
+      </>}
+    </DialogContent>
+  </Dialog>;
+}

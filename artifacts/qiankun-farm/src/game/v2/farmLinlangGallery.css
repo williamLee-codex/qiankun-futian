@@ -1,0 +1,48 @@
+.farm-linlang-gallery[role=dialog] {
+  width: min(96vw, 820px); max-width: min(96vw, 820px); max-height: 96dvh;
+  overflow: hidden; box-sizing: border-box; padding: clamp(8px,2vw,20px);
+  gap: 8px; margin: 0; border-color: #bb9661;
+}
+.farm-linlang-header,.farm-linlang-pages,.farm-linlang-portrait figcaption {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:clamp(12px,2.5vw,16px);
+}
+.farm-linlang-header h2 {font-size:clamp(18px,4vw,25px);margin:0;}
+.farm-linlang-gallery button:not(.farm-linlang-card):not(.absolute) {
+  color:inherit;background:#352547;border:1px solid #a48455;border-radius:6px;
+  min-height:40px;padding:3px 10px;
+}
+.farm-linlang-gallery button:disabled {opacity:.5;}
+.farm-linlang-gallery button:focus-visible {outline:2px solid #f6dea0;outline-offset:2px;}
+.farm-linlang-cards {
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;text-align:center;
+}
+.farm-linlang-card {
+  display:grid;min-width:0;align-items:center;justify-items:center;gap:2px;
+  background:none;border:0;color:inherit;padding:2px;cursor:zoom-in;
+}
+.farm-linlang-card img {
+  inline-size:100%; block-size:auto; aspect-ratio:1; object-fit:contain;
+}
+.farm-linlang-card small {font-size:clamp(10px,2.75vw,13px);}
+.farm-linlang-portrait {display:grid;justify-items:center;gap:4px;margin:0;}
+.farm-linlang-portrait img {
+  inline-size:min(calc(100vw - 34px),calc(100dvh - 157px),570px);
+  block-size:auto;aspect-ratio:1;object-fit:contain;
+}
+.farm-linlang-portrait figcaption {inline-size:min(100%,220px);justify-content:center;}
+.farm-lingyun-inplace-actions:has(.farm-cave-linlang-entry) {grid-template-columns:repeat(3,minmax(0,1fr));}
+@media (max-width: 767px) {
+ .farm-linlang-cards {grid-template-columns:repeat(3,minmax(0,1fr));}
+ .farm-linlang-card img {max-inline-size: min(100%, calc((100dvh - 156px) / 2));}
+}
+/* We already provide a header close control. The inherited cave style sets a
+   direct child's display to grid and otherwise resurfaces Radix's extra close. */
+.farm-linlang-gallery.farm-lingyun-board[role=dialog] > button.absolute {display:none;}
+.farm-linlang-legacy-pieces {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center;
+}
+.farm-linlang-legacy-pieces article {display:grid;justify-items:center;min-width:0;gap:2px;font-size:12px;}
+.farm-linlang-legacy-pieces img {
+  inline-size:min(100%,76px);block-size:auto;aspect-ratio:1;object-fit:contain;border:0;background:none;
+}

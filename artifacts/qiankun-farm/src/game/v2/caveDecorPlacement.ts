@@ -1,4 +1,5 @@
 import { RELEASED_DECOR } from "./decorCatalog";
+import { ownedLinlangArtwork } from "./linlangCatalog";
 import { farmV2LimitedDecorArt, limitedDecorInventoryItem, ownedLimitedDecor } from "./farmV2LimitedDecorArt";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
 import type { InventorySlot } from "./warehousePanelInventory";
@@ -12,6 +13,10 @@ function selectedLimitedDecor(w: WorkshopWarehouse) {
 }
 
 export function caveDecorArtwork(w: WorkshopWarehouse, slot: number, assetBase = "/") {
+  if (Number.isInteger(slot) && slot>=1 && slot<=5) {
+    const placed=w.workshop?.decor.filter(d=>d.slot===slot);
+    return placed?.length===1 ? ownedLinlangArtwork(placed[0]!.catalogId,assetBase) : undefined;
+  }
   const award = slot === 6 ? selectedLimitedDecor(w) : undefined;
   const art=award ? farmV2LimitedDecorArt(award,assetBase) : undefined;
   return art ? {path:art.path,grade:art.grade,
@@ -46,10 +51,12 @@ export function caveDecorChoices(w: WorkshopWarehouse, slot: number, assetBase =
     const catalog = catalogFor(asset.catalogId);
     if (!catalog || asset.slot === slot ||
         (!knownOccupant && asset.slot !== null && asset.slot !== 6)) return [];
+    const art = ownedLinlangArtwork(catalog.id,assetBase);
     return [{
       item: { id: "decor-" + asset.id, name: catalog.name, quantity: 1, category: "洞府",
         symbol: "❖", description: asset.slot === null ? "已持有・寶囊" : `已在${caveDecorSlotName(asset.slot)}`,
-        detail: { use: `放至${caveDecorSlotName(slot)}。` } },
+        ...(art?{icon:art.path}:{}),
+        detail: { use: `放至${caveDecorSlotName(slot)}。`, ...(art?{image:art.path,embeddedLabel:true}:{}) } },
       command: { kind: "placeDecor", decorId: asset.id, slot },
     }];
   });

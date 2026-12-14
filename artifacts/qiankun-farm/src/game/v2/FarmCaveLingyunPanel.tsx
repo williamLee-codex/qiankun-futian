@@ -22,7 +22,8 @@ export function FarmCaveDisplayBrowser(props: {
   snapshot: CaveLingyunSnapshot | null;
   selection: number;
   decorName?: string;
-  decorArt?: {path:string;grade:string;embeddedLabel?:true};
+  decorArt?: {path:string;grade?:string;embeddedLabel?:true};
+  onLinlangOpen?: (anchor: HTMLButtonElement)=>void;
   busy: boolean;
   contributionRef: Ref<HTMLButtonElement>;
   onClose: () => void;
@@ -35,7 +36,7 @@ export function FarmCaveDisplayBrowser(props: {
   const snapshot = props.snapshot;
   const slot = snapshot?.slots.find((s) => s.slot === props.selection);
   const styled = Boolean(props.onChooseDecor);
-  const awardArt = slot?.slot === 6 && slot.unlocked && props.decorName ? props.decorArt : undefined;
+  const awardArt = slot?.unlocked && props.decorName ? props.decorArt : undefined;
   return <section aria-label="洞府靈韻與展示位" className={`farm-lingyun-interior${styled ? " farm-cave-display-card" : ""}`}>
     <div className="farm-lingyun-display-header">
       {snapshot && slot ? <div className="farm-lingyun-inplace-summary">
@@ -82,7 +83,7 @@ export function FarmCaveDisplayBrowser(props: {
             <h3>{caveDecorSlotName(slot.slot)}</h3>
             <strong className={awardArt?.embeddedLabel ? "sr-only" : "farm-cave-display-item"}>
               {props.decorName ?? "尚未放置"}
-              {awardArt && !awardArt.embeddedLabel && <small className="farm-cave-award-grade">{awardArt.grade}</small>}
+              {awardArt?.grade && !awardArt.embeddedLabel && <small className="farm-cave-award-grade">{awardArt.grade}</small>}
             </strong>
           </> : <><b>第 {slot.slot} 位／{snapshot.slots.length}</b>
           <span>{props.decorName ?? "空位"}</span></>}
@@ -100,6 +101,8 @@ export function FarmCaveDisplayBrowser(props: {
       </div>
       <div className="farm-lingyun-inplace-actions">
         <button type="button" ref={props.contributionRef} aria-haspopup="dialog" onClick={props.onContributions}>盆栽貢獻</button>
+        {props.onLinlangOpen&&<button type="button" className="farm-cave-linlang-entry" aria-haspopup="dialog"
+          onClick={event=>props.onLinlangOpen?.(event.currentTarget)}>琳琅閣</button>}
         {props.onChooseDecor ? <button type="button" className="farm-cave-display-primary" aria-haspopup="dialog"
           disabled={props.busy || !slot.unlocked}
           onClick={event => props.onChooseDecor?.(slot.slot, event.currentTarget)}>

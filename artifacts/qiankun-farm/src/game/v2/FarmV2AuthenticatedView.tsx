@@ -6,6 +6,7 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
+import { FarmLinlangGallery } from "./FarmLinlangGallery";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
@@ -257,6 +258,8 @@ export function FarmV2AuthenticatedView(props: {
   }
   const [panelOpen, setPanelOpen] = useState(false);
   const [caveBag, setCaveBag] = useState<number | null>(null);
+  const [linlangOpen,setLinlangOpen]=useState(false);
+  const linlangOpener=useRef<HTMLButtonElement|null>(null);
   const [caveNotice, setCaveNotice] = useState("");
   const [caveSaving, setCaveSaving] = useState(false);
   const caveSubmitting = useRef(false);
@@ -782,6 +785,7 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
         caveLingyun={data.caveLingyun ?? null}
+        onLinlangOpen={anchor=>{linlangOpener.current=anchor;setLinlangOpen(true);}}
         ownCaveDecor={{
           label: slot => caveDecorLabel(data.warehouse, slot),
           artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL),
@@ -871,6 +875,8 @@ export function FarmV2AuthenticatedView(props: {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
         }} />}
+      {linlangOpen && <FarmLinlangGallery warehouse={data.warehouse} open={linlangOpen} onOpenChange={setLinlangOpen}
+        onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})} />}
       {caveBag !== null && <FarmInventoryPanel key={caveBag} kind="treasure-bag" items={caveOptions.map(choice => choice.item)}
         unavailable={false} onClose={closeCaveBag}
         placement={{
