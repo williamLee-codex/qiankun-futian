@@ -162,7 +162,7 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
           if (onUse && canUse?.(item)) { stopHold(); onUse(item); }
         }}>
         {item.icon ? <img src={item.icon} alt="" draggable={false} /> : <span aria-hidden="true">{item.symbol}</span>}
-        {placement && <span className="farm-decor-bag-name" aria-hidden="true">{item.name}</span>}
+        {placement && !item.detail?.embeddedLabel && <span className="farm-decor-bag-name" aria-hidden="true">{item.name}</span>}
         <strong style={{fontSize: `min(1em, ${quantityWidth * 0.8 / quantity.length}cqw)`}}>{quantity}</strong>
       </button>;
     })}

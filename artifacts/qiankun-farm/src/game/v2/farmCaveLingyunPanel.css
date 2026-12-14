@@ -384,3 +384,11 @@
   .farm-cave-award-thumb { grid-row: 1 / span 3; }
   .farm-cave-award-portrait { inline-size: 48px; block-size: 48px; }
 }
+
+/* The approved peak files already contain their own gold name/grade plaques. */
+.farm-cave-award-zoom[data-peak-portrait="true"] {
+  background: transparent; border: 0; box-shadow: none; padding: 4px;
+}
+.farm-cave-award-zoom[data-peak-portrait="true"] img {
+  inline-size: min(calc(100vw - 24px), calc(100dvh - 66px), 600px);
+}

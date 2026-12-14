@@ -22,7 +22,7 @@ export function FarmCaveDisplayBrowser(props: {
   snapshot: CaveLingyunSnapshot | null;
   selection: number;
   decorName?: string;
-  decorArt?: {path:string;grade:string};
+  decorArt?: {path:string;grade:string;embeddedLabel?:true};
   busy: boolean;
   contributionRef: Ref<HTMLButtonElement>;
   onClose: () => void;
@@ -62,8 +62,9 @@ export function FarmCaveDisplayBrowser(props: {
               </DialogTrigger>
               <DialogPortal>
                 <DialogOverlay className="farm-cave-award-zoom-shade" />
-                <AwardViewerContent className="farm-cave-award-zoom" aria-describedby={undefined}>
-                  <DialogTitle>{props.decorName}</DialogTitle>
+                <AwardViewerContent className="farm-cave-award-zoom" data-peak-portrait={awardArt.embeddedLabel}
+                  aria-describedby={undefined}>
+                  <DialogTitle className={awardArt.embeddedLabel ? "sr-only" : undefined}>{props.decorName}</DialogTitle>
                   <img src={awardArt.path} alt={props.decorName} width={512} height={512} decoding="async" draggable={false}/>
                   <DialogClose asChild><button type="button" aria-label="關閉原圖">關閉</button></DialogClose>
                 </AwardViewerContent>
@@ -79,8 +80,9 @@ export function FarmCaveDisplayBrowser(props: {
               </svg>
             </div>}
             <h3>{caveDecorSlotName(slot.slot)}</h3>
-            <strong className="farm-cave-display-item">{props.decorName ?? "尚未放置"}
-              {awardArt && <small className="farm-cave-award-grade">{awardArt.grade}</small>}
+            <strong className={awardArt?.embeddedLabel ? "sr-only" : "farm-cave-display-item"}>
+              {props.decorName ?? "尚未放置"}
+              {awardArt && !awardArt.embeddedLabel && <small className="farm-cave-award-grade">{awardArt.grade}</small>}
             </strong>
           </> : <><b>第 {slot.slot} 位／{snapshot.slots.length}</b>
           <span>{props.decorName ?? "空位"}</span></>}

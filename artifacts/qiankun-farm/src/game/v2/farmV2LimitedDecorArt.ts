@@ -46,7 +46,8 @@ export function limitedDecorInventoryItem(d: LimitedDecorAsset, assetBase=defaul
   return {
     id:"limited-"+d.id, name:art?.name??d.name, quantity:1, category:"洞府",
     symbol:"◆", description:"限定陳設品，只能放於洞府第六位。",
-    ...(art ? { icon:art.path,detail:{grade:art.grade,image:art.path,source:art.sourceLabel} } : {}),
+    ...(art ? { icon:art.path,detail:{grade:art.grade,image:art.path,source:art.sourceLabel,
+      ...("embeddedLabel" in art && art.embeddedLabel===true ? {embeddedLabel:true} : {})} } : {}),
   };
 }
 

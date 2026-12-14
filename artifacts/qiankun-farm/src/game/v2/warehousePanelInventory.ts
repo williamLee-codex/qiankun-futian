@@ -6,6 +6,7 @@ import type { WorkshopWarehouse } from "./workshopRuntime";
 export type InventorySlotDetail = {
   grade?: string;
   image?: string;
+  embeddedLabel?: true;
   use?: string;
   source?: string;
   limit?: string;

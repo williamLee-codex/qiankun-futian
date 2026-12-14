@@ -47,7 +47,7 @@ export function FarmSceneInteractionLayer(props: {
   onFormationOpen?: (anchor: HTMLButtonElement) => void;
   ownCaveDecor?: {
     label: (slot: number) => string | undefined;
-    artwork?: (slot: number) => {path:string;grade:string} | undefined;
+    artwork?: (slot: number) => {path:string;grade:string;embeddedLabel?:true} | undefined;
     choose: (slot: number, anchor: HTMLButtonElement) => void;
     remove: (slot: number) => void;
     canRemove: (slot: number) => boolean;
@@ -324,7 +324,7 @@ export function FarmSceneInteractionLayer(props: {
                   } else section("洞府");
                 }}>{artwork && <img className="farm-v2-limited-display-art" src={artwork.path} alt=""
                   width={512} height={512} loading="lazy" decoding="async" draggable={false} />}
-                  {name}</button>;
+                  {!artwork?.embeddedLabel && name}</button>;
             })}
           </>
         ) : (

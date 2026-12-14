@@ -14,7 +14,8 @@ function selectedLimitedDecor(w: WorkshopWarehouse) {
 export function caveDecorArtwork(w: WorkshopWarehouse, slot: number, assetBase = "/") {
   const award = slot === 6 ? selectedLimitedDecor(w) : undefined;
   const art=award ? farmV2LimitedDecorArt(award,assetBase) : undefined;
-  return art ? {path:art.path,grade:art.grade} : undefined;
+  return art ? {path:art.path,grade:art.grade,
+    ...("embeddedLabel" in art && art.embeddedLabel===true ? {embeddedLabel:true as const} : {})} : undefined;
 }
 
 export function caveDecorLabel(w: WorkshopWarehouse, slot: number): string | undefined {

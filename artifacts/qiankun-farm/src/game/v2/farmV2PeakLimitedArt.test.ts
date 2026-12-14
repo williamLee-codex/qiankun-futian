@@ -13,7 +13,7 @@ const get=(cave as typeof cave&{caveDecorArtwork?:(w:WorkshopWarehouse,slot:numb
 
 describe("approved awarded peak decoration artwork",()=>{
  it("shows the original image in the current sixth slot solely for an owned exact peak record",()=>{
-   expect(get?.(claimed(),6)).toMatchObject({path:prefix+"farm_complete-divine.webp",grade:"神品"});
+   expect(get?.(claimed(),6)).toMatchObject({path:prefix+"farm_complete-divine.webp?v=20261214",grade:"神品"});
    expect(get?.(claimed(),5)).toBeUndefined();
    expect(get?.(claimed("season"),6)).toBeUndefined();
    expect(get?.(claimed("peak","unowned"),6)).toBeUndefined();
@@ -22,8 +22,8 @@ describe("approved awarded peak decoration artwork",()=>{
  it("shows only owned selectable peak graphics and does not change the selected command",()=>{
    const actual=cave.caveDecorChoices(claimed(),6);
    expect(actual).toHaveLength(2);
-   expect(actual[0]?.item.icon).toBe(prefix+"farm_complete-rare.webp");
-   expect(actual[0]?.item.detail).toMatchObject({grade:"珍品",image:prefix+"farm_complete-rare.webp"});
+   expect(actual[0]?.item.icon).toBe(prefix+"farm_complete-rare.webp?v=20261214");
+   expect(actual[0]?.item.detail).toMatchObject({grade:"珍品",image:prefix+"farm_complete-rare.webp?v=20261214"});
    expect(actual[0]?.command).toEqual({kind:"selectLimitedDecor",decorId:"limited-2"});
    expect(actual[1]?.item.icon).toBeUndefined();
  });
@@ -34,4 +34,13 @@ describe("approved awarded peak decoration artwork",()=>{
    expect(get?.(w,6)).toBeUndefined();
    expect(cave.caveDecorChoices(w,6).map(e=>e.command.decorId)).not.toContain("limited-1");
  });
+});
+
+it("propagates the approved plaque through existing owned rewards without changing award identity",()=>{
+ const w=claimed();
+ expect(get?.(w,6)).toMatchObject({grade:"神品",embeddedLabel:true});
+ expect(cave.caveDecorChoices(w,6)[0]?.item.detail).toMatchObject({grade:"珍品",embeddedLabel:true});
+ expect(cave.caveDecorChoices(w,6)[0]?.command).toEqual({kind:"selectLimitedDecor",decorId:"limited-2"});
+ expect(get?.(claimed("merit"),6)).toBeUndefined();
+ expect(get?.(claimed("terrace"),6)).toBeUndefined();
 });
