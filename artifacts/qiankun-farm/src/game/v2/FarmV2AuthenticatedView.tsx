@@ -14,7 +14,7 @@ import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
 import { warehouseSlots } from "./warehousePanelInventory";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
-import { FarmHallSceneTour, type FarmHallVisit } from "./FarmHallSceneTour";
+import { FarmHallSceneTour, type FarmHallInteriors, type FarmHallVisit } from "./FarmHallSceneTour";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
 import { FarmCoinShortfallNotice, farmWalletShortfallScope } from "./FarmCoinShortfallNotice";
 import { FarmFirstPurchaseRewards } from "./FarmFirstPurchaseRewards";
@@ -35,7 +35,7 @@ import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
 import { isBorrowableTarget } from "./borrowRuntime";
 import { isAssistableTarget } from "./assistRuntime";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { useFarmV2Scene } from "./useFarmV2Scene";
@@ -43,6 +43,21 @@ import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { settleChaosSeeds } from "./chaosSeedRuntime";
 import { getSeedPack } from "./canonicalEconomyData";
+
+// Informational interiors reuse the approved art. No live authority or write
+// transport is supplied until its protected pairing and permissions are verified.
+const HeavenInterior=lazy(()=>import("./FarmRankCandidatePanel").then(m=>({default:m.FarmRankCandidatePanel})));
+const MeritInterior=lazy(()=>import("./FarmMeritDashboard").then(m=>({default:m.FarmMeritDashboard})));
+const MountainInterior=lazy(()=>import("./FarmMountainReadOnly"));
+const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
+  <p role="status">開啟介面中…</p>
+  <button type="button" onClick={back}>返回外觀</button>
+</div>;
+const hallInteriors:FarmHallInteriors={
+  heaven:back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} onClose={back}/></Suspense>,
+  merit:back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back}/></Suspense>,
+  mountain:back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back}/></Suspense>,
+};
 
 function seedArt(landId: number) {
   return `${import.meta.env.BASE_URL ?? "/"}images/farm/items/seeds/seed-${landId}.png`;
@@ -853,7 +868,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour visit={hallVisit} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={hallInteriors} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}

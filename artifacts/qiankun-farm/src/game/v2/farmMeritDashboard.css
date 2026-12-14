@@ -1,0 +1,27 @@
+.farm-merit-art-modal{position:fixed;inset:0;display:grid;place-items:center;background:#180c08e8;color:#fff1cf;z-index:100;outline:0;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+.farm-merit-art-stage{position:relative;container-type:inline-size;width:min(100vw,calc(100svh * 1672 / 941),1500px);aspect-ratio:1672/941}
+.farm-merit-art-phone{width:min(100vw,calc(100svh * 2 / 3));aspect-ratio:2/3}
+.farm-merit-art-source{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
+.farm-merit-art-hit,.farm-merit-art-counter,.farm-merit-art-content{position:absolute;box-sizing:border-box}
+.farm-merit-art-hit{border:0;border-radius:12%;background:none;color:inherit;cursor:pointer;padding:0}
+.farm-merit-art-tab[aria-pressed="false"]{background:#1d14103b}
+.farm-merit-art-tab[aria-pressed="true"]{background:#ffdc8721;box-shadow:inset 0 0 0 1px #ffeca8,inset 0 0 18px #ffc3578a}
+.farm-merit-art-hit:focus-visible,.farm-merit-art-content :is(button,input):focus-visible{outline:2px solid #ffe4a0;outline-offset:0}
+.farm-merit-art-missing .farm-merit-art-hit{background:#52351d;border:1px solid #f8cc76}
+.farm-merit-art-counter{display:grid;place-items:center;white-space:nowrap;font-size:clamp(10px,1.4cqw,21px);line-height:1;font-weight:700}
+.farm-merit-art-phone .farm-merit-art-counter{font-size:clamp(10px,3.6cqw,20px)}
+.farm-merit-art-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25em;border-radius:2%;padding:2px 4px;text-align:center;font-size:clamp(10px,1.35cqw,20px);line-height:1.26;overflow:hidden}
+.farm-merit-art-phone .farm-merit-art-content{font-size:clamp(10px,3.75cqw,18px);gap:.4em}
+.farm-merit-art-stack{display:grid;gap:.35em;margin:0}
+.farm-merit-art-inline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.35em}
+.farm-merit-art-content :is(button,input){font:inherit;box-sizing:border-box;border:1px solid #dba956;border-radius:4px;background:#201818;color:inherit;padding:.15em .43em;min-height:1.55em}
+.farm-merit-art-content button:disabled{opacity:.65}
+.farm-merit-art-content input{width:8ch;text-align:center}
+.farm-merit-art-content button[aria-pressed="true"]{background:#78410a}
+.farm-merit-art-content table{width:100%;table-layout:fixed}
+.farm-merit-art-content :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farm-merit-art-content :is(ul,li){list-style:none;margin:0;padding:0}
+.farm-merit-art-content li img{display:inline;vertical-align:middle;width:1.3em;height:1.3em;object-fit:contain;margin-right:.3em}
+.farm-merit-art-content small{font-size:.9em}
+.farm-merit-award-items{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em .6em}
+.farm-merit-award-items>span{white-space:nowrap}

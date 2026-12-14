@@ -1,24 +1,67 @@
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Dialog, DialogContent, DialogTitle} from "@/components/ui/dialog";
 import {expansionEntryNames, type FarmExpansionEntry} from "./farmV2ExpansionEntries";
 import "./farmHallSceneTour.css";
 
 const names = {heaven:"rank",merit:"merit",mountain:"mountain"} as const;
 export type FarmHallVisit = {entry:FarmExpansionEntry; source:HTMLButtonElement};
-export function FarmHallSceneTour({visit,onReturn}:{visit:FarmHallVisit;onReturn:()=>void}) {
+type InteriorEntry=Exclude<FarmExpansionEntry,"terrace">;
+const doors:Record<InteriorEntry,string>={heaven:"天道榜冊",merit:"功德殿功能",mountain:"靈山六峰"};
+export type FarmHallInteriors=Partial<Record<InteriorEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
+
+function HallInterior({label,back,children}:{label:string;back:()=>void;children:ReactNode}) {
+  const room=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=room.current;
+    if(!dialog)return;
+    if(typeof dialog.showModal==="function")dialog.showModal();
+    else dialog.setAttribute("open","");
+    return()=>{if(dialog.open&&typeof dialog.close==="function")dialog.close();};
+  },[]);
+  return <dialog className="farm-v2-hall-interior" aria-label={label} ref={room}
+    onCancel={event=>{if(event.target===event.currentTarget){event.preventDefault();back();}}}>
+    {children}
+  </dialog>;
+}
+
+export function FarmHallSceneTour({visit,onReturn,interiors}:{
+  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;
+}) {
+  const [inside,setInside]=useState(false);
+  const opening=useRef(false);
+  const returning=useRef(false);
+  const door=useRef<HTMLButtonElement>(null);
   const visitId=visit.entry;
   const mountain=visitId==="mountain";
+  const label=visitId!=="terrace"?doors[visitId]:undefined;
+  const interior=visitId!=="terrace"?interiors?.[visitId]:undefined;
   const title=mountain?"靈山":expansionEntryNames[visitId];
   const stem=visitId==="terrace"?null:(import.meta.env.BASE_URL??"/")+"images/farm/halls/"+names[visitId];
   const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"?"farm-v2-terrace-entry-status":undefined;
+  if(inside&&interior&&label) {
+    const back=()=>{opening.current=false;returning.current=true;setInside(false);};
+    return <HallInterior label={label} back={back}>{interior(back)}</HallInterior>;
+  }
   return <Dialog open onOpenChange={open=>{if(!open)onReturn();}}>
     <DialogContent aria-describedby={description} className="farm-v2-hall-tour [&>button.absolute]:hidden" data-hall={visitId}
+      onOpenAutoFocus={event=>{
+        if(returning.current&&door.current){
+          event.preventDefault();
+          returning.current=false;
+          door.current.focus({preventScroll:true});
+        }
+      }}
       onCloseAutoFocus={event=>{
         event.preventDefault();
-        if(visit.source.isConnected) visit.source.focus({preventScroll:true});
+        if(!opening.current&&visit.source.isConnected) visit.source.focus({preventScroll:true});
       }}>
       <div className="farm-v2-hall-tour-heading">
         <DialogTitle>{title}</DialogTitle>
-        <button type="button" onClick={onReturn}>返回福田</button>
+        <div className="farm-v2-hall-tour-actions">
+          {interior&&<button type="button" aria-haspopup="dialog" ref={door}
+            onClick={()=>{opening.current=true;setInside(true);}}>{label}</button>}
+          <button type="button" onClick={onReturn}>返回福田</button>
+        </div>
       </div>
       {mountain&&<div className="farm-v2-mountain-guide" id="farm-v2-mountain-guide">
         <strong>目前可參觀靈山，種植尚未開放。</strong>

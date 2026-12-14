@@ -1,0 +1,167 @@
+[
+  {
+    "level": 1,
+    "name": "善緣初結",
+    "threshold": 100,
+    "coins": 10,
+    "sand": 1,
+    "jade": 1,
+    "crystals": 1,
+    "glow": "銀白",
+    "limited_preview": null
+  },
+  {
+    "level": 2,
+    "name": "福德初萌",
+    "threshold": 500,
+    "coins": 20,
+    "sand": 2,
+    "jade": 2,
+    "crystals": 1,
+    "glow": "銀白",
+    "limited_preview": null
+  },
+  {
+    "level": 3,
+    "name": "積善成德",
+    "threshold": 1000,
+    "coins": 30,
+    "sand": 4,
+    "jade": 4,
+    "crystals": 2,
+    "glow": "翠綠",
+    "limited_preview": null
+  },
+  {
+    "level": 4,
+    "name": "福澤盈門",
+    "threshold": 3000,
+    "coins": 50,
+    "sand": 7,
+    "jade": 7,
+    "crystals": 2,
+    "glow": "翠綠",
+    "limited_preview": null
+  },
+  {
+    "level": 5,
+    "name": "德潤一方",
+    "threshold": 10000,
+    "coins": 80,
+    "sand": 10,
+    "jade": 10,
+    "crystals": 3,
+    "glow": "湛藍",
+    "limited_preview": null
+  },
+  {
+    "level": 6,
+    "name": "善澤千里",
+    "threshold": 30000,
+    "coins": 120,
+    "sand": 15,
+    "jade": 15,
+    "crystals": 3,
+    "glow": "湛藍",
+    "limited_preview": null
+  },
+  {
+    "level": 7,
+    "name": "德澤四海",
+    "threshold": 50000,
+    "coins": 160,
+    "sand": 21,
+    "jade": 21,
+    "crystals": 3,
+    "glow": "紫光",
+    "limited_preview": null
+  },
+  {
+    "level": 8,
+    "name": "福佑蒼生",
+    "threshold": 100000,
+    "coins": 200,
+    "sand": 28,
+    "jade": 28,
+    "crystals": 4,
+    "glow": "紫光",
+    "limited_preview": "紫玉功德蓮"
+  },
+  {
+    "level": 9,
+    "name": "萬善歸心",
+    "threshold": 200000,
+    "coins": 250,
+    "sand": 36,
+    "jade": 36,
+    "crystals": 4,
+    "glow": "金光",
+    "limited_preview": null
+  },
+  {
+    "level": 10,
+    "name": "萬德歸元",
+    "threshold": 300000,
+    "coins": 350,
+    "sand": 45,
+    "jade": 45,
+    "crystals": 5,
+    "glow": "金光",
+    "limited_preview": "萬善金光碑"
+  },
+  {
+    "level": 11,
+    "name": "功德圓滿",
+    "threshold": 500000,
+    "coins": 500,
+    "sand": 60,
+    "jade": 60,
+    "crystals": 6,
+    "glow": "赤紅",
+    "limited_preview": null
+  },
+  {
+    "level": 12,
+    "name": "功德無量",
+    "threshold": 1000000,
+    "coins": 800,
+    "sand": 80,
+    "jade": 80,
+    "crystals": 8,
+    "glow": "赤紅",
+    "limited_preview": "九霄功德塔"
+  },
+  {
+    "level": 13,
+    "name": "三界聖德",
+    "threshold": 2000000,
+    "coins": 1200,
+    "sand": 120,
+    "jade": 120,
+    "crystals": 10,
+    "glow": "三彩",
+    "limited_preview": "三界琉璃尊"
+  },
+  {
+    "level": 14,
+    "name": "諸天至德",
+    "threshold": 5000000,
+    "coins": 2000,
+    "sand": 180,
+    "jade": 180,
+    "crystals": 15,
+    "glow": "五彩",
+    "limited_preview": "五華天德寶座"
+  },
+  {
+    "level": 15,
+    "name": "無極天德",
+    "threshold": 10000000,
+    "coins": 5000,
+    "sand": 240,
+    "jade": 240,
+    "crystals": 20,
+    "glow": "七彩",
+    "limited_preview": "七彩無極聖蓮"
+  }
+]

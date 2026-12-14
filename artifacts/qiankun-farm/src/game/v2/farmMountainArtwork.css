@@ -1,0 +1,143 @@
+/* Private, opt-in artwork view. The backdrop remains the approved original. */
+.farm-mountain-art {
+ position: relative;
+ isolation: isolate;
+ container-type: inline-size;
+ inline-size: min(100%, calc((100dvh - 4px) * 1.77683), 1672px);
+ aspect-ratio: 1672 / 941;
+ margin-inline: auto;
+ color: #fff2c6;
+ font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+.farm-mountain-art-bg, .farm-mountain-art-bg img {
+ display: block;
+ inline-size: 100%;
+ block-size: 100%;
+}
+.farm-mountain-art-bg { position: absolute; inset: 0; pointer-events: none; }
+.farm-mountain-art-spot {
+ position: absolute;
+ inset-inline-start: var(--dx);
+ inset-block-start: var(--dy);
+ inline-size: var(--dw);
+ block-size: var(--dh);
+ box-sizing: border-box;
+}
+.farm-mountain-art-value {
+ display: grid;
+ place-content: center;
+ pointer-events: none;
+ color: #fff2c6;
+ font: 750 clamp(10px,calc(1.48cqw * var(--number-scale,1)),23px)/1.05 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+ font-variant-numeric: tabular-nums;
+ white-space: nowrap;
+ text-shadow: 0 1px 2px #171005, 0 0 2px #171005;
+}
+.farm-mountain-art-control {
+ display: block;
+ appearance: none;
+ padding: 0;
+ border: 0;
+ border-radius: .5rem;
+ color: inherit;
+ background: transparent;
+ cursor: pointer;
+}
+.farm-mountain-art-control[aria-pressed="true"] { box-shadow: inset 0 0 .4rem .1rem rgb(255 222 125 / 75%); }
+.farm-mountain-art-control:focus-visible { outline: 2px solid #ffeaa2; outline-offset: 1px; }
+.farm-mountain-art-control:disabled { cursor: default; opacity: 1; filter: none; }
+.farm-mountain-art-plant:disabled { background: rgb(5 17 16 / 35%); }
+.farm-mountain-art-fruit:disabled { background: transparent; }
+.farm-mountain-art-condition {
+ display: flex;
+ align-items: flex-start;
+ justify-content: center;
+ flex-direction: column;
+ font-size: clamp(10px,1.48cqw,23px);
+ font-weight: 650;
+ line-height: 1.2;
+ overflow-wrap: anywhere;
+ text-shadow: 0 1px 2px #14110a, 0 0 2px #14110a;
+}
+.farm-mountain-art-condition p { margin: 0; }
+.farm-mountain-art-condition p + p { opacity: .88; }
+.farm-mountain-art-sr {
+ position: absolute;
+ inline-size: 1px;
+ block-size: 1px;
+ padding: 0;
+ margin: -1px;
+ overflow: hidden;
+ clip-path: inset(50%);
+ white-space: nowrap;
+}
+.farm-mountain-art-sheet {
+ box-sizing: border-box;
+ inline-size: min(calc(100vw - 1.5rem), 33rem);
+ max-block-size: calc(100dvh - 1.5rem);
+ padding: .9rem;
+ border: 1px solid #c9a867;
+ border-radius: .6rem;
+ color: #fff2c6;
+ background: #102e32;
+ font-family: inherit;
+}
+.farm-mountain-art-sheet::backdrop { background: rgb(2 12 20 / 63%); }
+.farm-mountain-art-sheet :is(h3,p,ul) { margin-block: 0 .55rem; }
+.farm-mountain-art-sheet li + li { margin-block-start: .45rem; }
+.farm-mountain-art-sheet-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .45rem; }
+.farm-mountain-art-sheet-actions button {
+ min-block-size: 44px;
+ font: inherit;
+ color: inherit;
+ padding-inline: .65rem;
+ border: 1px solid #c9a867;
+ background: #173f3b;
+ border-radius: .3rem;
+}
+.farm-mountain-art-sheet-actions button:disabled { opacity: .6; }
+@media (max-aspect-ratio: 1/1) {
+ .farm-mountain-art { inline-size: min(100%, calc((100dvh - 4px) * .666667), 1024px); aspect-ratio: 1024 / 1536; }
+ .farm-mountain-art-spot { inset-inline-start: var(--mx); inset-block-start: var(--my); inline-size: var(--mw); block-size: var(--mh); }
+ .farm-mountain-art-value {
+  font-size: clamp(10px,calc(2.85cqw * var(--number-scale,1)),22px);
+ }
+ .farm-mountain-art-condition { font-size: clamp(9px,2.7cqw,19px); }
+}
+
+.farm-mountain-art-divine {
+ display: grid;
+ grid-template-rows: minmax(0,1fr) auto;
+ justify-items: center;
+ align-content: stretch;
+ margin: 0;
+ gap: .08rem;
+}
+.farm-mountain-art-divine img {
+ display: block;
+ inline-size: 100%;
+ block-size: 100%;
+ object-fit: contain;
+ pointer-events: none;
+}
+.farm-mountain-art-divine figcaption {
+ padding: .07rem .35rem;
+ border-radius: .25rem;
+ color: #fff2c6;
+ background: #0b2729;
+ font-size: clamp(10px, 1.35cqw, 19px);
+ font-weight: 700;
+ line-height: 1.12;
+ white-space: nowrap;
+}
+@media (max-aspect-ratio: 1/1) {
+ .farm-mountain-art-divine figcaption { font-size: clamp(10px, 2.5cqw, 18px); }
+}
+@media (max-aspect-ratio: 1/1) {
+ /* Reserve the upper line of the original notice frame for its baked heading. */
+ .farm-mountain-art-condition {
+  justify-content: flex-start;
+  font-size: clamp(9px,2.5cqw,18px);
+  line-height: 1.05;
+ }
+}

@@ -85,3 +85,33 @@ it("explains the mountain planting rules while keeping the spiritual mountain sc
   expect(screen.getByText("目前可參觀靈山，種植尚未開放。")).toBeTruthy();
   expect(screen.getByRole("img",{name:"靈山場景"})).toBeTruthy();
 });
+
+it.each([["heaven","天道榜冊"],["merit","功德殿功能"],["mountain","靈山六峰"]] as const)(
+  "opens the real interior and returns via the exterior for %s", (entry,label)=>{
+  const source=document.createElement("button");
+  document.body.append(source);
+  const leave=vi.fn();
+  const visit={entry,source};
+  const mount=(close:()=>void)=><section><h2>{label}</h2><button onClick={close}>返回外觀</button></section>;
+  render(<FarmHallSceneTour visit={visit} onReturn={leave} interiors={{[entry]:mount}}/>);
+  const launch=screen.getByRole("button",{name:label});
+  expect(screen.getByRole("img")).toBeTruthy();
+  fireEvent.click(launch);
+  expect(screen.getByRole("heading",{name:label,level:2})).toBeTruthy();
+  expect(screen.queryByRole("img")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"返回外觀"}));
+  expect(screen.getByRole("img")).toBeTruthy();
+  expect(leave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"返回福田"}));
+  expect(leave).toHaveBeenCalledOnce();
+  source.remove();
+});
+
+it("does not mislabel the closed terrace as an available interior",()=>{
+  const source=document.createElement("button");
+  render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={()=>{}}
+    interiors={{mountain:()=>null,heaven:()=>null,merit:()=>null}}/>);
+  expect(screen.queryByRole("button",{name:"天道榜冊"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"功德殿功能"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"靈山六峰"})).toBeNull();
+});

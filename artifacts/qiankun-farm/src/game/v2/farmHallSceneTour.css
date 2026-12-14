@@ -51,3 +51,20 @@
 [role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
   width:min(380px,calc(100vw - 16px));
 }
+
+.farm-v2-hall-tour-actions {
+  display:flex; gap:6px; align-items:center; justify-content:flex-end;
+}
+.farm-v2-hall-tour-actions button { min-width:0; font-size:clamp(12px,3.5vw,16px); }
+@media (max-width:380px) {
+  .farm-v2-hall-tour-heading { padding-inline:8px; }
+  .farm-v2-hall-tour-actions button { padding-inline:6px; }
+}
+.farm-v2-hall-interior {
+  position:fixed; inset:0; box-sizing:border-box; inline-size:100vw; block-size:100dvh;
+  max-inline-size:none; max-block-size:none; margin:0; padding:2px;
+  border:0; overflow:hidden; background:transparent; color:#fff2c6;
+}
+.farm-v2-hall-interior[open] { display:grid; place-items:center; }
+.farm-v2-hall-interior::backdrop { background:rgba(2,12,20,.9); }
+.farm-v2-hall-loading { padding:16px; background:#18221c; border:1px solid #bb8a40; }
