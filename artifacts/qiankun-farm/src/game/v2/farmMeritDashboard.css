@@ -25,3 +25,9 @@
 .farm-merit-art-content small{font-size:.9em}
 .farm-merit-award-items{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em .6em}
 .farm-merit-award-items>span{white-space:nowrap}
+.farm-merit-furnishing-gallery{width:100%;display:grid;gap:.3em;justify-items:center}
+.farm-merit-furnishing-grid{width:min(100%,35em);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;align-items:start}
+.farm-merit-furnishing-grid figure{margin:0;display:grid;justify-items:center;gap:.15em}
+.farm-merit-furnishing-grid img{display:block;width:clamp(47px,14cqw,130px);height:auto;aspect-ratio:1;object-fit:contain}
+.farm-merit-furnishing-grid figcaption{display:grid;line-height:1.1}
+.farm-merit-art-phone .farm-merit-furnishing-grid img{width:clamp(54px,20cqw,100px)}

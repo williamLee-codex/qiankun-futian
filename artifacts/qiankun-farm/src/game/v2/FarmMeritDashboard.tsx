@@ -16,6 +16,15 @@ const accent:Record<Section,string>={ranking:"#542327",donation:"#524024",realm:
 const stamp=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"});
 const plants=["曜金粟","月海曇","赤血參","天樞蔓","太微蓮","混沌晶華"] as const;
 const medals=import.meta.glob<string>("./merit-medals/*.webp",{eager:true,query:"?url",import:"default"});
+const furnishingAssets=import.meta.glob<string>("./merit-furnishings/GD*.webp",{eager:true,query:"?url",import:"default"});
+const furnishingRows=[
+ {id:"GD01",name:"紫玉功德蓮",level:8},
+ {id:"GD02",name:"萬善金光碑",level:10},
+ {id:"GD03",name:"九霄功德塔",level:12},
+ {id:"GD04",name:"三界琉璃尊",level:13},
+ {id:"GD05",name:"五華天德寶座",level:14},
+ {id:"GD06",name:"七彩無極聖蓮",level:15},
+].map(item=>({...item,art:furnishingAssets["./merit-furnishings/"+item.id+".webp"]}));
 const toMedal=(level:number)=>medals["./merit-medals/"+String(level).padStart(2,"0")+".webp"];
 
 interface Props {
@@ -35,6 +44,12 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
  const [artError,setArtError]=useState(false);
  const [loadError,setLoadError]=useState<"access"|"unavailable"|null>(null);
  const layer=useRef<HTMLElement>(null);
+ const [furnishingPage,setFurnishingPage]=useState<number|null>(null);
+ const furnishingLauncher=useRef<HTMLButtonElement>(null);
+ const furnishingReturn=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{
+  if(furnishingPage===0||furnishingPage===2)furnishingReturn.current?.focus({preventScroll:true});
+ },[furnishingPage]);
  const nav=layout[mobile?"mobile":"desktop"];
  const rank=rankResult?.kind===kind?rankResult.data:null;
  const awardView=section==="ranking"&&selectedAward?.snapshot===rank?selectedAward:null;
@@ -78,7 +93,11 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
   return ()=>{live=false;};
  },[section,kind,rankTransport]);
  function choose(tab:Section){
-  setSection(tab);setPage(0);setSelectedAward(null);
+  setSection(tab);setPage(0);setSelectedAward(null);setFurnishingPage(null);
+ }
+ function leaveFurnishings(){
+  setFurnishingPage(null);
+  requestAnimationFrame(()=>furnishingLauncher.current?.focus({preventScroll:true}));
  }
  function leaveAward(){
   if(!awardView)return;
@@ -90,8 +109,9 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
  const snapshotStatus=!transport?"功德紀錄尚未開放查詢。":loadError==="access"?"登入狀態已失效，請重新進入福田。":loadError?"目前無法讀取功德資料。":"讀取功德資料中。";
  const rewardRows=[...realms.map(r=>({
   key:"reward-"+r.level,content:<>{r.name}：金幣 ×{r.coins}、蘊靈砂 ×{r.sand}、九霄玉髓 ×{r.jade}、水晶 ×{r.crystals}</>,
- })),...limited.map(name=>({key:"limited-"+name,content:<>{name}（限定陳設，圖樣尚未提供）</>}))];
+ })),...limited.map(name=>({key:"limited-"+name,content:<>{name}（功德專屬陳設）</>}))];
  return <section ref={layer} tabIndex={-1} role={embeddedInDialog?undefined:"dialog"} aria-modal={embeddedInDialog?undefined:true} aria-label={embeddedInDialog?undefined:"功德殿"} className="farm-merit-art-modal" onKeyDown={e=>{
+  if(e.key==="Escape"&&furnishingPage!==null){e.preventDefault();e.stopPropagation();leaveFurnishings();return;}
   if(e.key==="Escape"&&awardView){e.preventDefault();e.stopPropagation();leaveAward();return;}
   if(embeddedInDialog)return;
   if(e.key==="Escape"){e.stopPropagation();onClose();return;}
@@ -131,14 +151,26 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
       {data&&<span>本月已捐獻 {displayRankUnits(data.monthCoins,1)} 金幣</span>}
     </div>}
     {section==="realm"&&<ul>{realms.slice(start,start+pageSize).map(r=><li key={r.level}>{toMedal(r.level)&&<img width="24" height="24" src={toMedal(r.level)} alt={r.name+"勳章"}/>}<b>{r.name}</b>・{displayRankUnits(String(r.threshold),1)} 功德{r.level===data?.realm?"・目前境界":""}</li>)}</ul>}
-    {section==="rewards"&&<>
+    {section==="rewards"&&(furnishingPage===null?<>
      <ul>{rewardRows.slice(start,start+pageSize).map(r=><li key={r.key}>{r.content}</li>)}</ul>
-     <small>這是境界獎勵一覽，不代表已發放。限定陳設不使用替代圖。</small>
-    </>}
+     <small>這是境界獎勵一覽，不代表已發放。</small>
+     <button type="button" ref={furnishingLauncher} onClick={()=>setFurnishingPage(0)}>查看功德專屬陳設</button>
+    </>:<div className="farm-merit-furnishing-gallery" aria-label="功德專屬陳設圖鑑" role="group">
+     <div className="farm-merit-furnishing-grid">{furnishingRows.slice(furnishingPage*2,furnishingPage*2+2).map(item=><figure key={item.id}>
+      <img src={item.art} alt={item.name} width="512" height="512" decoding="async"/>
+      <figcaption><b>{item.name}</b><small>第 {item.level} 階</small></figcaption>
+     </figure>)}</div>
+     <nav className="farm-merit-art-inline" aria-label="功德專屬陳設分頁">
+      <button type="button" ref={furnishingReturn} onClick={leaveFurnishings}>返回功德獎勵</button>
+      <button type="button" aria-label="上一頁" disabled={furnishingPage===0} onClick={()=>setFurnishingPage(furnishingPage-1)}>上頁</button>
+      <span aria-live="polite">{furnishingPage+1}／3</span>
+      <button type="button" aria-label="下一頁" disabled={furnishingPage>=2} onClick={()=>setFurnishingPage(furnishingPage+1)}>下頁</button>
+     </nav>
+    </div>)}
     {section==="history"&&(data?.history.length?<ul>{data.history.slice(start,start+pageSize).map(r=><li key={r.id}>{Number.isFinite(Date.parse(r.occurredAt))?stamp.format(new Date(r.occurredAt))+"・":""}{r.species===null?"捐獻 "+displayRankUnits(String(r.coins),1)+" 金幣":"種植 "+(plants[r.species-1]??"靈植")}・+{displayRankUnits(String(r.merit),1)} 功德，累計 {displayRankUnits(r.total,1)}</li>)}</ul>:data?<span>尚無功德紀錄。</span>:null)}
     {section==="rules"&&<ul><li>捐獻開放後，僅使用伺服器試算；須確認後才扣款。</li><li>功德累計達核定門檻即進入對應境界。</li><li>功德榜與天道殿共用同一份排行，不重複結算或發獎。</li></ul>}
     {section==="history"&&!data&&<span>{snapshotStatus}</span>}
-    {pages>1&&!awardView&&<nav className="farm-merit-art-inline" aria-label="功德殿分頁">
+    {pages>1&&!awardView&&furnishingPage===null&&<nav className="farm-merit-art-inline" aria-label="功德殿分頁">
      <button type="button" disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)}>上頁</button>
      <span>{visiblePage+1}／{pages}</span>
      <button type="button" disabled={visiblePage+1>=pages} onClick={()=>setPage(visiblePage+1)}>下頁</button>
