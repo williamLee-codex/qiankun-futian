@@ -39,3 +39,37 @@ export function farmFieldBonusSummary(
     }),
   };
 }
+
+export function farmGrowthSpeedTotal(
+  rows: readonly { id: number; baseMs: number; nextMs: number; carry?: {
+    readonly nextMs?: number; readonly nonNewbie?: { readonly growth: number };
+  } }[],
+  useServerRates: boolean,
+  fallbackGrowth: number | null,
+): {lines: readonly string[]; detail: string} {
+  const unavailable = {lines: ["—"], detail: "—"};
+  if (!useServerRates) {
+    return fallbackGrowth === null ? unavailable : {lines: [`+${fallbackGrowth}%`], detail: `+${fallbackGrowth}%`};
+  }
+  if (rows.length !== FARM_V2_LANDS.length) return unavailable;
+  const runs: {start:number;end:number;rate:number}[] = [];
+  for (const row of rows) {
+    const rate = row.carry?.nonNewbie?.growth;
+    // Show precisely the server percentage used for the time in the same row.
+    // Do not derive a rounded percentage by dividing human-readable times.
+    if (rate === undefined || !Number.isSafeInteger(rate) || rate < 0 ||
+        row.carry?.nextMs !== row.nextMs ||
+        Math.ceil(row.baseMs * 100 / (100 + rate)) !== row.nextMs) return unavailable;
+    const last = runs.at(-1);
+    if (last?.rate === rate && last.end + 1 === row.id) last.end = row.id;
+    else runs.push({start:row.id,end:row.id,rate});
+  }
+  const rates = [...new Set(runs.map(run=>run.rate))];
+  if (rates.length === 1) return {lines:[`+${rates[0]}%`],detail:`+${rates[0]}%`};
+  const field = ({start,end}:typeof runs[number]) => start === end ? String(start) : `${start}～${end}`;
+  const detail = runs.map(run=>`${field(run)}田 +${run.rate}%`).join("；");
+  const lines = runs.length <= 2
+    ? runs.map(run=>`${field(run)} +${run.rate}%`)
+    : [`+${Math.min(...rates)}%～+${Math.max(...rates)}%`];
+  return {lines,detail};
+}

@@ -94,6 +94,10 @@
 }
 .farm-bonus-art-totals > div { display: grid; margin-inline-start: 22%; }
 .farm-bonus-art-totals strong { font-size: 1.22em; font-weight: 800; }
+.farm-bonus-art-totals .farm-bonus-growth-split {
+  display: grid; justify-items: center; font-variant-numeric: tabular-nums;
+  font-size: .89em; line-height: 1.08; white-space: nowrap;
+}
 .farm-bonus-art-notes {
   position: absolute; inset: var(--cn-y) auto auto var(--cn-x);
   width: var(--cn-w); height: var(--cn-h); display: grid; grid-template-rows: repeat(3,minmax(0,1fr));
@@ -125,6 +129,8 @@
   .farm-bonus-art-table :is(th,td) { translate: 0 .18cqw; }
   .farm-bonus-art-table tbody th { padding-inline-end: .25cqw; }
   .farm-bonus-art-totals { font-size: clamp(8px,2.65cqw,15px); }
+  .farm-bonus-art-growth:has(.farm-bonus-growth-split) { line-height: 1; }
+  .farm-bonus-art-totals .farm-bonus-growth-split { font-size: .8em; line-height: 1; }
   .farm-bonus-art-notes { font-size: clamp(8px,2.45cqw,14px); }
 }
 

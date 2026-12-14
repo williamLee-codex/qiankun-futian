@@ -2,7 +2,7 @@ import type {FarmHarvestCarryOverview} from "./farmHarvestCarryOverview";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { activeFarmSpirit, confirmedFarmSpiritBorrowProtection, spiritRate, type FarmSpiritOverview } from "./farmSpiritOverview";
-import { farmFieldBonusSummary } from "./farmFieldBonusSummary";
+import { farmFieldBonusSummary, farmGrowthSpeedTotal } from "./farmFieldBonusSummary";
 import { readFarmFieldBonusSources } from "./farmFieldBonusSources";
 import { FarmV2ApiError } from "./farmV2ApiClient";
 import { FARM_V2_LANDS } from "./canonicalLandData";
@@ -106,7 +106,7 @@ export function FarmFieldBonusBoard({
   ];
   const total={
     yield:newBatches||additionalApplied?"依各田":`+${report.harvest}%`,
-    time:newBatches||additionalApplied?"依各田":`+${report.growth}%`,
+    time:farmGrowthSpeedTotal(rows,newBatches,additionalApplied?null:report.growth),
   };
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className={art?"farm-bonus-board farm-bonus-art-board":detail?"farm-bonus-board farm-bonus-live-detail":"farm-bonus-board"}
@@ -151,7 +151,7 @@ export function FarmFieldBonusBoard({
         {detail==="現有種植排程"&&<div><dt>現有種植排程</dt><dd>已播的作物沿用原排程；表列成熟時間依現在播種計算。</dd></div>}
       </dl>
       <p className="farm-bonus-total"><strong>{additionalApplied ? "既有合計" : "農田合計"}</strong>
-        {newBatches ? <span>大陣、盆栽等同類加成相加；已播田照原排程。</span> :
+        {newBatches ? <span>成熟速度：{total.time.detail}<small>已播田照原排程。</small></span> :
           <span>成熟速度 +{report.growth}% · 收成 +{report.harvest}%{report.newbie && !rate ? "，取整後 ×6" : ""}
            {rate > 0 && <small>前五田另計靈獸 +{rate}% · 第六田不加</small>}</span>}
       </p>

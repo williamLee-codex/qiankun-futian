@@ -18,7 +18,7 @@ export function FarmFieldBonusImage({ready,onLoad,onError}:{
 }
 
 export function FarmFieldBonusArtwork({cards,rows,total,notes,onDetails}:{
-  cards:readonly Card[];rows:readonly Row[];total:{yield:string;time:string};notes:readonly string[];
+  cards:readonly Card[];rows:readonly Row[];total:{yield:string;time:{lines:readonly string[];detail:string}};notes:readonly string[];
   onDetails:(label:string)=>void;
 }) {
   return <>
@@ -31,7 +31,9 @@ export function FarmFieldBonusArtwork({cards,rows,total,notes,onDetails}:{
     </section>
     <div className="farm-bonus-art-totals" aria-label="目前生效的總加成">
       <div><span>收成</span><strong>{total.yield}</strong></div>
-      <div><span>成熟速度</span><strong>{total.time}</strong></div>
+      <div className="farm-bonus-art-growth"><span>成熟速度</span><strong className={total.time.lines.length>1?"farm-bonus-growth-split":undefined} title={total.time.detail} aria-label={total.time.detail}>
+        {total.time.lines.map(line=><span key={line}>{line}</span>)}
+      </strong></div>
     </div>
     <table role="table" className="farm-bonus-art-table" aria-label="六田原始和加成後數值">
       <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">田別</th><th role="columnheader" scope="col"><span>成熟時間</span></th><th role="columnheader" scope="col"><span>滿田收成</span></th></tr></thead>

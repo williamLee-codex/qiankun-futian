@@ -32,3 +32,42 @@ it("keeps live data readable if the user-supplied art does not load",()=>{
  expect(screen.getByRole("table",{name:"六田原始和加成後數值"})).toBeTruthy();
  expect(screen.getByText("活動加成")).toBeTruthy();
 });
+
+const screenshotFields=[4,6,8,10,12,60].map((hours,i)=>{
+ const growth=i<3?23:21;
+ return {id:i+1,carry:0,nextMs:Math.ceil(hours*3_600_000*100/(100+growth)),
+  exactPlants:[2560,1280,768,512,384,118][i],
+  planter:{growth:i<3?3:1,harvest:0},nonNewbie:{growth,harvest:0},spirit:0};
+});
+
+it("lists verified first-three and last-three speed percentages without touching the six durations or yield",()=>{
+ const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields:screenshotFields}}/>);
+ fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
+ const dialog=screen.getByRole("dialog",{name:"福田加成"});
+ const totals=within(dialog).getByLabelText("目前生效的總加成");
+ expect(within(totals).getByText("1～3 +23%")).toBeTruthy();
+ expect(within(totals).getByText("4～6 +21%")).toBeTruthy();
+ expect(within(totals).getByText("依各田")).toBeTruthy(); // Harvest remains unchanged.
+ expect(within(dialog).getByText("3時15分8秒")).toBeTruthy();
+ expect(within(dialog).getByText("49時35分13秒")).toBeTruthy();
+ expect(within(dialog).getByText("25.6",{exact:true})).toBeTruthy();
+ fireEvent.click(within(dialog).getByRole("button",{name:/查看現有種植排程/}));
+ expect(within(dialog).getByText("成熟速度：1～3田 +23%；4～6田 +21%")).toBeTruthy();
+});
+
+it("does not claim a total speed if authoritative rate and duration disagree",()=>{
+ const fields=screenshotFields.map(field=>field.id===3?{...field,nextMs:field.nextMs+1}:field);
+ const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields}}/>);
+ fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
+ const totals=screen.getByLabelText("目前生效的總加成");
+ expect(within(totals).getByText("—")).toBeTruthy();
+ expect(within(totals).queryByText("1～3 +23%")).toBeNull();
+});
+
+it("uses one percentage if all six verified speed rates match",()=>{
+ const fields=screenshotFields.map((field,i)=>({...field,nonNewbie:{growth:23,harvest:0},
+  nextMs:Math.ceil([4,6,8,10,12,60][i]*3_600_000*100/123)}));
+ const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields}}/>);
+ fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
+ expect(within(screen.getByLabelText("目前生效的總加成")).getByText("+23%")).toBeTruthy();
+});
