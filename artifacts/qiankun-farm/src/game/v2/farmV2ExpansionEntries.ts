@@ -1,8 +1,8 @@
 // View-only tour destinations calibrated independently to each painted exterior.
-export type FarmExpansionEntry = "heaven"|"merit"|"mountain";
+export type FarmExpansionEntry = "heaven"|"merit"|"mountain"|"terrace";
 export type FarmExpansionOpen = (entry:FarmExpansionEntry, source:HTMLButtonElement)=>void;
 export const expansionEntryNames:Record<FarmExpansionEntry,string> = {
-  heaven:"天道殿", merit:"功德殿", mountain:"靈山",
+  heaven:"天道殿", merit:"功德殿", mountain:"乾元靈境", terrace:"天工仙境",
 };
 type Anchor = Readonly<{x:number;y:number;w:number;h:number}>;
 export const expansionEntryAnchors:Readonly<Record<"desktop"|"mobile",Record<FarmExpansionEntry,Anchor>>> = {
@@ -10,11 +10,13 @@ export const expansionEntryAnchors:Readonly<Record<"desktop"|"mobile",Record<Far
     heaven:{x:8.8,y:4.35,w:8.1,h:6.6},
     merit:{x:19.65,y:5.1,w:6.3,h:6.2},
     mountain:{x:16.6,y:88.4,w:9.6,h:5.3},
+    terrace:{x:33.8,y:83.5,w:10.0,h:5.9},
   },
   mobile: {
     heaven:{x:17.1,y:9.9,w:10.8,h:6.2},
     merit:{x:9.5,y:21.25,w:10.8,h:7.2},
     mountain:{x:18.0,y:91.0,w:11.7,h:4.6},
+    terrace:{x:37.5,y:83.5,w:13.5,h:5.5},
   },
 };
 

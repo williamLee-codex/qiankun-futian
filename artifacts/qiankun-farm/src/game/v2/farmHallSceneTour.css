@@ -26,3 +26,28 @@
     width:min(calc(100vw - 8px),calc((100dvh - 64px) * .562799));
   }
 }
+
+/* Mountain only: reserve room for the status and keep the full original image in view. */
+[role="dialog"].farm-v2-hall-tour[data-hall="mountain"] {
+  width:min(1120px,calc(100vw - 12px),calc((100dvh - 136px) * 1.776833));
+  grid-template-rows:auto auto minmax(0,1fr);
+}
+.farm-v2-mountain-guide {
+  box-sizing:border-box; min-width:0; padding:8px 12px;
+  color:#ffebba; background:#1b3027; border-top:1px solid #7e673c;
+  font-size:clamp(13px,2.6vw,15px); line-height:1.45;
+}
+.farm-v2-mountain-guide p {margin:3px 0 0; color:#e8dbc0;}
+@media (max-width:767px) {
+  [role="dialog"].farm-v2-hall-tour[data-hall="mountain"] {
+    width:min(calc(100vw - 8px),380px);
+    height:min(calc(100dvh - 8px),820px);
+  }
+  .farm-v2-hall-tour[data-hall="mountain"] picture {
+    min-height:0; width:100%; height:100%; aspect-ratio:auto;
+  }
+}
+
+[role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
+  width:min(380px,calc(100vw - 16px));
+}
