@@ -47,7 +47,9 @@ it("lists verified first-three and last-three speed percentages without touching
  const totals=within(dialog).getByLabelText("目前生效的總加成");
  expect(within(totals).getByText("1～3 +23%")).toBeTruthy();
  expect(within(totals).getByText("4～6 +21%")).toBeTruthy();
- expect(within(totals).getByText("依各田")).toBeTruthy(); // Harvest remains unchanged.
+ expect(within(totals).queryByText("依各田")).toBeNull();
+ expect(within(totals).getByText("1～5 +28%")).toBeTruthy();
+ expect(within(totals).getByText("6 +18%")).toBeTruthy();
  expect(within(dialog).getByText("3時15分8秒")).toBeTruthy();
  expect(within(dialog).getByText("49時35分13秒")).toBeTruthy();
  expect(within(dialog).getByText("25.6",{exact:true})).toBeTruthy();
@@ -70,4 +72,24 @@ it("uses one percentage if all six verified speed rates match",()=>{
  const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields}}/>);
  fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
  expect(within(screen.getByLabelText("目前生效的總加成")).getByText("+23%")).toBeTruthy();
+});
+
+it("uses the exact server harvest projection, including already-counted bonuses, but never adds prior fractional carry",()=>{
+ const yields=[20,10,6,4,3,1];
+ const fields=screenshotFields.map((field,i)=>({...field,
+  carry:99,exactPlants:yields[i]*600,nonNewbie:{...field.nonNewbie,harvest:0}}));
+ const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields}}/>);
+ fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
+ expect(within(screen.getByLabelText("目前生效的總加成")).getByText("+500%")).toBeTruthy();
+ expect(screen.getByText("120",{exact:true})).toBeTruthy();
+});
+
+it("keeps a trustworthy speed and leaves invalid harvest percentages unfilled",()=>{
+ const fields=screenshotFields.map(field=>field.id===2?{...field,exactPlants:field.exactPlants+1}:field);
+ const {baseElement}=render(<FarmFieldBonusBoard {...props} harvestCarryOverview={{active:true,fields}}/>);
+ fireEvent.load(baseElement.querySelector("[data-farm-bonus-art] img")!);
+ const total=screen.getByLabelText("目前生效的總加成");
+ expect(within(total).getByText("—")).toBeTruthy();
+ expect(within(total).getByText("1～3 +23%")).toBeTruthy();
+ expect(within(total).queryByText("+28%")).toBeNull();
 });

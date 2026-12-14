@@ -2,6 +2,14 @@ import type {CSSProperties} from "react";
 import {DialogClose} from "@/components/ui/dialog";
 import "./farmFieldBonusArtwork.css";
 
+type RateLines={lines:readonly string[];detail:string};
+function FarmBonusNumber({label,total}:{label:string;total:RateLines}) {
+ return <div className="farm-bonus-art-number"><span>{label}</span>
+  <strong className={total.lines.length>1?"farm-bonus-total-split":undefined} title={total.detail} aria-label={total.detail}>
+   {total.lines.map(line=><span key={line}>{line}</span>)}
+  </strong>
+ </div>;
+}
 type Card={label:string;short:string;status:string};
 type Row={id:number;name:string;unlocked:boolean;baseTime:string;nextTime:string;baseYield:number;estimate:number};
 const portrait="(max-width: 640px) and (orientation: portrait)";
@@ -18,7 +26,7 @@ export function FarmFieldBonusImage({ready,onLoad,onError}:{
 }
 
 export function FarmFieldBonusArtwork({cards,rows,total,notes,onDetails}:{
-  cards:readonly Card[];rows:readonly Row[];total:{yield:string;time:{lines:readonly string[];detail:string}};notes:readonly string[];
+  cards:readonly Card[];rows:readonly Row[];total:{yield:RateLines;time:RateLines};notes:readonly string[];
   onDetails:(label:string)=>void;
 }) {
   return <>
@@ -30,10 +38,8 @@ export function FarmFieldBonusArtwork({cards,rows,total,notes,onDetails}:{
       </button>)}
     </section>
     <div className="farm-bonus-art-totals" aria-label="目前生效的總加成">
-      <div><span>收成</span><strong>{total.yield}</strong></div>
-      <div className="farm-bonus-art-growth"><span>成熟速度</span><strong className={total.time.lines.length>1?"farm-bonus-growth-split":undefined} title={total.time.detail} aria-label={total.time.detail}>
-        {total.time.lines.map(line=><span key={line}>{line}</span>)}
-      </strong></div>
+      <FarmBonusNumber label="收成" total={total.yield}/>
+      <FarmBonusNumber label="成熟速度" total={total.time}/>
     </div>
     <table role="table" className="farm-bonus-art-table" aria-label="六田原始和加成後數值">
       <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">田別</th><th role="columnheader" scope="col"><span>成熟時間</span></th><th role="columnheader" scope="col"><span>滿田收成</span></th></tr></thead>
