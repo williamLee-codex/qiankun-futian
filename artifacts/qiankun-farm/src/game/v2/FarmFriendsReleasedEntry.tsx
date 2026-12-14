@@ -4,14 +4,15 @@ import {FarmFriendsRosterPanel} from "./FarmFriendsRosterPanel";
 import {FarmSceneInteractionLayer} from "./FarmSceneInteractionLayer";
 import {mapServerLands} from "./farmV2SceneAdapter";
 import {emptyReleasedFriends,readReleasedFriendsData} from "./farmReleasedFriendsData";
-import type {FarmFriendsRosterData} from "./friendsRosterModel";
+import {sliceFriendsPage,type FarmFriendsRosterData} from "./friendsRosterModel";
+import {readReleasedRosterStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
 import type {FarmV2PublicCave} from "./publicCave";
 import "./farmFriendsReleasedEntry.css";
 
-type Props={load:()=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void};
+type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void};
 type Visit={id:string;scene:FarmV2PublicCave};
 const preview="(min-width:768px)";
-export default function FarmFriendsReleasedEntry({load,visit,onClose}:Props){
+export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose}:Props){
  const room=useRef<HTMLDialogElement>(null);
  const list=useRef<HTMLElement>(null);
  const mounted=useRef(false);
@@ -22,6 +23,9 @@ export default function FarmFriendsReleasedEntry({load,visit,onClose}:Props){
  const [cave,setCave]=useState<Visit|null>(null);
  const [loadingCave,setLoadingCave]=useState(false), [notice,setNotice]=useState("");
  const settled=roster?.g===generation, data=settled?roster.data:null;
+ const [status,setStatus]=useState<{key:string;value:ReleasedRosterStatus}|null>(null);
+ const visible=data&&!cave?sliceFriendsPage(data.friends,{mode:mobile?"mobile":"desktop",page,query}).rows.map(row=>row.id).join(","):"";
+ const statusKey=generation+":"+visible;
  useEffect(()=>{
   const d=room.current; if(d&&!d.open){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
   mounted.current=true;
@@ -36,6 +40,16 @@ export default function FarmFriendsReleasedEntry({load,visit,onClose}:Props){
   );
   return()=>{live=false;};
  },[load,generation]);
+ useEffect(()=>{
+  if(!loadStatus||!visible)return;
+  const requested=visible.split(",");
+  let active=true;
+  void Promise.resolve().then(()=>loadStatus(requested)).then(value=>readReleasedRosterStatus(value,requested)).then(
+   value=>{if(active)setStatus({key:statusKey,value});},
+   ()=>{if(active)setStatus(null);},
+  );
+  return()=>{active=false;};
+ },[loadStatus,visible,statusKey]);
  useLayoutEffect(()=>{
   if(cave||!returnTo.current)return;
   const id=returnTo.current;returnTo.current=null;
@@ -73,6 +87,7 @@ export default function FarmFriendsReleasedEntry({load,visit,onClose}:Props){
     <FarmSceneInteractionLayer plots={mapServerLands(cave.scene.lands)} state={cave.scene}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
    </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"}
+   verifiedStatusById={status?.key===statusKey?status.value:undefined}
    query={query} page={page} busy={!settled||loadingCave} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}
    onPage={setPage} onSearch={value=>{setPage(1);setQuery(value);}}

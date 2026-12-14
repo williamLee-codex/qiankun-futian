@@ -469,6 +469,8 @@ export function createFarmV2Api(input: {
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
+    readFriendsStatus: (ids:readonly string[]) =>
+      request<unknown>("farm/v2/friends/status?"+new URLSearchParams({ids:ids.join(",")}), "GET"),
     visitCave: (id: string, recordVisit = true) =>
       request<import("./publicCave").FarmV2PublicCave & {activityRecorded?: boolean}>(
         `farm/v2/friends/${encodeURIComponent(id)}/cave${recordVisit ? `?taskVisit=${crypto.randomUUID()}` : ""}`,

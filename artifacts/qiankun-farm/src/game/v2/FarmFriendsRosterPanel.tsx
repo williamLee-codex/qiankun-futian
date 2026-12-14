@@ -1,3 +1,4 @@
+import {attachReleasedStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
 import {useState,type Ref} from "react";
 import {friendActions, mutualVisitSummary, sliceFriendsPage, type FarmFriendsRosterRow, type FarmFriendsRosterData} from "./friendsRosterModel";
 import type { FriendsRosterViewerMetrics } from "./friendsRosterViewerMetrics";
@@ -14,6 +15,7 @@ export interface RosterProps {
   data: FarmFriendsRosterData;
   mode: Mode;
   panelRef?: Ref<HTMLElement>;
+  verifiedStatusById?: ReleasedRosterStatus;
   page: number;
   query: string;
   busy?: boolean;
@@ -47,8 +49,10 @@ const slots=(n:number)=>Array.from({length:n},(_,i)=>i);
 /** Browsable presentation only. Its caller supplies an authorized snapshot, never live-mocks counters. */
 export function FarmFriendsRosterPanel(props:RosterProps) {
   const {data,mode,busy=false}=props;
-  const page=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query});
-  const summary=mutualVisitSummary(data.friends);
+  // Rendering status cannot reorder this page or cause more network attempts.
+  const originalPage=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query});
+  const page=props.verifiedStatusById?{...originalPage,rows:originalPage.rows.map(row=>attachReleasedStatus(row,props.verifiedStatusById))}:originalPage;
+  const summary=mutualVisitSummary(props.verifiedStatusById?data.friends.map(row=>attachReleasedStatus(row,props.verifiedStatusById)):data.friends);
   const [tab,setTab]=useState<"roster"|"rules">("roster");
   const [focusedDay,setFocusedDay]=useState<{id:string;date:string}|null>(null);
   const dayIndex=focusedDay ? data.farmDates.indexOf(focusedDay.date) : -1;
