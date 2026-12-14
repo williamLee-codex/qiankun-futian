@@ -33,13 +33,12 @@ export function FarmFieldBonusArtwork({cards,rows,total,notes,onDetails}:{
       <div><span>收成</span><strong>{total.yield}</strong></div>
       <div><span>成熟速度</span><strong>{total.time}</strong></div>
     </div>
-    <table className="farm-bonus-art-table" aria-label="六田原始和加成後數值">
-      <colgroup><col/><col/><col/></colgroup>
-      <thead><tr><th scope="col">田別</th><th scope="col"><span>成熟時間</span></th><th scope="col"><span>滿田收成</span></th></tr></thead>
-      <tbody>{rows.map(row=><tr key={row.id} data-locked={!row.unlocked}>
-        <th scope="row" aria-label={row.name+(row.unlocked?"":"，未解鎖")}><span>第{row.id}田</span></th>
-        <td title={row.unlocked?`${row.baseTime} → ${row.nextTime}`:"未解鎖"}>{shortTime(row.baseTime)} → <strong>{shortTime(row.nextTime)}</strong></td>
-        <td>{row.baseYield} → <strong>{row.estimate}</strong> 株</td>
+    <table role="table" className="farm-bonus-art-table" aria-label="六田原始和加成後數值">
+      <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">田別</th><th role="columnheader" scope="col"><span>成熟時間</span></th><th role="columnheader" scope="col"><span>滿田收成</span></th></tr></thead>
+      <tbody role="rowgroup">{rows.map(row=><tr role="row" key={row.id} data-locked={!row.unlocked}>
+        <th role="rowheader" scope="row" aria-label={row.name+(row.unlocked?"":"，未解鎖")}><span>第{row.id}田</span></th>
+        <td role="cell" title={row.unlocked?`${row.baseTime} → ${row.nextTime}`:"未解鎖"}>{shortTime(row.baseTime)} → <strong>{shortTime(row.nextTime)}</strong></td>
+        <td role="cell">{row.baseYield} → <strong>{row.estimate}</strong> 株</td>
       </tr>)}</tbody>
     </table>
     <div className="farm-bonus-art-notes" id="farm-bonus-art-notes">

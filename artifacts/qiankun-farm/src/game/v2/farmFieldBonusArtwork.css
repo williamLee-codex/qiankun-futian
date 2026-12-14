@@ -10,12 +10,14 @@
   --cab-w: 8.62%;
   --cab-h: 23.3%;
   --cab-label: 43%;
-  --ct-x: 54.55%;
-  --ct-y: 23.38%;
-  --ct-w: 42.05%;
-  --ct-h: 43.7%;
-  --ct-c1: 25.5%;
-  --ct-c2: 43.7%;
+  --ct-x: calc(913 / 1672 * 100%);
+  --ct-y: calc(216 / 926 * 100%);
+  --ct-w: calc(702 / 1672 * 100%);
+  --ct-h: calc(405 / 926 * 100%);
+  --ct-c1: calc(178 / 702 * 100%);
+  --ct-c2: calc(307 / 702 * 100%);
+  --ct-head: calc(63 / 405 * 100%);
+  --ct-rows: 58fr 57fr 59fr 55fr 56fr 57fr;
   --cs-x: 15.9%;
   --cs-y: 76.6%;
   --cs-w: 35.1%;
@@ -63,17 +65,24 @@
 .farm-bonus-art-table {
   position: absolute; inset: var(--ct-y) auto auto var(--ct-x);
   inline-size: var(--ct-w); block-size: var(--ct-h);
-  table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  display: grid; grid-template-rows: var(--ct-head) minmax(0, 1fr);
   font-size: clamp(8px, 1.55cqw, 16px); line-height: 1;
   color: #fff2c7; text-align: center; font-variant-numeric:tabular-nums;
 }
-.farm-bonus-art-table col:first-child { width: var(--ct-c1); }
-.farm-bonus-art-table col:nth-child(2) { width: var(--ct-c2); }
+/* Align each grid track to the lines painted into the matching original art.
+   A native table's auto height distributes rows from their minimum content
+   sizes, so the shorter header shifted all following labels upward. */
+.farm-bonus-art-table thead,
+.farm-bonus-art-table tbody { display: grid; min-block-size: 0; }
+.farm-bonus-art-table tbody { grid-template-rows: var(--ct-rows); }
+.farm-bonus-art-table tr {
+  display: grid; grid-template-columns: var(--ct-c1) var(--ct-c2) minmax(0, 1fr);
+  align-items: center; min-block-size: 0;
+}
 .farm-bonus-art-table :is(th,td) { padding: 0; border: 0; white-space: nowrap; }
 .farm-bonus-art-table th { font-weight: 620; }
-.farm-bonus-art-table tr { height: calc(100% / 7); }
 .farm-bonus-art-table thead th:not(:first-child) span { padding-inline-start: 34%; }
-.farm-bonus-art-table tbody th span { display: block; padding-inline-start: 47%; }
+.farm-bonus-art-table tbody th { text-align: end; padding-inline-end: 1cqw; }
 .farm-bonus-art-table td strong { color: #ffe290; }
 .farm-bonus-art-table tr[data-locked=true] { color: #c9cfaf; }
 .farm-bonus-art-table tr[data-locked=true] td strong { color: inherit; }
@@ -99,8 +108,10 @@
   .farm-bonus-board.farm-bonus-art-board {
     --cab-x: 33.1%; --cab-step: 13.78%; --cab-top: 9.95%; --cab-row: 13.55%;
     --cab-w: 12.8%; --cab-h: 12.7%; --cab-label: 34%;
-    --ct-x: 15.89%; --ct-y: 52.60%; --ct-w: 64.78%; --ct-h: 23.44%;
-    --ct-c1: 22.55%; --ct-c2: 39.23%;
+    --ct-x: calc(184 / 1158 * 100%); --ct-y: calc(688 / 1310 * 100%);
+    --ct-w: calc(750 / 1158 * 100%); --ct-h: calc(309 / 1310 * 100%);
+    --ct-c1: calc(170 / 750 * 100%); --ct-c2: calc(294 / 750 * 100%);
+    --ct-head: calc(45 / 309 * 100%); --ct-rows: repeat(6, minmax(0, 1fr));
     --cs-x: 19.55%; --cs-y: 40.8%; --cs-w: 62.9%; --cs-h: 6.7%;
     --cn-x: 28.35%; --cn-y: 79.8%; --cn-w: 48.5%; --cn-h: 8.4%;
     --cx: 80.58%; --cy: 6.52%;
@@ -109,7 +120,10 @@
   }
   .farm-bonus-art-card > span { font-size: clamp(8px,2.75cqw,15px); }
   .farm-bonus-art-table { font-size: clamp(8px,2.4cqw,14px); }
-  .farm-bonus-art-table thead th:not(:first-child) span { padding-inline-start: 35%; }
+  .farm-bonus-art-table thead th:not(:first-child) { text-align: end; padding-inline-end: .75cqw; }
+  .farm-bonus-art-table thead th:not(:first-child) span { padding-inline-start: 0; }
+  .farm-bonus-art-table :is(th,td) { translate: 0 .18cqw; }
+  .farm-bonus-art-table tbody th { padding-inline-end: .25cqw; }
   .farm-bonus-art-totals { font-size: clamp(8px,2.65cqw,15px); }
   .farm-bonus-art-notes { font-size: clamp(8px,2.45cqw,14px); }
 }

@@ -1,0 +1,135 @@
+/* Align the live controls to the two owner-approved plates; the peach-blossom frame stays untouched. */
+.farm-friends-roster{
+ --ink:#f7e4b5;--accent:#ffe6a5;--ground:#302238;--line:#94756a;--space:clamp(2px,.45cqw,7px);
+ position:relative;isolation:isolate;inline-size:min(96vw,1240px,calc((100vh - 12px)*1.7768));inline-size:min(96vw,1240px,calc((100dvh - 12px)*1.7768));
+ aspect-ratio:1672/941;container-type:inline-size;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+ color:var(--ink);font-size:clamp(.61rem,1.03cqw,.92rem);line-height:1.2;
+}
+.farm-friends-roster.is-mobile{
+ inline-size:min(97vw,520px,calc((100vh - 10px)*.6667));inline-size:min(97vw,520px,calc((100dvh - 10px)*.6667));
+ aspect-ratio:1024/1536;font-size:clamp(.54rem,2.65cqw,.91rem);
+}
+/* Keep approved printed labels single even when the roster is mounted standalone. */
+.farm-friends-roster .sr-only{
+ position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0!important;
+}
+.farm-friends-background{position:absolute;inset:0;inline-size:100%;block-size:100%;display:block;pointer-events:none;z-index:-1}
+.farm-friends-roster :is(button,input){font:inherit;color:inherit}
+.farm-friends-roster button{cursor:pointer}
+.farm-friends-roster button:disabled{cursor:default}
+.farm-friends-roster :is(button,input):focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:2}
+.farm-friends-hit{appearance:none;border:0;background:none;padding:0;border-radius:6px}
+.farm-friends-hit:not(:disabled):hover,.farm-friends-hit[aria-current=page]{background:#ffe5a019}
+.farm-friends-hit[aria-current=page]{box-shadow:inset 0 0 0 1px #ebc47d}
+.farm-friends-hit:disabled{background:#20122143}
+.farm-friends-close{position:absolute;inset:0.3% 0.65% auto auto;inline-size:5%;block-size:8.3%;border-radius:50%;background:none}
+.farm-friends-switches{position:absolute;inset:9% 17.7% auto 17.7%;height:5.9%;display:grid;grid-template-columns:repeat(3,1fr);gap:3.8%}
+.farm-friends-switches .farm-friends-hit:not([aria-current="page"]){background:#10182638}
+.farm-friends-switches .farm-friends-hit[aria-current="page"]{background:#ffdc8729;box-shadow:inset 0 0 0 1px #ffeca8,inset 0 0 10px #ffd18465}
+.farm-friends-stats{position:absolute;inset:16.1% 4.5% auto 4.5%;height:17.85%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,1fr);column-gap:2%;margin:0}
+.farm-friends-stats>div{display:grid;align-items:center;justify-items:end;padding-inline-end:7%;min-inline-size:0}
+.farm-friends-stats dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.farm-friend-search,.farm-friends-invite,.farm-friends-refresh{position:absolute;inset-block-start:34.6%;block-size:6%}
+.farm-friend-search{inset-inline-start:9%;inline-size:38%}
+.farm-friend-search input{inline-size:100%;block-size:100%;padding:0;border:0;background:none;min-inline-size:0}
+.farm-friend-search input::placeholder{color:#e2cda9;opacity:.9}
+.farm-friends-invite{inset-inline-start:49%;inline-size:23.5%}
+.farm-friends-refresh{inset-inline-start:72.8%;inline-size:22.5%}
+.farm-friends-rows{position:absolute;inset:46.4% 3.3% auto;background:linear-gradient(160deg,#302339,#322539);block-size:39.7%;inline-size:93.4%;margin:0}
+.farm-friends-table{border-collapse:collapse;table-layout:fixed;font-size:clamp(.5rem,.92cqw,.75rem);line-height:1.06}
+.farm-friends-table tbody tr{block-size:calc(100% / 15);box-shadow:inset 0 -1px #92778c50}
+.farm-friends-table th,.farm-friends-table td{text-align:center;padding:0 min(.55cqw,6px);white-space:nowrap;min-inline-size:0}
+.farm-friends-table :is(th,td):nth-child(1){inline-size:18%}
+.farm-friends-table :is(th,td):nth-child(2){inline-size:10%}
+.farm-friends-table :is(th,td):nth-child(3){inline-size:7%}
+.farm-friends-table :is(th,td):nth-child(4){inline-size:17%}
+.farm-friends-table :is(th,td):nth-child(5){inline-size:14%}
+.farm-friends-table :is(th,td):nth-child(n+6){inline-size:11.3%}
+.farm-friend-identity{display:flex;align-items:center;gap:var(--space);text-align:start}
+.farm-friend-avatar,.farm-friend-farmer-icon{inline-size:min(1.25cqw,16px);block-size:min(1.25cqw,16px);object-fit:contain;flex:none}
+.farm-friend-avatar img{inline-size:100%;block-size:100%;object-fit:cover;border-radius:50%;display:block}
+.farm-friend-nickname,.farm-friends-table td>span:not(.farm-friend-action,.farm-friend-days,.farm-friend-lands){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farm-friend-lands,.farm-friend-days{display:flex;justify-content:center;align-items:center;gap:var(--space);inline-size:100%}
+.farm-friend-land,.farm-friend-day{inline-size:min(1.1cqw,14px);block-size:min(1.1cqw,14px);min-inline-size:3px;flex:none}
+.farm-friend-land img{inline-size:100%;block-size:100%;object-fit:contain}
+.farm-friend-land[data-land-state=closed] img{filter:grayscale(1) brightness(.77)}
+.farm-friend-land[data-land-state=unknown]{opacity:.35}
+.farm-friend-land-text{box-sizing:border-box;display:grid;place-items:center;border:1px solid #aa9799;border-radius:2px;background:#45354b;color:#f0ddd2;font-size:clamp(7px,.77cqw,11px);font-weight:750;font-variant-numeric:tabular-nums;line-height:1}
+.farm-friend-land-text[data-land-state=open]{border-color:#eac47d;background:#745427;color:#fff1bb}
+.farm-friend-land-text[data-land-state=unknown]{opacity:1;border-style:dotted;background:transparent}
+.farm-friend-farmer-status{font-weight:700;text-align:center;color:#d9cbc4}
+.farm-friend-farmer-status[data-farmer-state=on]{color:var(--accent)}
+.farm-friend-farmer-icon{vertical-align:middle}
+.farm-friend-day{border:1px solid #ad8d8a;border-radius:2px;background:#766679;padding:0}
+.farm-friend-day[data-day=on]{background:#8db47b;border-color:#c5db99}
+.farm-friend-day[data-day=unknown]{background:transparent;border-style:dotted}
+.farm-friend-action{display:grid;grid-template-columns:minmax(0,1fr) 2em;align-items:center;gap:.2em;inline-size:100%;font-variant-numeric:tabular-nums}
+.farm-friend-action button{background:#3b273d;border:1px solid var(--line);border-radius:4px;white-space:nowrap;padding:.06em .2em;line-height:1.15}
+.farm-friend-action button:not(:disabled):hover{background:#5c3e54}
+.farm-friend-action button:disabled{filter:grayscale(1);opacity:.5}
+.farm-friend-action>span{text-align:center;font-weight:750}
+.farm-friends-page{position:absolute;inset:88.1% 0 auto;block-size:5.15%;--page-start:72.2%;--page-span:5.1%;--prev:79.2%;--next:88.2%;--navspan:5%}
+.farm-friends-page output{position:absolute;inset-block:0;inset-inline-start:var(--page-start);inline-size:var(--page-span);display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums;font-weight:750}
+.farm-friends-page button{position:absolute;inset-block:0;inline-size:var(--navspan)}
+.farm-friends-page button:first-child{inset-inline-start:var(--prev)}
+.farm-friends-page button:nth-of-type(2){inset-inline-start:var(--next)}
+.farm-friend-day-result{position:absolute;inset:auto 22% 8.25% auto;background:#2b1d32;border:1px solid #9d7c74;border-radius:3px;padding:.18em .5em}
+.farm-friends-roster.is-mobile .farm-friends-close{inset:0.7% 0.8% auto auto;inline-size:8.8%;block-size:5.2%}
+.farm-friends-roster.is-mobile .farm-friends-switches{inset:7.3% 5% auto 8%;block-size:5.1%;gap:1.5%}
+.farm-friends-roster.is-mobile .farm-friends-stats{inset:12.9% 4% auto 4%;block-size:13%;column-gap:1.6%;font-size:.94em}
+.farm-friends-roster.is-mobile .farm-friends-stats>div{padding-inline-end:4%}
+.farm-friends-roster.is-mobile :is(.farm-friend-search,.farm-friends-invite,.farm-friends-refresh){inset-block-start:27%;block-size:5.3%}
+.farm-friends-roster.is-mobile .farm-friend-search{inset-inline-start:11%;inline-size:34%}
+.farm-friends-roster.is-mobile .farm-friends-invite{inset-inline-start:48.5%;inline-size:24.2%}
+.farm-friends-roster.is-mobile .farm-friends-refresh{inset-inline-start:73.4%;inline-size:22.1%}
+.farm-friends-mobile{inset:33.9% 4% auto;inline-size:92%;block-size:52%;list-style:none;padding:0;display:grid;grid-template-rows:repeat(5,1fr);gap:1.05%;background:none}
+.farm-friends-mobile>li{min-inline-size:0;display:grid;grid-template-rows:55% 45%;padding:0 1%}
+.farm-friend-card-top,.farm-friend-card-actions{display:grid;align-items:center;min-inline-size:0}
+.farm-friend-card-top{grid-template-columns:26% 14% 9% 26% 25%;padding-inline:1.6% 0.5%}
+.farm-friend-card-top>span{min-inline-size:0;white-space:nowrap}
+.farm-friend-card-top>.farm-friend-relationship{grid-column:2;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:clamp(7px,2.65cqw,12px)}
+.farm-friend-card-top>.farm-friend-farmer-status{grid-column:3;font-size:clamp(7px,2.45cqw,12px)}
+.farm-friend-card-top>.farm-friend-identity{gap:2cqw}
+.farm-friend-card-top .farm-friend-avatar{inline-size:8.8cqw;block-size:8.8cqw}
+.farm-friend-card-top .farm-friend-farmer-icon{inline-size:4.1cqw;block-size:4.1cqw;object-fit:contain}
+.farm-friend-card-top .farm-friend-lands,.farm-friend-card-top .farm-friend-days{gap:.7cqw}
+.farm-friend-card-top :is(.farm-friend-land,.farm-friend-day){inline-size:2.5cqw;block-size:2.5cqw}
+.farm-friend-card-top .farm-friend-land-text{inline-size:2.8cqw;block-size:2.8cqw;font-size:clamp(6px,2.15cqw,10px)}
+.farm-friend-card-top>.farm-friend-days{grid-column:5}
+.farm-friend-card-top>.farm-friend-lands{grid-column:4}
+.farm-friend-card-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4cqw;padding-inline:12% 1%}
+.farm-friend-card-actions .farm-friend-action>button{border-color:transparent;background:transparent;padding-block:.35em;color:transparent}
+.farm-friend-card-actions .farm-friend-action>button:disabled{background:#362c3cb3;opacity:1}
+.farm-friends-roster.is-mobile .farm-friends-page{inset:88.2% 0 auto;block-size:5.25%;--page-start:59.3%;--page-span:7.9%;--prev:43.0%;--next:74.5%;--navspan:8.8%}
+.farm-friends-roster.is-mobile .farm-friend-day-result{inset:auto 5% 2% auto}
+
+/* The approved sheet is centered within the actual Farm entry, not a generic dialog. */
+.farm-friends-paired-entry:has(> .farm-friends-roster) {
+  display: grid;
+  place-items: center;
+  min-block-size: calc(100dvh - 56px);
+  padding: 4px 0;
+}
+.farm-friends-paired-entry > .farm-friends-roster {
+  inline-size: min(96vw,1240px,calc((100vh - 64px)*1.7768));
+  inline-size: min(96vw,1240px,calc((100dvh - 64px)*1.7768));
+}
+.farm-friends-paired-entry > .farm-friends-roster.is-mobile {
+  inline-size: min(97vw,520px,calc((100vh - 64px)*.6667));
+  inline-size: min(97vw,520px,calc((100dvh - 64px)*.6667));
+}
+
+/* Alternate content uses the original frame and leaves all three original tabs in place. */
+.farm-friends-rules-view{
+ position:absolute;inset:16% 2.5% 6.35%;display:grid;grid-template-rows:minmax(0,1fr) auto;
+ box-sizing:border-box;padding:4cqw;gap:2cqw;background:linear-gradient(160deg,#302339,#322539);
+ border-radius:6px;color:var(--ink);font-size:clamp(.8rem,1.5cqw,1.15rem);
+}
+.farm-friends-roster.is-mobile .farm-friends-rules-view{inset:13% 3.0% 6.1%;font-size:clamp(.85rem,4cqw,1rem)}
+.farm-friends-rules-copy{display:grid;align-content:center;gap:.55em;text-align:center}
+.farm-friends-rules-copy h3,.farm-friends-rules-copy p{margin:0;line-height:1.45}
+.farm-friends-rules-copy h3{color:var(--accent);font-size:1.3em}
+.farm-friends-rules-pages{display:grid;grid-template-columns:auto minmax(4ch,1fr) auto;gap:.4em;align-items:center;text-align:center}
+.farm-friends-rules-pages button{min-block-size:44px;padding:.25em .7em;border:1px solid #94756a;border-radius:6px;background:#3b2a41}
+.farm-friends-rules-pages button:disabled{opacity:.55}

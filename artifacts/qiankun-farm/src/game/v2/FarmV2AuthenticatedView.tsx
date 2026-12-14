@@ -49,6 +49,7 @@ import { getSeedPack } from "./canonicalEconomyData";
 const HeavenInterior=lazy(()=>import("./FarmRankCandidatePanel").then(m=>({default:m.FarmRankCandidatePanel})));
 const MeritInterior=lazy(()=>import("./FarmMeritDashboard").then(m=>({default:m.FarmMeritDashboard})));
 const MountainInterior=lazy(()=>import("./FarmMountainReadOnly"));
+const FriendsReleasedEntry=lazy(()=>import("./FarmFriendsReleasedEntry"));
 const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
   <p role="status">開啟介面中…</p>
   <button type="button" onClick={back}>返回外觀</button>
@@ -380,6 +381,7 @@ export function FarmV2AuthenticatedView(props: {
 
   const sceneRoot = useRef<HTMLElement>(null);
   const warehouseButton = useRef<HTMLButtonElement>(null);
+  const friendsTarget = useRef<HTMLButtonElement>(null);
   const actionInFlight = useRef(false);
   const flightId = useRef(0);
   const [flights, setFlights] = useState<{
@@ -796,7 +798,7 @@ export function FarmV2AuthenticatedView(props: {
         onFarmerOpen={() => setFarmerOpen(true)}
         onCultivationOpen={() => setCultivationOpen(true)}
         onBonusOpen={() => setBonusOpen(true)} bonusTargetRef={bonusTarget}
-        warehouseTargetRef={warehouseButton}
+        warehouseTargetRef={warehouseButton} friendsTargetRef={friendsTarget}
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
         caveLingyun={data.caveLingyun ?? null}
@@ -979,7 +981,11 @@ export function FarmV2AuthenticatedView(props: {
         <FarmRecurringTasksPanel board snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
           onRefresh={() => void refreshTasks()} onReward={refresh} />
       </FarmRewardTasksDialog>
-      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "福田任務"].includes(panelTab)} onOpenChange={open => {
+      {panelOpen&&panelTab==="好友"&&firstPurchaseApi&&<Suspense fallback={<p role="status">開啟仙緣閣中…</p>}>
+        <FriendsReleasedEntry load={firstPurchaseApi.readFriends} visit={firstPurchaseApi.visitCave}
+          onClose={()=>{setPanelOpen(false);requestAnimationFrame(()=>friendsTarget.current?.focus({preventScroll:true}));}}/>
+      </Suspense>}
+      <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "福田任務","好友"].includes(panelTab)} onOpenChange={open => {
         if (!open) ++visitSequence.current;
         setPanelOpen(open);
       }}>

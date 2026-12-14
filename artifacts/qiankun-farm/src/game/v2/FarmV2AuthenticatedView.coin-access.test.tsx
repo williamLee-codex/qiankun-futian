@@ -49,36 +49,33 @@ it("keeps owned resting pets and an entitled farmer while opening the warehouse 
 });
 
 
-it("opens the real V2 friends panel and visits in the scene through the large 仙緣閣 building", async () => {
+it("opens the approved V2 roster and visits in the scene through the 仙緣閣 building", async () => {
   const lands = [1,2,3,4,5,6].map(landId => ({
     landId, lifecycle:"EMPTY", accessActive:true, plantedQuantity:0, plantedAt:null, maturesAt:null,
   }));
-  const cave = {ownerId:"synthetic-friend",readOnly:true,lands,pots:[],decor:[],activeFormation:null,lingyun:0};
-  const readFriends = vi.fn().mockResolvedValue({friends:[{id:cave.ownerId}]});
+  const cave = {ownerId:"10000000-0000-4000-8000-000000000002",readOnly:true,lands,pots:[],decor:[],activeFormation:null,lingyun:0};
+  const readFriends = vi.fn().mockResolvedValue({friends:[{id:cave.ownerId,displayName:"玉蘭仙友"}]});
   const visitCave = vi.fn().mockResolvedValue(cave);
-  showFarm(true, {readFriends, visitCave});
+  showFarm(true, {firstPurchaseApi:{readFriends,visitCave}});
   const originalUrl = window.location.href;
-  const pavilion = screen.getByRole("button", { name: "仙緣閣" });
+  const pavilion = screen.getByRole("button", {name:"仙緣閣"});
   expect(pavilion.classList.contains("farm-v2-warehouse-building")).toBe(true);
-  expect(pavilion.textContent).toBe("仙緣閣");
   fireEvent.click(pavilion);
-  const friends = screen.getByRole("dialog", { name: "好友" });
-  expect(within(friends).queryByRole("link")).toBeNull();
-  expect(screen.queryByRole("dialog", { name: "乾坤倉庫" })).toBeNull();
-  fireEvent.click(within(friends).getByRole("button", { name: "讀取好友" }));
-  fireEvent.click(await within(friends).findByRole("button", { name: "參觀洞府" }));
+  const friends = await screen.findByRole("dialog", {name:"仙緣閣"});
+  expect(within(friends).queryByRole("button",{name:"讀取好友"})).toBeNull();
+  expect(screen.queryByRole("dialog", {name:"乾坤倉庫"})).toBeNull();
+  fireEvent.click(await within(friends).findByRole("button", {name:"拜訪洞府：玉蘭仙友"}));
   await waitFor(() => expect(visitCave).toHaveBeenCalledWith(cave.ownerId,true));
-  expect(await screen.findByRole("img", { name: /洞府內景/ })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "返回好友福田" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "借運" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "協助收成" })).toBeNull();
-  expect(screen.getByRole("button", { name: "返回我的福田" })).toBeTruthy();
+  expect(await screen.findByRole("img", {name:/洞府內景/})).toBeTruthy();
+  expect(screen.queryByRole("button", {name:"借運：玉蘭仙友"})).toBeNull();
   expect(window.location.href).toBe(originalUrl);
-  fireEvent.click(screen.getByRole("button", { name: "返回我的福田" }));
-  expect(screen.getByRole("button", { name: "仙緣閣" })).toBeTruthy();
-  expect(screen.queryByRole("dialog", { name:"好友" })).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"返回仙緣閣"}));
+  const returned=await screen.findByRole("dialog",{name:"仙緣閣"});
+  expect(within(returned).getByRole("button",{name:"拜訪洞府：玉蘭仙友"})).toBeTruthy();
+  expect(readFriends).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(returned).getByRole("button",{name:"關閉仙緣閣"}));
+  expect(screen.queryByRole("dialog",{name:"仙緣閣"})).toBeNull();
 });
-
 
 it("uses the server claim day and dispatches both existing attendance actions", async () => {
   const initial = {
@@ -143,35 +140,22 @@ it("shows elapsed chaos deliveries in the sixth row without enabling a shop purc
   await waitFor(() => expect(mutate).toHaveBeenCalledExactlyOnceWith("claimChaos", 6, undefined));
 });
 
-it("opens friend actions without transacting, and offers only mature allowed fields after selecting a friend", async () => {
-  const ownerId="synthetic-friend";
-  const lands = [1,2,3,4,5,6].map(landId=>({
-    landId,lifecycle:landId===3?"GROWING":"MATURE",accessActive:landId!==4,
-    plantedQuantity:landId===6?1:2,plantedAt:null,maturesAt:new Date(Date.now()+(landId===3?3600000:-7200000)).toISOString(),
-  }));
-  const cave={ownerId,readOnly:true,lands,pots:[],decor:[],activeFormation:null,lingyun:0};
-  const readFriends=vi.fn().mockResolvedValue({friends:[{id:ownerId}]});
-  const visitCave=vi.fn().mockResolvedValue(cave);
-  const friendAction=vi.fn().mockResolvedValue(true);
-  showFarm(true,{readFriends,visitCave,friendAction});
+it("does not send the stale field-picker actions from the released roster", async () => {
+  const id="10000000-0000-4000-8000-000000000002";
+  const readFriends=vi.fn().mockResolvedValue({friends:[{id,displayName:"玉蘭仙友"}]});
+  const visitCave=vi.fn();
+  const friendAction=vi.fn();
+  showFarm(true,{firstPurchaseApi:{readFriends,visitCave}, friendAction});
   fireEvent.click(screen.getByRole("button",{name:"仙緣閣"}));
-  fireEvent.click(screen.getByRole("button",{name:"讀取好友"}));
-  fireEvent.click(await screen.findByRole("button",{name:"協助收成"}));
-  const picker=await screen.findByRole("dialog",{name:"協助收成"});
-  expect(screen.queryByLabelText("好友場景互動層")).toBeNull();
-  expect(visitCave).toHaveBeenCalledWith(ownerId,false);
+  const panel=await screen.findByRole("dialog",{name:"仙緣閣"});
+  const borrow=await within(panel).findByRole("button",{name:"借運：玉蘭仙友"});
+  const assist=within(panel).getByRole("button",{name:"協助收成：玉蘭仙友"});
+  expect(borrow).toHaveProperty("disabled",true);
+  expect(assist).toHaveProperty("disabled",true);
+  fireEvent.click(borrow);fireEvent.click(assist);
+  expect(visitCave).not.toHaveBeenCalled();
   expect(friendAction).not.toHaveBeenCalled();
-  const choice=within(picker).getByRole("combobox");
-  expect(within(picker).getAllByRole("option").map(o=>(o as HTMLOptionElement).value)).toEqual(["","2","5"]);
-  fireEvent.change(choice,{target:{value:"2"}});
-  fireEvent.click(within(picker).getByRole("button",{name:"確認協助收成"}));
-  await waitFor(()=>expect(friendAction).toHaveBeenCalledWith(ownerId,"ASSIST",2));
-  await waitFor(()=>expect(visitCave).toHaveBeenLastCalledWith(ownerId,false));
-  expect(friendAction).toHaveBeenCalledTimes(1);
-  await within(picker).findByText("協助收成成功。");
-  fireEvent.click(within(picker).getByRole("button",{name:"返回好友清單"}));
-  expect(await screen.findByRole("dialog",{name:"好友"})).toBeTruthy();
-  expect(screen.getByRole("button",{name:"參觀洞府"})).toBeTruthy();
+  expect(within(panel).queryByRole("combobox")).toBeNull();
 });
 
 it.each([["inbox","每72小時寄信"],["paused","寄信暫停"],["unavailable","寄信狀態未確認"]] as const)(

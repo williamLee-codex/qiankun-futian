@@ -1,0 +1,9 @@
+.farm-friends-released-shell {
+  position:fixed; inset:0; box-sizing:border-box; inline-size:100vw; block-size:100dvh;
+  max-inline-size:none; max-block-size:none; margin:0; padding:4px; overflow:hidden; border:0;
+  background:transparent; color:#fff2c6;
+}
+.farm-friends-released-shell[open] {display:grid;place-items:center;}
+.farm-friends-released-shell::backdrop {background:rgba(9,7,18,.82);}
+.farm-friends-released-shell[data-released-cave] {padding:0;background:#0f1715;}
+.farm-friends-visited-scene {inline-size:100%;block-size:100%;overflow:auto;scrollbar-width:none;}

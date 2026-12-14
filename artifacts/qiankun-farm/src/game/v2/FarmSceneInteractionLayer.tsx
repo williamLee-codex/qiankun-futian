@@ -37,6 +37,7 @@ export function FarmSceneInteractionLayer(props: {
   ownerLabel: string;
   readOnly?: boolean;
   startInCave?: boolean;
+  caveReturnLabel?: string;
   activeTalismans?: FarmActiveTalismanEffects;
   caveLingyun?: CaveLingyunSnapshot | null;
   busy: boolean;
@@ -59,6 +60,7 @@ export function FarmSceneInteractionLayer(props: {
   onFarmerOpen?: () => void;
   onPetSelect?: (petId: string) => void;
   warehouseTargetRef?: Ref<HTMLButtonElement>;
+  friendsTargetRef?: Ref<HTMLButtonElement>;
   onReturnHome?: () => void;
   onRefresh?: () => unknown;
   onExpansionOpen?: FarmExpansionOpen;
@@ -263,7 +265,7 @@ export function FarmSceneInteractionLayer(props: {
               draggable={false}
             />
             </picture>
-            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => visitingCave ? props.onReturnHome?.() : setInterior(false)}>{visitingCave ? "返回我的福田" : "返回農場"}</button>
+            <button ref={caveExit} type="button" className="farm-v2-cave-return" onClick={() => visitingCave ? props.onReturnHome?.() : setInterior(false)}>{visitingCave ? (props.caveReturnLabel??"返回我的福田") : "返回農場"}</button>
             {props.readOnly ? (
               <span className="farm-v2-cave-formation" style={position(interiorFormationRegion)} data-formation-active={Boolean(activeFormation)}>
                 <span className="farm-v2-cave-formation-status">{formationStatus}</span>
@@ -343,7 +345,7 @@ export function FarmSceneInteractionLayer(props: {
               })}
             {!props.readOnly && (
               <>
-                <button className="farm-v2-warehouse-building"
+                <button ref={props.friendsTargetRef} className="farm-v2-warehouse-building"
                   type="button" aria-label="仙緣閣" title="仙緣閣"
                   style={position(layout.warehouse)} onClick={() => section("好友")}>
                   <span className="farm-v2-warehouse-name">仙緣閣</span>
