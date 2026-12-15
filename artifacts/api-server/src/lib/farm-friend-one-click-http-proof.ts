@@ -16,7 +16,8 @@ import {workshopState,type WorkshopWarehouse} from "../../../qiankun-farm/src/ga
 
 import {makeQaBorrowAllJournal,runJournaledBorrowAll} from "./farm-v2-borrow-all-journal";
 
-const batchChildPrefix="farm-borrow-all:";
+import {FriendBatchLocked,friendBatchThreshold,verifyFriendBatchUnlock} from "./farm-v2-borrow-all";
+const batchChildPrefix={BORROW:"farm-borrow-all:",ASSIST:"farm-assist-all:"} as const;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const gate:RequestHandler=(req,res,next)=>{
  res.setHeader("Cache-Control","no-store");
@@ -54,6 +55,9 @@ function farmerActive(entitled:boolean,raw:unknown){
 }
 const reasons=new Set(["TARGET_FARMER_ACTIVE","BORROW_DAILY_LIMIT","ASSIST_DAILY_LIMIT","BORROW_FRIEND_COOLDOWN","ASSIST_FRIEND_COOLDOWN","NO_VALID_BORROW_TARGET","NO_ASSISTABLE_CROPS","FARM_TALISMAN_PROTECTED","FRIEND_DAILY_LIMIT_UNVERIFIED","MUTUAL_FRIEND_REQUIRED","INVALID_FRIEND_REQUEST","REQUEST_ID_ACTION_MISMATCH","FARM_FRIEND_ONE_CLICK_DISPOSABLE_ONLY"]);
 function failed(error:unknown,res:Parameters<RequestHandler>[1]){
+ if(error instanceof FriendBatchLocked){
+  res.status(403).json({error:"FRIEND_BATCH_LOCKED",effectiveFriendCount:error.effectiveFriendCount,required:error.required});return;
+ }
  const raw=error instanceof Error?error.message:"";
  const code=reasons.has(raw)?raw:"FRIEND_PROOF_NOT_CONFIRMED";
  res.status(code==="INVALID_FRIEND_REQUEST"?400:code==="MUTUAL_FRIEND_REQUIRED"?403:code==="FRIEND_PROOF_NOT_CONFIRMED"?503:409).json({error:code});
@@ -127,7 +131,7 @@ export function createFarmFriendOneClickHttpProof(){
      if(typeof points==="number")social={points,pointLimit:capacity*13};
     }
    }
-   res.json({friends,borrowed:state.borrowSuccessCount,assisted:state.assistSuccessCount,dailyLimit,social});
+   res.json({friends,borrowed:state.borrowSuccessCount,assisted:state.assistSuccessCount,dailyLimit,social,batchUnlock:{effectiveFriendCount:roster.length,required:friendBatchThreshold}});
   }catch(error){failed(error,res);}
  });
  r.all("/farm/v2/friends/:targetId/one-click-proof",gate,requireFarmV2LaunchIdentity,async(req,res)=>{
@@ -135,7 +139,7 @@ export function createFarmFriendOneClickHttpProof(){
   try{
    const kind=parseOneClickBody(req.body),targetId=String(req.params.targetId).toLowerCase(),userId=actorFrom(res);
    const launchToken=String(res.locals.launchToken),requestId=String(req.header("x-request-id")??"");
-   if(!uuid.test(targetId)||!requestId||requestId.startsWith(batchChildPrefix)||!(/^[A-Za-z0-9._:-]{1,120}$/).test(requestId))throw new Error("INVALID_FRIEND_REQUEST");
+   if(!uuid.test(targetId)||!requestId||Object.values(batchChildPrefix).some(prefix=>requestId.startsWith(prefix))||!(/^[A-Za-z0-9._:-]{1,120}$/).test(requestId))throw new Error("INVALID_FRIEND_REQUEST");
    await isolatedDatabase();
    const input={kind,targetId,userId,launchToken,requestId};
    const receipt=await withFarmFriendAuthority(input,()=>mutateFarmV2FriendOneClick(input,()=>coreRoster(launchToken)));
@@ -145,7 +149,7 @@ export function createFarmFriendOneClickHttpProof(){
    res.json({successful:receipt.successful,kind,landIds:receipt.landIds});
   }catch(error){failed(error,res);}
  });
- r.all("/farm/v2/friends/borrow-all-proof",gate,requireFarmV2LaunchIdentity,async(req,res)=>{
+ for(const kind of ["BORROW","ASSIST"] as const)r.all("/farm/v2/friends/"+kind.toLowerCase()+"-all-proof",gate,requireFarmV2LaunchIdentity,async(req,res)=>{
   if(req.method!=="POST"||Object.keys(req.query).length){
    res.status(405).json({error:"INVALID_FRIEND_REQUEST"});return;
   }
@@ -156,20 +160,20 @@ export function createFarmFriendOneClickHttpProof(){
     throw new Error("INVALID_FRIEND_REQUEST");
    await isolatedDatabase();
    const launchToken=String(res.locals.launchToken);
-   const loadRoster=()=>coreRoster(launchToken);
+   const loadRoster=async()=>verifyFriendBatchUnlock(await coreRoster(launchToken),actorId,kind);
    const result=await runJournaledBorrowAll({
-    actorId,requestId,now:Date.now,loadRoster,
+    actorId,requestId,kind,now:Date.now,loadRoster,
     journal:makeQaBorrowAllJournal((statement,values)=>pool.query(statement,[...values])),
     async borrow({actorId:userId,targetId,requestId,expectedFarmDayStart}){
-     const childKey=batchChildPrefix+expectedFarmDayStart+":"+requestId;
-     const input={kind:"BORROW" as const,userId,targetId,requestId:childKey,expectedFarmDayStart,launchToken};
+     const childKey=batchChildPrefix[kind]+expectedFarmDayStart+":"+requestId;
+     const input={kind,userId,targetId,requestId:childKey,expectedFarmDayStart,launchToken};
      const saved=async()=>{
       const {rows:[row]}=await pool.query(
        "select action,response,transaction_state from public.farm_v2_mutation where user_id=$1 and request_id=$2",
        [userId,childKey],
       );
       if(!row)return null;
-      if(row.action!==`FRIEND:BORROW:${targetId}:AUTO`||
+      if(row.action!==`FRIEND:${kind}:${targetId}:AUTO`||
          row.transaction_state!=="COMPLETED")throw new Error("FRIEND_PROOF_NOT_CONFIRMED");
       return batchChildReceipt(row.response);
      };
@@ -185,6 +189,7 @@ export function createFarmFriendOneClickHttpProof(){
       if(error instanceof Error&&error.message==="MUTUAL_FRIEND_REQUIRED"){
        const committed=await saved();
        if(committed)return committed;
+       await loadRoster();
       }
       throw error;
      }

@@ -111,7 +111,7 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
       }
       const now = Date.now();
       if (input.expectedFarmDayStart!==undefined &&
-          (!oneClick||input.kind!=="BORROW"||startOfFarmDay(now)!==input.expectedFarmDayStart))
+          (!oneClick||startOfFarmDay(now)!==input.expectedFarmDayStart))
         throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
       const ownerWarehouse = target.warehouseState as WorkshopWarehouse,
         actorWarehouse = actor.warehouseState as WorkshopWarehouse;

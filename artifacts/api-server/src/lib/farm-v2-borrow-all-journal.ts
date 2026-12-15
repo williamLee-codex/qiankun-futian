@@ -1,4 +1,4 @@
-import { makeBorrowAllPlan, runBorrowAllPlan, type BorrowAllPlan, type BorrowAllResult } from "./farm-v2-borrow-all";
+import { makeBorrowAllPlan, runBorrowAllPlan, type BorrowAllPlan, type BorrowAllResult, type FriendBatchKind } from "./farm-v2-borrow-all";
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export type CompleteBorrowAll = BorrowAllResult & {status:"complete";pending:0};
@@ -10,17 +10,18 @@ export type BorrowAllJournal = {
 };
 
 export async function runJournaledBorrowAll(input:{
-  actorId:string;requestId:string;now:()=>number;loadRoster:()=>Promise<unknown>;
+  actorId:string;requestId:string;kind?:FriendBatchKind;now:()=>number;loadRoster:()=>Promise<unknown>;
   borrow:Parameters<typeof runBorrowAllPlan>[0]["borrow"];
   journal:BorrowAllJournal;
 }):Promise<BorrowAllResult> {
-  const {actorId,requestId,now,loadRoster,borrow,journal}=input;
+  const {actorId,requestId,kind="BORROW",now,loadRoster,borrow,journal}=input;
   if(!uuid.test(actorId)||!uuid.test(requestId))throw new Error("INVALID_BORROW_ALL_PLAN");
   const existing=await journal.read(actorId,requestId);
   const entry=existing??await journal.putPlan(makeBorrowAllPlan({
-    actorId,requestId,now:now(),verifiedRoster:await loadRoster(),
+    actorId,requestId,kind,now:now(),verifiedRoster:await loadRoster(),
   }));
   if(entry.plan.actorId!==actorId||entry.plan.requestId!==requestId)throw new Error("INVALID_BORROW_ALL_PLAN");
+  if((entry.plan.kind??"BORROW")!==kind)throw new Error("REQUEST_ID_ACTION_MISMATCH");
   if(entry.receipt)return entry.receipt;
   const result=await runBorrowAllPlan({actorId,requestId,savedPlan:entry.plan,now,borrow});
   if(result.status!=="complete")return result;

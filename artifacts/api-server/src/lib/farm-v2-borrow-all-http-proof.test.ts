@@ -25,8 +25,10 @@ import {createFarmFriendOneClickHttpProof} from "./farm-friend-one-click-http-pr
 
 const holder=new Map<string,{plan:unknown;receipt:unknown}>();
 const children=new Map<string,{action:string;response:unknown;transaction_state:string}>();
+const synthetic=Array.from({length:49},(_,i)=>"00000000-0000-4000-aa00-"+String(i+100).padStart(12,"0"));
+let count=50;
 const core=(actorId:string)=>({ownerId:actorId,allowed:true,friends:
-  [h.friend,h.blocked].map(id=>({id,mutual:true,farmerEligible:false,paidFields:[true,true,true]}))});
+  [h.friend,h.blocked,...synthetic].slice(0,count).map(id=>({id,mutual:true,farmerEligible:false,paidFields:[true,true,true]}))});
 let origin:string;
 const app=express();
 app.use(express.json(),createFarmFriendOneClickHttpProof());
@@ -38,7 +40,7 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{vi.unstubAllEnvs();await new Promise<void>(done=>server.close(()=>done()));});
 beforeEach(()=>{
- vi.resetAllMocks(); holder.clear(); children.clear();
+ vi.resetAllMocks(); holder.clear(); children.clear(); count=50;
  vi.stubEnv("NODE_ENV","test");vi.stubEnv("VERCEL_ENV","");
  vi.stubEnv("FARM_V2_ONE_CLICK_FRIEND_PROOF","1");
  vi.stubEnv("DATABASE_URL","postgres://test@127.0.0.1:5439/farm_v2_friend_one_click");
@@ -54,20 +56,44 @@ beforeEach(()=>{
  h.roster.mockImplementation(async(_url,init)=>new Response(JSON.stringify(core(
    JSON.parse(init.body).launchToken==="Bearer 1"?h.actor:h.second))));
  h.authority.mockImplementation(async(input,fn)=>{
-  if(input.targetId===h.blocked)throw new Error("MUTUAL_FRIEND_REQUIRED");
+  if(input.targetId!==h.friend)throw new Error("MUTUAL_FRIEND_REQUIRED");
   return fn();
  });
- h.mutate.mockImplementation(async(input)=>{
+ h.mutate.mockImplementation(async(input,roster)=>{
+  await roster();
   const response={oneClick:true,successful:true,landIds:[4]};
-  children.set(input.userId+":"+input.requestId,{action:`FRIEND:BORROW:${input.targetId}:AUTO`,response,transaction_state:"COMPLETED"});
+  children.set(input.userId+":"+input.requestId,{action:`FRIEND:${input.kind}:${input.targetId}:AUTO`,response,transaction_state:"COMPLETED"});
   return response;
  });
 });
-const call=(body:unknown={},token="Bearer 1",id=h.key)=>fetch(origin+"/farm/v2/friends/borrow-all-proof",{
+const call=(body:unknown={},token="Bearer 1",id=h.key,op="borrow")=>fetch(origin+"/farm/v2/friends/"+op+"-all-proof",{
  method:"POST",headers:{"content-type":"application/json",authorization:token,"x-request-id":id},body:JSON.stringify(body),
 });
 
 describe("borrow-all disposable HTTP entry",()=>{
+ it.each([29,30,31,49,50,51])("uses only Core's effective friend count (%i)",async(n)=>{
+  for(const [op,min] of [["assist",30],["borrow",50]] as const){
+   count=n;holder.clear();children.clear();
+   const r=await call({},"Bearer 1",h.key,op);
+   expect(r.status).toBe(n<min?403:200);
+   if(n<min){
+    expect(await r.json()).toEqual({error:"FRIEND_BATCH_LOCKED",effectiveFriendCount:n,required:min});
+    expect(holder.size).toBe(0);
+   }else expect(await r.json()).toMatchObject({status:"complete",successful:1,skipped:n-1});
+  }
+ });
+ it("pauses saved work immediately if a deletion drops below 50 and resumes the same batch",async()=>{
+  h.authority.mockImplementationOnce(async(_input,fn)=>fn()).mockRejectedValueOnce(new Error("UPSTREAM_TEMPORARY_FAILURE"));
+  expect(await (await call()).json()).toMatchObject({status:"pending",successful:1});
+  count=49;
+  expect(await (await call()).json()).toMatchObject({status:"pending",successful:1,blocked:"FRIEND_BATCH_LOCKED"});
+  expect(h.mutate).toHaveBeenCalledOnce();
+  count=50;
+  expect(await (await call()).json()).toMatchObject({status:"complete",successful:1});
+  count=49;
+  expect(await (await call()).json()).toMatchObject({status:"complete",successful:1});
+  expect(h.mutate).toHaveBeenCalledOnce();
+ });
  it("fails closed in hosted environment and without a valid launch identity",async()=>{
   vi.stubEnv("VERCEL_ENV","preview");
   expect((await call()).status).toBe(404);
@@ -95,22 +121,22 @@ describe("borrow-all disposable HTTP entry",()=>{
  it("binds the authenticated actor, attempts every verified friend with Core permits, and isolates receipt replay",async()=>{
   const initial=await call();
   expect(initial.status).toBe(200);
-  expect(await initial.json()).toEqual({status:"complete",successful:1,skipped:1,pending:0});
-  expect(h.authority.mock.calls.map(([x])=>[x.userId,x.targetId])).toEqual([[h.actor,h.friend],[h.actor,h.blocked]]);
+  expect(await initial.json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
+  expect(h.authority.mock.calls.slice(0,2).map(([x])=>[x.userId,x.targetId])).toEqual([[h.actor,h.friend],[h.actor,h.blocked]]);
   expect(h.mutate.mock.calls[0][0].requestId).toMatch(/^farm-borrow-all:/);
   expect(h.mutate).toHaveBeenCalledTimes(1);
   expect(h.mutate.mock.calls[0][0]).toMatchObject({kind:"BORROW",expectedFarmDayStart:expect.any(Number)});
-  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:1,pending:0});
-  expect(h.authority).toHaveBeenCalledTimes(2);
+  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
+  expect(h.authority).toHaveBeenCalledTimes(50);
   expect((await call({},"Bearer 2")).status).toBe(200);
   expect(h.mutate.mock.calls[1][0].userId).toBe(h.second);
   expect(holder.size).toBe(2);
  });
  it("counts an already committed child after its relationship changes during a pending batch",async()=>{
   h.authority.mockImplementationOnce(async(_input,fn)=>fn()).mockRejectedValueOnce(new Error("UPSTREAM_TEMPORARY_FAILURE"));
-  expect(await (await call()).json()).toEqual({status:"pending",successful:1,skipped:0,pending:1});
+  expect(await (await call()).json()).toEqual({status:"pending",successful:1,skipped:0,pending:49});
   h.authority.mockRejectedValue(new Error("MUTUAL_FRIEND_REQUIRED"));
-  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:1,pending:0});
+  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
   expect(h.mutate.mock.calls[0][0].requestId).toMatch(/^farm-borrow-all:/);
   expect(h.mutate).toHaveBeenCalledTimes(1);
  });

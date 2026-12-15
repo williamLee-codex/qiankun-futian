@@ -45,6 +45,15 @@ describe("durable borrow-all coordinator",()=>{
     expect(replay).toEqual(first);
     expect(borrow).toHaveBeenCalledTimes(2);
   });
+  it("reuses the journal for assist without letting a borrow request replay it",async()=>{
+    const journal=memoryJournal();
+    const assist=vi.fn(async()=>({successful:true,landIds:[1,2,3,4,5]}));
+    const input={actorId:actor,requestId,now:()=>now,loadRoster:async()=>roster([a]),borrow:assist,journal};
+    const receipt=await runJournaledBorrowAll({...input,kind:"ASSIST"});
+    expect(receipt).toEqual({status:"complete",successful:1,skipped:0,pending:0});
+    await expect(runJournaledBorrowAll(input)).rejects.toThrow("REQUEST_ID_ACTION_MISMATCH");
+    expect(assist).toHaveBeenCalledOnce();
+  });
   it("does not start a child when saving the roster fails",async()=>{
     const journal=memoryJournal();
     journal.putPlan=vi.fn(async()=>{throw new Error("UNAVAILABLE");});
