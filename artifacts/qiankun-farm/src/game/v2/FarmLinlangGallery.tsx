@@ -38,7 +38,7 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
       <DialogDescription className="sr-only">既有陳設的圖鑑和收藏紀錄。</DialogDescription>
       {active?<figure className="farm-linlang-portrait">
         <img src={art(active.id)?.path} alt={active.name} width={1024} height={1024} draggable={false} />
-        <figcaption><span>{active.id}</span>{active.status === "existing" && <span>{active.name}</span>}<span>{status(active)}</span></figcaption>
+        <figcaption><span>{active.id}</span>{!art(active.id)?.embeddedLabel && <span>{active.name}</span>}<span>{status(active)}</span></figcaption>
         <button type="button" autoFocus onClick={()=>setDetail(null)}>返回圖鑑</button>
       </figure>:<>
         <div ref={cards} className="farm-linlang-cards" role="group" aria-label="陳設圖鑑">
@@ -47,7 +47,7 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
               data-id={entry.id}
               onClick={()=>{setFocused(entry.id);setDetail(entry.id);}}>
               <img src={art(entry.id)?.path} alt="" width={1024} height={1024} decoding="async" draggable={false}/>
-              {entry.status === "existing" && <span>{entry.name}</span>}
+              {!art(entry.id)?.embeddedLabel && <span>{entry.name}</span>}
               <small>{status(entry)}</small>
             </button>)}
         </div>
