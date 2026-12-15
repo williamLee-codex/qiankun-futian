@@ -248,6 +248,9 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
         changedLands = "changedLands" in result ? result.changedLands : [result.land];
         successful = result.successful;
       }
+      // A roster lookup may span the 05:00 reset; recheck before any mutation.
+      if(input.expectedFarmDayStart!==undefined&&startOfFarmDay(Date.now())!==input.expectedFarmDayStart)
+        throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
       let friendScore: {actorPermit:string;targetPermit:string;actorCapacity:number;targetCapacity:number;atMs:number;hosted?:HostedFriendLease}|undefined;
       if (successful) {
         for (const land of changedLands) {

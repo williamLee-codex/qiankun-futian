@@ -7,7 +7,7 @@ import {emptyReleasedFriends,readReleasedFriendsData} from "./farmReleasedFriend
 import {sliceFriendsPage,type FarmFriendsRosterData} from "./friendsRosterModel";
 import {readReleasedRosterStatus,attachReleasedStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
 import type {FarmV2PublicCave} from "./publicCave";
-import {bindOneClickProofRoster,friendProofReason,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract";
+import {friendBatchRequired,bindOneClickProofRoster,friendProofReason,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract";
 import "./farmFriendsReleasedEntry.css";
 
 type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;proof?:FriendOneClickProofTransport};
@@ -98,6 +98,25 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
    if(mounted.current){setActionBusy(false);refresh(n=>n+1);}
   }
  }
+ async function batch(kind:FriendActionKind) {
+  const transport=proof?.batch;
+  if(!transport||sending.current||visiting.current||
+     (!transport.pending(kind)&&(data?.batchUnlock?.effectiveFriendCount??-1)<friendBatchRequired[kind]))return;
+  sending.current=true;setActionBusy(true);setNotice("");
+  try{
+   const r=await transport.act(kind);
+   const counts=`成功 ${r.successful}、跳過 ${r.skipped}、失敗 ${r.failed}、待確認 ${r.pending}`;
+   if(mounted.current)setNotice(r.status==="complete"?counts+"。":counts+"。"+
+     (r.blocked?"有效好友未達門檻，達標後可查核原批次。":r.status==="expired"?
+       "已跨日，原批次不會再執行。":"結果未齊，請查核原批次。"));
+  }catch(error){
+   if(mounted.current)setNotice((error as {code?:unknown})?.code==="FRIEND_BATCH_LOCKED"?
+     "有效好友未達門檻，已更新名冊。":"結果尚未確認，請查核原批次。");
+  }finally{
+   sending.current=false;
+   if(mounted.current){setActionBusy(false);refresh(n=>n+1);}
+  }
+ }
  function back(){
   if(sending.current)return;
   if(cave){returnTo.current=cave.id;setCave(null);return;}
@@ -116,6 +135,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
     <FarmSceneInteractionLayer plots={mapServerLands(cave.scene.lands)} state={cave.scene}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
    </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"}
+   batch={proof?.batch?{act:kind=>void batch(kind),pending:proof.batch.pending}:undefined}
    verifiedStatusById={status?.key===statusKey?status.value:undefined}
    query={query} page={page} busy={!settled||loadingCave||actionBusy} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);else void oneClick(id,kind);}} onClose={back}

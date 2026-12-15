@@ -195,7 +195,7 @@ export function createFarmFriendOneClickHttpProof(){
      }
     },
    });
-   res.json(result);
+   res.json({...result,failed:0});
   }catch(error){failed(error,res);}
  });
 

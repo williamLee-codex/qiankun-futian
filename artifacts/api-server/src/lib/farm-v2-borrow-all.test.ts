@@ -34,6 +34,12 @@ describe("borrow from complete trusted roster",()=>{
       status:"complete",successful:3,skipped:0,pending:0,
     });
   });
+  it("still checks later stored receipts when a changed roster exhausts today's quota early",async()=>{
+    const borrow=vi.fn().mockRejectedValueOnce(new Error("BORROW_DAILY_LIMIT"))
+      .mockResolvedValueOnce({successful:true,landIds:[4]}).mockRejectedValueOnce(new Error("BORROW_DAILY_LIMIT"));
+    expect(await runBorrowAllPlan({actorId:actor,requestId,savedPlan:plan,now:()=>now,borrow}))
+      .toEqual({status:"complete",successful:1,skipped:2,pending:0});
+  });
   it("retains stable child IDs after an uncertain result without starting later friends",async()=>{
     const posted=new Map<string,string>();
     let unknown=true;

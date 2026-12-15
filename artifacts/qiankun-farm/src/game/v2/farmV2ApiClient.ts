@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import {assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
+import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
@@ -279,6 +279,8 @@ export function createFarmV2Api(input: {
     return sessionPromise;
   }
   const isFriendOneClickProof=(path:string)=>typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&/^farm\/v2\/friends\/[a-f0-9-]{36}\/one-click-proof$/.test(path);
+  const friendBatchPath=(kind:FriendActionKind)=>"farm/v2/friends/"+kind.toLowerCase()+"-all-proof";
+  const isFriendBatch=(path:string)=>path===friendBatchPath("BORROW")||path===friendBatchPath("ASSIST");
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -327,6 +329,7 @@ export function createFarmV2Api(input: {
         });
         const result = await decode<T>(response);
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
+        if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {
@@ -357,6 +360,9 @@ export function createFarmV2Api(input: {
         savePendingRequests();
         return result;
       } catch (error) {
+        if(isFriendBatch(path)&&error instanceof FarmV2ApiError&&error.code==="FRIEND_BATCH_LOCKED"){
+          pendingRequests.delete(operation);savePendingRequests();throw error;
+        }
         const retryable =
           error instanceof TypeError ||
           (error instanceof Error &&
@@ -482,6 +488,10 @@ export function createFarmV2Api(input: {
       async act(id:string,kind:FriendActionKind){
         if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||!(kind==="BORROW"||kind==="ASSIST"))throw new Error("INVALID_FRIEND_REQUEST");
         return assertFriendOneClickReceipt(await request(`farm/v2/friends/${id}/one-click-proof`,"POST",{kind}),kind);
+      },
+      batch:{
+        act:async(kind:FriendActionKind)=>assertFriendBatchReceipt(await request(friendBatchPath(kind),"POST",{})),
+        pending:(kind:FriendActionKind)=>pendingRequests.has(JSON.stringify([friendBatchPath(kind),{}])),
       },
       pending:()=>[...pendingRequests.keys()].flatMap(key=>{
         const [path,body]=JSON.parse(key);

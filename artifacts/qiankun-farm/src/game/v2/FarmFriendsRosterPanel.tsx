@@ -2,6 +2,7 @@ import {attachReleasedStatus,type ReleasedRosterStatus} from "./farmReleasedRost
 import {useState,type Ref} from "react";
 import {friendActions, mutualVisitSummary, sliceFriendsPage, type FarmFriendsRosterRow, type FarmFriendsRosterData} from "./friendsRosterModel";
 import type { FriendsRosterViewerMetrics } from "./friendsRosterViewerMetrics";
+import {friendBatchRequired,type FriendActionKind} from "./farmFriendProofContract";
 import {FarmFriendsRosterRules} from "./FarmFriendsRosterRules";
 import "./farmFriendsRosterPanel.css";
 import rosterDesktop from "./roster-art/desktop.webp";
@@ -23,6 +24,7 @@ export interface RosterProps {
   viewerMetrics?: FriendsRosterViewerMetrics;
   caveEnabled?: boolean;
   statusMessage?: string;
+  batch?:{act:(kind:FriendActionKind)=>void;pending:(kind:FriendActionKind)=>boolean};
   farmerIconPath?: string;
   fieldIconPaths?: readonly string[];
   onAction: (id:string, destination:Destination) => void;
@@ -125,6 +127,17 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
     <label className="farm-friend-search"><span className="sr-only">搜尋仙友</span><input value={props.query} placeholder="搜尋仙友" type="search" onChange={e=>props.onSearch(e.currentTarget.value)}/></label>
     <button className="farm-friends-invite farm-friends-hit" type="button" disabled={busy||!data.invitationEnabled||!props.onInvite} aria-label="一鍵邀請來訪" onClick={props.onInvite}/>
     <button className="farm-friends-refresh farm-friends-hit" type="button" disabled={busy} aria-label="重新讀取" onClick={props.onRefresh}/>
+    {props.batch&&<div className="farm-friends-batch" aria-label="好友批次操作">
+      {(["ASSIST","BORROW"] as const).map(kind=>{
+        const label=kind==="ASSIST"?"一鍵協助收成":"一鍵借運";
+        const count=data.batchUnlock?.effectiveFriendCount, needed=friendBatchRequired[kind];
+        const pending=props.batch!.pending(kind), locked=count===undefined||count<needed;
+        return <button type="button" key={kind} data-friend-batch={kind} disabled={busy||(locked&&!pending)}
+          onClick={()=>props.batch!.act(kind)}>
+          {label}{pending?" · 查核":locked?` · 鎖定 ${count??"—"}/${needed}`:""}
+        </button>;
+      })}
+    </div>}
     {mode==="desktop" ? <table className="farm-friends-table farm-friends-rows" aria-label="仙友名冊">
       <thead className="sr-only"><tr>{headings.map((name)=><th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{slots(page.slots).map(i=>{

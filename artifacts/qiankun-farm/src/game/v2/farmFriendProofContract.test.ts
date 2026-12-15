@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {readReleasedFriendsData} from "./farmReleasedFriendsData";
-import {assertFriendOneClickReceipt,bindOneClickProofRoster,farmOneClickBrowserProofAllowed} from "./farmFriendProofContract";
+import {assertFriendBatchReceipt,readFriendBatchUnlock,assertFriendOneClickReceipt,bindOneClickProofRoster,farmOneClickBrowserProofAllowed} from "./farmFriendProofContract";
 const id="00000000-0000-4000-a100-000000000011", removed="00000000-0000-4000-a100-000000000099";
 const url=new URL("http://127.0.0.1:5111/api/");
 it("does not expose the isolated one-click adapter on public, remote or unrelated providers",()=>{
@@ -33,4 +33,17 @@ it("shows social points only from a verified test snapshot and preserves earned 
  expect(bindOneClickProofRoster(data,{...valid,social:{points:450,pointLimit:390}},[])).toMatchObject({points:450,pointLimit:390});
  expect(bindOneClickProofRoster(data,{...valid,social:{points:1,pointLimit:9999}},[])).toMatchObject({points:null,pointLimit:null});
  expect(bindOneClickProofRoster(data,valid,[])).toMatchObject({points:null,pointLimit:null});
+});
+
+it("treats thresholds and counts as verified only when the full roster agrees",()=>{
+ const unlock={batchUnlock:{effectiveFriendCount:30,required:{ASSIST:30,BORROW:50}}};
+ expect(readFriendBatchUnlock(unlock,30)).toEqual({effectiveFriendCount:30,required:{ASSIST:30,BORROW:50}});
+ expect(readFriendBatchUnlock(unlock,29)).toBeNull();
+ expect(readFriendBatchUnlock({batchUnlock:{effectiveFriendCount:30,required:{ASSIST:0,BORROW:0}}},30)).toBeNull();
+});
+it("never takes an incomplete or malformed batch receipt as confirmed completion",()=>{
+ const receipt={status:"pending",successful:2,skipped:1,failed:0,pending:4};
+ expect(assertFriendBatchReceipt(receipt)).toEqual(receipt);
+ expect(()=>assertFriendBatchReceipt({...receipt,status:"complete"})).toThrow("FRIEND_BATCH_RECEIPT_UNCONFIRMED");
+ expect(()=>assertFriendBatchReceipt({...receipt,pending:-1})).toThrow("FRIEND_BATCH_RECEIPT_UNCONFIRMED");
 });

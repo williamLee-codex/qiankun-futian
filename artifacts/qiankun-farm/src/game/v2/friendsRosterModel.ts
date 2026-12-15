@@ -24,6 +24,7 @@ export type FarmFriendsRosterRow = FriendRosterEntry & {
   canRecoverAssist?: boolean;
 };
 export interface FarmFriendsRosterData {
+ batchUnlock?: import("./farmFriendProofContract").FriendBatchUnlock|null;
   friends: readonly FarmFriendsRosterRow[];
   farmDates: readonly string[];
   capacity: RosterMetric;

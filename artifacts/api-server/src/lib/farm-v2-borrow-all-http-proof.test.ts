@@ -121,12 +121,12 @@ describe("borrow-all disposable HTTP entry",()=>{
  it("binds the authenticated actor, attempts every verified friend with Core permits, and isolates receipt replay",async()=>{
   const initial=await call();
   expect(initial.status).toBe(200);
-  expect(await initial.json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
+  expect(await initial.json()).toEqual({status:"complete",successful:1,skipped:49,failed:0,pending:0});
   expect(h.authority.mock.calls.slice(0,2).map(([x])=>[x.userId,x.targetId])).toEqual([[h.actor,h.friend],[h.actor,h.blocked]]);
   expect(h.mutate.mock.calls[0][0].requestId).toMatch(/^farm-borrow-all:/);
   expect(h.mutate).toHaveBeenCalledTimes(1);
   expect(h.mutate.mock.calls[0][0]).toMatchObject({kind:"BORROW",expectedFarmDayStart:expect.any(Number)});
-  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
+  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,failed:0,pending:0});
   expect(h.authority).toHaveBeenCalledTimes(50);
   expect((await call({},"Bearer 2")).status).toBe(200);
   expect(h.mutate.mock.calls[1][0].userId).toBe(h.second);
@@ -134,9 +134,9 @@ describe("borrow-all disposable HTTP entry",()=>{
  });
  it("counts an already committed child after its relationship changes during a pending batch",async()=>{
   h.authority.mockImplementationOnce(async(_input,fn)=>fn()).mockRejectedValueOnce(new Error("UPSTREAM_TEMPORARY_FAILURE"));
-  expect(await (await call()).json()).toEqual({status:"pending",successful:1,skipped:0,pending:49});
+  expect(await (await call()).json()).toEqual({status:"pending",successful:1,skipped:0,failed:0,pending:49});
   h.authority.mockRejectedValue(new Error("MUTUAL_FRIEND_REQUIRED"));
-  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,pending:0});
+  expect(await (await call()).json()).toEqual({status:"complete",successful:1,skipped:49,failed:0,pending:0});
   expect(h.mutate.mock.calls[0][0].requestId).toMatch(/^farm-borrow-all:/);
   expect(h.mutate).toHaveBeenCalledTimes(1);
  });
