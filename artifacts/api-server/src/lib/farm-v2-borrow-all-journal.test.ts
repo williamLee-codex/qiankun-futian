@@ -52,6 +52,40 @@ describe("durable borrow-all coordinator",()=>{
     expect(await runJournaledBorrowAll({...input,now:()=>now+86400000})).toEqual({status:"expired",successful:1,skipped:0,pending:1});
     expect(borrow).toHaveBeenCalledTimes(1);
   });
+  it("reads only the original committed receipt if cut off after the action committed but before saving the checkpoint",async()=>{
+    const journal=memoryJournal();
+    const record=new Map<string,{successful:boolean;landIds:number[]}>();
+    let nowMs=now;
+    const borrow=vi.fn(async(child:{requestId:string})=>{
+      record.set(child.requestId,{successful:true,landIds:[4]});
+      throw new Error("LOST_AFTER_COMMIT");
+    });
+    const lookupReceipt=vi.fn(async(child:{requestId:string})=>record.get(child.requestId)??null);
+    const input={actorId:actor,requestId,now:()=>nowMs,loadRoster:async()=>roster([a,b]),borrow,journal,lookupReceipt};
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"pending",successful:0,skipped:0,pending:2});
+    nowMs+=86400000;
+    const expired={status:"expired",successful:1,skipped:0,pending:1};
+    expect(await runJournaledBorrowAll(input)).toEqual(expired);
+    expect(await runJournaledBorrowAll(input)).toEqual(expired);
+    expect(borrow).toHaveBeenCalledTimes(1);
+    expect(lookupReceipt.mock.calls[0][0]).toEqual(borrow.mock.calls[0][0]);
+    expect((await journal.read(actor,requestId))?.receipt).toBeNull();
+  });
+  it("seals an expired batch only when its last missing checkpoint is proven by the old receipt",async()=>{
+    const journal=memoryJournal();
+    const loadRoster=vi.fn(async()=>roster([a]));
+    const borrow=vi.fn(async()=>{throw new Error("LOST_AFTER_COMMIT");});
+    const lookupReceipt=vi.fn(async()=>({successful:true,landIds:[4]}));
+    const input={actorId:actor,requestId,now:()=>now,loadRoster,borrow,journal,lookupReceipt};
+    await runJournaledBorrowAll(input);
+    const next={...input,now:()=>Date.parse("2026-12-17T05:00:00+08:00")};
+    const settled={status:"complete",successful:1,skipped:0,pending:0};
+    expect(await runJournaledBorrowAll(next)).toEqual(settled);
+    expect(await runJournaledBorrowAll(next)).toEqual(settled);
+    expect(borrow).toHaveBeenCalledOnce();
+    expect(lookupReceipt).toHaveBeenCalledOnce();
+    expect(loadRoster).toHaveBeenCalledOnce();
+  });
   it("keeps the original roster across an uncertain retry and does not fetch it again",async()=>{
     const journal=memoryJournal();
     const loadRoster=vi.fn(async()=>roster([a]));

@@ -13,6 +13,7 @@ export type BorrowAllJournal = {
 export async function runJournaledBorrowAll(input:{
   actorId:string;requestId:string;kind?:FriendBatchKind;now:()=>number;loadRoster:()=>Promise<unknown>;
   borrow:Parameters<typeof runBorrowAllPlan>[0]["borrow"];
+  lookupReceipt?:Parameters<typeof runBorrowAllPlan>[0]["lookupReceipt"];
   journal:BorrowAllJournal;hasBudget?:()=>boolean;runExclusive?:(fn:()=>Promise<BorrowAllResult>)=>Promise<BorrowAllResult|null>;
 }):Promise<BorrowAllResult> {
   const {actorId,requestId,kind="BORROW",now,loadRoster,borrow,journal}=input;
@@ -32,7 +33,7 @@ export async function runJournaledBorrowAll(input:{
     const row=validate(await journal.read(actorId,requestId)??entry);
     if(row.receipt)return row.receipt;
     const result=await runBorrowAllPlan({actorId,requestId,savedPlan:row.plan,now,borrow,
-      progress:row.progress,hasBudget:input.hasBudget,
+      progress:row.progress,hasBudget:input.hasBudget,lookupReceipt:input.lookupReceipt,
       checkpoint:journal.checkpoint?(progress)=>journal.checkpoint!(actorId,requestId,progress):undefined});
     if(result.status!=="complete")return result;
     return journal.seal(actorId,requestId,{...result,status:"complete",pending:0});

@@ -16,7 +16,7 @@ import {workshopState,type WorkshopWarehouse} from "../../../qiankun-farm/src/ga
 
 import {makeQaBorrowAllJournal,runJournaledBorrowAll} from "./farm-v2-borrow-all-journal";
 
-import {FriendBatchLocked,friendBatchThreshold,verifyFriendBatchUnlock} from "./farm-v2-borrow-all";
+import {type BatchChildAction,FriendBatchLocked,friendBatchThreshold,verifyFriendBatchUnlock} from "./farm-v2-borrow-all";
 const batchChildPrefix={BORROW:"farm-borrow-all:",ASSIST:"farm-assist-all:"} as const;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const gate:RequestHandler=(req,res,next)=>{
@@ -161,9 +161,20 @@ export function createFarmFriendOneClickHttpProof(){
    await isolatedDatabase();
    const launchToken=String(res.locals.launchToken);
    const loadRoster=async()=>verifyFriendBatchUnlock(await coreRoster(launchToken),actorId,kind);
+   const childReceiptId=(day:number,id:string)=>batchChildPrefix[kind]+day+":"+id;
+   const lookupReceipt=async({actorId:userId,targetId,requestId,expectedFarmDayStart}:BatchChildAction)=>{
+      const childKey=childReceiptId(expectedFarmDayStart,requestId);
+      const {rows:[row]}=await pool.query(
+       "select action,response,transaction_state from public.farm_v2_mutation where user_id=$1 and request_id=$2",
+       [userId,childKey],
+      );
+      if(!row||row.transaction_state!=="COMPLETED")return null;
+      if(row.action!==`FRIEND:${kind}:${targetId}:AUTO`)throw new Error("FRIEND_PROOF_NOT_CONFIRMED");
+      return batchChildReceipt(row.response);
+     };
    const stopAt=performance.now()+20000;
    const result=await runJournaledBorrowAll({
-    actorId,requestId,kind,now:Date.now,loadRoster,hasBudget:()=>performance.now()<stopAt,
+    actorId,requestId,kind,now:Date.now,loadRoster,lookupReceipt,hasBudget:()=>performance.now()<stopAt,
     async runExclusive(run){
      // Batch-local, not the actor or game locks used by the existing farm transaction.
      const lock=await pool.connect();
@@ -174,22 +185,13 @@ export function createFarmFriendOneClickHttpProof(){
      }finally{lock.release(true);}
     },
     journal:makeQaBorrowAllJournal((statement,values)=>pool.query(statement,[...values])),
-    async borrow({actorId:userId,targetId,requestId,expectedFarmDayStart}){
-     const childKey=batchChildPrefix[kind]+expectedFarmDayStart+":"+requestId;
+    async borrow(action){
+     const {actorId:userId,targetId,requestId,expectedFarmDayStart}=action;
+     const childKey=childReceiptId(expectedFarmDayStart,requestId);
      const input={kind,userId,targetId,requestId:childKey,expectedFarmDayStart,launchToken};
-     const saved=async()=>{
-      const {rows:[row]}=await pool.query(
-       "select action,response,transaction_state from public.farm_v2_mutation where user_id=$1 and request_id=$2",
-       [userId,childKey],
-      );
-      if(!row)return null;
-      if(row.action!==`FRIEND:${kind}:${targetId}:AUTO`||
-         row.transaction_state!=="COMPLETED")throw new Error("FRIEND_PROOF_NOT_CONFIRMED");
-      return batchChildReceipt(row.response);
-     };
      // Reading an exact committed receipt is not a new action and needs no remote grant.
      // Every new action must still obtain both existing Core permits.
-     const replay=await saved();
+     const replay=await lookupReceipt(action);
      if(replay)return replay;
      try{
       return batchChildReceipt(await withFarmFriendAuthority(input,
@@ -197,7 +199,7 @@ export function createFarmFriendOneClickHttpProof(){
      }catch(error){
       // A concurrent retry can commit before this request's permit is denied.
       if(error instanceof Error&&error.message==="MUTUAL_FRIEND_REQUIRED"){
-       const committed=await saved();
+       const committed=await lookupReceipt(action);
        if(committed)return committed;
        await loadRoster();
       }

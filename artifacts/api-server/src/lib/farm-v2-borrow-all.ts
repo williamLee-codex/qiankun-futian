@@ -53,6 +53,8 @@ export function makeBorrowAllPlan(input:{
   };
 }
 
+export type BatchChildAction={actorId:string;targetId:string;requestId:string;expectedFarmDayStart:number};
+type BatchChildReceipt={successful:boolean;landIds:readonly number[]};
 export type BatchProgress={successful:number;skipped:number};
 export type BorrowAllResult = {status:"complete"|"pending"|"expired";successful:number;skipped:number;pending:number;blocked?:"FRIEND_BATCH_LOCKED";effectiveFriendCount?:number;required?:number};
 
@@ -64,9 +66,8 @@ export type BorrowAllResult = {status:"complete"|"pending"|"expired";successful:
 export async function runBorrowAllPlan(input:{
   actorId:string;requestId:string;savedPlan:BorrowAllPlan;now:()=>number;
   progress?:BatchProgress;hasBudget?:()=>boolean;checkpoint?:(progress:BatchProgress)=>Promise<void>;
-  borrow:(input:{actorId:string;targetId:string;requestId:string;expectedFarmDayStart:number})=>Promise<{
-    successful:boolean;landIds:readonly number[];
-  }>;
+  borrow:(action:BatchChildAction)=>Promise<BatchChildReceipt>;
+  lookupReceipt?:(action:BatchChildAction)=>Promise<BatchChildReceipt|null>;
 }): Promise<BorrowAllResult> {
   const {actorId,requestId,savedPlan,now,borrow}=input;
   const {targets,dayStart,kind="BORROW"}=savedPlan;
@@ -83,19 +84,37 @@ export async function runBorrowAllPlan(input:{
   const result=(status:BorrowAllResult["status"]):BorrowAllResult=>({
     status,successful,skipped,pending:targets.length-successful-skipped,
   });
-  if (trustedDay(now())!==dayStart) return result("expired");
+  function outcome(r:BatchChildReceipt|null):keyof BatchProgress|null{
+    if(r?.successful===true&&Array.isArray(r.landIds)&&r.landIds.length>=1&&r.landIds.length<=(kind==="ASSIST"?5:2)&&
+       r.landIds.every(n=>Number.isInteger(n)&&n>=(kind==="ASSIST"?1:2)&&n<=5)&&new Set(r.landIds).size===r.landIds.length)return "successful";
+    if(r?.successful===false&&Array.isArray(r.landIds)&&r.landIds.length===0)return "skipped";
+    return null;
+  }
+  const childAction=(target:Target):BatchChildAction=>({actorId,...target,expectedFarmDayStart:dayStart});
+  async function readExpired():Promise<BorrowAllResult>{
+    // Only the next resolved receipt can bridge a lost checkpoint. Never infer a
+    // result from an absent/unsettled receipt, and never call a mutation here.
+    for(const target of targets.slice(successful+skipped)){
+      if(!input.lookupReceipt||(input.hasBudget&&!input.hasBudget()))break;
+      const receipt=await input.lookupReceipt(childAction(target));
+      const state=outcome(receipt);
+      if(!state)break;
+      if(state==="successful")successful++;else skipped++;
+    }
+    return result(successful+skipped===targets.length?"complete":"expired");
+  }
+  if(trustedDay(now())!==dayStart)return readExpired();
   for(const target of targets.slice(successful+skipped)){
-    if(trustedDay(now())!==dayStart)return result("expired");
+    if(trustedDay(now())!==dayStart)return readExpired();
     if(input.hasBudget&&!input.hasBudget())return result("pending");
     try{
-      const r=await borrow({actorId,...target,expectedFarmDayStart:dayStart});
-      if(r?.successful===true&&Array.isArray(r.landIds)&&r.landIds.length>=1&&r.landIds.length<=(kind==="ASSIST"?5:2)&&
-         r.landIds.every(n=>Number.isInteger(n)&&n>=(kind==="ASSIST"?1:2)&&n<=5)&&new Set(r.landIds).size===r.landIds.length)successful++;
-      else if(r?.successful===false&&Array.isArray(r.landIds)&&r.landIds.length===0)skipped++;
+      const state=outcome(await borrow(childAction(target)));
+      if(state==="successful")successful++;
+      else if(state==="skipped")skipped++;
       else return result("pending");
     }catch(error){
       const code=error instanceof Error?error.message:undefined;
-      if(code==="BORROW_ALL_FARM_DAY_ROLLED")return result("expired");
+      if(code==="BORROW_ALL_FARM_DAY_ROLLED")return readExpired();
       if(error instanceof FriendBatchLocked)return {...result("pending"),blocked:"FRIEND_BATCH_LOCKED",effectiveFriendCount:error.effectiveFriendCount,required:error.required};
       if(code&&safelySkipped.has(code))skipped++;
       else return result("pending");
