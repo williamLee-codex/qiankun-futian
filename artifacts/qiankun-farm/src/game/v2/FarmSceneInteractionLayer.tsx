@@ -279,7 +279,7 @@ export function FarmSceneInteractionLayer(props: {
                     caveDisplayOpener.current = event.currentTarget;
                     setCaveSlot(slot);
                   } else section("洞府");
-                }}>{catalog ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/decor/${catalog.id}.png`} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} /> : name}</button>;
+                }}>{catalog ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/decor/${catalog.id}.png`} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} /> : null}{name && <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>{name}</span>}</button>;
             })}
           </>
         ) : (
