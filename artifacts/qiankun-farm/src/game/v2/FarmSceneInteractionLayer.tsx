@@ -260,6 +260,7 @@ export function FarmSceneInteractionLayer(props: {
             {decorSlots.map(([x, y], i) => {
               const slot = i + 1;
               const name = caveSlotName(slot);
+              const catalog = DECOR_CATALOG.find(item => item.id === props.state.decor.find(item => item.slot === slot)?.catalogId);
               return <button key={i} type="button" className="farm-v2-decor"
                 aria-label={`洞府陳設位 ${slot}：${name ?? "空位"}`}
                 aria-pressed={lingyun !== undefined ? caveSlot === slot : undefined}
@@ -278,7 +279,7 @@ export function FarmSceneInteractionLayer(props: {
                     caveDisplayOpener.current = event.currentTarget;
                     setCaveSlot(slot);
                   } else section("洞府");
-                }}>{name}</button>;
+                }}>{catalog ? <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/decor/${catalog.id}.png`} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} /> : name}</button>;
             })}
           </>
         ) : (
