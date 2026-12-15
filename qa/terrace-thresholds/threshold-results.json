@@ -1,0 +1,134 @@
+{
+  "single": [
+    [
+      "mixed",
+      {
+        "teams": 120,
+        "complete": 0,
+        "finishByDay6": 0,
+        "teamMin": 65121,
+        "teamMedian": 66601,
+        "teamP90": 68045,
+        "team90k": 0,
+        "team85k": 0,
+        "team80k": 0,
+        "team70k": 0,
+        "bestMedian": 2365,
+        "bestMax": 2642,
+        "any7k": 0
+      }
+    ],
+    [
+      "mixedDing",
+      {
+        "teams": 120,
+        "complete": 0,
+        "finishByDay6": 0,
+        "teamMin": 68817,
+        "teamMedian": 71588,
+        "teamP90": 72975,
+        "team90k": 0,
+        "team85k": 0,
+        "team80k": 0,
+        "team70k": 110,
+        "bestMedian": 2384,
+        "bestMax": 2691,
+        "any7k": 0
+      }
+    ],
+    [
+      "steadyDing",
+      {
+        "teams": 120,
+        "complete": 10,
+        "finishByDay6": 0,
+        "teamMin": 89903,
+        "teamMedian": 91997,
+        "teamP90": 92488,
+        "team90k": 119,
+        "team85k": 120,
+        "team80k": 120,
+        "team70k": 120,
+        "bestMedian": 2286,
+        "bestMax": 2501,
+        "any7k": 0
+      }
+    ],
+    [
+      "advancedDing",
+      {
+        "teams": 120,
+        "complete": 120,
+        "finishByDay6": 120,
+        "teamMin": 92490,
+        "teamMedian": 92490,
+        "teamP90": 92490,
+        "team90k": 120,
+        "team85k": 120,
+        "team80k": 120,
+        "team70k": 120,
+        "bestMedian": 2056,
+        "bestMax": 2261,
+        "any7k": 0
+      }
+    ]
+  ],
+  "three": [
+    [
+      "mixed",
+      {
+        "cohorts": 120,
+        "bestMedian": 6719,
+        "bestMax": 7209,
+        "rank1At7k": 5,
+        "rank2At6500": 75,
+        "rank5At6k": 120,
+        "rank10At5k": 120,
+        "rank20At4k": 120,
+        "rank50At3k": 0
+      }
+    ],
+    [
+      "mixedDing",
+      {
+        "cohorts": 120,
+        "bestMedian": 6802,
+        "bestMax": 7275,
+        "rank1At7k": 11,
+        "rank2At6500": 108,
+        "rank5At6k": 120,
+        "rank10At5k": 120,
+        "rank20At4k": 120,
+        "rank50At3k": 0
+      }
+    ],
+    [
+      "steadyDing",
+      {
+        "cohorts": 120,
+        "bestMedian": 6525,
+        "bestMax": 7000,
+        "rank1At7k": 1,
+        "rank2At6500": 29,
+        "rank5At6k": 98,
+        "rank10At5k": 120,
+        "rank20At4k": 120,
+        "rank50At3k": 120
+      }
+    ],
+    [
+      "advancedDing",
+      {
+        "cohorts": 120,
+        "bestMedian": 5772,
+        "bestMax": 6106,
+        "rank1At7k": 0,
+        "rank2At6500": 0,
+        "rank5At6k": 0,
+        "rank10At5k": 120,
+        "rank20At4k": 120,
+        "rank50At3k": 120
+      }
+    ]
+  ]
+}
