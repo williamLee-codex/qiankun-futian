@@ -6,6 +6,7 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
+import { FarmTerraceChestBag, type FarmTerraceChestTransport } from "./FarmTerraceChestBag";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
@@ -90,6 +91,7 @@ function MaturityCountdown({ end }: { end: number }) {
 export function FarmV2AuthenticatedView(props: {
   apiBaseUrl: string;
   launchToken: string;
+  terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
   const {
     data,
@@ -131,6 +133,7 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess
@@ -878,6 +881,7 @@ export function FarmV2AuthenticatedView(props: {
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
+        chestTab={props.terraceChests && <FarmTerraceChestBag pending={chestRequest} assetBase={import.meta.env.BASE_URL} {...props.terraceChests} />}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"

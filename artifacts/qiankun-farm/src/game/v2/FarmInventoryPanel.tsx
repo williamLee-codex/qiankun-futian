@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FarmInventoryItemDetail } from "./FarmInventoryItemDetail";
 import calibration from "../../../public/images/farm/inventory/grid-calibration.json";
@@ -22,13 +22,14 @@ const adSlots = {
   "treasure-bag-mobile": [[81,1308,862,160]],
 };
 
-export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, onUse, placement }: {
+export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, onUse, placement, chestTab }: {
   kind: Kind;
   items: readonly InventorySlot[];
   unavailable: boolean;
   onClose: () => void;
   canUse?: (item: InventorySlot) => boolean;
   onUse?: (item: InventorySlot) => void;
+  chestTab?: ReactNode;
   placement?: { label: string; empty: string; pending: boolean; notice: string };
 }) {
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
@@ -65,6 +66,7 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
     left: `${left / w * 100}%`, top: `${top / h * 100}%`,
     width: `${width / w * 100}%`, height: `${height / h * 100}%`,
   });
+  const showChestTab = kind === "treasure-bag" && !placement && category === "寶箱" && chestTab != null;
   const columns = x.length - 1;
   const capacity = columns * (y.length - 1);
   const selected = items.filter(item => item.quantity > 0 && (category === "全部" || category === item.category));
@@ -119,9 +121,9 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
       return { top: `${bottom / h * 100 + .34}%`, height: `${(y[0] - bottom) / h * 100 - .48}%` };
     })()}>{placement.pending ? "正在保存陳設…" : placement.label}</span>}
     <button type="button" autoFocus aria-label="關閉" disabled={placement?.pending} className="farm-inventory-hotspot" style={box(controls[key][4])} onClick={onClose} />
-    {[-1,1].map((direction,i) => <button key={direction} type="button" aria-label={i ? "下一頁" : "上一頁"} className="farm-inventory-hotspot" style={box(controls[key][5+i])}
+    {!showChestTab && [-1,1].map((direction,i) => <button key={direction} type="button" aria-label={i ? "下一頁" : "上一頁"} className="farm-inventory-hotspot" style={box(controls[key][5+i])}
       disabled={i ? current === last : current === 0} onClick={() => {setPage(current + direction); setPreview(null);}} />)}
-    {selected.slice(current * capacity, (current + 1) * capacity).map((item,i) => {
+    {!showChestTab && selected.slice(current * capacity, (current + 1) * capacity).map((item,i) => {
       const row = Math.floor(i / columns), col = i % columns;
       const quantity = String(item.quantity);
       const quantityWidth = (x[col + 1] - x[col]) / w * 100;
@@ -166,6 +168,7 @@ export function FarmInventoryPanel({ kind, items, unavailable, onClose, canUse, 
         <strong style={{fontSize: `min(1em, ${quantityWidth * 0.8 / quantity.length}cqw)`}}>{quantity}</strong>
       </button>;
     })}
+    {showChestTab && <div className="farm-chest-tab-slot" style={box([x[0], y[0], x.at(-1)! - x[0], y.at(-1)! - y[0]])}>{chestTab}</div>}
     {adSlots[key].map((rect, index) => <div key={index} aria-hidden="true"
       data-farm-ad-placement={"farm-v2-" + key + "-" + (index + 1)}
       className="farm-inventory-ad-slot" style={box(rect)} />)}
