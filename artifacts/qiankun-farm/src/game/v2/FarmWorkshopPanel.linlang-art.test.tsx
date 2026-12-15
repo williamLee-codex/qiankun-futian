@@ -13,7 +13,7 @@ it("preserves the existing DF001–18 shop only, with original prices and actual
   fireEvent.click(screen.getByText("陳設商店（V2）"));
   const store=screen.getByRole("region",{name:"原有陳設商品"});
   const first=within(store).getByRole("button",{name:"購買青石蒲團"});
-  expect(first.closest("article")?.querySelector("img")?.getAttribute("src")).toContain("/linlang/DF001.webp");
+  expect(first.closest("article")?.querySelector("img")?.getAttribute("src")).toContain("/decor/DF001.png");
   expect(within(store).getByText("88 金幣",{exact:true})).toBeTruthy();
   expect(within(store).getAllByRole("button",{name:/購買/})).toHaveLength(6);
   fireEvent.click(first);
