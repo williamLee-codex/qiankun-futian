@@ -62,3 +62,9 @@
 @media (max-width: 767px) {
  .farm-linlang-card img {max-inline-size:min(100%,calc((100dvh - 220px) / 2));}
 }
+/* Keep authenticated detail actions visible on small screens. */
+.farm-linlang-portrait:has(.farm-linlang-purchase) img {
+  inline-size:min(calc(100vw - 34px),max(96px,calc(96dvh - 285px)),570px);
+}
+.farm-linlang-purchase {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;font-size:12px;text-align:center;}
+.farm-linlang-purchase p {flex-basis:100%;margin:0;}

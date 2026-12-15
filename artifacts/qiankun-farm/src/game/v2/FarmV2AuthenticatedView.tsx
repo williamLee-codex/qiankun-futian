@@ -91,6 +91,8 @@ function MaturityCountdown({ end }: { end: number }) {
 export function FarmV2AuthenticatedView(props: {
   apiBaseUrl: string;
   launchToken: string;
+  /** Only supplied after the server purchase capability has passed release acceptance. */
+  linlangCommerceEnabled?: boolean;
   terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
   const {
@@ -897,7 +899,8 @@ export function FarmV2AuthenticatedView(props: {
           }
         }} />}
       {linlangOpen && <FarmLinlangGallery warehouse={data.warehouse} open={linlangOpen} onOpenChange={setLinlangOpen}
-        onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})} />}
+        onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})}
+        commerce={props.linlangCommerceEnabled ? {busy,purchase:catalogId=>workshop({kind:"buyDecor",catalogId})} : undefined} />}
       {caveBag !== null && <FarmInventoryPanel key={caveBag} kind="treasure-bag" items={caveOptions.map(choice => choice.item)}
         unavailable={false} onClose={closeCaveBag}
         placement={{

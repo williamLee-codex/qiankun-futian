@@ -32,12 +32,12 @@ export function ownedLinlangArtwork(id:string,base="/") {
   return byId.get(id)?.status==="existing" ? linlangArtwork(id,base) : undefined;
 }
 
-export function linlangDiscovery(w: WorkshopWarehouse): readonly string[] | null {
+export function linlangDiscovery(w: WorkshopWarehouse, fullCatalogueEnabled=false): readonly string[] | null {
   const receipts=w.workshop?.decorGallery;
   if(!receipts || typeof receipts!=="object" || Array.isArray(receipts))return null;
   // A gallery receipt confirms an already recorded discovery. Never count
   // quantities, unapproved future keys, limited awards, or a V3 catalog entry.
-  return RELEASED_DECOR.filter(entry=>{
+  return (fullCatalogueEnabled ? LINLANG_CATALOG : RELEASED_DECOR).filter(entry=>{
     const at=receipts[entry.id];
     return Object.hasOwn(receipts,entry.id)&&typeof at==="number"&&Number.isSafeInteger(at)&&at>0;
   }).map(({id})=>id);
