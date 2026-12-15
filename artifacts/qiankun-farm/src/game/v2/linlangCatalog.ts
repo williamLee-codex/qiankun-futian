@@ -23,7 +23,7 @@ export function linlangArtwork(id:string,base="/") {
   // DF019–DF030 have different names in the production index: retain their
   // existing WebP art rather than silently reassigning those products.
   return entry.status === "existing"
-    ? {path:`${prefix}/images/farm/decor/${id}.png`,embeddedLabel:false as const}
+    ? {path:`${prefix}/images/farm/decor/${id}.png`}
     : {path:`${prefix}/images/farm/linlang/${id}.webp`,embeddedLabel:true as const};
 }
 export function ownedLinlangArtwork(id:string,base="/") {
