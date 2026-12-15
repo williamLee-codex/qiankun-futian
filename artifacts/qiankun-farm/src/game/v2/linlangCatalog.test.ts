@@ -17,7 +17,7 @@ describe("琳琅閣圖鑑 catalog and owned decoration are separate from commerc
   for(let i=0;i<LINLANG_TOTAL;i++){
    const id="DF"+String(i+1).padStart(3,"0");
    expect(LINLANG_CATALOG[i]?.id).toBe(id);
-   expect(linlangArtwork(id,"/farm-v2/")?.path).toBe("/farm-v2/images/farm/linlang/"+id+".webp");
+   expect(linlangArtwork(id,"/farm-v2/")?.path).toBe("/farm-v2/images/farm/"+(i<18?"decor/"+id+".png":"linlang/"+id+".webp"));
   }
   expect(linlangArtwork("DF004-alt")).toBeUndefined();
   expect(linlangArtwork("DF031")).toBeUndefined();
@@ -39,10 +39,10 @@ describe("琳琅閣圖鑑 catalog and owned decoration are separate from commerc
   expect(linlangDiscovery({...warehouse,workshop:undefined})).toBeNull();
  });
  it("adds art only to already-owned ordinary placements, preserves the exact owned ID and keeps peak in its own slot",()=>{
-  expect(caveDecorArtwork(warehouse,1)).toMatchObject({path:"/images/farm/linlang/DF001.webp",embeddedLabel:true});
+  expect(caveDecorArtwork(warehouse,1)).toMatchObject({path:"/images/farm/decor/DF001.png",embeddedLabel:false});
   expect(caveDecorArtwork(warehouse,6)?.path).toContain("/peak-limited/");
   expect(caveDecorChoices(warehouse,2).map(x=>x.command)).toEqual([{kind:"placeDecor",decorId:held,slot:2}]);
-  expect(treasureBagSlots(warehouse,"/").items.find(x=>x.id==="decor-"+held)?.icon).toBe("/images/farm/linlang/DF001.webp");
+  expect(treasureBagSlots(warehouse,"/").items.find(x=>x.id==="decor-"+held)?.icon).toBe("/images/farm/decor/DF001.png");
   expect(treasureBagSlots(warehouse,"/").items.find(x=>x.id==="decor-pending")?.icon).toBeUndefined();
  });
 });
