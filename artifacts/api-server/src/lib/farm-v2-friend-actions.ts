@@ -17,6 +17,7 @@ import {
 } from "../../../qiankun-farm/src/game/v2/friendInteractionRuntime";
 import { executeLockedBorrowLandTransaction } from "../../../qiankun-farm/src/game/v2/borrowLandTransaction";
 import { executeLockedAssistLandTransaction } from "../../../qiankun-farm/src/game/v2/assistLandTransaction";
+import { startOfFarmDay } from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import { isFarmerActiveOnAnyLand } from "../../../qiankun-farm/src/game/v2/farmerInteractionBridge";
 import {
   workshopState,
@@ -27,6 +28,7 @@ import { readVerifiedFarmFriendCapacity } from "../../../qiankun-farm/src/game/v
 import { executeOneClickBorrowTransaction, executeOneClickAssistTransaction } from "../../../qiankun-farm/src/game/v2/friendOneClickTransaction";
 import { verifiedOneClickCoreRoster, oneClickDailyLimit, type ReadOneClickCoreRoster } from "./farm-v2-friend-one-click-roster";
 type FriendMutation = { userId:string; targetId:string; requestId:string; kind:"BORROW"|"ASSIST" };
+type BatchBorrowMutation = FriendMutation & { expectedFarmDayStart?:number };
 export function mutateFarmV2Friend(input: FriendMutation & {landId:number}) {
   return mutateWithPolicy(input);
 }
@@ -34,7 +36,7 @@ export function mutateFarmV2Friend(input: FriendMutation & {landId:number}) {
  * Not an HTTP route. A later permitted adapter must bind the signed-in actor,
  * both Core operation permits and an authoritative complete mutual roster.
  */
-export function mutateFarmV2FriendOneClick(input: FriendMutation, readVerifiedCoreRoster: ReadOneClickCoreRoster) {
+export function mutateFarmV2FriendOneClick(input: BatchBorrowMutation, readVerifiedCoreRoster: ReadOneClickCoreRoster) {
   if (process.env.FARM_V2_ONE_CLICK_FRIEND_PROOF!=="1")
     throw new Error("FARM_FRIEND_ONE_CLICK_DISPOSABLE_ONLY");
   return mutateWithPolicy(input,readVerifiedCoreRoster);
@@ -47,7 +49,7 @@ export function mutateFarmV2FriendHostedPreview(input:FriendMutation, roster:Rea
     throw new Error("FARM_FRIEND_PREVIEW_LEASE_EXPIRED");
   return mutateWithPolicy(input,roster,lease);
 }
-function mutateWithPolicy(input:FriendMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease) {
+function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease) {
   const oneClick=readVerifiedCoreRoster!==undefined;
   const landId=input.landId ?? 0;
   if (
@@ -67,7 +69,8 @@ function mutateWithPolicy(input:FriendMutation & {landId?:number}, readVerifiedC
     userId: input.userId,
     requestId: input.requestId,
     participantUserIds: [input.targetId],
-    action: `FRIEND:${input.kind}:${input.targetId}:${oneClick ? "AUTO" : landId}`,
+    action: `FRIEND:${input.kind}:${input.targetId}:${oneClick ? "AUTO" : landId}`+
+      (input.expectedFarmDayStart===undefined?"":`:DAY:${input.expectedFarmDayStart}`),
     execute: async (tx) => {
       if(hosted) {
         // Recheck the database-owned scope and both synthetic members while
@@ -107,8 +110,11 @@ function mutateWithPolicy(input:FriendMutation & {landId?:number}, readVerifiedC
         const guard=await tx.execute(sql`select farm_v2_rewards.talisman_protection_active(${input.targetId}) as protected`);
         if((guard.rows[0] as {protected?:boolean})?.protected===true) throw new Error("FARM_TALISMAN_PROTECTED");
       }
-      const now = Date.now(),
-        ownerWarehouse = target.warehouseState as WorkshopWarehouse,
+      const now = Date.now();
+      if (input.expectedFarmDayStart!==undefined &&
+          (!oneClick||input.kind!=="BORROW"||startOfFarmDay(now)!==input.expectedFarmDayStart))
+        throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
+      const ownerWarehouse = target.warehouseState as WorkshopWarehouse,
         actorWarehouse = actor.warehouseState as WorkshopWarehouse;
       const state = workshopState(actorWarehouse),
         interactionState =
