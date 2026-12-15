@@ -31,7 +31,7 @@ describe("琳琅藏典永久收藏能力", () => {
     expect(decorCollectionScoreForPrice(1000)).toBe(100);
     expect(decorCollectionScoreForPrice(2000)).toBe(190);
     expect(decorCollectionScoreForPrice(5000)).toBe(430);
-    expect(decorCollectionScoreForPrice(-1)).toThrow();
+    expect(() => decorCollectionScoreForPrice(-1)).toThrow("INVALID_DECOR_PRICE");
     expect(decorCollectionScore({ DF001: 100, DF002: 200, GD01: 300 }))
       .toBe(decorCollectionScoreForPrice(88) + decorCollectionScoreForPrice(188));
   });
