@@ -1,0 +1,8 @@
+
+ RUN  v4.1.9 /workspace/scratch/96c087fb1d4b/farm-v2-integrated-20261215/portal/bag-on-linlang
+
+
+ Test Files  146 passed | 4 skipped (150)
+      Tests  738 passed | 87 skipped (825)
+   Start at  21:40:24
+   Duration  37.32s (transform 8.19s, setup 0ms, import 32.80s, tests 37.30s, environment 27.05s)
