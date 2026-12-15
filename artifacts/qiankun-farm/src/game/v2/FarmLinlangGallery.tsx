@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
 import {LINLANG_CATALOG,LINLANG_TOTAL,linlangArtwork,linlangDiscovery} from "./linlangCatalog";
-import {LINLANG_SERIES} from "./linlangSeriesRules";
+import {LINLANG_SERIES,LINLANG_SERIES_ITEMS,linlangSeriesProgress} from "./linlangSeriesRules";
 import type {WorkshopWarehouse} from "./workshopRuntime";
 import "./farmLinlangGallery.css";
 
@@ -17,6 +17,8 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
   const seriesItems=LINLANG_CATALOG.slice((series-1)*10,series*10);
   const last=Math.ceil(seriesItems.length/6)-1;
   const active=LINLANG_CATALOG.find(entry=>entry.id===detail);
+  const activeRule=LINLANG_SERIES_ITEMS.find(item=>item.id===detail);
+  const receipts=Object.fromEntries((known??[]).map(id=>[id,1]));
   const art=(id:string)=>linlangArtwork(id,import.meta.env.BASE_URL);
   function status(entry:typeof LINLANG_CATALOG[number]) {
     if(entry.status==="pending")return "未開放取得";
@@ -42,6 +44,11 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
       {active?<figure className="farm-linlang-portrait">
         <img src={art(active.id)?.path} alt={active.name} width={1024} height={1024} draggable={false} />
         <figcaption><span>{LINLANG_SERIES[series-1].label}</span><span>{active.id}</span>{!art(active.id)?.embeddedLabel && <span>{active.name}</span>}<span>{status(active)}</span></figcaption>
+        {activeRule&&<div aria-label="陳設規格" style={{fontSize:12,textAlign:"center"}}>
+          <div>{activeRule.grade}・{activeRule.price.toLocaleString("en-US")} 金幣</div>
+          <div>展示時：速度、收成、販售各 +{activeRule.perStatPct}%</div>
+          {!activeRule.grandfathered&&<div>前系列收藏 {linlangSeriesProgress(activeRule.series,receipts).collected}／8</div>}
+        </div>}
         <button type="button" autoFocus onClick={()=>setDetail(null)}>返回圖鑑</button>
       </figure>:<>
         <nav className="farm-linlang-series" aria-label="陳設系列">
