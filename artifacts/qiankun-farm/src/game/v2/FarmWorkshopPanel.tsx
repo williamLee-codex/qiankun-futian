@@ -208,7 +208,7 @@ export function FarmWorkshopPanel(props: {
                 {RELEASED_DECOR.slice(decorPage*decorCataloguePageSize,(decorPage+1)*decorCataloguePageSize).map((c) => {
                   const artwork=ownedLinlangArtwork(c.id,import.meta.env.BASE_URL);
                   return <article key={c.id}>
-                    {artwork?<img src={artwork.path} alt={c.name} width={1024} height={1024} loading="lazy" />:<span>{c.name}</span>}
+                    {artwork?<><img src={artwork.path} alt="" width={1024} height={1024} loading="lazy" /><span>{c.name}</span></>:<span>{c.name}</span>}
                     <span>{c.price} 金幣</span>
                     <button type="button" aria-label={`購買${c.name}`}
                       onClick={() => {
