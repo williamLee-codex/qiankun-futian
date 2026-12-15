@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import {assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
@@ -276,6 +278,7 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  const isFriendOneClickProof=(path:string)=>typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&/^farm\/v2\/friends\/[a-f0-9-]{36}\/one-click-proof$/.test(path);
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -323,6 +326,7 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {
@@ -376,7 +380,8 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
-            error.code.startsWith("CORE_COIN_LAND_"))
+            error.code.startsWith("CORE_COIN_LAND_") ||
+            (isFriendOneClickProof(path)&&isCertainFriendRefusal(error.code)))
         ) {
           pendingRequests.delete(operation);
           savePendingRequests();
@@ -472,6 +477,18 @@ export function createFarmV2Api(input: {
       }),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
+    friendOneClickProof: (typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&farmOneClickBrowserProofAllowed("1",browserOrigin,normalizedApiBase)?{
+      read:()=>request("farm/v2/friends/one-click-proof","GET"),
+      async act(id:string,kind:FriendActionKind){
+        if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||!(kind==="BORROW"||kind==="ASSIST"))throw new Error("INVALID_FRIEND_REQUEST");
+        return assertFriendOneClickReceipt(await request(`farm/v2/friends/${id}/one-click-proof`,"POST",{kind}),kind);
+      },
+      pending:()=>[...pendingRequests.keys()].flatMap(key=>{
+        const [path,body]=JSON.parse(key);
+        if(typeof path!=="string"||!isFriendOneClickProof(path)||(body?.kind!=="BORROW"&&body?.kind!=="ASSIST"))return [];
+        return [{id:path.split("/")[3],kind:body.kind}];
+      }),
+    }:undefined) as FriendOneClickProofTransport|undefined,
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     readFriendsStatus: (ids:readonly string[]) =>

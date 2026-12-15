@@ -11,6 +11,7 @@ export function executeLockedBorrowLandTransaction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
   lands: readonly FarmLandEntity[];
   pets: BorrowPetEffects;
   rng: BorrowRandomSource;
@@ -33,6 +34,7 @@ export function executeLockedBorrowLandTransaction(input: {
     now: input.now,
     mutualFriends: input.mutualFriends,
     targetFarmerActive: input.targetFarmerActive,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
     targets,
     pets: input.pets,
     rng: input.rng,

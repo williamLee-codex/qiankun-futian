@@ -103,9 +103,10 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
     const recovering=kind==="BORROW"?row.canRecoverBorrow:kind==="ASSIST"?row.canRecoverAssist:false;
     const allowed=kind==="cave"?props.caveEnabled!==false:item.enabled &&
       (recovering===true || (kind==="BORROW"?row.canBorrow:row.canAssist));
+    const verifiedReason=kind==="BORROW"?row.borrowDisabledReason:kind==="ASSIST"?row.assistDisabledReason:null;
     return <span className="farm-friend-action">
       <button type="button" data-friend-action={kind} data-friend-row-id={row.id} data-friend-cave-id={kind==="cave"?row.id:undefined} onClick={()=>props.onAction(row.id,kind)} disabled={!allowed||busy}
-        title={!allowed?(kind==="cave"?"尚未連接洞府唯讀服務":row.farmerActive===true?"對方已啟用專屬農夫":row.farmerActive===null?"尚無法核對農夫狀態":"目前僅開放唯讀拜訪"):undefined}
+        title={!allowed?(kind==="cave"?"尚未連接洞府唯讀服務":verifiedReason??(row.farmerActive===true?"對方已啟用專屬農夫":row.farmerActive===null?"尚無法核對農夫狀態":"目前僅開放唯讀拜訪")):undefined}
         aria-label={label+"："+row.displayName}>{recovering?"查核":label}</button>
       <span aria-hidden="true"/>
     </span>;
