@@ -47,7 +47,7 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
         {activeRule&&<div aria-label="陳設規格" style={{fontSize:12,textAlign:"center"}}>
           <div>{activeRule.grade}・{activeRule.price.toLocaleString("en-US")} 金幣</div>
           <div>展示時：速度、收成、販售各 +{activeRule.perStatPct}%</div>
-          {!activeRule.grandfathered&&<div>前系列收藏 {linlangSeriesProgress(activeRule.series,receipts).collected}／8</div>}
+          {!activeRule.grandfathered&&<div>{known===null?"收藏資料尚未取得":`前系列收藏 ${linlangSeriesProgress(activeRule.series,receipts).collected}／8`}</div>}
         </div>}
         <button type="button" autoFocus onClick={()=>setDetail(null)}>返回圖鑑</button>
       </figure>:<>
