@@ -20,6 +20,7 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
+import { LINLANG_ORDINARY_SLOT_LINGYUN } from "./linlangSeriesRules";
 import { ownedLinlangArtwork,linlangOwnedEntry } from "./linlangCatalog";
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
@@ -53,6 +54,7 @@ export function FarmWorkshopPanel(props: {
   readWallet?: () => Promise<{ coins: number }>;
   warehouse: WorkshopWarehouse;
   linlangCommerceEnabled?:boolean;
+  linlangDisplayEnabled?:boolean;
   missions?: MissionState;
   dailyActivity?: ReactNode;
   weeklyOnly?: boolean;
@@ -97,6 +99,10 @@ export function FarmWorkshopPanel(props: {
   }, [tab]);
   const state = workshopState(props.warehouse), summary = workshopPublicState(props.warehouse);
   const bagInventoryAvailable = props.warehouse.workshop !== undefined;
+  const linlangOwnedEnabled = props.linlangDisplayEnabled === true || props.linlangCommerceEnabled === true;
+  const unlockedOrdinarySlots = props.linlangDisplayEnabled
+    ? LINLANG_ORDINARY_SLOT_LINGYUN.filter(threshold => summary.lingyun >= threshold).length
+    : summary.unlockedSlots;
   // A server snapshot may belong to the previous 05:00 period. Never offer
   // expired rewards while the server correctly rejects their claim.
   const missions = props.missions ? rollMissionPeriods(props.missions, Date.now()) : undefined;
@@ -136,7 +142,7 @@ export function FarmWorkshopPanel(props: {
             {bagInventoryAvailable && bagCategory === "傢俱" && (
               <BagGrid label="傢俱背包格子" slots={state.decor.map(d => ({
                 key: d.id,
-                name: linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)?.name ?? "陳設",
+                name: linlangOwnedEntry(props.warehouse,d.catalogId,linlangOwnedEnabled)?.name ?? "陳設",
                 count: 1,
                 icon: null,
               }))} />
@@ -167,12 +173,20 @@ export function FarmWorkshopPanel(props: {
         {tab === "洞府" && (
           <>
             <h3>洞府陳設管理</h3>
+            {props.linlangDisplayEnabled && <div role="group" aria-label="琳琅閣陳設模式">
+              {([["auto", "自動陳設"], ["manual", "自行陳設"], ["none", "不陳設"]] as const)
+                .map(([mode, label]) => (
+                  <button key={mode} type="button" aria-pressed={state.decorMode === mode}
+                    disabled={props.busy || state.decorMode === mode}
+                    onClick={() => void props.transact({ kind: "setDecorMode", mode })}>{label}</button>
+                ))}
+            </div>}
             <p>
-              靈韻 {summary.lingyun}・可用陳設位 {summary.unlockedSlots}/6
+              靈韻 {summary.lingyun}・{props.linlangDisplayEnabled ? `可用普通陳設位 ${unlockedOrdinarySlots}/5` : `可用陳設位 ${summary.unlockedSlots}/6`}
             </p>
             {state.decor.map((d) => (
               <article key={d.id}>
-                {linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)?.name}
+                {linlangOwnedEntry(props.warehouse,d.catalogId,linlangOwnedEnabled)?.name}
                 <label htmlFor={`decor-slot-${d.id}`}>位置</label>
                 <select
                   id={`decor-slot-${d.id}`}
@@ -192,11 +206,11 @@ export function FarmWorkshopPanel(props: {
                       key={i}
                       value={i + 1}
                       disabled={
-                        i === 5 || i >= summary.unlockedSlots ||
-                        !linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)
+                        i === 5 || i >= unlockedOrdinarySlots ||
+                        !linlangOwnedEntry(props.warehouse,d.catalogId,linlangOwnedEnabled)
                       }
                     >
-                      陳設位 {i + 1}（靈韻 {i * 20}）
+                      陳設位 {i + 1}（靈韻 {(props.linlangDisplayEnabled ? LINLANG_ORDINARY_SLOT_LINGYUN[i] : undefined) ?? i * 20}）
                     </option>
                   ))}
                 </select>

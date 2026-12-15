@@ -109,7 +109,8 @@ export default function App(props: { farmV2Session?: { apiBaseUrl: string; launc
   if (props.farmV2Session) {
     return <FarmV2AuthenticatedView key={props.farmV2Session.launchToken} {...props.farmV2Session}
       terraceChestReleaseFlag={import.meta.env.VITE_FARM_V2_TERRACE_CHEST_ENABLED}
-      linlangCommerceEnabled={import.meta.env.VITE_FARM_V2_LINLANG_COMMERCE_ENABLED === "1"} />;
+      linlangCommerceEnabled={import.meta.env.VITE_FARM_V2_LINLANG_COMMERCE_ENABLED === "1"}
+      linlangDisplayEnabled={import.meta.env.VITE_FARM_V2_LINLANG_DISPLAY_ENABLED === "1"} />;
   }
   return (
     <GameProvider>

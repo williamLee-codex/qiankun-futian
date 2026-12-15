@@ -1,7 +1,7 @@
 // Candidate extension of the verified 0051 pure planner. No live mutations.
 // A trusted server must supply the persisted state and its existing feature
 // decision; this is not a standalone API or an alternative wallet transaction.
-import {LINLANG_SERIES_ITEMS,linlangCollectionPoints,linlangDisplayBonus} from "../../../qiankun-farm/src/game/v2/linlangSeriesRules";
+import {LINLANG_ORDINARY_SLOT_LINGYUN,LINLANG_SERIES_ITEMS,linlangCollectionPoints,linlangDisplayBonus} from "../../../qiankun-farm/src/game/v2/linlangSeriesRules";
 import {workshopLingyun,type DecorAsset,type WorkshopState} from "../../../qiankun-farm/src/game/v2/workshopRuntime";
 import {planLinlangPurchase} from "./farm-v2-linlang-purchase";
 
@@ -16,7 +16,7 @@ const isGeneral=(asset:DecorAsset)=>catalogue.has(asset.catalogId);
 export function linlangOrdinarySlots(aura:number,collectionDisplay:boolean){
   // Preserve both currently deployed branches. Collection mode opens slots
   // at 20/40/60/80/100, older cave mode at 0/20/40/60/80.
-  return [20,40,60,80,100].filter(gate=>aura>=gate-(collectionDisplay?0:20)).length;
+  return LINLANG_ORDINARY_SLOT_LINGYUN.filter(gate=>aura>=gate-(collectionDisplay?0:20)).length;
 }
 function normalize(decor:DecorAsset[],mode:LinlangMode,unlocked:number){
   const allocated=new Map<string,number>();

@@ -9,6 +9,7 @@ import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmTerraceChestBag, type FarmTerraceChestTransport } from "./FarmTerraceChestBag";
 import { terraceChestLaunchGate } from "./terraceChestLaunchGate";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
+import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
@@ -94,6 +95,7 @@ export function FarmV2AuthenticatedView(props: {
   launchToken: string;
   /** Only supplied after the server purchase capability has passed release acceptance. */
   linlangCommerceEnabled?: boolean;
+  linlangDisplayEnabled?: boolean;
   terraceChestReleaseFlag?: string;
   terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
@@ -623,7 +625,9 @@ export function FarmV2AuthenticatedView(props: {
     setFriendSettled(false);
     setPanelOpen(true);
   }
-  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL, props.linlangCommerceEnabled) : [];
+  const linlangOwnedEnabled = props.linlangDisplayEnabled === true || props.linlangCommerceEnabled === true;
+  const displayedCave = projectLinlangDisplaySlots(data?.caveLingyun ?? null, props.linlangDisplayEnabled === true);
+  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL, linlangOwnedEnabled) : [];
   if (visit?.startInCave) {
     return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
       <FarmSceneInteractionLayer key={visit.key} plots={mapServerLands(visit.scene.lands)}
@@ -809,13 +813,13 @@ export function FarmV2AuthenticatedView(props: {
         warehouseTargetRef={warehouseButton} friendsTargetRef={friendsTarget}
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
-        caveLingyun={data.caveLingyun ?? null}
+        caveLingyun={displayedCave}
         onLinlangOpen={anchor=>{linlangOpener.current=anchor;setLinlangOpen(true);}}
         ownCaveDecor={{
-          label: slot => caveDecorLabel(data.warehouse, slot, props.linlangCommerceEnabled),
-          artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL, props.linlangCommerceEnabled),
+          label: slot => caveDecorLabel(data.warehouse, slot, linlangOwnedEnabled),
+          artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL, linlangOwnedEnabled),
           choose: (slot, anchor) => {
-            if (busy || !data.caveLingyun?.slots.some(s => s.slot === slot && s.unlocked)) return;
+            if (busy || !displayedCave?.slots.some(s => s.slot === slot && s.unlocked)) return;
             caveBagOpener.current = anchor;
             setPanelOpen(false);
             setCaveNotice("");
@@ -885,7 +889,7 @@ export function FarmV2AuthenticatedView(props: {
         harvestCarryOverview={data.harvestCarryOverview}
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
-      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory, props.linlangCommerceEnabled)}
+      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory, linlangOwnedEnabled)}
         chestTab={terraceChests && <FarmTerraceChestBag pending={chestRequest} assetBase={import.meta.env.BASE_URL} {...terraceChests} />}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
@@ -1021,6 +1025,7 @@ export function FarmV2AuthenticatedView(props: {
           </button>}
             <FarmWorkshopPanel
               linlangCommerceEnabled={props.linlangCommerceEnabled}
+              linlangDisplayEnabled={props.linlangDisplayEnabled}
               key={focusedPetId ?? panelTab}
               tab={panelTab}
               petId={focusedPetId}

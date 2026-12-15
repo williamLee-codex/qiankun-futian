@@ -2,6 +2,7 @@
 // purchases, alter the released catalogue, or modify a persisted warehouse.
 import {LINLANG_CATALOG} from "./linlangCatalog";
 import {RELEASED_DECOR} from "./decorCatalog";
+export const LINLANG_ORDINARY_SLOT_LINGYUN = Object.freeze([20, 40, 60, 80, 100] as const);
 export type LinlangGrade="凡品"|"靈品"|"仙品"|"神品";
 export const LINLANG_SERIES_NAMES=["清雅逸居","靈韻仙居","星華秘境","九霄天境","諸天神境"] as const;
 export const LINLANG_SERIES=Object.freeze(LINLANG_SERIES_NAMES.map((name,i)=>Object.freeze({number:i+1,label:`SERIES ${i+1}`,name})));

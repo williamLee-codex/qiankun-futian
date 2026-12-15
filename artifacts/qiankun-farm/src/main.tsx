@@ -39,6 +39,7 @@ if (launchToken && apiBaseUrl) {
       launchToken={launchToken}
       terraceChestReleaseFlag={import.meta.env.VITE_FARM_V2_TERRACE_CHEST_ENABLED}
       linlangCommerceEnabled={import.meta.env.VITE_FARM_V2_LINLANG_COMMERCE_ENABLED === "1"}
+      linlangDisplayEnabled={import.meta.env.VITE_FARM_V2_LINLANG_DISPLAY_ENABLED === "1"}
     />
     <FarmV2AnnouncementOverlay />
     </>,
