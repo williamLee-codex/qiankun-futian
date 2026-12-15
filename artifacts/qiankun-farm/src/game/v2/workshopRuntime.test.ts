@@ -72,7 +72,7 @@ test("POT-DISPLAY-003/POT-LOCATION-001: display source upgrades in place without
   expect(a.lingyun).toBe(2);
   expect(Object.keys(a.state.potGallery)).toHaveLength(2);
 });
-test("LINGYUN-SLOT-001/DECOR-COMPAT-001: collapse returns decor, incompatible swap rolls back", () => {
+test("DECOR-FIVE-SLOTS-001: five general slots stay open regardless of lingyun", () => {
   let w = fixture();
   w.workshop!.pots = [
     { id: "pot", species: 6, grade: "神", displayed: true, acquiredAt: 0 },
@@ -96,15 +96,18 @@ test("LINGYUN-SLOT-001/DECOR-COMPAT-001: collapse returns decor, incompatible sw
     "",
     3,
   ).warehouse;
-  expect(w.workshop!.decor[0].slot).toBe(null);
-  expect(() =>
-    planWorkshopMutation(
-      w,
-      { kind: "placeDecor", decorId: "bamboo", slot: 3 },
-      "",
-      4,
-    ),
-  ).toThrow("DECOR_SLOT_LOCKED");
+  expect(w.workshop!.decor[0].slot).toBe(2);
+  w = planWorkshopMutation(
+    w,
+    { kind: "placeDecor", decorId: "bamboo", slot: 5 },
+    "",
+    4,
+  ).warehouse;
+  expect(w.workshop!.decor[0].slot).toBe(5);
+  expect(workshopPublicState(w).unlockedSlots).toBe(5);
+  expect(() => planWorkshopMutation(
+    w, { kind: "placeDecor", decorId: "bamboo", slot: 6 }, "", 4,
+  )).toThrow("INVALID_DECOR_SLOT");
   expect(() =>
     planWorkshopMutation(w, { kind: "buyDecor", catalogId: "DF019" }, "", 5),
   ).toThrow("DECOR_NOT_RELEASED");
