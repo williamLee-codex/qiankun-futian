@@ -19,7 +19,8 @@ import {
 } from "./workshopRuntime";
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
-import { RELEASED_DECOR } from "./decorCatalog";
+import { DECOR_CATALOG, RELEASED_DECOR } from "./decorCatalog";
+const decorImage = (id: string) => `${import.meta.env.BASE_URL ?? "/"}images/farm/decor/${id}.png`;
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -129,9 +130,9 @@ export function FarmWorkshopPanel(props: {
             {bagInventoryAvailable && bagCategory === "傢俱" && (
               <BagGrid label="傢俱背包格子" slots={state.decor.map(d => ({
                 key: d.id,
-                name: RELEASED_DECOR.find(c => c.id === d.catalogId)?.name ?? "陳設",
+                name: DECOR_CATALOG.find(c => c.id === d.catalogId)?.name ?? "陳設",
                 count: 1,
-                icon: null,
+                icon: DECOR_CATALOG.some(c => c.id === d.catalogId) ? decorImage(d.catalogId) : null,
               }))} />
             )}
             {bagInventoryAvailable && bagCategory === "外型" && <p>外型與稱號庫存尚未接入。</p>}
@@ -166,7 +167,8 @@ export function FarmWorkshopPanel(props: {
             </p>
             {state.decor.map((d) => (
               <article key={d.id}>
-                {RELEASED_DECOR.find((c) => c.id === d.catalogId)?.name}
+                {DECOR_CATALOG.some(c => c.id === d.catalogId) && <img src={decorImage(d.catalogId)} alt="" width={72} height={72} loading="lazy" style={{ objectFit: "contain" }} />}
+                {DECOR_CATALOG.find((c) => c.id === d.catalogId)?.name}
                 <label htmlFor={`decor-slot-${d.id}`}>位置</label>
                 <select
                   id={`decor-slot-${d.id}`}
@@ -201,6 +203,7 @@ export function FarmWorkshopPanel(props: {
               <summary>陳設商店（V2）</summary>
               {RELEASED_DECOR.map((c) => (
                 <article key={c.id}>
+                  <img src={decorImage(c.id)} alt="" width={96} height={96} loading="lazy" style={{ objectFit: "contain" }} />
                   {c.name}・{c.price}金幣
                   <button
                     onClick={() => {
