@@ -16,7 +16,15 @@ export const LINLANG_CATALOG: readonly LinlangEntry[] = [
 export const LINLANG_TOTAL=LINLANG_CATALOG.length;
 const byId=new Map(LINLANG_CATALOG.map(entry=>[entry.id,entry]));
 export function linlangArtwork(id:string,base="/") {
-  return byId.has(id) ? {path:`${base.replace(/\/$/,"")}/images/farm/linlang/${id}.webp`,embeddedLabel:true as const} : undefined;
+  const entry=byId.get(id);
+  if (!entry) return undefined;
+  const prefix=base.replace(/\/$/,"");
+  // The approved original PNGs match the 18 released V2 product names.
+  // DF019–DF030 have different names in the production index: retain their
+  // existing WebP art rather than silently reassigning those products.
+  return entry.status === "existing"
+    ? {path:`${prefix}/images/farm/decor/${id}.png`,embeddedLabel:false as const}
+    : {path:`${prefix}/images/farm/linlang/${id}.webp`,embeddedLabel:true as const};
 }
 export function ownedLinlangArtwork(id:string,base="/") {
   return byId.get(id)?.status==="existing" ? linlangArtwork(id,base) : undefined;
