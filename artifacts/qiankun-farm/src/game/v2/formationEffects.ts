@@ -1,3 +1,4 @@
+import { decorCollectionBonusPercent } from "./decorCollectionBonus";
 import {
   workshopState,
   settleWorkshopTimedRights,
@@ -40,12 +41,25 @@ export function formationBonuses(
 ): FormationBonuses {
   const state = workshopState(settleWorkshopTimedRights(warehouse, now));
   const active = getFormationDefinition(state.activeFormation);
-  if (!active) return NEUTRAL_FORMATION_BONUSES;
-  const owned = (state.formations ?? []).some(
+  const owned = active && (state.formations ?? []).some(
     (f) =>
       f.id === active.id && (f.expiresAt === null || f.expiresAt > now),
   );
-  return owned ? active.bonusRatios : NEUTRAL_FORMATION_BONUSES;
+  const base = owned && active ? active.bonusRatios : NEUTRAL_FORMATION_BONUSES;
+  const collectionPercent = decorCollectionBonusPercent(state.decorGallery);
+  if (collectionPercent === 0) return base;
+  // Permanent first-collection bonus adds percentage points, never multiplies.
+  // Preserve exact integer ratios for settlement calculations.
+  const add = (ratio: { numerator: number; denominator: number }) => ({
+    numerator: ratio.numerator * 100 + collectionPercent * ratio.denominator,
+    denominator: ratio.denominator * 100,
+  });
+  return {
+    growthSpeed: add(base.growthSpeed),
+    harvestYield: add(base.harvestYield),
+    coinReward: add(base.coinReward),
+    petAssist: base.petAssist,
+  };
 }
 
 function assertQuantity(value: number, code: string): void {
