@@ -1,0 +1,9 @@
+{
+  "name": "@workspace/qiankun-farm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rebuilds the preserved Farm V2 0054 production artifact; the original TypeScript source is not recoverable.",
+  "scripts": {
+    "build": "node scripts/build-from-artifact.mjs"
+  }
+}

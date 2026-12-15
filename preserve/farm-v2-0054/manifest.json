@@ -1,0 +1,1195 @@
+{
+  "schema": 1,
+  "kind": "farm-v2-production-artifact",
+  "repository": "williamLee-codex/qiankun-futian",
+  "productionRelease": "Farm V2 0054",
+  "sourceCommit": "78fb6741d1310845cc621ba5b77d598a96fcd78e",
+  "sourceCommitAvailableInRepository": false,
+  "sourceCommitEvidence": "GET /repos/williamLee-codex/qiankun-futian/commits/78fb674 -> 422 No commit found; git fetch origin 78fb674 -> 'not our ref'; no branch/tag contains images/farm/linlang.",
+  "apiBase": "/api/farm-backend/",
+  "capturedFrom": "https://www.yuceluopan.com/farm-v2/",
+  "vercelDeploymentId": "dpl_4nvzqaKW9HEZTM4yXTAsevQVVmAp",
+  "capturedAt": "2026-12-15T09:34:07Z",
+  "artifactType": "production build output (minified); no source maps were served, so TypeScript source cannot be recovered from it",
+  "matchesImperialExpectedManifest": "scripts/releases/farm-v2/0054-expected-manifest.json (294/294 identical sha256)",
+  "fileCount": 294,
+  "totalBytes": 189066080,
+  "files": {
+    "assets/01-BKxYhd2S.webp": {
+      "sha256": "8622ca0c3a43254b4c7b4247c20b0e494c39435967fca3627c13926815284722",
+      "bytes": 193074
+    },
+    "assets/02-CPbIcmfE.webp": {
+      "sha256": "ba4eb9d0810b7a98a8177ed8f06444fd05aaee9c133a93afa5e0c4a1c4f895fd",
+      "bytes": 203498
+    },
+    "assets/03--JW2R4aG.webp": {
+      "sha256": "a45809c4ca9abd9123726003a2c79e317b530bad6584125db8b94f92bc72cc09",
+      "bytes": 209922
+    },
+    "assets/04-B4eYeCKR.webp": {
+      "sha256": "8ff7035fd9971f27ed0c78ff531b3a5388d85ce659d271a56c1ea6a4db6676f3",
+      "bytes": 223908
+    },
+    "assets/05-BAbozrfR.webp": {
+      "sha256": "cc079893d8741a0f27863892df17e2f744cb5f8b46662da6c2ac8d0bfc98e2ff",
+      "bytes": 234854
+    },
+    "assets/06-jeMa1eXA.webp": {
+      "sha256": "943fb4d193e72c02d8bca0d5dd2b4d3f4e6bcf2ef9990222be0bb00412f64a51",
+      "bytes": 256154
+    },
+    "assets/07-D2fiWP8W.webp": {
+      "sha256": "d0730110d0cc8e91b431714a3d3f39ab4d8d57fc6e36efa9cc337a6fc1200946",
+      "bytes": 258280
+    },
+    "assets/08-B8szjBU4.webp": {
+      "sha256": "7ef150178913617862f39c8d81544f9b3c4a52ef58245dfdabe50c1a71cf246a",
+      "bytes": 261034
+    },
+    "assets/09-BxZGa__L.webp": {
+      "sha256": "2e4e16f42ce25e8185a1edc7653b06ec85767ffc1139a729016ba7b3103fec0c",
+      "bytes": 246530
+    },
+    "assets/10-D02DURRi.webp": {
+      "sha256": "57abde125d4e8e76a17c83e3953e75e072cc9c859dcfd4830c6fedf8af84b25d",
+      "bytes": 285804
+    },
+    "assets/11-Cxhm9faD.webp": {
+      "sha256": "af585bd1e3efd2fb79416213e78f0b76a143151411691d8078ff4e47c8ff7dfe",
+      "bytes": 268022
+    },
+    "assets/12-BTHczeH-.webp": {
+      "sha256": "95605a61f06b3d4e8a770994cbea900eb749c67e2b7c431821f210c55ddab39c",
+      "bytes": 269204
+    },
+    "assets/13-BH2xaIeC.webp": {
+      "sha256": "f4c5d20f013bbea6f7f2650d036fd2c094bc47d7c7dad92ef0b38b63c9a676e1",
+      "bytes": 280510
+    },
+    "assets/14-bdWBZ3sO.webp": {
+      "sha256": "f331471e228a3ad4d8ef66c8d2f8947d4f76d4b2e1cc2596792844881a6d3a03",
+      "bytes": 293028
+    },
+    "assets/15-OSLIZm_m.webp": {
+      "sha256": "ebadc3be3d10308d8836fe46975e134320e244b7f533e75a5adc3f77978d0148",
+      "bytes": 327290
+    },
+    "assets/FarmFriendsReleasedEntry-BP4ml1nS.js": {
+      "sha256": "bb16ceb3da3429a706a36ecbc42eb9a2b7ff61b13d1947ce55a32d8246ea63a6",
+      "bytes": 16173
+    },
+    "assets/FarmFriendsReleasedEntry-BZsAi8KM.css": {
+      "sha256": "4b8d10c9c84805d0e9634ed04848bb9da20fc6ebb5f7ccdb35f09232e03c1b08",
+      "bytes": 11639
+    },
+    "assets/FarmMeritDashboard-CqB5n0VO.js": {
+      "sha256": "3ce0cc8e0ce4122b9a4ac122228cb55dbf0141ca88876f26136e23b41883b2b4",
+      "bytes": 14017
+    },
+    "assets/FarmMeritDashboard-ct8VUsjg.css": {
+      "sha256": "5ee336b21738bb0ad17165877a483d93b59a4d10bb1310e91e7b8dbeedf08af8",
+      "bytes": 3336
+    },
+    "assets/FarmMountainReadOnly-B4LPgMni.js": {
+      "sha256": "98d81492eda0bf46cb8e55fe5d9ea721568e52e9aa01ac34a2c825c8e0f196da",
+      "bytes": 10239
+    },
+    "assets/FarmMountainReadOnly-BdzgRo3f.css": {
+      "sha256": "eceb0711979565fcc4b563064a6c6cd9d087f68290a5fafbb9f9c8b0ae73454c",
+      "bytes": 3754
+    },
+    "assets/FarmRankCandidatePanel-BOLGjKRn.js": {
+      "sha256": "3cc1f23bf850cb931a38ea82f651fc76ebdb9c839b5c36918a65cd459b294a74",
+      "bytes": 19310
+    },
+    "assets/FarmRankCandidatePanel-C3EJzmwD.css": {
+      "sha256": "6f8e35ae745c22899495455734cffffca0d9566c5e04cee91f7428f48c80945f",
+      "bytes": 5041
+    },
+    "assets/GD01-DK2xJTsQ.webp": {
+      "sha256": "c8a68ddd84401011ffe46ef5982e2869a8dd0a4a1be9107f00eadb40f3faf712",
+      "bytes": 84042
+    },
+    "assets/GD02-BV4BxBxX.webp": {
+      "sha256": "6ead94655b71a69aee156219a742fa6301bd9bd30c04d10ee2932649b68b01c8",
+      "bytes": 83338
+    },
+    "assets/GD03-BOb87g5e.webp": {
+      "sha256": "efe9b43ae6ff3ba891013551d04a9ed7e57d7617385cc8daa2f17a5e8e814088",
+      "bytes": 85906
+    },
+    "assets/GD04-D1EMFuav.webp": {
+      "sha256": "a3bf05b641d375172fa48e7e790df48e97392af21f4fec6e9d8ccfd46d6235cb",
+      "bytes": 93872
+    },
+    "assets/GD05-DWPBofcm.webp": {
+      "sha256": "a6da68f64c569032e7c50f6e62e6ec3dd9e454e89f5e779aa3d56ad30fd9f48c",
+      "bytes": 102794
+    },
+    "assets/GD06-BmDe8vRS.webp": {
+      "sha256": "381dea11d2e8207b203047496738bbc89f4f02cd3ae7c9843ad96167c941886f",
+      "bytes": 101584
+    },
+    "assets/all_beasts-Btii24RW.webp": {
+      "sha256": "e534d16519874c2124439e5356cc5f6380d9433ea6836ac76cdb4db237b27c68",
+      "bytes": 241516
+    },
+    "assets/all_formations-CieqbA-O.webp": {
+      "sha256": "77a6517379c97e843a3e7c813fbc4278c2e3e309fe412fb0dcfa9d7404e8c560",
+      "bytes": 230086
+    },
+    "assets/aura_complete-BIzN_158.webp": {
+      "sha256": "a6a95cabf9c5d258d84361cb2bcbd2c03d7cf8b61ec463a00351ea331cae1ba7",
+      "bytes": 231876
+    },
+    "assets/collection_complete-BNB15jQ2.webp": {
+      "sha256": "a1883dc712741139d2a89e520779b775bbcaaadebfb5cda41f23825081230ccd",
+      "bytes": 235744
+    },
+    "assets/desktop-DUe4JF9X.webp": {
+      "sha256": "322c470a392e442fbf778ad9bdd57f96b24e136323c60e9e74e1846c9049fb0c",
+      "bytes": 1535878
+    },
+    "assets/divine_plants-anUjeLHf.webp": {
+      "sha256": "c77ee3828dacc5e8b21dd260fff999a50b59a5ecc43fa036c4c531bb43b31e3c",
+      "bytes": 246944
+    },
+    "assets/farm-v2-noto-sans-tc-BHurZY3-.woff2": {
+      "sha256": "0089f0b7a76d6552998cc3abf7a337002bce5c7fff0d01cdd9199aee0d998b03",
+      "bytes": 146788
+    },
+    "assets/farmV2RankRewardPreview-DjLnY31D.js": {
+      "sha256": "23168d2ef2d637da4df40e9ef24f5b1a8a28983b77567c555ae04d0120b0dfb3",
+      "bytes": 16933
+    },
+    "assets/farm_complete-UGrfuP-t.webp": {
+      "sha256": "07c069f263b538be19f25dae5e5dcc5d85dc5bf5bea3ca916c29eb81b8ef0f85",
+      "bytes": 240106
+    },
+    "assets/heaven_complete-Bvh2aWqV.webp": {
+      "sha256": "6a417bea27ae58c260ef2f403e57ed7659ad0b7cbabafc68a3f2f581e547f648",
+      "bytes": 265060
+    },
+    "assets/index-BZqB3Sn_.css": {
+      "sha256": "2bfe6cf6d0c7c0b07c4bd9933b76a18310c429093e304f89bd38c285496a8431",
+      "bytes": 252793
+    },
+    "assets/index-lCgzTJWs.js": {
+      "sha256": "0a0edde8a8b925d562a5af3bdf05a49e5f7e22f8e760b5747c50727711f7c2ae",
+      "bytes": 508866
+    },
+    "assets/merit-hall-dashboard-desktop-CJqaYnwn.webp": {
+      "sha256": "d7f8a1e2e040d58574c7db083afe9f6e106b8c1e72fb3899f5fb7f4e96e4357a",
+      "bytes": 1780412
+    },
+    "assets/merit-hall-dashboard-mobile-B3fSMRn8.webp": {
+      "sha256": "05e9951f245bae047d03a2b49211c6cce3ba9ab72af3eb278146c66765f98457",
+      "bytes": 1790474
+    },
+    "assets/mobile-CSZfwyx-.webp": {
+      "sha256": "47f090f580b27d040eb53a6211b8e77249e9654609de41b65cedd45bfe0c0866",
+      "bytes": 1624564
+    },
+    "assets/mountain-desktop-ZejiFEqE.webp": {
+      "sha256": "863589d0c5d994ed9982a9ce12171923dc94ee7cf9f9bd893eb08e8e56b0bafe",
+      "bytes": 1958932
+    },
+    "assets/mountain-mobile-DTw93fjf.webp": {
+      "sha256": "e8e5e380929253d8ca58cfed3243ace8144c30e8dbdddffc2200d2b185aa2421",
+      "bytes": 1928432
+    },
+    "assets/rank-board-desktop-BgCp-otm.webp": {
+      "sha256": "e1e834f2b2426849550516c98ea74a31197f92066ace9e7308b3abcabc98b4f9",
+      "bytes": 1955344
+    },
+    "assets/rank-board-mobile-BqLxXx-6.webp": {
+      "sha256": "9ac1ad46d5958a28c3cbc5f975a9aa1505cce337d854ad9c735d0a34eb928057",
+      "bytes": 1848044
+    },
+    "assets/rank-peak-desktop-CUEi2MRD.webp": {
+      "sha256": "915d8c5880313280522375f8772247222d9fa8c742fe88f5ee9c85470549a662",
+      "bytes": 1969666
+    },
+    "assets/rank-peak-mobile-BlTToUwg.webp": {
+      "sha256": "1ef3a9fd295acc5131c94dfae25b51f30950345e557abf5f6b1e89456fc6168d",
+      "bytes": 1946202
+    },
+    "first-purchase/A.png": {
+      "sha256": "10c989dc2b4d72daa350cf593dfedad409df65b02c48422aabbc8ea627af22aa",
+      "bytes": 3719890
+    },
+    "first-purchase/B.png": {
+      "sha256": "5b375040344e5374983dd65cce00b57d3eb032c7347f38f257859c1591cdab62",
+      "bytes": 2662480
+    },
+    "first-purchase/C.png": {
+      "sha256": "7f418c5c699af328613ab914d4b6068ae02d6d9202e8c23624b72028a6b8345f",
+      "bytes": 3589981
+    },
+    "first-purchase/daily/A-1.png": {
+      "sha256": "d25c4fb48b85a19fe961ba09176a2e68894871484a882b35b0ede2937d9418a8",
+      "bytes": 350478
+    },
+    "first-purchase/daily/A-2.png": {
+      "sha256": "8008c968b2b06a040337bc8b66d9bbdc35eab6da0134d067372e97e7ba60c148",
+      "bytes": 346657
+    },
+    "first-purchase/daily/A-3.png": {
+      "sha256": "5356224a38212660afb0ed56cd863dafd89c2238713c7da9ddc358dfcad12a87",
+      "bytes": 350232
+    },
+    "first-purchase/daily/B-1.png": {
+      "sha256": "9c43466843113d197638dee6dfafb03dcdda5767b5c6c07ea0465660923ae6e9",
+      "bytes": 355441
+    },
+    "first-purchase/daily/B-2.png": {
+      "sha256": "2455b01da843b178a5a9bab88b129b5b15d92aad03769b202e1ca55659a08fa1",
+      "bytes": 351381
+    },
+    "first-purchase/daily/B-3.png": {
+      "sha256": "ec4e213a72ee8378d674ef34f35a2231ff1d9987a35706aa203f0069c5726728",
+      "bytes": 355380
+    },
+    "first-purchase/daily/C-1.png": {
+      "sha256": "787998c6042fb456ac53dee4794686ee876eac17e84048e95da923e15e148632",
+      "bytes": 353650
+    },
+    "first-purchase/daily/C-2.png": {
+      "sha256": "c0ef3dbeecc0b90f3cb68e1e6230b781f61c47728e599bc455432838bfd863e2",
+      "bytes": 348316
+    },
+    "first-purchase/daily/C-3.png": {
+      "sha256": "87b4abbe24bb904837b34b87e978f1707cfca4fc4f3850790fc2d61b6fb8dcb5",
+      "bytes": 354447
+    },
+    "images/farm/30-day-signin-icon.png": {
+      "sha256": "115ffab7c183f91ae7fdf6acafed5fe603e19bad3749f4ab914089d2e3de74d6",
+      "bytes": 595672
+    },
+    "images/farm/30-day-signin-panel.png": {
+      "sha256": "7eafb3cae4569394573c27a9677db3bb9b5d4087bacb4a71646e3b99c020e3f4",
+      "bytes": 2687566
+    },
+    "images/farm/bonus-board/desktop.webp": {
+      "sha256": "5c36ab876e2f5310a7f5cedd4f9b2201fe553f25a8ce927f873b3837765601a4",
+      "bytes": 1734992
+    },
+    "images/farm/bonus-board/mobile.webp": {
+      "sha256": "7fdf8e9011a0af6def9b240aa0ad1ea119c8a77d97c4f16229f7341d4d61a99c",
+      "bytes": 1330138
+    },
+    "images/farm/cave-scene-desktop.png": {
+      "sha256": "5a62eca50a903cf78b7fd0f9fcfb954ea3afca522bc4c09f41fc9c6d1e1cfc33",
+      "bytes": 4418966
+    },
+    "images/farm/cave-scene-desktop.webp": {
+      "sha256": "e67da971dba36d9d0ee46613d81344ac6246f4914c40deab45eb82a9f39cd907",
+      "bytes": 2776244
+    },
+    "images/farm/cave-scene-mobile.png": {
+      "sha256": "39c9f58c1762b8d5d08fde9c0a09d1fd36de3fa1c51c0e9725b45fa0834102ca",
+      "bytes": 4322249
+    },
+    "images/farm/cave-scene-mobile.webp": {
+      "sha256": "beb4309840cb1a4d48df94afe72b6158c50b37fbef7b7936328df840138588c4",
+      "bytes": 2744670
+    },
+    "images/farm/characters/乾坤麒麟.png": {
+      "sha256": "a9a9ea0cecca2b3e6a7d7b3e1ff77c77925c653f95290ccb7a94a88f681121aa",
+      "bytes": 2258494
+    },
+    "images/farm/characters/噬時諦聽.png": {
+      "sha256": "6b23d2be1ef2e1754a0ea2f0645b4423e0673a0b0e9ca31a8075c67b94b2e997",
+      "bytes": 1776180
+    },
+    "images/farm/characters/尋星犬.png": {
+      "sha256": "c9c6f5b57bd3d868e03671deab928960fc6c38e155016ac75b66d896dd1a8166",
+      "bytes": 1888935
+    },
+    "images/farm/characters/辟邪狻猊.png": {
+      "sha256": "ff4b567ec8567f7b98ddae3829888e948384a8ca3ceadded4651fe066f76bac2",
+      "bytes": 2271729
+    },
+    "images/farm/characters/農夫-女.png": {
+      "sha256": "4ea3f400b4f4bd4e3b99a6d0ac9171452bb8d4349683de1e6962226fcbe91dc3",
+      "bytes": 1175626
+    },
+    "images/farm/characters/農夫-男.png": {
+      "sha256": "6edbf61dab3aac31861a743ba57104f259e4115ce49fc140cb9352df0384bfbd",
+      "bytes": 2380364
+    },
+    "images/farm/coin-conversion-approved.legacy.png": {
+      "sha256": "e34b679db8a9604c88e4313c3818b898ef1f0d0fdb8bc6b9eb59173e7195e1c7",
+      "bytes": 2104427
+    },
+    "images/farm/coin-conversion-final-approved.png": {
+      "sha256": "42a075267f3de184f097d4395f674e176f7f9e2f9d5c68b451636866d991c99a",
+      "bytes": 1972688
+    },
+    "images/farm/coin-conversion-icon.webp": {
+      "sha256": "77273c8f93f7c725be66f855445203b4320816a91372c89156294cb59037a799",
+      "bytes": 108368
+    },
+    "images/farm/coin-conversion.png": {
+      "sha256": "9b8c65f652f11adb64e1239db23d17c1becaf544c77521a31db3714d7f2bc94f",
+      "bytes": 3363578
+    },
+    "images/farm/coin-shortfall-central.png": {
+      "sha256": "d4dd4b6f51f024f350716eee7aa8a858dac5a61f787dd4ceadeb6d65b300f6cc",
+      "bytes": 1923278
+    },
+    "images/farm/coin-shortfall-farm.png": {
+      "sha256": "36287cd98665e22549b56b9dc373b7ba531b08c764fbf833da128e88fd1a97ea",
+      "bytes": 2050486
+    },
+    "images/farm/farm-scene-desktop.png": {
+      "sha256": "0612a4f25fd0b291d539e2955eca7842f2f631d9880645b63ac2e124075cbd46",
+      "bytes": 3548332
+    },
+    "images/farm/farm-scene-desktop.webp": {
+      "sha256": "becc98e194a4a89d3fe71f8fda63d1d7560c6b5e806356abf9dff015030c1202",
+      "bytes": 2766952
+    },
+    "images/farm/farm-scene-mobile.png": {
+      "sha256": "6befd42aefbac75d259e7cd43ca2f24343e773e01d93b4eb98bd870a2e20109e",
+      "bytes": 3217566
+    },
+    "images/farm/farm-scene-mobile.webp": {
+      "sha256": "82356f8c4ed3c3f676c9e47eb50ec2615144a8c4cac847c119923ddb928d68ad",
+      "bytes": 2509014
+    },
+    "images/farm/first-recharge-icon.png": {
+      "sha256": "5bfa285a445fa871fa0abb1517164d0efd51487768371a20853fb3dd872641f7",
+      "bytes": 636541
+    },
+    "images/farm/first-recharge-panel.png": {
+      "sha256": "5b3decd56caa2b328c52e867b636ba7d6f2791de8c41f18d8dc7f4b1b3f191e9",
+      "bytes": 2591237
+    },
+    "images/farm/flower-pedestal.png": {
+      "sha256": "92dc2e4f4aba0d55e4f56ba4d9cd13354bbb83aa5c2c9186f6ed91f7706c261a",
+      "bytes": 1901872
+    },
+    "images/farm/formations/jiuxiao-eight-gates-approved.png": {
+      "sha256": "fc9e823973142daa6a188f843212eb38cbc91b2b4c0a6b587257ac13aff4e3c1",
+      "bytes": 2631037
+    },
+    "images/farm/formations/jiuxiao-zaohua.png": {
+      "sha256": "528b4744b95a57a5238e8c74b28ffb71cd3239fdb31f9686a888b499a06eb140",
+      "bytes": 64598
+    },
+    "images/farm/formations/taixu-red-galaxy-approved.png": {
+      "sha256": "9fec335d16c4265bd189190c25ab878acd332e78d3ea09e9d8059cdb99106b64",
+      "bytes": 2281045
+    },
+    "images/farm/formations/taixu-xinghe-formation.webp": {
+      "sha256": "68a2c189bef21ffb31924e5e7610090fcc233c8484bf0525f2467d6a8d39a798",
+      "bytes": 630564
+    },
+    "images/farm/formations/xuanling-juyuan.png": {
+      "sha256": "6a193d3401e11bbd24889309b8452a5a7956ae39cd58111aeb9734e71e91d9f1",
+      "bytes": 60783
+    },
+    "images/farm/formations/xuanling-purple-orb-approved.png": {
+      "sha256": "e677adfb90baeb0fb24d8e4d1421bbfffa42e2b93e09234b0a2aea742877df7a",
+      "bytes": 2213842
+    },
+    "images/farm/four-approved/cultivation-mobile.webp": {
+      "sha256": "5d4536049d8add62b6f41cdf0ba6c45f7b9bbf5b201436f38011bba45ff43d23",
+      "bytes": 369864
+    },
+    "images/farm/four-approved/cultivation.png": {
+      "sha256": "bec0b4653159412e3ebe2226ae70831272104372c5489e9bbf9d4b237d9a562c",
+      "bytes": 2448731
+    },
+    "images/farm/four-approved/farmer-mobile.png": {
+      "sha256": "c4080ea36642985073b3d0f968325c497e111f3172c8e0da6424d00a9ff8bacf",
+      "bytes": 2538426
+    },
+    "images/farm/four-approved/farmer.png": {
+      "sha256": "f252b34c19890a4aff401631efc996fff7419c47e8a1ab000c7855aef6b26e50",
+      "bytes": 2892630
+    },
+    "images/farm/four-approved/food.png": {
+      "sha256": "bb3b22c8f15fbd412553fcb546865dd6ca7e3fc18259191b47f97e871e889a72",
+      "bytes": 2535029
+    },
+    "images/farm/four-approved/pet-mobile.png": {
+      "sha256": "b9b4461989bb85cde441188fb727de9dfa06dfc8d77f64114086d9eefa12d2b2",
+      "bytes": 1991525
+    },
+    "images/farm/four-approved/pets.png": {
+      "sha256": "6b8819c6235938baa47e36c3cb5d525c4e4c3e526c0cc68e83c47b869a7e5cee",
+      "bytes": 1947706
+    },
+    "images/farm/four-approved/乾坤麒麟-description.webp": {
+      "sha256": "a8d63b4a57b6a0e984a96fff61aa29f192212530fc348799274c69b374d3a66d",
+      "bytes": 267334
+    },
+    "images/farm/four-approved/乾坤麒麟.webp": {
+      "sha256": "aa7399b937c3b342988e2691fb73f499b995eff4f56b84d6f44affd5776828eb",
+      "bytes": 438078
+    },
+    "images/farm/four-approved/噬時諦聽-description.webp": {
+      "sha256": "6798c473733796a5010eb772c212270ca97547aee938320194cdf389cc03abfa",
+      "bytes": 199602
+    },
+    "images/farm/four-approved/噬時諦聽.webp": {
+      "sha256": "016428cc1ac74d9119b526f98349f93da694b3c4157fadfc2cc2536781b9e144",
+      "bytes": 368896
+    },
+    "images/farm/four-approved/尋星犬-description.webp": {
+      "sha256": "864bcbd74c8e4e79a7ab88a88e694cab36277b3525b2da7a87c9c9d2bfb5cbe2",
+      "bytes": 139460
+    },
+    "images/farm/four-approved/尋星犬.webp": {
+      "sha256": "de4e9bbef2e95494abd530c2b77d4d91152c4e39ab3dccbdc50fcfdf1c4b0eb5",
+      "bytes": 287778
+    },
+    "images/farm/four-approved/幽熒種子.png": {
+      "sha256": "a46421663b058e1bbb8eafa7eddf6dc1251f6f3e0037fa6f5933648ed1f114e4",
+      "bytes": 541614
+    },
+    "images/farm/four-approved/曜紫種子.png": {
+      "sha256": "917405f769e358575643b2c7558f14ad82cc3984df280704d81792d8baea1bc4",
+      "bytes": 560241
+    },
+    "images/farm/four-approved/曜金種子.png": {
+      "sha256": "02208cf34a3e1fbbb674badc33ca9dbed666726fc5fbda0d8b39dac9a2367f2f",
+      "bytes": 537278
+    },
+    "images/farm/four-approved/朱砂種子.png": {
+      "sha256": "5989c83478c7b36354c6c628aae0ca2f44f4c5a6723dfedbb567ab2bf2551ae9",
+      "bytes": 540017
+    },
+    "images/farm/four-approved/混沌種子.png": {
+      "sha256": "c4c0472de5503e2aa2dffa32b9d705dd5662ac86dd0eb904bf8ed59724f3d91a",
+      "bytes": 566819
+    },
+    "images/farm/four-approved/翡翠種子.png": {
+      "sha256": "135a1ffc679fc3edc211656f18324c047336b485507a1b0fa4e6bd9cbb4692aa",
+      "bytes": 555218
+    },
+    "images/farm/four-approved/辟邪狻猊-description.webp": {
+      "sha256": "425e2d9573b9b6ee15f7b226ccb8b36c35f9509ce1ae70ecb75346a4d91db36f",
+      "bytes": 176302
+    },
+    "images/farm/four-approved/辟邪狻猊.webp": {
+      "sha256": "60cc9b14ca31415fc33accc1dcce11853acf626bba3e3d71d65cf71a8e97c5b0",
+      "bytes": 350828
+    },
+    "images/farm/halls/merit-desktop.webp": {
+      "sha256": "2fe3fcca32d9e28f005dc3aa028f998472cdb373936a3b7174c027e3dc556131",
+      "bytes": 654508
+    },
+    "images/farm/halls/merit-mobile.webp": {
+      "sha256": "85039d0a6461354afe6e665604ac857535417e65b4ce4a64012f68dd79277740",
+      "bytes": 702238
+    },
+    "images/farm/halls/mountain-desktop.webp": {
+      "sha256": "94d032b9cfe924e98466132ae8990dae5790b40cc9de60de0937ad2555d232b0",
+      "bytes": 602758
+    },
+    "images/farm/halls/mountain-mobile.webp": {
+      "sha256": "d5f8c9b6c102f3d55b3c8a780aa6c8541a8fa913bff42ef5958a089a283de34f",
+      "bytes": 615778
+    },
+    "images/farm/halls/rank-desktop.webp": {
+      "sha256": "5713da8efda001a20c492754e6c4f9ca45b06ddd72de1382e79a2dc95e11a654",
+      "bytes": 597446
+    },
+    "images/farm/halls/rank-mobile.webp": {
+      "sha256": "76250df05c8b0641f2741dd373cbd2ff06b690dbcb590cfa971e7d1a541774c0",
+      "bytes": 619680
+    },
+    "images/farm/inventory/grid-calibration.json": {
+      "sha256": "f084735b47000a34ae744da153ffbb72d94f98187ff8f59bc19442f71f11198b",
+      "bytes": 626
+    },
+    "images/farm/inventory/treasure-bag-desktop.png": {
+      "sha256": "a8305ad9887ba418d57cf715672cac44d7ad6bc8a70b3778c7b9a10c648b3632",
+      "bytes": 1724913
+    },
+    "images/farm/inventory/treasure-bag-mobile.png": {
+      "sha256": "0cd289368bf2b73b3bf80262b39add696b58ae8ad2659a4cfc0cb4bec3a6cae0",
+      "bytes": 1769393
+    },
+    "images/farm/inventory/warehouse-desktop.png": {
+      "sha256": "f2425a230e1feddc4fd1ad6518b92c4a35ae85c058d9ea6e79a5e3bfd4283e54",
+      "bytes": 1684545
+    },
+    "images/farm/inventory/warehouse-mobile.png": {
+      "sha256": "f99f0404ee167669e075d4edd21d9b9a34674f6404619f36bc75f01601d6dfa1",
+      "bytes": 1903957
+    },
+    "images/farm/items/double-harvest.png": {
+      "sha256": "fb1928f3cad813e758c98e227fb22fae83423ff09b57038c454f32d0c152ec5b",
+      "bytes": 439127
+    },
+    "images/farm/items/double-harvest.webp": {
+      "sha256": "8d14d70a9165f5b4c75e9e4642c034b0dcb4436c70df8273e6c07b0adc1d253c",
+      "bytes": 44960
+    },
+    "images/farm/items/farm-protection-1h.png": {
+      "sha256": "f887a5a8b4e30a30ae263d6ebb8dbd8cf7d45b81a8a2dcfe4c81a1e1c949a625",
+      "bytes": 465208
+    },
+    "images/farm/items/farm-protection-1h.webp": {
+      "sha256": "11890502f8f25dddd5e8974f98adefbfde02e25fe105ff0ffa7ba3f6300f796f",
+      "bytes": 45152
+    },
+    "images/farm/items/instant-harvest.webp": {
+      "sha256": "b78d0cbe42d47cc9506320d00b0121a0bf238454ee8b7ec6f78f7661a3e84b41",
+      "bytes": 43678
+    },
+    "images/farm/items/jade-marrow.webp": {
+      "sha256": "1087a21038cde0953a8297c73778cf5ddc2c6a8941a6daba90a3745060438777",
+      "bytes": 47164
+    },
+    "images/farm/items/mystic-upgrade.webp": {
+      "sha256": "4d72e39660ee5f06b68dd383a111e7829af96e919bd37c0d7663422a86059519",
+      "bytes": 48216
+    },
+    "images/farm/items/pet-food.png": {
+      "sha256": "f8e9e3578cee2901ace9e7eb9f17e309d7c58927f9f459a88108aec705a58db2",
+      "bytes": 127400
+    },
+    "images/farm/items/random-earth-pot.png": {
+      "sha256": "f7608b7d3cf96d29f96f2336d927abab32e8092cd2670e489e3c781f85d86b24",
+      "bytes": 549040
+    },
+    "images/farm/items/random-yellow-pot.webp": {
+      "sha256": "ab277ac68aa2f7519a94bcc8cd14cb73ccd020e48afb15f39b82720a77b6c98c",
+      "bytes": 55212
+    },
+    "images/farm/items/reward-coins.webp": {
+      "sha256": "17a5755fe67f18d52fe3e996a7980a24c9334ede24167f4c5783851fa2d56a45",
+      "bytes": 38852
+    },
+    "images/farm/items/seeds/seed-1.png": {
+      "sha256": "9fe5a3d4207a2eea6c96de8069f8c16bcd8da6234cb88f5e3717726d10c4b7e3",
+      "bytes": 130221
+    },
+    "images/farm/items/seeds/seed-2.png": {
+      "sha256": "318f853a393f121452bbdfb6a27d7966656ffe8a3e80cb10d42b1be28c03b696",
+      "bytes": 128185
+    },
+    "images/farm/items/seeds/seed-3.png": {
+      "sha256": "010c9ed103b7e502d727d28c1b47af1bc85d3e702039cc65339601b3ff35f95c",
+      "bytes": 130603
+    },
+    "images/farm/items/seeds/seed-4.png": {
+      "sha256": "9656f8267a504c7164ced008718ea1d970d889ccb6924a55c5436eec77fb9bc9",
+      "bytes": 136948
+    },
+    "images/farm/items/seeds/seed-5.png": {
+      "sha256": "855f9cc2be53ef25daa404b6efa2ac3f8705432255b0874cdcb588a5b1b41380",
+      "bytes": 133938
+    },
+    "images/farm/items/seeds/seed-6.png": {
+      "sha256": "22891f0b64af20bd9368d0bee4105ea700fe9fbb813c3d5fe742822bb3571517",
+      "bytes": 136172
+    },
+    "images/farm/items/spirit-sand.webp": {
+      "sha256": "2e0d7f920d5f1b5fe532695b86227f5e392cd3b40d105b2bb984cffc5964cf77",
+      "bytes": 50402
+    },
+    "images/farm/items/yellow-upgrade.webp": {
+      "sha256": "709d3def0e1fa9c718cee5b78b82330f980b010665d46e48b0d14c7293abaffd",
+      "bytes": 45852
+    },
+    "images/farm/items/九霄玉髓.png": {
+      "sha256": "9dbdec49c11998cdb9d96b3f285b28dde7df9c37361184b673c372b5e1e56cf9",
+      "bytes": 514970
+    },
+    "images/farm/items/蘊靈砂.png": {
+      "sha256": "2db2095ffbae4c4a8424e6e8d7eb0870383530d9ef6abea386192324028968a9",
+      "bytes": 516326
+    },
+    "images/farm/linlang/DF001.webp": {
+      "sha256": "be999c213bd517a346108ae94ef64d88a981817cc880c55ebb59146fa8856d43",
+      "bytes": 349164
+    },
+    "images/farm/linlang/DF002.webp": {
+      "sha256": "2ea860c0fc2c9cf2ef5b8f11191fdc29ae8e298fba82c20c567122f8e4204ca2",
+      "bytes": 350506
+    },
+    "images/farm/linlang/DF003.webp": {
+      "sha256": "4a395f298e93c5c7c5eddee83f660e5b8ec7e7b23f90d52ab13f040beb46b4ea",
+      "bytes": 392456
+    },
+    "images/farm/linlang/DF004.webp": {
+      "sha256": "55c744c22b2cff5ae5e53c76907fa80e146cd9a5f9d4cd3fa8f29faf7df46e5c",
+      "bytes": 390850
+    },
+    "images/farm/linlang/DF005.webp": {
+      "sha256": "29889b463a26db655efc1a3dd187144fa3878e8d22db5e5b50e3a9c97e473a20",
+      "bytes": 348450
+    },
+    "images/farm/linlang/DF006.webp": {
+      "sha256": "5cc352f8ca156a9aab6bd6dec33126e7b01c8ea008da2717f6a85c1f2cc8cbb1",
+      "bytes": 398372
+    },
+    "images/farm/linlang/DF007.webp": {
+      "sha256": "7bcf0fefeda301366c22044b81f5e7cc0e0ee85433fca0b8895688a94afaa503",
+      "bytes": 423092
+    },
+    "images/farm/linlang/DF008.webp": {
+      "sha256": "7dd40e187cc9c4a2dc443cd698ca2c6e87cc221399d896633d6b4711da6ce1d5",
+      "bytes": 396966
+    },
+    "images/farm/linlang/DF009.webp": {
+      "sha256": "2585470839b2768a72488461ef3c95bb48f15b4dbf89453c15a398e01f6d3849",
+      "bytes": 341640
+    },
+    "images/farm/linlang/DF010.webp": {
+      "sha256": "1664103d1294b315c333b3cfb2bf4793f6ab2ab679d90fe64b3aa6cfabb30f9d",
+      "bytes": 445844
+    },
+    "images/farm/linlang/DF011.webp": {
+      "sha256": "c3bd147972bb16fe11c8cb1cef74d752cbb5df88e05a2b258cb2fec413a5a4d7",
+      "bytes": 378168
+    },
+    "images/farm/linlang/DF012.webp": {
+      "sha256": "ffa8f054260d685e45e0cba6e8f0522ff55abac0ec949599ea5443faf05b3856",
+      "bytes": 423228
+    },
+    "images/farm/linlang/DF013.webp": {
+      "sha256": "48954f42ae2b519eba402a54ee37d42902f2109af911faea85498207bb1561b6",
+      "bytes": 383140
+    },
+    "images/farm/linlang/DF014.webp": {
+      "sha256": "29ba87649082c4ca0e50d401a57beb8f7f0fadc641d9ed1d1953934551599d77",
+      "bytes": 345440
+    },
+    "images/farm/linlang/DF015.webp": {
+      "sha256": "5730f79f6388a1fce0f985304143a339db821dfd1200a1791015f7a6204408bb",
+      "bytes": 364766
+    },
+    "images/farm/linlang/DF016.webp": {
+      "sha256": "d0ba015bb149970f832580514f71df7b20aced0035d8258552ba75434f09477f",
+      "bytes": 437434
+    },
+    "images/farm/linlang/DF017.webp": {
+      "sha256": "d4aff93e0b41ca9a973a08b1e51596574bf4208a58a75c35b659f824c766149b",
+      "bytes": 390170
+    },
+    "images/farm/linlang/DF018.webp": {
+      "sha256": "a81b8fff7113ee9202905671c8d1dcd797ec6367ef0a22261ec83f636fb16e7f",
+      "bytes": 341428
+    },
+    "images/farm/linlang/DF019.webp": {
+      "sha256": "eb94145e78f70ff03ff364d010da698209910c228efa80f30049c51f00912627",
+      "bytes": 406312
+    },
+    "images/farm/linlang/DF020.webp": {
+      "sha256": "6d82a98f66de1f8d95b1deb11cb106be9144a5babf56b16f8d8a08caefc4c5f9",
+      "bytes": 358268
+    },
+    "images/farm/linlang/DF021.webp": {
+      "sha256": "30b92737d23650eaa763081f442ea3001f104bb25debd11849c7f0d883976c3c",
+      "bytes": 451246
+    },
+    "images/farm/linlang/DF022.webp": {
+      "sha256": "fef2fc6621252a807bbf3b483f6d6fcdc7849c8a8b1e847ffeb10e57b05b814d",
+      "bytes": 375274
+    },
+    "images/farm/linlang/DF023.webp": {
+      "sha256": "55a2a3194350d6ce59b21209aa2c390cec5e8fed5a9e6f4bf8e534458f2a57f8",
+      "bytes": 424582
+    },
+    "images/farm/linlang/DF024.webp": {
+      "sha256": "d67d68a50fee6762fbb9dec4e3eb1a322cb6b4c8714300c472a4461d8e7aa909",
+      "bytes": 386960
+    },
+    "images/farm/linlang/DF025.webp": {
+      "sha256": "19de2111330d145a56552c50360c9e1e632530062239c2fc608f242ffee47d75",
+      "bytes": 315804
+    },
+    "images/farm/linlang/DF026.webp": {
+      "sha256": "1c9f5aa9da4c49b347ec051e1448afdcb9966bc8de4a7cf80713265d076dab66",
+      "bytes": 332082
+    },
+    "images/farm/linlang/DF027.webp": {
+      "sha256": "2856def326b13a7213c6d528138e49574629ba0566fc4868e679220db087d373",
+      "bytes": 392290
+    },
+    "images/farm/linlang/DF028.webp": {
+      "sha256": "f0dfbc2efa0d6c3001d2a3a501246ede46c86ceab336b59d6e79e4a8863f4208",
+      "bytes": 395262
+    },
+    "images/farm/linlang/DF029.webp": {
+      "sha256": "3cfbce4b0b04cc1c206e4d5f1e9a8b4fc479b117186a8b8f6b631953552390a5",
+      "bytes": 385832
+    },
+    "images/farm/linlang/DF030.webp": {
+      "sha256": "3084f6cd1415fe7bc06a07be3430cffd070460a0967e17d7ce8ebf665e1948b4",
+      "bytes": 367996
+    },
+    "images/farm/mountain-terrace/desktop-v2.webp": {
+      "sha256": "e2bb754be62aa9b2ac6a8de75b774bd1939d6b89d27b76ce40d6b18479cdf9f6",
+      "bytes": 88430
+    },
+    "images/farm/mountain-terrace/desktop.webp": {
+      "sha256": "04965f3aee5649b421229698932647a3e2380883c91e145ec5bd799a6a0bff42",
+      "bytes": 87338
+    },
+    "images/farm/mountain-terrace/mobile-v2.webp": {
+      "sha256": "803e24c67c7bf94ee4ee6227ba89a5ecb142e454ad41e146da3267c03073f46c",
+      "bytes": 59208
+    },
+    "images/farm/mountain-terrace/mobile.webp": {
+      "sha256": "e56eaea44606b55e3c94ecae0fddc0912992077013404213913e1a1592a73189",
+      "bytes": 57732
+    },
+    "images/farm/newcomer-6x-icon.png": {
+      "sha256": "d17e33b63e3c4a73c5a8ebdbe2f005f0506a939fb0f5258be8ea5f5696a1da0a",
+      "bytes": 613234
+    },
+    "images/farm/newcomer-6x-panel.png": {
+      "sha256": "5a7d5221451df8ebd21d58130ffd67e995484d16cad53347676c39c6425e08dd",
+      "bytes": 2310547
+    },
+    "images/farm/peak-limited/all_beasts-divine.webp": {
+      "sha256": "ac87ea3c1ba525d609758f421596a69178ddc22208d151cdb4d180abccb00b41",
+      "bytes": 431990
+    },
+    "images/farm/peak-limited/all_beasts-immortal.webp": {
+      "sha256": "0fae25989b3c5434b507b21fe20069bccc726b127b634a09c99a42725c7e9d64",
+      "bytes": 441058
+    },
+    "images/farm/peak-limited/all_beasts-rare.webp": {
+      "sha256": "efab45bd807e1d582febfe0571c3a5115784614d66d6533d19deb7d4941f565c",
+      "bytes": 384632
+    },
+    "images/farm/peak-limited/all_formations-divine.webp": {
+      "sha256": "aeb8218020e5c8730bf790a39593094ff9b64fd571fa5729ce252e6964e466e9",
+      "bytes": 412658
+    },
+    "images/farm/peak-limited/all_formations-immortal.webp": {
+      "sha256": "23b2282a9fedbcac40d69b33822325eb44f651d49f3a941451c2cc66a3cf8a82",
+      "bytes": 374448
+    },
+    "images/farm/peak-limited/all_formations-rare.webp": {
+      "sha256": "1681a98de9f7b454b06cded30c264b1f7cd0288da9513e12d4fde657f0e2b903",
+      "bytes": 347820
+    },
+    "images/farm/peak-limited/aura_complete-divine.webp": {
+      "sha256": "3b7e35050fea5f4035010e4ca4628b31b617978caa4906ff0218289df0de89d3",
+      "bytes": 418064
+    },
+    "images/farm/peak-limited/aura_complete-immortal.webp": {
+      "sha256": "63acd1cdc1ed36ca893b8f89266872f8f00791d6b2192dfb40af0a9f025e2efb",
+      "bytes": 397150
+    },
+    "images/farm/peak-limited/aura_complete-rare.webp": {
+      "sha256": "793ed96d2d68a0a3932f1c2c7d9cbf632e7d6ee835a44791fab0565764024ee7",
+      "bytes": 328146
+    },
+    "images/farm/peak-limited/collection_complete-divine.webp": {
+      "sha256": "c240cea37d927712387ade3e97adc38c26bae6fe88d836e1e9cd5ee599bc44f1",
+      "bytes": 240050
+    },
+    "images/farm/peak-limited/collection_complete-immortal.webp": {
+      "sha256": "fbbbf740e5e732bf90e780091b4a4fa7c767ff1c9d66f6109f5ff158f5bd19c1",
+      "bytes": 406712
+    },
+    "images/farm/peak-limited/collection_complete-rare.webp": {
+      "sha256": "cc1c380844453ea5ae610cb0ed239a24206961372793eb95fe7cf7873de0e9f5",
+      "bytes": 354258
+    },
+    "images/farm/peak-limited/divine_plants-divine.webp": {
+      "sha256": "d1a2ddcd4778f691791d199cd02a539e7862b6782bacdd5797edc30cb0d0a645",
+      "bytes": 279438
+    },
+    "images/farm/peak-limited/divine_plants-immortal.webp": {
+      "sha256": "2b9ae42f97c920750137f569f093a2596821b966ea27b4f70260a8ea31095b9f",
+      "bytes": 496382
+    },
+    "images/farm/peak-limited/divine_plants-rare.webp": {
+      "sha256": "38ba4146d1967169081aecb8368c7309bb7a00384745cdc25b716d4e63c0fe5d",
+      "bytes": 321692
+    },
+    "images/farm/peak-limited/farm_complete-divine.webp": {
+      "sha256": "1eead826fb75708266b77fe4fde476c23a98eedd02204a78a24b76353a61584b",
+      "bytes": 449844
+    },
+    "images/farm/peak-limited/farm_complete-immortal.webp": {
+      "sha256": "cd6e21f4b41a4246ce42cb534f5245307a9c420813c9511f3900a2a64d7bb6fc",
+      "bytes": 380226
+    },
+    "images/farm/peak-limited/farm_complete-rare.webp": {
+      "sha256": "046e9e1525fe463c2f73be08c6bec748df20a303c1f9e9ad2439b8d821e6d281",
+      "bytes": 235376
+    },
+    "images/farm/peak-limited/heaven_complete-divine.webp": {
+      "sha256": "158ec19cb2448007ead2c02fd3f84752668c631096c0667695f2387723a15a6e",
+      "bytes": 405986
+    },
+    "images/farm/peak-limited/heaven_complete-immortal.webp": {
+      "sha256": "27d91c28bb7e72a19ef461ce6d8186f64f2eb98a8f64b29bbffe7916f5a98872",
+      "bytes": 381372
+    },
+    "images/farm/peak-limited/heaven_complete-rare.webp": {
+      "sha256": "633eb9f4f7466e02ba8f261ef7b2e326f2417c2fc909e300060be0f8cf513bcf",
+      "bytes": 327274
+    },
+    "images/farm/pet-descriptions/乾坤麒麟-說明.png": {
+      "sha256": "701c8ede60d339d4b458ca20f3135eb53a58baaa602fb5154803b592ebc860aa",
+      "bytes": 2863541
+    },
+    "images/farm/pet-descriptions/噬時諦聽-說明.png": {
+      "sha256": "8e5dd330386248cd5889d963a94c42b879554fd6194a30b93b57d3c9db080ddc",
+      "bytes": 2537678
+    },
+    "images/farm/pet-descriptions/尋星犬-說明.png": {
+      "sha256": "a32b44a2a539571a1fee4431149b6bd06f5fa8e76f70f70913afa0f2fa4fdf55",
+      "bytes": 2237477
+    },
+    "images/farm/pet-descriptions/辟邪狻猊-說明.png": {
+      "sha256": "6a9781d64e01cbbcbb1c3e43a3f609b3cf2d2ca91138f18b68f2c8f5ba8be231",
+      "bytes": 2527423
+    },
+    "images/farm/pot-synthesis-sign.webp": {
+      "sha256": "18942081786ed1ad8f81e641aae202ab2b60db89a42bb5dd4511424dccf984de",
+      "bytes": 262188
+    },
+    "images/farm/qiankun-bag.webp": {
+      "sha256": "e0755f137644c4da8b9d5cfc9bd1577c082b664d66d753705af3f2c4f60aef9f",
+      "bytes": 74334
+    },
+    "images/farm/recharge-cta.png": {
+      "sha256": "4b3bb7114ffc3b9f46695a81123f474c08f73b7c825b0ea8924ddcebf6e75984",
+      "bytes": 1937985
+    },
+    "images/farm/reward-tasks-icon.webp": {
+      "sha256": "13826387cf590231245d55e54efda38cb39bcb0f31ba4e9cd2926e50f7ca2cfe",
+      "bytes": 182392
+    },
+    "images/farm/season-limited/2027-spring/01.webp": {
+      "sha256": "aafed5a575dab3bdbb32faae8452308720faf84efac95fe6117a622045497af8",
+      "bytes": 274750
+    },
+    "images/farm/season-limited/2027-spring/02.webp": {
+      "sha256": "58396217b8bf5274a70c5533505dc9a1a465c7e0790fead1294aac72e6e95eb1",
+      "bytes": 184412
+    },
+    "images/farm/season-limited/2027-spring/03.webp": {
+      "sha256": "86cbb6a7e037ea1cdaf2811d755f7207d161bc416385677d4ce04bfff659261d",
+      "bytes": 271726
+    },
+    "images/farm/season-limited/2027-spring/04.webp": {
+      "sha256": "6e11786e8880e8d58b88e50fd9d3c9eee64b07f5004f4c71c2d149c79441540e",
+      "bytes": 270754
+    },
+    "images/farm/season-limited/2027-spring/05.webp": {
+      "sha256": "5b9512bce560f8217eed5ce1742efdd29476ddbd0b6d87f8fe4f996856bab2dd",
+      "bytes": 264102
+    },
+    "images/farm/season-limited/2027-spring/06.webp": {
+      "sha256": "a9d795ef8baf485ab3dc89ca36aaf53a06fa729fa931f7aa39395544e6645d7f",
+      "bytes": 241064
+    },
+    "images/farm/season-limited/2027-spring/07.webp": {
+      "sha256": "9119d8f2a372a9d35205c109d0ac23be156238a1d81045f51fc06777a117bd41",
+      "bytes": 219544
+    },
+    "images/farm/season-limited/2027-spring/08.webp": {
+      "sha256": "eebd6830eda6dd3ebe2505804afba2a2402fd81b5b645a57d98ba2bc5b41e0dc",
+      "bytes": 284898
+    },
+    "images/farm/season-limited/2027-spring/09.webp": {
+      "sha256": "addcaa35c6d0db46cc703340dfb04a1f85867cacdea2fe00e431dcffd8c2fae3",
+      "bytes": 252192
+    },
+    "images/farm/season-limited/2027-spring/10.webp": {
+      "sha256": "54b465cfbb181e94b39e13d383d92017a68717bfa7e2fff1d8b48b66a8186612",
+      "bytes": 270334
+    },
+    "images/farm/season-limited/2027-spring/11.webp": {
+      "sha256": "5af5238fa1cad4a6473a35a56438d3eb00008fc0e0932693aea2f0b422ed6306",
+      "bytes": 258766
+    },
+    "images/farm/season-limited/2027-spring/12.webp": {
+      "sha256": "da713dc3cd33095044c2fffb66ffc14c1d98ea715672201aff649a087b1f771f",
+      "bytes": 236422
+    },
+    "images/farm/task-dashboard/desktop.webp": {
+      "sha256": "01a7f16f8393cea9f95f1301caf8c6524cea5c7333fe1fa4fde7a8e5c976e073",
+      "bytes": 1527582
+    },
+    "images/farm/task-dashboard/mobile.webp": {
+      "sha256": "9926e23798166d4a35be5f8f2998f835f00f856321d375010f3c13b17e2038e6",
+      "bytes": 1719354
+    },
+    "images/plants/1-0.webp": {
+      "sha256": "e1a970f73645e126046f231f8c85150c546fb67a0e14bb468cc31811c31a5ee8",
+      "bytes": 64708
+    },
+    "images/plants/1-1.webp": {
+      "sha256": "7998e4b2233cce8c3a8ca41c28a8ff64153880cce07de55fb4552acadc80edd0",
+      "bytes": 55790
+    },
+    "images/plants/1-2.webp": {
+      "sha256": "41f5c4b61e842fd40bff539ed05f33c13f2aaf9f5c3bd6f62370ba6cdb340e05",
+      "bytes": 62870
+    },
+    "images/plants/1-3.webp": {
+      "sha256": "e7f6cda6ad5e57467c17e570e72a638d9a47ca3260a59a680fe2245fd98769d6",
+      "bytes": 64606
+    },
+    "images/plants/1-4.webp": {
+      "sha256": "272add36b0564644209268bae2c9508218197f6c3d97bff868a480a468cc8274",
+      "bytes": 62714
+    },
+    "images/plants/1-5.webp": {
+      "sha256": "24b61f9b04aa61e2c4a0bbd57ac6940285304d2cda49095256a486cf15c18381",
+      "bytes": 72046
+    },
+    "images/plants/1-6.webp": {
+      "sha256": "13ee78354dba993721ed9625e34daac0b437199663f51ffdba7c1e1ef42b51db",
+      "bytes": 70616
+    },
+    "images/plants/2-0.webp": {
+      "sha256": "c865c3ad7696b0f3a1dfca429aa1faf61035ad57df13b323ca1bc90492d0b3dd",
+      "bytes": 31610
+    },
+    "images/plants/2-1.webp": {
+      "sha256": "26f0f1721da809b9d239e9b2b2640b7e19c7beaa8c7c733c5a054a030dfbacd0",
+      "bytes": 47304
+    },
+    "images/plants/2-2.webp": {
+      "sha256": "3d4848e9f9e43b774b6393c26a756c22d2dd331c34e5eb360ef8fa7244a707d4",
+      "bytes": 51736
+    },
+    "images/plants/2-3.webp": {
+      "sha256": "bb51aa8e3922d294259b3ca7b4e38a88a1b3a8cc145cb731bb5c648d082f46b6",
+      "bytes": 53508
+    },
+    "images/plants/2-4.webp": {
+      "sha256": "b03fffb862e086e0110f06243f3cc8dcb0082bf9b21e556bd746fa4744b91ed7",
+      "bytes": 52592
+    },
+    "images/plants/2-5.webp": {
+      "sha256": "118a7f66a2e772af57bfc15125f421ef0b34a5a7ec5f136c50b3b6b5edc231a0",
+      "bytes": 59346
+    },
+    "images/plants/2-6.webp": {
+      "sha256": "639598928c8d9c00aa97ef5398fe06ceab4c7e17d32dda758fe8b30cac70f65c",
+      "bytes": 62028
+    },
+    "images/plants/3-0.webp": {
+      "sha256": "7b1167262bf29f5b108376a57c36bfebedf37755594b464ed5dba1163b9b60b0",
+      "bytes": 49440
+    },
+    "images/plants/3-1.webp": {
+      "sha256": "51b66ccbab62af19ff26ea31c2d20e3fb930aa58bdee7dda6eceb734b149d929",
+      "bytes": 52468
+    },
+    "images/plants/3-2.webp": {
+      "sha256": "3fcd3efbbefa766aa7e68b7f365d12b0941cc034fd5d7f6e910167e9386b983e",
+      "bytes": 55958
+    },
+    "images/plants/3-3.webp": {
+      "sha256": "c3b65b3fe85a12a7652576d4c224d4c37b1b0889f9631cb52d09fd031c03ef28",
+      "bytes": 58660
+    },
+    "images/plants/3-4.webp": {
+      "sha256": "d66e488551098ce899e91fe92a40dd4380ba762a42d896bea78bbe9ce29ae770",
+      "bytes": 56080
+    },
+    "images/plants/3-5.webp": {
+      "sha256": "059088b6bef620e11b1bf169ede8a15a34a9a6574c1178f2ab49b412f8c97daa",
+      "bytes": 61726
+    },
+    "images/plants/3-6.webp": {
+      "sha256": "3cd10b000d9d385577bca3f5910cf87977d1980f94053bdb1f348933983256ae",
+      "bytes": 65530
+    },
+    "images/plants/4-0.webp": {
+      "sha256": "9c9ad4ea29b9c0c8f0b9bff477129b2db5714f6e70a914a8f1667d0463fbdb41",
+      "bytes": 60092
+    },
+    "images/plants/4-1.webp": {
+      "sha256": "657d07cf9cf4b811ded08dd1b0ce5dc859d50b5c3a5b87f0cc6d689e8b62226f",
+      "bytes": 61890
+    },
+    "images/plants/4-2.webp": {
+      "sha256": "931f3e1caec6cfa288e4ea7fa04726ec7ce47c70036d9fb7158ab29ea9b803eb",
+      "bytes": 74318
+    },
+    "images/plants/4-3.webp": {
+      "sha256": "299340a95b4e58485f79fb04abc73f049285fd3b9f808559d1b03b4842fd35fc",
+      "bytes": 71798
+    },
+    "images/plants/4-4.webp": {
+      "sha256": "72d2006d5e6691adc49c0011e8c59357aeaf3c29116b93f8224b25825c27077f",
+      "bytes": 70026
+    },
+    "images/plants/4-5.webp": {
+      "sha256": "b7f5ab7567390b54afe12509c9053a681098bf1293e7e71cbfcd6275a68e2d2c",
+      "bytes": 72670
+    },
+    "images/plants/4-6.webp": {
+      "sha256": "9c2f47e7ccc7f7a8fe5fbacb3ca54ec3411f16a2fe30870bd4a83ff8df18df9c",
+      "bytes": 73818
+    },
+    "images/plants/5-0.webp": {
+      "sha256": "1fdf3c6accc764fbc722fbda6e2ddbfdabfce50657fd079cb157d3c67d3b1bea",
+      "bytes": 45624
+    },
+    "images/plants/5-1.webp": {
+      "sha256": "c77b21e465dd7693a0304ee540db4aa79de835d161888d368f316d7a10bef5c3",
+      "bytes": 50204
+    },
+    "images/plants/5-2.webp": {
+      "sha256": "4cce714fac96a34a1e9ef910fa748588b40906627db1d620eb4ec5944f815ef0",
+      "bytes": 53452
+    },
+    "images/plants/5-3.webp": {
+      "sha256": "33cc6bce260766d2b6bab431e780b664484f02031cb2b9aeafe8195d6e7cb6ad",
+      "bytes": 55328
+    },
+    "images/plants/5-4.webp": {
+      "sha256": "dad0acdffb6467b9fbb3e58a315c428544fbfe36d919ebc9eeb94f2128900f2b",
+      "bytes": 52472
+    },
+    "images/plants/5-5.webp": {
+      "sha256": "2e2d1e595b3360656295b88111181906f8be5e19525efdcbfa673e8c571349bd",
+      "bytes": 54882
+    },
+    "images/plants/5-6.webp": {
+      "sha256": "3af5ee292ca37d1bf8db38572836adebb05855f53fe4194df26e1110c917580b",
+      "bytes": 66168
+    },
+    "images/plants/6-0.webp": {
+      "sha256": "1255b029d6de640403389484a0c4e228d188d3cd2a0725aca4db208bbd39e32a",
+      "bytes": 33696
+    },
+    "images/plants/6-1.webp": {
+      "sha256": "defd80c959d1b766671d216ea5f6d5b6279481b1089ab7b8f121e995c85f51c1",
+      "bytes": 43476
+    },
+    "images/plants/6-2.webp": {
+      "sha256": "56b94699df18d816ea85b98b6a8fc5a6f02130fb2d5a0cd782d71e9a58c737d3",
+      "bytes": 50116
+    },
+    "images/plants/6-3.webp": {
+      "sha256": "99865dceb3a561028600574c7ca119183682fe6838dabc21d8057f703de97d49",
+      "bytes": 46448
+    },
+    "images/plants/6-4.webp": {
+      "sha256": "8ed63bdd7d4110b1fc78f4d04c515881c8f8815daec3c267fbb263d0884bf32b",
+      "bytes": 49088
+    },
+    "images/plants/6-5.webp": {
+      "sha256": "aec0424aeaf44eb698de7f0fc68d54f29105793001b09e1587fd67e77243081c",
+      "bytes": 53022
+    },
+    "images/plants/6-6.webp": {
+      "sha256": "58aecdd0739c27686f06f371b9de2330e8883a690905f4bcd60ccae6bf075a5e",
+      "bytes": 62430
+    },
+    "images/plants/field-growth/1-0.webp": {
+      "sha256": "44358bb6d9c972b8735cab23bd270f7ede691eae79dd5082b1ab429004a8eca5",
+      "bytes": 11166
+    },
+    "images/plants/field-growth/1-25.webp": {
+      "sha256": "e011de9f0982cdf945eba36e6293ee4f5340c766f36f8c31cb82225f2b44e665",
+      "bytes": 19736
+    },
+    "images/plants/field-growth/1-50.webp": {
+      "sha256": "6f665a4a16668be957a5efeb143c3768ee580a5276e2771c29f3e2b8ac269e82",
+      "bytes": 81610
+    },
+    "images/plants/field-growth/1-75.webp": {
+      "sha256": "b681499c5e9c9e1cf7e060e7adae5a8204868c0519d3f5279053d026b0f65143",
+      "bytes": 241868
+    },
+    "images/plants/field-growth/2-0.webp": {
+      "sha256": "b2c0cc3f9456d2fae2e3e4e697500462af21a2da123ffbc3b91f86451442e2fc",
+      "bytes": 15674
+    },
+    "images/plants/field-growth/2-25.webp": {
+      "sha256": "d5d224cfb9387e5bd7c4038db0b780c605baf17a89eb5a01a542632f8a2a436b",
+      "bytes": 29676
+    },
+    "images/plants/field-growth/2-50.webp": {
+      "sha256": "0ecfa6410cea073320465d9599def2b32da22c8ea10eb1136818b28f32bf40f3",
+      "bytes": 99574
+    },
+    "images/plants/field-growth/2-75.webp": {
+      "sha256": "f9fabf4b8c91afa28e55b74f4452ced709026fa8ba412bb97565442144b3c725",
+      "bytes": 312172
+    },
+    "images/plants/field-growth/3-0.webp": {
+      "sha256": "3e8e42f6acf67a37a46e7d788c27d0fa97bb35a424f8b0818a28f9e3be1de69b",
+      "bytes": 18124
+    },
+    "images/plants/field-growth/3-25.webp": {
+      "sha256": "d30230a9380abe14e39d6161f21268897938a8ee90da2dfc18c051b149baac80",
+      "bytes": 36442
+    },
+    "images/plants/field-growth/3-50.webp": {
+      "sha256": "a3d436cf15f87ada134503af06a74c97b5763d0f2ecad337debd355a1fe90bc3",
+      "bytes": 127104
+    },
+    "images/plants/field-growth/3-75.webp": {
+      "sha256": "4355484dfab7050f5b80e4ffdac1f0f9751152752a8a619388d66bbe294a66f4",
+      "bytes": 347102
+    },
+    "images/plants/field-growth/4-0.webp": {
+      "sha256": "7576d276689fc3b2f4f154ccec46b8a30277105c5b0fa67611fcd6177efd45f1",
+      "bytes": 15832
+    },
+    "images/plants/field-growth/4-25.webp": {
+      "sha256": "6f77e83cf2866cba2f9ce5d5386911f548eb183629d17b0c8f6a7de99b8c6d4f",
+      "bytes": 34732
+    },
+    "images/plants/field-growth/4-50.webp": {
+      "sha256": "ade69e8df6eda20101da4f5408e00b82e7e3ea41592a06ebfe80315b6466f89d",
+      "bytes": 106014
+    },
+    "images/plants/field-growth/4-75.webp": {
+      "sha256": "be4029e835bba19ba2abea1876f709df7bbcf6fa8ba78a22cc70af30f5b8ecf1",
+      "bytes": 321496
+    },
+    "images/plants/field-growth/5-0.webp": {
+      "sha256": "dc6b58f514c5ca4a055938887f7d5b6803d1c6426427a076480df3bcae4a6d95",
+      "bytes": 16048
+    },
+    "images/plants/field-growth/5-25.webp": {
+      "sha256": "1bd230d5625617cfdf2a20487c31aa77253477c5da51808241e42d5c35b00711",
+      "bytes": 33934
+    },
+    "images/plants/field-growth/5-50.webp": {
+      "sha256": "179fafd9cb42340f07afa2b9fc801675ec8c26898f35d913967dd2d49511f53d",
+      "bytes": 107518
+    },
+    "images/plants/field-growth/5-75.webp": {
+      "sha256": "5c2bd379b4c1c737dd015e2fc875113feb79338d0f875564086d05c7a8f8d412",
+      "bytes": 342610
+    },
+    "images/plants/field-growth/6-0.webp": {
+      "sha256": "4fb898d6216daf74dc48614c091995be4302591863c8c7f93b7be2dce108053a",
+      "bytes": 19978
+    },
+    "images/plants/field-growth/6-25.webp": {
+      "sha256": "72b9c9c873de4862d9f7ee9992566162760329a4c150054b1a9f4cd06c3b148e",
+      "bytes": 38422
+    },
+    "images/plants/field-growth/6-50.webp": {
+      "sha256": "62108baf7702cf44cb445ec97bccf6f4680464441080c1077cd8506b35277c69",
+      "bytes": 119192
+    },
+    "images/plants/field-growth/6-75.webp": {
+      "sha256": "605537c329b86951e0a6120a3a7b446292c2f5ca4afe12f4d086bb065eae5d57",
+      "bytes": 298886
+    },
+    "index.html": {
+      "sha256": "9a308761462d73b0d184218032efb8ad3f4f3c252590e09139f70517be961a29",
+      "bytes": 1784
+    }
+  }
+}
