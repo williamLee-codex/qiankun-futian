@@ -15,6 +15,10 @@ CREATE TABLE farm_v2_borrow_all_qa.batches(
   request_id uuid NOT NULL,
   plan jsonb NOT NULL,
   receipt jsonb,
+  progress jsonb NOT NULL DEFAULT '{"successful":0,"skipped":0}'::jsonb,
+  CHECK ((jsonb_typeof(progress)='object' AND
+      (progress->>'successful') ~ '^[0-9]{1,3}$' AND (progress->>'skipped') ~ '^[0-9]{1,3}$' AND
+      (progress->>'successful')::int + (progress->>'skipped')::int <= jsonb_array_length(plan->'targets')) IS TRUE),
   PRIMARY KEY(actor_id,request_id),
   CHECK ((jsonb_typeof(plan)='object' AND plan->>'actorId'=actor_id::text
       AND plan->>'requestId'=request_id::text
@@ -36,8 +40,17 @@ LANGUAGE plpgsql SET search_path='' AS $body$
 BEGIN
  IF TG_OP='DELETE' OR OLD.actor_id IS DISTINCT FROM NEW.actor_id
     OR OLD.request_id IS DISTINCT FROM NEW.request_id OR OLD.plan IS DISTINCT FROM NEW.plan
-    OR OLD.receipt IS NOT NULL OR NEW.receipt IS NULL
+    OR OLD.receipt IS NOT NULL
  THEN RAISE EXCEPTION 'FARM_BORROW_ALL_JOURNAL_IMMUTABLE';
+ END IF;
+ IF NEW.receipt IS NULL THEN
+   IF NOT (((NEW.progress->>'successful')::int-(OLD.progress->>'successful')::int=1 AND
+            NEW.progress->'skipped'=OLD.progress->'skipped') OR
+           ((NEW.progress->>'skipped')::int-(OLD.progress->>'skipped')::int=1 AND
+            NEW.progress->'successful'=OLD.progress->'successful'))
+   THEN RAISE EXCEPTION 'FARM_BORROW_ALL_JOURNAL_IMMUTABLE'; END IF;
+ ELSIF NEW.progress IS DISTINCT FROM OLD.progress THEN
+   RAISE EXCEPTION 'FARM_BORROW_ALL_JOURNAL_IMMUTABLE';
  END IF;
  RETURN NEW;
 END $body$;

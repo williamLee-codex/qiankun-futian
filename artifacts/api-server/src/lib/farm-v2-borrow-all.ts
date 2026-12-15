@@ -53,6 +53,7 @@ export function makeBorrowAllPlan(input:{
   };
 }
 
+export type BatchProgress={successful:number;skipped:number};
 export type BorrowAllResult = {status:"complete"|"pending"|"expired";successful:number;skipped:number;pending:number;blocked?:"FRIEND_BATCH_LOCKED";effectiveFriendCount?:number;required?:number};
 
 /**
@@ -62,6 +63,7 @@ export type BorrowAllResult = {status:"complete"|"pending"|"expired";successful:
  */
 export async function runBorrowAllPlan(input:{
   actorId:string;requestId:string;savedPlan:BorrowAllPlan;now:()=>number;
+  progress?:BatchProgress;hasBudget?:()=>boolean;checkpoint?:(progress:BatchProgress)=>Promise<void>;
   borrow:(input:{actorId:string;targetId:string;requestId:string;expectedFarmDayStart:number})=>Promise<{
     successful:boolean;landIds:readonly number[];
   }>;
@@ -75,13 +77,16 @@ export async function runBorrowAllPlan(input:{
         t.requestId!==child(actorId,requestId,t.targetId,kind)||(i>0&&targets[i-1].targetId>=t.targetId))) {
     throw new Error("INVALID_BORROW_ALL_PLAN");
   }
-  let successful=0, skipped=0;
+  let {successful,skipped}=input.progress??{successful:0,skipped:0};
+  if(![successful,skipped].every(n=>Number.isInteger(n)&&n>=0)||successful+skipped>targets.length)
+    throw new Error("INVALID_BORROW_ALL_JOURNAL");
   const result=(status:BorrowAllResult["status"]):BorrowAllResult=>({
     status,successful,skipped,pending:targets.length-successful-skipped,
   });
   if (trustedDay(now())!==dayStart) return result("expired");
-  for(const target of targets){
+  for(const target of targets.slice(successful+skipped)){
     if(trustedDay(now())!==dayStart)return result("expired");
+    if(input.hasBudget&&!input.hasBudget())return result("pending");
     try{
       const r=await borrow({actorId,...target,expectedFarmDayStart:dayStart});
       if(r?.successful===true&&Array.isArray(r.landIds)&&r.landIds.length>=1&&r.landIds.length<=(kind==="ASSIST"?5:2)&&
@@ -95,6 +100,7 @@ export async function runBorrowAllPlan(input:{
       if(code&&safelySkipped.has(code))skipped++;
       else return result("pending");
     }
+    await input.checkpoint?.({successful,skipped});
   }
   return result("complete");
 }

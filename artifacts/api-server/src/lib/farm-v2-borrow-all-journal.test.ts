@@ -12,6 +12,7 @@ const memoryJournal=():BorrowAllJournal=>{
   return {
     read:async()=>entry,
     putPlan:async plan=>(entry??={plan,receipt:null}),
+    checkpoint:async (_actorId,_requestId,progress)=>{if(!entry)throw new Error("MISSING");entry.progress=progress;},
     seal:async (_actorId,_requestId,receipt)=>{
       if(!entry)throw new Error("MISSING");
       entry.receipt??=receipt;
@@ -21,6 +22,36 @@ const memoryJournal=():BorrowAllJournal=>{
 };
 
 describe("durable borrow-all coordinator",()=>{
+  it("continues a timed-out 80-friend run after its saved prefix, even when most friends were skipped",async()=>{
+    const ids=Array.from({length:80},(_,i)=>"20000000-0000-4000-8000-"+String(i).padStart(12,"0"));
+    const journal=memoryJournal();
+    let spent=0;
+    const borrow=vi.fn(async({targetId}:{targetId:string})=>{
+      spent++;
+      if(targetId!==ids[5]&&targetId!==ids[79])throw new Error("TARGET_FARMER_ACTIVE");
+      return {successful:true,landIds:[4]};
+    });
+    const input={actorId:actor,requestId,now:()=>now,loadRoster:async()=>roster(ids),borrow,journal,hasBudget:()=>spent<20};
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"pending",successful:1,skipped:19,pending:60});
+    spent=0;
+    expect(await runJournaledBorrowAll(input)).toMatchObject({status:"pending",successful:1,skipped:39,pending:40});
+    spent=0;
+    expect(await runJournaledBorrowAll(input)).toMatchObject({status:"pending",pending:20});
+    spent=0;
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"complete",successful:2,skipped:78,pending:0});
+    expect(borrow).toHaveBeenCalledTimes(80);
+    expect(await runJournaledBorrowAll({...input,now:()=>now+86400000})).toMatchObject({status:"complete",successful:2});
+    expect(borrow).toHaveBeenCalledTimes(80);
+  });
+  it("returns the persisted prefix during contention and does not act on remaining targets after 05:00",async()=>{
+    const journal=memoryJournal();
+    const borrow=vi.fn(async()=>({successful:true,landIds:[4]}));
+    const input={actorId:actor,requestId,now:()=>now,loadRoster:async()=>roster([a,b]),borrow,journal,hasBudget:()=>borrow.mock.calls.length<1};
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"pending",successful:1,skipped:0,pending:1});
+    expect(await runJournaledBorrowAll({...input,runExclusive:async()=>null})).toEqual({status:"pending",successful:1,skipped:0,pending:1});
+    expect(await runJournaledBorrowAll({...input,now:()=>now+86400000})).toEqual({status:"expired",successful:1,skipped:0,pending:1});
+    expect(borrow).toHaveBeenCalledTimes(1);
+  });
   it("keeps the original roster across an uncertain retry and does not fetch it again",async()=>{
     const journal=memoryJournal();
     const loadRoster=vi.fn(async()=>roster([a]));

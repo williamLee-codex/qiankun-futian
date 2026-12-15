@@ -1,18 +1,19 @@
-import { makeBorrowAllPlan, runBorrowAllPlan, type BorrowAllPlan, type BorrowAllResult, type FriendBatchKind } from "./farm-v2-borrow-all";
+import { makeBorrowAllPlan, runBorrowAllPlan, type BorrowAllPlan, type BorrowAllResult, type FriendBatchKind, type BatchProgress } from "./farm-v2-borrow-all";
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export type CompleteBorrowAll = BorrowAllResult & {status:"complete";pending:0};
-export type JournalEntry = {plan:BorrowAllPlan;receipt:CompleteBorrowAll|null};
+export type JournalEntry = {plan:BorrowAllPlan;receipt:CompleteBorrowAll|null;progress?:BatchProgress};
 export type BorrowAllJournal = {
   read(actorId:string,requestId:string):Promise<JournalEntry|null>;
   putPlan(plan:BorrowAllPlan):Promise<JournalEntry>;
+  checkpoint?(actorId:string,requestId:string,progress:BatchProgress):Promise<void>;
   seal(actorId:string,requestId:string,receipt:CompleteBorrowAll):Promise<CompleteBorrowAll>;
 };
 
 export async function runJournaledBorrowAll(input:{
   actorId:string;requestId:string;kind?:FriendBatchKind;now:()=>number;loadRoster:()=>Promise<unknown>;
   borrow:Parameters<typeof runBorrowAllPlan>[0]["borrow"];
-  journal:BorrowAllJournal;
+  journal:BorrowAllJournal;hasBudget?:()=>boolean;runExclusive?:(fn:()=>Promise<BorrowAllResult>)=>Promise<BorrowAllResult|null>;
 }):Promise<BorrowAllResult> {
   const {actorId,requestId,kind="BORROW",now,loadRoster,borrow,journal}=input;
   if(!uuid.test(actorId)||!uuid.test(requestId))throw new Error("INVALID_BORROW_ALL_PLAN");
@@ -20,17 +21,33 @@ export async function runJournaledBorrowAll(input:{
   const entry=existing??await journal.putPlan(makeBorrowAllPlan({
     actorId,requestId,kind,now:now(),verifiedRoster:await loadRoster(),
   }));
-  if(entry.plan.actorId!==actorId||entry.plan.requestId!==requestId)throw new Error("INVALID_BORROW_ALL_PLAN");
-  if((entry.plan.kind??"BORROW")!==kind)throw new Error("REQUEST_ID_ACTION_MISMATCH");
+  function validate(row:JournalEntry){
+    if(row.plan.actorId!==actorId||row.plan.requestId!==requestId)throw new Error("INVALID_BORROW_ALL_PLAN");
+    if((row.plan.kind??"BORROW")!==kind)throw new Error("REQUEST_ID_ACTION_MISMATCH");
+    return row;
+  }
+  validate(entry);
   if(entry.receipt)return entry.receipt;
-  const result=await runBorrowAllPlan({actorId,requestId,savedPlan:entry.plan,now,borrow});
-  if(result.status!=="complete")return result;
-  // Do not seal an expired/uncertain run with counts that omit old applied children.
-  return journal.seal(actorId,requestId,{...result,status:"complete",pending:0});
+  async function execute(){
+    const row=validate(await journal.read(actorId,requestId)??entry);
+    if(row.receipt)return row.receipt;
+    const result=await runBorrowAllPlan({actorId,requestId,savedPlan:row.plan,now,borrow,
+      progress:row.progress,hasBudget:input.hasBudget,
+      checkpoint:journal.checkpoint?(progress)=>journal.checkpoint!(actorId,requestId,progress):undefined});
+    if(result.status!=="complete")return result;
+    return journal.seal(actorId,requestId,{...result,status:"complete",pending:0});
+  }
+  if(!input.runExclusive)return execute();
+  const result=await input.runExclusive(execute);
+  if(result)return result;
+  const row=validate(await journal.read(actorId,requestId)??entry);
+  if(row.receipt)return row.receipt;
+  const {successful,skipped}=row.progress??{successful:0,skipped:0};
+  return {status:"pending",successful,skipped,pending:row.plan.targets.length-successful-skipped};
 }
 
 type Query = (sql:string,params:readonly unknown[])=>Promise<{rows:Record<string,unknown>[]}>;
-const fields="plan,receipt";
+const fields="plan,receipt,progress";
 const space="farm_v2_borrow_all_qa.batches";
 const decode=(row:Record<string,unknown>|undefined):JournalEntry|null=>{
   if(!row)return null;
@@ -38,7 +55,7 @@ const decode=(row:Record<string,unknown>|undefined):JournalEntry|null=>{
      (row.receipt!==null&&(!row.receipt||typeof row.receipt!=="object"||Array.isArray(row.receipt)))){
     throw new Error("INVALID_BORROW_ALL_JOURNAL");
   }
-  return {plan:row.plan as BorrowAllPlan,receipt:row.receipt as JournalEntry["receipt"]};
+  return {plan:row.plan as BorrowAllPlan,receipt:row.receipt as JournalEntry["receipt"],progress:row.progress as JournalEntry["progress"]};
 };
 /** QA only. Each call uses a short independent statement and holds no actor/game lock. */
 export function makeQaBorrowAllJournal(query:Query):BorrowAllJournal {
@@ -63,6 +80,12 @@ export function makeQaBorrowAllJournal(query:Query):BorrowAllJournal {
       const value=decode(r.rows[0])??await read(plan.actorId,plan.requestId);
       if(!value)throw new Error("INVALID_BORROW_ALL_JOURNAL");
       return value;
+    },
+    async checkpoint(actorId,requestId,progress){
+      await scope();
+      const changed=await query("update "+space+" set progress=$3::jsonb where actor_id=$1::uuid and request_id=$2::uuid and receipt is null returning progress",
+        [actorId,requestId,JSON.stringify(progress)]);
+      if(changed.rows.length!==1)throw new Error("INVALID_BORROW_ALL_JOURNAL");
     },
     async seal(actorId,requestId,receipt){
       await scope();

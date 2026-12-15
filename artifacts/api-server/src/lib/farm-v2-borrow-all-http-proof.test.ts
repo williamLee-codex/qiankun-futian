@@ -10,7 +10,7 @@ const h=vi.hoisted(()=>({
   key:"00000000-0000-4000-a100-000000000001",
   query:vi.fn(), roster:vi.fn(), authority:vi.fn(), mutate:vi.fn(),
 }));
-vi.mock("@workspace/db",()=>({db:{},pool:{options:{connectionString:"postgres://test@127.0.0.1:5439/farm_v2_friend_one_click"},query:h.query},farmV2LandTable:{},farmV2PlayerStateTable:{}}));
+vi.mock("@workspace/db",()=>({db:{},pool:{options:{connectionString:"postgres://test@127.0.0.1:5439/farm_v2_friend_one_click"},query:h.query,connect:async()=>({query:async()=>({rows:[{acquired:true}]}),release:()=>{}})},farmV2LandTable:{},farmV2PlayerStateTable:{}}));
 vi.mock("../middlewares/farm-v2-launch-auth",()=>({requireFarmV2LaunchIdentity:((req,res,next)=>{
   const token=req.header("authorization");
   if(token!=="Bearer 1"&&token!=="Bearer 2"){res.sendStatus(401);return;}
@@ -23,7 +23,7 @@ vi.mock("./farm-v2-friend-authority",()=>({withFarmFriendAuthority:h.authority})
 vi.mock("./farm-v2-friend-actions",()=>({mutateFarmV2FriendOneClick:h.mutate}));
 import {createFarmFriendOneClickHttpProof} from "./farm-friend-one-click-http-proof";
 
-const holder=new Map<string,{plan:unknown;receipt:unknown}>();
+const holder=new Map<string,{plan:unknown;receipt:unknown;progress?:unknown}>();
 const children=new Map<string,{action:string;response:unknown;transaction_state:string}>();
 const synthetic=Array.from({length:49},(_,i)=>"00000000-0000-4000-aa00-"+String(i+100).padStart(12,"0"));
 let count=50;
@@ -50,7 +50,8 @@ beforeEach(()=>{
   const pair=params[0]+":"+params[1];
   if(sql.includes("from public.farm_v2_mutation"))return {rows:children.has(pair)?[children.get(pair)]:[]};
   if(sql.startsWith("insert"))holder.set(pair,holder.get(pair)??{plan:JSON.parse(params[2]),receipt:null});
-  if(sql.startsWith("update"))holder.get(pair)!.receipt??=JSON.parse(params[2]);
+  if(sql.includes("set progress="))holder.get(pair)!.progress=JSON.parse(params[2]);
+  if(sql.includes("set receipt="))holder.get(pair)!.receipt??=JSON.parse(params[2]);
   return {rows:holder.has(pair)?[holder.get(pair)]:[]};
  });
  h.roster.mockImplementation(async(_url,init)=>new Response(JSON.stringify(core(

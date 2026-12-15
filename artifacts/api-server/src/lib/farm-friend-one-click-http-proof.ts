@@ -161,8 +161,18 @@ export function createFarmFriendOneClickHttpProof(){
    await isolatedDatabase();
    const launchToken=String(res.locals.launchToken);
    const loadRoster=async()=>verifyFriendBatchUnlock(await coreRoster(launchToken),actorId,kind);
+   const stopAt=performance.now()+20000;
    const result=await runJournaledBorrowAll({
-    actorId,requestId,kind,now:Date.now,loadRoster,
+    actorId,requestId,kind,now:Date.now,loadRoster,hasBudget:()=>performance.now()<stopAt,
+    async runExclusive(run){
+     // Batch-local, not the actor or game locks used by the existing farm transaction.
+     const lock=await pool.connect();
+     try{
+      const {rows}=await lock.query("select pg_try_advisory_lock(hashtextextended($1,0)) as acquired",
+       ["farm-v2-friend-batch-proof:"+actorId+":"+requestId]);
+      return rows[0]?.acquired===true?await run():null;
+     }finally{lock.release(true);}
+    },
     journal:makeQaBorrowAllJournal((statement,values)=>pool.query(statement,[...values])),
     async borrow({actorId:userId,targetId,requestId,expectedFarmDayStart}){
      const childKey=batchChildPrefix[kind]+expectedFarmDayStart+":"+requestId;
