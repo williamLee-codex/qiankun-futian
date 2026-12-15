@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
-import { executeOwnerHarvestTransaction, executeSowTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
 import { planFarmV2QuickAction, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
+import { executeLinlangSowTransaction } from "./farm-v2-linlang-growth";
 import type { FarmLandId } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
@@ -75,7 +76,12 @@ export async function runFarmV2QuickAction(input: Input) {
       }
 
       for (const landId of sow.sort((a, b) => a - b)) {
-        const result = executeSowTransaction({state: {land: lands.get(landId)!, warehouse, missions}, now});
+        const result = executeLinlangSowTransaction({
+          state: {land: lands.get(landId)!, warehouse, missions},
+          now,
+          display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+          growth: process.env.FARM_V2_LINLANG_GROWTH_BONUS_ENABLED,
+        });
         lands.set(landId, result.land);
         warehouse = result.warehouse;
         missions = result.missions;

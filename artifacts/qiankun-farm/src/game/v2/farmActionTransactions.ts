@@ -4,7 +4,7 @@ import type { FarmWarehouse } from './warehouseRuntime';
 import { settleHarvestToWarehouse } from './harvestSettlement';
 import type { MissionState } from './missionRuntime';
 import { recordMissionEvent } from './missionRuntime';
-import { formationBonuses } from './formationEffects';
+import { formationBonuses, type FormationBonuses } from './formationEffects';
 
 export interface FarmActionState {
   land: FarmLandEntity;
@@ -15,13 +15,17 @@ export interface FarmActionState {
 export function executeSowTransaction(input: {
   state: FarmActionState;
   now: number;
+  /** Server-verified additive rate for a newly sown batch. */
+  growthSpeed?: FormationBonuses['growthSpeed'];
 }): FarmActionState {
   const availableSeeds = input.state.warehouse.seeds[input.state.land.landId];
   const planted = plantFullBatch({
     land: input.state.land,
     availableSeeds,
     now: input.now,
-    bonuses: formationBonuses(input.state.warehouse, input.now),
+    bonuses: input.growthSpeed
+      ? { ...formationBonuses(input.state.warehouse, input.now), growthSpeed: input.growthSpeed }
+      : formationBonuses(input.state.warehouse, input.now),
   });
 
   return {
