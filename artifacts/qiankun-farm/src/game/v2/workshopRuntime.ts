@@ -79,11 +79,13 @@ export function workshopLingyun(s: WorkshopState) {
     .reduce((sum, p) => sum + potDisplayBonus(p.species, p.grade), 0);
 }
 function reconcileDecorSlots(s: WorkshopState): WorkshopState {
+  // General furnishings occupy any of the five permanent slots.
+  // Preserve the legacy sixth slot for existing special-item records only.
   const lingyun = workshopLingyun(s);
   return {
     ...s,
     decor: s.decor.map((d) =>
-      d.slot !== null && lingyun < (d.slot - 1) * 20 ? { ...d, slot: null } : d,
+      d.slot === 6 && lingyun < 100 ? { ...d, slot: null } : d,
     ),
   };
 }
@@ -94,7 +96,7 @@ export function workshopPublicState(w: WorkshopWarehouse) {
     state,
     lingyun,
     friendCapacity: 30 + lingyun,
-    unlockedSlots: Math.min(6, Math.floor(lingyun / 20) + 1),
+    unlockedSlots: 5, // Five general furnishing slots are permanently unlocked.
   };
 }
 export function planWorkshopMutation(
@@ -213,22 +215,12 @@ export function planWorkshopMutation(
     if (!catalog) throw new Error("DECOR_NOT_RELEASED");
     const slot = command.slot;
     if (slot !== null) {
-      if (!Number.isInteger(slot) || slot < 1 || slot > 6)
+      if (!Number.isInteger(slot) || slot < 1 || slot > 5)
         throw new Error("INVALID_DECOR_SLOT");
-      if (workshopLingyun(state) < (slot - 1) * 20)
-        throw new Error("DECOR_SLOT_LOCKED");
-      if (!(catalog.allowedSlots as readonly number[]).includes(slot))
-        throw new Error("DECOR_SLOT_INCOMPATIBLE");
       const occupant = state.decor.find(
         (d) => d.slot === slot && d.id !== asset.id,
       );
       if (occupant) {
-        const other = RELEASED_DECOR.find((d) => d.id === occupant.catalogId)!;
-        if (
-          asset.slot !== null &&
-          !(other.allowedSlots as readonly number[]).includes(asset.slot)
-        )
-          throw new Error("DECOR_SLOT_INCOMPATIBLE");
         occupant.slot = asset.slot;
       }
     }
