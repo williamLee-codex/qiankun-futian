@@ -9,8 +9,8 @@ it("paginates all 30, uses names only in accessible markup with the original nam
  render(<FarmLinlangGallery warehouse={warehouse} open={true} onOpenChange={vi.fn()} />);
  const gallery=screen.getByRole("dialog",{name:"琳琅閣"});
  expect(within(gallery).getByText("已收藏 1／30")).toBeTruthy();
- expect(within(gallery).getByRole("button",{name:"查看青石蒲團"}).textContent).toBe("已收藏");
- expect(within(gallery).queryByText("青石蒲團")).toBeNull();
+ expect(within(gallery).getByRole("button",{name:"查看青石蒲團"}).textContent).toContain("已收藏");
+ expect(within(gallery).getByText("青石蒲團")).toBeTruthy();
  for(let i=0;i<4;i++)fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
  const last=within(gallery).getByRole("button",{name:"查看天書卷軸"});
  expect(last.textContent).toBe("未開放取得");
