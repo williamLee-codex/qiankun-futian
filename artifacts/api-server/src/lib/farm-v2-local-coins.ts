@@ -21,13 +21,21 @@ export function bankError(error: unknown): never {
 export async function postLocalCoin(
   tx: FarmTx,
   input: FarmWalletMutationInput,
+  requiredGrossCoins?: number,
 ): Promise<FarmWalletMutationResult> {
   if (input.currency !== "coin" || input.idempotencySuffix || input.originalTransactionId) throw new Error("INVALID_FARM_WALLET_OPERATION");
   try {
     const r = await tx.execute(
       sql`select farm_v2_bank.post_coin(${input.userId}::uuid,${input.requestId},${input.amount}::integer,${input.direction},${input.reason},${input.referenceId}) as result`,
     );
-    const value = r.rows[0]?.result as { id: string; duplicate: boolean };
+    const value = r.rows[0]?.result as { id: string; duplicate: boolean; coins?: number };
+    // The bank return reflects the row locked by post_coin. Any rejection
+    // thrown here rolls back both the tentative debit and its ledger row.
+    if (requiredGrossCoins !== undefined &&
+      (!Number.isSafeInteger(requiredGrossCoins) || input.direction !== "debit" ||
+       value.duplicate || typeof value.coins !== "number" || !Number.isSafeInteger(value.coins) ||
+       value.coins + input.amount < requiredGrossCoins))
+      throw new Error("FARM_COIN_INSUFFICIENT");
     return {
       duplicate: value.duplicate,
       transaction: {
