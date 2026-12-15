@@ -1,21 +1,20 @@
-import { RELEASED_DECOR } from "./decorCatalog";
-import { ownedLinlangArtwork } from "./linlangCatalog";
+import { linlangArtwork,linlangOwnedEntry } from "./linlangCatalog";
 import { farmV2LimitedDecorArt, limitedDecorInventoryItem, ownedLimitedDecor } from "./farmV2LimitedDecorArt";
 import type { WorkshopCommand, WorkshopWarehouse } from "./workshopRuntime";
 import type { InventorySlot } from "./warehousePanelInventory";
 
 type Choice = { item: InventorySlot; command: Extract<WorkshopCommand, { kind: "placeDecor" | "selectLimitedDecor" }> };
-function catalogFor(catalogId: string) {
-  return RELEASED_DECOR.find(item => item.id === catalogId);
+function catalogFor(w:WorkshopWarehouse,catalogId:string,enabled:boolean) {
+  return linlangOwnedEntry(w,catalogId,enabled);
 }
 function selectedLimitedDecor(w: WorkshopWarehouse) {
   return ownedLimitedDecor(w).find(item => item.id === w.workshop?.limitedDecorDisplayId);
 }
 
-export function caveDecorArtwork(w: WorkshopWarehouse, slot: number, assetBase = "/") {
+export function caveDecorArtwork(w: WorkshopWarehouse, slot: number, assetBase = "/", fullCatalogueEnabled=false) {
   if (Number.isInteger(slot) && slot>=1 && slot<=5) {
     const placed=w.workshop?.decor.filter(d=>d.slot===slot);
-    return placed?.length===1 ? ownedLinlangArtwork(placed[0]!.catalogId,assetBase) : undefined;
+    return placed?.length===1 && catalogFor(w,placed[0]!.catalogId,fullCatalogueEnabled) ? linlangArtwork(placed[0]!.catalogId,assetBase) : undefined;
   }
   const award = slot === 6 ? selectedLimitedDecor(w) : undefined;
   const art=award ? farmV2LimitedDecorArt(award,assetBase) : undefined;
@@ -23,20 +22,20 @@ export function caveDecorArtwork(w: WorkshopWarehouse, slot: number, assetBase =
     ...("embeddedLabel" in art && art.embeddedLabel===true ? {embeddedLabel:true as const} : {})} : undefined;
 }
 
-export function caveDecorLabel(w: WorkshopWarehouse, slot: number): string | undefined {
+export function caveDecorLabel(w: WorkshopWarehouse, slot: number,fullCatalogueEnabled=false): string | undefined {
   if (slot === 6) {
     const selected = selectedLimitedDecor(w);
     if (selected) return farmV2LimitedDecorArt(selected)?.name ?? selected.name;
   }
   const current = w.workshop?.decor.find(d => d.slot === slot);
-  return current ? catalogFor(current.catalogId)?.name ?? "已擺放陳設" : undefined;
+  return current ? catalogFor(w,current.catalogId,fullCatalogueEnabled)?.name ?? "已擺放陳設" : undefined;
 }
 
 export function caveDecorSlotName(slot: number): string {
   return slot === 6 ? "限定陳設位" : `陳設位 ${slot}`;
 }
 
-export function caveDecorChoices(w: WorkshopWarehouse, slot: number, assetBase = "/"): Choice[] {
+export function caveDecorChoices(w: WorkshopWarehouse, slot: number, assetBase = "/", fullCatalogueEnabled=false): Choice[] {
   const state = w.workshop;
   if (!state || !Number.isInteger(slot) || slot < 1 || slot > 6) return [];
   if (slot === 6) {
@@ -46,12 +45,12 @@ export function caveDecorChoices(w: WorkshopWarehouse, slot: number, assetBase =
     }));
   }
   const current = state.decor.find(d => d.slot === slot);
-  const knownOccupant = !current || Boolean(catalogFor(current.catalogId));
+  const knownOccupant = !current || Boolean(catalogFor(w,current.catalogId,fullCatalogueEnabled));
   return state.decor.flatMap((asset): Choice[] => {
-    const catalog = catalogFor(asset.catalogId);
+    const catalog = catalogFor(w,asset.catalogId,fullCatalogueEnabled);
     if (!catalog || asset.slot === slot ||
         (!knownOccupant && asset.slot !== null && asset.slot !== 6)) return [];
-    const art = ownedLinlangArtwork(catalog.id,assetBase);
+    const art = linlangArtwork(catalog.id,assetBase);
     return [{
       item: { id: "decor-" + asset.id, name: catalog.name, quantity: 1, category: "洞府",
         symbol: "❖", description: asset.slot === null ? "已持有・寶囊" : `已在${caveDecorSlotName(asset.slot)}`,

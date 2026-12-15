@@ -66,3 +66,21 @@ for(const c of released){
    }
  });
 }
+import {planLinlangDisplay} from "../artifacts/api-server/src/lib/farm-v2-linlang-display.ts";
+for(const enabled of [false,true]){
+ const opts={collectionDisplay:enabled,caveDisplay:true};
+ test("display candidate matches deployed existing purchase, placement and mode sequence; collectionDisplay="+enabled,()=>{
+   let w=fixture();let state=w.workshop;let i=0;
+   const commands=[...released.map(c=>({kind:"buyDecor",catalogId:c.id})),
+     ...released.slice(0,5).map((c,j)=>({kind:"placeDecor",decorId:"asset"+(j+1),slot:j+1})),
+     {kind:"placeDecor",decorId:"asset1",slot:5},{kind:"placeDecor",decorId:"asset2",slot:null},
+     ...(enabled?[{kind:"setDecorMode",mode:"auto"},{kind:"placeDecor",decorId:"asset3",slot:2},
+       {kind:"setDecorMode",mode:"none"},{kind:"setDecorMode",mode:"manual"},{kind:"setDecorMode",mode:"auto"}]:[])];
+   for(const command of commands){
+     const id="asset"+(++i),now=100+i;
+     const old=plan(w,command,id,now,opts),candidate=planLinlangDisplay(state,command,id,now,enabled);
+     assert.deepEqual(plain(candidate),plain({state:old.state,cost:old.cost,reward:old.reward,referenceId:old.referenceId}),JSON.stringify(command));
+     w=old.warehouse;state=candidate.state;
+   }
+ });
+}

@@ -20,7 +20,7 @@ import {
 import { FARM_V2_MISSIONS, rollMissionPeriods, type MissionState } from "./missionRuntime";
 import { FARM_V2_PETS } from "./petRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
-import { ownedLinlangArtwork } from "./linlangCatalog";
+import { ownedLinlangArtwork,linlangOwnedEntry } from "./linlangCatalog";
 function formationPercent(ratio: { numerator: number; denominator: number }): number {
   return Math.round((ratio.numerator / ratio.denominator - 1) * 100);
 }
@@ -52,6 +52,7 @@ export function FarmWorkshopPanel(props: {
   visitFriend?: (id: string, destination: "cave" | "BORROW" | "ASSIST") => Promise<void>;
   readWallet?: () => Promise<{ coins: number }>;
   warehouse: WorkshopWarehouse;
+  linlangCommerceEnabled?:boolean;
   missions?: MissionState;
   dailyActivity?: ReactNode;
   weeklyOnly?: boolean;
@@ -135,7 +136,7 @@ export function FarmWorkshopPanel(props: {
             {bagInventoryAvailable && bagCategory === "傢俱" && (
               <BagGrid label="傢俱背包格子" slots={state.decor.map(d => ({
                 key: d.id,
-                name: RELEASED_DECOR.find(c => c.id === d.catalogId)?.name ?? "陳設",
+                name: linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)?.name ?? "陳設",
                 count: 1,
                 icon: null,
               }))} />
@@ -171,7 +172,7 @@ export function FarmWorkshopPanel(props: {
             </p>
             {state.decor.map((d) => (
               <article key={d.id}>
-                {RELEASED_DECOR.find((c) => c.id === d.catalogId)?.name}
+                {linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)?.name}
                 <label htmlFor={`decor-slot-${d.id}`}>位置</label>
                 <select
                   id={`decor-slot-${d.id}`}
@@ -192,7 +193,7 @@ export function FarmWorkshopPanel(props: {
                       value={i + 1}
                       disabled={
                         i === 5 || i >= summary.unlockedSlots ||
-                        !RELEASED_DECOR.some((c) => c.id === d.catalogId)
+                        !linlangOwnedEntry(props.warehouse,d.catalogId,props.linlangCommerceEnabled)
                       }
                     >
                       陳設位 {i + 1}（靈韻 {i * 20}）

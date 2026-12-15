@@ -1,7 +1,8 @@
 import { planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import { earnedLimitedDecorInventory } from "./farmV2LimitedDecorArt";
 import { RELEASED_DECOR } from "./decorCatalog";
-import { ownedLinlangArtwork } from "./linlangCatalog";
+import { linlangArtwork,linlangOwnedEntry } from "./linlangCatalog";
+import {LINLANG_SERIES_ITEMS} from "./linlangSeriesRules";
 import { getFormationDefinition, type FormationBonusRatios } from "./formationCatalog";
 import { FORMATION_NAMES } from "./formationSourcesRuntime";
 import { petFoodDescription, petFoodDetail, type InventorySlot } from "./warehousePanelInventory";
@@ -43,7 +44,7 @@ const expiryFormat = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit",
 });
 
-export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, charms?: FarmCharmInventory | null) {
+export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, charms?: FarmCharmInventory | null,fullCatalogueEnabled=false) {
   const state = warehouse.workshop;
   const items: InventorySlot[] = [];
   if (!state) return { items, unavailable: true };
@@ -52,8 +53,11 @@ export function treasureBagSlots(warehouse: WorkshopWarehouse, base: string, cha
   items.push(...earnedLimitedDecorInventory(warehouse,base));
 
   for (const decor of state.decor) {
-    const catalog = RELEASED_DECOR.find(entry => entry.id === decor.catalogId);
-    const portrait = ownedLinlangArtwork(decor.catalogId,base);
+    const legacy=RELEASED_DECOR.find(entry=>entry.id===decor.catalogId);
+    const entry=linlangOwnedEntry(warehouse,decor.catalogId,fullCatalogueEnabled);
+    const future=entry&&LINLANG_SERIES_ITEMS.find(item=>item.id===entry.id);
+    const catalog=legacy??(future?{...future,repeatable:false}:undefined);
+    const portrait=entry?linlangArtwork(entry.id,base):undefined;
     items.push({
       id:"decor-" + decor.id, name:catalog?.name ?? decor.catalogId, quantity:1,
       category:"道具", symbol:"🏮", description:"用於洞府陳設，可擺放或收回。",
