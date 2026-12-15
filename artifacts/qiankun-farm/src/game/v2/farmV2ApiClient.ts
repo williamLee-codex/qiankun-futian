@@ -431,6 +431,11 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    terraceChestTransport: {
+      read: () => request<unknown>("farm/v2/terrace/chests", "GET"),
+      open: ({tier, mode, id}: import("./farmTerraceChestTransport").FarmTerraceChestCommand) =>
+        request<unknown>("farm/v2/terrace/chests", "POST", {tier, mode, id}, false, id),
+    },
     readDailyActivity: () => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity", "GET"),
     claimDailyActivity: (milestone: number) => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/claim", "POST", {milestone}),
     inspectDailyActivity: (kind: "warehouse" | "pet") => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/inspect", "POST", {kind}),

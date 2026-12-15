@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import "./farmTerraceChestBag.css";
+import type {FarmTerraceChestCommand as ChestCommand, FarmTerraceChestTransport} from "./farmTerraceChestTransport";
+export type {FarmTerraceChestTransport} from "./farmTerraceChestTransport";
 
 const tiers = [
   ["F", "凡藏天工寶箱", "chest-common.png"],
@@ -8,11 +10,6 @@ const tiers = [
 ] as const;
 type Tier = typeof tiers[number][0];
 type Counts = Record<Tier, number>;
-type ChestCommand = {tier: Tier; mode: "one" | "all"; id: string};
-export type FarmTerraceChestTransport = {
-  read(): Promise<unknown>;
-  open(command: ChestCommand): Promise<unknown>;
-};
 const rewardLabels: ReadonlyMap<string, string> = new Map(Object.entries({
   T01:"天工保底符", T02:"天工增擊符", T03:"天工滿印符", T04:"天工破岩符",
   T05:"天工裂地符", T06:"天工震山符", T07:"天工豐收符", T08:"朱果賜福符",
