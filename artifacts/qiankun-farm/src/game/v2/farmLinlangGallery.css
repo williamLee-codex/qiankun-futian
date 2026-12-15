@@ -46,3 +46,19 @@
 .farm-linlang-legacy-pieces img {
   inline-size:min(100%,76px);block-size:auto;aspect-ratio:1;object-fit:contain;border:0;background:none;
 }
+
+.farm-linlang-series {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;
+}
+.farm-linlang-gallery .farm-linlang-series button {
+  min-width:0;min-height:40px;padding:3px 1px;display:grid;justify-items:center;
+  align-content:center;gap:1px;font-size:clamp(9px,2.5vw,13px);line-height:1.2;
+}
+.farm-linlang-series button small {font-size:clamp(9px,2.5vw,12px);white-space:nowrap;}
+.farm-linlang-gallery .farm-linlang-series button[aria-pressed=true] {
+  background:#60452f;border-color:#f6dea0;color:#fff1d0;
+}
+.farm-linlang-portrait figcaption {inline-size:100%;flex-wrap:wrap;}
+@media (max-width: 767px) {
+ .farm-linlang-card img {max-inline-size:min(100%,calc((100dvh - 220px) / 2));}
+}

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
 import {LINLANG_CATALOG,LINLANG_TOTAL,linlangArtwork,linlangDiscovery} from "./linlangCatalog";
+import {LINLANG_SERIES} from "./linlangSeriesRules";
 import type {WorkshopWarehouse} from "./workshopRuntime";
 import "./farmLinlangGallery.css";
 
@@ -8,11 +9,13 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
   warehouse:WorkshopWarehouse; open:boolean; onOpenChange:(open:boolean)=>void; onRestoreFocus?:()=>void;
 }) {
   const [page,setPage]=useState(0);
+  const [series,setSeries]=useState(1);
   const [detail,setDetail]=useState<string|null>(null);
   const [focused,setFocused]=useState<string|null>(null);
   const cards = useRef<HTMLDivElement|null>(null);
   const known=linlangDiscovery(warehouse);
-  const last=Math.ceil(LINLANG_TOTAL/6)-1;
+  const seriesItems=LINLANG_CATALOG.slice((series-1)*10,series*10);
+  const last=Math.ceil(seriesItems.length/6)-1;
   const active=LINLANG_CATALOG.find(entry=>entry.id===detail);
   const art=(id:string)=>linlangArtwork(id,import.meta.env.BASE_URL);
   function status(entry:typeof LINLANG_CATALOG[number]) {
@@ -20,7 +23,7 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
     return known===null?"尚無收藏資料":known.includes(entry.id)?"已收藏":"尚未收藏";
   }
   useEffect(()=>{
-    if(!open){setDetail(null);setPage(0);setFocused(null);}
+    if(!open){setDetail(null);setPage(0);setSeries(1);setFocused(null);}
   },[open]);
   useEffect(()=>{
     if(open&&!detail&&focused) cards.current?.querySelector<HTMLButtonElement>(`[data-id="${focused}"]`)?.focus({preventScroll:true});
@@ -38,11 +41,17 @@ export function FarmLinlangGallery({warehouse,open,onOpenChange,onRestoreFocus}:
       <DialogDescription className="sr-only">既有陳設的圖鑑和收藏紀錄。</DialogDescription>
       {active?<figure className="farm-linlang-portrait">
         <img src={art(active.id)?.path} alt={active.name} width={1024} height={1024} draggable={false} />
-        <figcaption><span>{active.id}</span>{!art(active.id)?.embeddedLabel && <span>{active.name}</span>}<span>{status(active)}</span></figcaption>
+        <figcaption><span>{LINLANG_SERIES[series-1].label}</span><span>{active.id}</span>{!art(active.id)?.embeddedLabel && <span>{active.name}</span>}<span>{status(active)}</span></figcaption>
         <button type="button" autoFocus onClick={()=>setDetail(null)}>返回圖鑑</button>
       </figure>:<>
+        <nav className="farm-linlang-series" aria-label="陳設系列">
+          {LINLANG_SERIES.map(item=><button key={item.number} type="button" aria-pressed={series===item.number}
+            onClick={()=>{setSeries(item.number);setPage(0);setFocused(null);}}>
+            <span>{item.label}</span><small>{item.name}</small>
+          </button>)}
+        </nav>
         <div ref={cards} className="farm-linlang-cards" role="group" aria-label="陳設圖鑑">
-          {LINLANG_CATALOG.slice(page*6,page*6+6).map(entry=>
+          {seriesItems.slice(page*6,page*6+6).map(entry=>
             <button className="farm-linlang-card" key={entry.id} type="button" aria-label={`查看${entry.name}`}
               data-id={entry.id}
               onClick={()=>{setFocused(entry.id);setDetail(entry.id);}}>

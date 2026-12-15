@@ -4,6 +4,7 @@ import {LINLANG_CATALOG} from "./linlangCatalog";
 import {RELEASED_DECOR} from "./decorCatalog";
 export type LinlangGrade="凡品"|"靈品"|"仙品"|"神品";
 export const LINLANG_SERIES_NAMES=["清雅逸居","靈韻仙居","星華秘境","九霄天境","諸天神境"] as const;
+export const LINLANG_SERIES=Object.freeze(LINLANG_SERIES_NAMES.map((name,i)=>Object.freeze({number:i+1,label:`SERIES ${i+1}`,name})));
 const futurePrices=[
   19888,20888,
   21888,22888,23888,24888,25888,28888,30888,32888,34888,36888,
