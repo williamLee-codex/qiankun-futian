@@ -6,3 +6,10 @@
 - 既有累積積分按實付商品基準原價區段計算；全套單次購入共 1,658,400 金幣，85,881 積分。
 - 本分支提供獨立規則、測試與五系列圖鑑導覽，不改商品購買開關、正式站、資料庫或既有運行邏輯，不宣稱已開放 32 件商品。
 - 正式 API 部署 `dpl_4g81ShYviEPA1A6CqNw7EhAX85cu` 的發布檔 `backend/0051-api-candidate-dist.tar.gz` SHA1 `36f85eb6997a0fb779300cc0bf7f01d9255b12e5`（與 Vercel 檔案 UID 一致）。尚需小威交接可重建此實際運行版本的完整 API 原始碼，再依最新正式來源接上交易、收藏、陳設及加成，並做 RLS/權限、原子交易、回歸及畫面驗收。不得以此舊基線覆蓋已發布 API，也不得重建或遷移正式資料庫。
+
+## Server-side purchase candidate
+`artifacts/api-server/src/lib/farm-v2-linlang-purchase.ts` supplies a pure, server-side purchase planner for all 50 catalogue IDs. Call only from the authenticated, idempotent wallet transaction after locking and reading the persisted warehouse. The planner returns `state`, gross `cost`, existing first-discovery `reward` (30 coins, not the collection score) and `referenceId`. The actual transaction must reject insufficient funds, reserve/settle cost and award atomically, preserve request-id replay behaviour, and persist the new validated state only after success. Collection score is derived separately from valid permanent receipts; it is not a wallet grant. Previously released items retain their repeatability; the candidate makes new items single-owned until integration acceptance. Do not replace the deployed planner or drop its placement modes, limited-slot handling, or other command branches. No new DB schema is required by this pure planner.
+
+Optional deployed-artifact parity check (the exact external 0051 tarball is required; script checks both hashes before extracting the pure planner):
+`node --import ./scripts/node_modules/tsx/dist/loader.mjs scripts/farm-v2-linlang-deployed-parity.mjs /path/to/0051-api-candidate-dist.tar.gz`
+121 checks pass (103 deployed-behaviour checks + 18 purchase parity checks). Regression: 791 Vitest + 53 Node passed; 87 existing skips. No database or network calls in the parity script.
