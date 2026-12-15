@@ -1,5 +1,6 @@
 import { localCoinsEnabled, localCoinTransaction } from "./farm-v2-local-coins";
 import { planExpandedLinlangPurchase } from "./farm-v2-linlang-purchase-wiring";
+import { planExistingLinlangDisplay, reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
 import { mutateFarmV2AtomicPot } from "./farm-v2-atomic-pot";
 import {
   findOfficialFestivalCode,
@@ -62,6 +63,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
       "removePot",
       "buyDecor",
       "placeDecor",
+      "setDecorMode",
       "claimMission",
       "buyFood",
       "feedPet",
@@ -298,12 +300,13 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
             grade: input.command.grade,
           });
         const assetId = randomUUID();
-        plan = {
-          ...(planExpandedLinlangPurchase(before, input.command, assetId, now,
+        const displayFlag = process.env.FARM_V2_LINLANG_DISPLAY_ENABLED;
+        const workshopPlan =
+          planExistingLinlangDisplay(before, input.command, assetId, now, displayFlag)
+          ?? planExpandedLinlangPurchase(before, input.command, assetId, now,
             process.env.FARM_V2_LINLANG_EXPANDED_PURCHASE_ENABLED, localCoinTransaction.getStore() === tx)
-            ?? planWorkshopMutation(before, input.command, assetId, now)),
-          ...snapshots,
-        };
+          ?? planWorkshopMutation(before, input.command, assetId, now);
+        plan = { ...reconcileLinlangMutationPlan(workshopPlan, input.command, displayFlag), ...snapshots };
       }
       if (paid) {
         // Expanded purchases settle the wallet, warehouse and receipt in the same transaction.
