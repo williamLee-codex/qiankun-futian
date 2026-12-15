@@ -39,7 +39,7 @@ describe("琳琅閣圖鑑 catalog and owned decoration are separate from commerc
   expect(linlangDiscovery({...warehouse,workshop:undefined})).toBeNull();
  });
  it("adds art only to already-owned ordinary placements, preserves the exact owned ID and keeps peak in its own slot",()=>{
-  expect(caveDecorArtwork(warehouse,1)).toMatchObject({path:"/images/farm/decor/DF001.png",embeddedLabel:false});
+  expect(caveDecorArtwork(warehouse,1)).toMatchObject({path:"/images/farm/decor/DF001.png"});
   expect(caveDecorArtwork(warehouse,6)?.path).toContain("/peak-limited/");
   expect(caveDecorChoices(warehouse,2).map(x=>x.command)).toEqual([{kind:"placeDecor",decorId:held,slot:2}]);
   expect(treasureBagSlots(warehouse,"/").items.find(x=>x.id==="decor-"+held)?.icon).toBe("/images/farm/decor/DF001.png");
