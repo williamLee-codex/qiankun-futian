@@ -28,6 +28,12 @@ describe("borrow from complete trusted roster",()=>{
     expect(result).toMatchObject({status:"complete",successful:2,skipped:1});
     expect(borrow.mock.calls.map(([p])=>p.targetId)).toEqual([a,b,c]);
   });
+  it("counts a borrowed friend once when the existing pet ability affects two distinct fields",async()=>{
+    const borrow=vi.fn(async()=>({successful:true,landIds:[4,2]}));
+    expect(await runBorrowAllPlan({actorId:actor,requestId,savedPlan:plan,now:()=>now,borrow})).toEqual({
+      status:"complete",successful:3,skipped:0,pending:0,
+    });
+  });
   it("retains stable child IDs after an uncertain result without starting later friends",async()=>{
     const posted=new Map<string,string>();
     let unknown=true;

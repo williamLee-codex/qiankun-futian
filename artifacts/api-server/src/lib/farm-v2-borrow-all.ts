@@ -71,8 +71,8 @@ export async function runBorrowAllPlan(input:{
     if(trustedDay(now())!==dayStart)return result("expired");
     try{
       const r=await borrow({actorId,...target,expectedFarmDayStart:dayStart});
-      if(r?.successful===true&&Array.isArray(r.landIds)&&r.landIds.length===1&&
-         Number.isInteger(r.landIds[0])&&r.landIds[0]>=2&&r.landIds[0]<=5)successful++;
+      if(r?.successful===true&&Array.isArray(r.landIds)&&r.landIds.length>=1&&r.landIds.length<=2&&
+         r.landIds.every(n=>Number.isInteger(n)&&n>=2&&n<=5)&&new Set(r.landIds).size===r.landIds.length)successful++;
       else if(r?.successful===false&&Array.isArray(r.landIds)&&r.landIds.length===0)skipped++;
       else return result("pending");
     }catch(error){

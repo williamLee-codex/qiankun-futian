@@ -69,8 +69,7 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
     userId: input.userId,
     requestId: input.requestId,
     participantUserIds: [input.targetId],
-    action: `FRIEND:${input.kind}:${input.targetId}:${oneClick ? "AUTO" : landId}`+
-      (input.expectedFarmDayStart===undefined?"":`:DAY:${input.expectedFarmDayStart}`),
+    action: `FRIEND:${input.kind}:${input.targetId}:${oneClick ? "AUTO" : landId}`,
     execute: async (tx) => {
       if(hosted) {
         // Recheck the database-owned scope and both synthetic members while
