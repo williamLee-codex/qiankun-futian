@@ -1,3 +1,5 @@
+> **歷史版，已被取代。** 此處 444 格及三隊加總結果不能作為新版門檻依據。請用 [664 格、各榜取最高單隊報告](../terrace-664/README.md)。
+
 # 仙緣梯田｜排行榜門檻隔離模擬
 
 `node simulate-thresholds.mjs --test` 執行規則斷言；`node simulate-thresholds.mjs` 重現 `threshold-results.json`。不需服務、資料庫或套件。此目錄不供執行期、部署或遷移讀取。
