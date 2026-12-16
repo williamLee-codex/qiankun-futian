@@ -1,0 +1,14 @@
+{
+  "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
+  "functions": {
+    "api/replit/farm-v2/identity.mjs": {
+      "maxDuration": 15
+    }
+  },
+  "regions": [
+    "sin1"
+  ]
+}
