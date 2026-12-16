@@ -77,8 +77,8 @@ describe("Formation item cards", () => {
   it("lists owned formations with expiry, equip state and equip/unequip actions", () => {
     const transact = vi.fn(async () => true);
     render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse} busy={false} transact={transact} />);
-    const list = screen.getByRole("list", { name: "持有護陣道具" });
-    const picker = screen.getByRole("combobox", { name: "選擇持有護陣" });
+    const list = screen.getByRole("list", { name: "持有靈陣" });
+    const picker = screen.getByRole("combobox", { name: "選擇持有靈陣" });
     expect(within(picker).getAllByRole("option")).toHaveLength(2);
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("永久有效")).toBeTruthy();

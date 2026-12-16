@@ -18,9 +18,9 @@ it("moves an expired owned pet into its resting state without unlocking or feedi
 it("expires timed formation slots live while preserving the permanent premium formation",()=>{
  vi.useFakeTimers();vi.setSystemTime(start);const transact=vi.fn(async()=>true);
  render(<FarmWorkshopPanel tab="護陣" warehouse={warehouse()} busy={false} transact={transact}/>);
- const owned=()=>within(screen.getByRole("list",{name:"持有護陣道具"}));
+ const owned=()=>within(screen.getByRole("list",{name:"持有靈陣"}));
  expect(owned().getByText('太虛星河大陣')).toBeTruthy();
- fireEvent.change(screen.getByRole("combobox",{name:"選擇持有護陣"}),{target:{value:"FORMATION_ATTEND"}});
+ fireEvent.change(screen.getByRole("combobox",{name:"選擇持有靈陣"}),{target:{value:"FORMATION_ATTEND"}});
  expect(owned().getByText('天道酬勤')).toBeTruthy();
  act(()=>vi.advanceTimersByTime(2000));
  expect(screen.queryByText('天道酬勤')).toBeNull();expect(owned().getByText('太虛星河大陣')).toBeTruthy();
