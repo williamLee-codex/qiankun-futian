@@ -61,3 +61,14 @@ export function creditFarmHarvestCarry(input:{warehouse:CarryWarehouse;land:Harv
  const harvestCarry:Receipt={landId:land.landId,cropHundredths:exact.cropUnits.numerator,carryIn,carryOut,creditedQuantity};
  return {warehouse:{...next,crops},creditedQuantity,harvestCarry};
 }
+
+export function addWholeHarvestToReceipt(receipt:Receipt,whole:number):Receipt {
+  if(!Number.isSafeInteger(whole)||whole<0)throw new Error("FARM_HARVEST_INVALID_WHOLE_CREDIT");
+  if(whole===0)return receipt;
+  const units=whole*100;
+  const cropHundredths=receipt.cropHundredths+units;
+  const creditedQuantity=receipt.creditedQuantity+whole;
+  if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cropHundredths)||!Number.isSafeInteger(creditedQuantity))
+    throw new Error("FARM_HARVEST_INVALID_WHOLE_CREDIT");
+  return {...receipt,cropHundredths,creditedQuantity};
+}

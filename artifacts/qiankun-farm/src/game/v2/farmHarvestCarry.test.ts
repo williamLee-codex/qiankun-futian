@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createEmptyFarmWarehouse } from "./warehouseRuntime";
-import { creditFarmHarvestCarry, readFarmHarvestCarry, stampFarmHarvestBatch } from "./farmHarvestCarry";
+import { addWholeHarvestToReceipt, creditFarmHarvestCarry, readFarmHarvestCarry, stampFarmHarvestBatch } from "./farmHarvestCarry";
 
 const started=Date.UTC(2026,11,10), end=started+3600000;
 const plot={landId:1 as const,plantedAt:started};
@@ -27,4 +27,12 @@ it("does not reinterpret corrupted legacy carry or unknown planter rates",()=>{
  expect(()=>stampFarmHarvestBatch(createEmptyFarmWarehouse(),plot,2)).toThrow("FARM_HARVEST_INVALID_BATCH");
  const warehouse={...stampFarmHarvestBatch(createEmptyFarmWarehouse(),plot,0),harvestSettlementV1:{batchByLand:{},carryByLand:{1:100}}};
  expect(()=>readFarmHarvestCarry(warehouse,1)).toThrow("FARM_HARVEST_INVALID_CARRY");
+});
+
+it("credits an approved whole-crop redemption without reusing or altering the sub-crop carry",()=>{
+ const receipt={landId:1 as const,cropHundredths:1890,carryIn:40,carryOut:30,creditedQuantity:19};
+ expect(addWholeHarvestToReceipt(receipt,0)).toBe(receipt);
+ expect(addWholeHarvestToReceipt(receipt,3)).toEqual({...receipt,cropHundredths:2190,creditedQuantity:22});
+ expect(()=>addWholeHarvestToReceipt(receipt,-1)).toThrow("FARM_HARVEST_INVALID_WHOLE_CREDIT");
+ expect(()=>addWholeHarvestToReceipt(receipt,Number.MAX_SAFE_INTEGER)).toThrow("FARM_HARVEST_INVALID_WHOLE_CREDIT");
 });
