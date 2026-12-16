@@ -10,4 +10,5 @@ await build({absWorkingDir:root,entryPoints:["artifacts/api-server/qa/authorized
   "export * from './lib/db/src/schema/farm-v2'; export const db={transaction:fn=>globalThis.neonQA.transaction(fn)}; export function createDatabaseConnection(){return {pool:{connect:async()=>globalThis.neonQAClient}}};"
   :"export const journalDb = {update(){throw Error('unexpected wallet mutation')}};"}));
  }}]});
-await import(new URL("./.neon-owner-proof-runtime.mjs",import.meta.url));
+if(process.argv.includes("--compile-only"))console.log("FARM_AUTHORIZED_NEON_COMPILE PASS");
+else await import(new URL("./.authorized-neon-proof-runtime.mjs",import.meta.url));
