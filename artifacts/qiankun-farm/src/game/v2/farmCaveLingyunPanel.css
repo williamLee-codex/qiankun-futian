@@ -458,17 +458,19 @@
   background: #fff1aa1c; outline: 2px solid #fff0ac;
 }
 .farm-cave-artwork-board .farm-lingyun-selected {
-  position: absolute; inset: 16% auto auto 9%; width: 37%; height: 66%;
+  position: absolute; inset: 16% auto auto 9%; width: 37%; height: 74%;
   display: block; min-width: 0; margin: 0; padding: 0; text-align: center;
   overflow: visible;
 }
+/* The approved originals carry their own gold nameplate, so the portrait spans
+   the painted niche down onto the baked plaque instead of stopping inside it. */
 .farm-cave-artwork-board .farm-cave-award-thumb {
-  position: absolute; left: 50%; top: 3%; transform: translateX(-50%);
-  width: 94%; height: 75%; display: grid; place-items: center;
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: auto; height: 100%; display: block;
   margin: 0; padding: 0; border: 0; background: transparent;
 }
 .farm-cave-artwork-board .farm-cave-award-portrait {
-  display: block; width: 100%; height: 100%; object-fit: contain;
+  display: block; width: auto; height: 100%; max-width: none; object-fit: contain;
   filter: drop-shadow(0 6px 8px #002c);
 }
 .farm-cave-artwork-board .farm-cave-display-emblem {
@@ -506,17 +508,22 @@
 .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-display-primary:disabled {
   opacity: .46; cursor: not-allowed; background: #091e1e65;
 }
+/* The two secondary entries sit in the empty band under the baked action, and
+   the remove control under them; nothing overlaps the painted plaque. */
 .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:not(.farm-cave-display-primary) {
-  position: absolute; top: 84.7%; left: 10%; width: 17%; height: 5.1%;
+  position: absolute; top: 88.4%; height: 5%;
   min-height: 0; padding: 0 2px;
   border: 1px solid #f0ca76b0; border-radius: 12px;
   background: #123e37dc; color: #ffe3a6; font: 600 clamp(9px, 1.1vw, 14px)/1.1 "Noto Sans TC", sans-serif;
 }
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:first-of-type {
+  left: 53.5%; width: 18%;
+}
 .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-linlang-entry {
-  left: 29%; width: 16%;
+  left: 73%; width: 18%;
 }
 .farm-v2-canvas.interior .farm-cave-artwork-board .farm-cave-display-remove {
-  position: absolute; left: 65%; top: 87.4%; width: 20%; height: 4%;
+  position: absolute; left: 53.5%; top: 93.8%; width: 37.5%; height: 3.4%;
   margin: 0; padding: 0; border: 0; background: #002a2699;
   color: #ffe6b3; font: 600 clamp(9px, 1.05vw, 13px)/1.1 "Noto Sans TC", sans-serif;
   text-decoration: underline;
@@ -543,7 +550,7 @@
   .farm-cave-artwork-board .farm-lingyun-selected {
     inset: 12% auto auto 26%; width: 48%; height: 31%;
   }
-  .farm-cave-artwork-board .farm-cave-award-thumb { top: 1%; width: 92%; height: 74%; }
+  .farm-cave-artwork-board .farm-cave-award-thumb { top: 0; width: auto; height: 100%; }
   .farm-cave-artwork-board .farm-cave-display-emblem { top: 22%; width: 42%; }
   .farm-cave-artwork-board .farm-cave-display-item {
     bottom: 3%; font-size: clamp(10px, 3.05vw, 17px);
@@ -560,14 +567,17 @@
     left: 15.3%; top: 80.7%; width: 69.6%; height: 10.4%;
   }
   .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:not(.farm-cave-display-primary) {
-    top: 91.9%; left: 19%; width: 26%; height: 3.5%;
+    top: 91.8%; height: 3.4%;
     font-size: clamp(8px, 2vw, 11px);
   }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:first-of-type {
+    left: 15.3%; width: 32%;
+  }
   .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-linlang-entry {
-    left: 55%; width: 24%;
+    left: 52.7%; width: 32%;
   }
   .farm-v2-canvas.interior .farm-cave-artwork-board .farm-cave-display-remove {
-    left: 37%; top: 95.7%; width: 26%; height: 2.6%;
+    left: 15.3%; top: 95.4%; width: 69.6%; height: 2.6%;
     font-size: clamp(8px, 1.9vw, 10px);
   }
 }

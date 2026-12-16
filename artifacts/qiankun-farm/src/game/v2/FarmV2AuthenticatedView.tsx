@@ -13,7 +13,7 @@ import { FarmTerraceHub } from "./FarmTerraceHub";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
 import { useFarmV2Capabilities } from "./farmV2Capabilities";
 import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
-import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
+import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
 import { useAndroidBack } from "./farmAndroidBack";
@@ -863,6 +863,7 @@ export function FarmV2AuthenticatedView(props: {
         ownCaveDecor={{
           label: slot => caveDecorLabel(data.warehouse, slot, linlangOwnedEnabled),
           artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL, linlangOwnedEnabled),
+          acquisition: slot => caveDecorAcquisition(data.warehouse, slot, linlangOwnedEnabled),
           choose: (slot, anchor) => {
             if (busy || !displayedCave?.slots.some(s => s.slot === slot && s.unlocked)) return;
             caveBagOpener.current = anchor;
