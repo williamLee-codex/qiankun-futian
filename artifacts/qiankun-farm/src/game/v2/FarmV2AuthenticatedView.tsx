@@ -8,6 +8,7 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2Quic
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmTerraceChestBag, type FarmTerraceChestTransport } from "./FarmTerraceChestBag";
 import { terraceChestLaunchGate } from "./terraceChestLaunchGate";
+import { FarmTerraceHub } from "./FarmTerraceHub";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
 import { useFarmV2Capabilities } from "./farmV2Capabilities";
 import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
@@ -890,7 +891,10 @@ export function FarmV2AuthenticatedView(props: {
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory, linlangOwnedEnabled)}
-        chestTab={terraceChests && <FarmTerraceChestBag pending={chestRequest} assetBase={import.meta.env.BASE_URL} {...terraceChests} />}
+        chestTab={<FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
+          chests={terraceChests}
+          fruitShop={capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined}
+          treasure={capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined} />}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"

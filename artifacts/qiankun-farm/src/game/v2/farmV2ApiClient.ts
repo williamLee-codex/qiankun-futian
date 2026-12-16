@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
+import { fruitShopTransport } from "./farmTerraceFruitShopTransport";
+import { treasureTransport } from "./farmTerraceTreasureTransport";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},
@@ -442,6 +444,14 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    terraceFruitShopTransport: fruitShopTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terraceTreasureTransport: treasureTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
     terraceChestTransport: {
       read: () => request<unknown>("farm/v2/terrace/chests", "GET"),
       open: ({tier, mode, id}: import("./farmTerraceChestTransport").FarmTerraceChestCommand) =>
