@@ -18,6 +18,10 @@ import {
   farmV2LandEntityToPersistence,
 } from "./farm-v2-mappers";
 
+import { FARM_V2_LANDS } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
+import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
+import { requireFarmerHarvestHistory0051 } from "./farm-v2-farmer-write-guard-0051";
+
 type Input = { userId: string; requestId: string; now?: number };
 export function claimFarmV2ChaosSeeds(input: Input) {
   const now = input.now ?? Date.now();
@@ -127,11 +131,28 @@ export function settleFarmV2Farmer(input: Input) {
       if (rows.length !== 6) throw new Error("FARM_INITIALIZATION_INCOMPLETE");
       if (!player.firstFarmEnteredAt)
         throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
-      const previousWarehouse = player.warehouseState as FarmWarehouse;
+      const previousWarehouse = player.warehouseState as FarmWarehouse &
+        Parameters<typeof requireFarmerHarvestHistory0051>[0]["previousWarehouse"];
+      const lands = rows.map(farmV2LandRowToEntity);
+      const candidates = farmer.entitled ? lands.filter((land) => {
+        if (!land.accessActive || !farmer.enabledByLand[land.landId]) return false;
+        if ((land.lifecycle === "GROWING" || land.lifecycle === "MATURE") &&
+            land.plantedAt !== null && land.maturesAt !== null && land.maturesAt <= now) return true;
+        return (land.lifecycle === "EMPTY" || land.lifecycle === "LOCKED") &&
+          previousWarehouse.seeds[land.landId] >= FARM_V2_LANDS[land.landId - 1].capacity;
+      }) : [];
+      await requireFarmerHarvestHistory0051({
+        userId: input.userId, now, candidates, previousWarehouse,
+      }, {
+        readEnrollment: (at) => readFarmHarvestEnrollment(tx, at),
+        // This retained settlement engine cannot consume a historic snapshot.
+        // Never permit stamped or newly enrolled batches through its legacy path.
+        readHistory: async () => undefined,
+      });
       let warehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
-      for (const row of rows) {
-        const land = farmV2LandRowToEntity(row);
+      for (const [index, row] of rows.entries()) {
+        const land = lands[index];
         const result = executeFarmerLandTransaction({
           farmer,
           land,
