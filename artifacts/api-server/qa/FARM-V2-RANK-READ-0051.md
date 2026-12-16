@@ -1,0 +1,31 @@
+# Farm V2 0051 ranking read reconstruction
+
+Scope: rebuild **only** the two deployed read handlers. The verified 0051
+serverless artifact locates the pure read module at `src/lib/farm-v2-rank-read.ts`
+(lines 59673–59726 in the retained artifact) and mounts the preview gate and
+handlers at lines 64631–64673. The original artifact is a behavior reference,
+not authoritative unbundled source; this TypeScript is a reconstruction.
+The known 0054 rank candidate is frontend and isolated preview tooling, not an
+authentic copy of this backend module. No original 0026 schema is added here.
+
+- Preserve gate: `VERCEL_ENV=preview` and `FARM_V2_RANK_READ_PREVIEW=1` only;
+  otherwise return `404 FARM_RANK_READ_DISABLED` before identity, with
+  `Cache-Control: private, no-store`.
+- Keep the existing Farm launch identity middleware and do not accept a viewer
+  ID from URL, header beyond existing auth, or request body. Peak is registered
+  before the generic two-segment route.
+- Bind parameters to the two original SELECT statements. Preserve validation,
+  fixed UUID requirement, object projection, null-to-404 and normal error path.
+  Nothing here installs, mutates or settles ranks, changes thresholds, reads
+  real player data or enables the preview flag.
+
+Independent unit checks, Node 24:
+`node --test artifacts/api-server/qa/farm-v2-rank-read.test.mjs`.
+
+HTTP proof: bundle `artifacts/api-server/qa/farm-v2-rank-read.http-proof.mts`
+with esbuild for Node (platform=node, format=cjs, bundle=true), run
+`node --test <output.cjs>`. It uses genuine launch-auth middleware + Express;
+a pinned fake HTTPS origin is redirected in test code to a loopback authority.
+Only loopback sockets are used. The read projection is a stub. Verify the
+existing exact 0026 projections and grants separately in the designated test
+database before calling this end-to-end; keep production flags and DB unchanged.
