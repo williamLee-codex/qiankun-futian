@@ -1,3 +1,5 @@
+import { timingSafeEqual as chaosTimingSafeEqual } from "node:crypto";
+import { createOrdinaryChaosMailbox, createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-chaos-mail-0051";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { recurringTasksOpen } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
@@ -118,6 +120,29 @@ const farmRecoverySweep: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+const chaosMailOn = () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1";
+const ordinaryChaosMailbox = createOrdinaryChaosMailbox((sql, params) => pool.query(sql, params));
+const farmPlanterRewards = createFarmPlanterRewards((sql, params) => pool.query(sql, params));
+router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!chaosMailOn()) {
+    res.status(404).json({ error: "FARM_CHAOS_MAIL_DISABLED" });
+    return;
+  }
+  const expected = Buffer.from(process.env.CRON_SECRET ?? "");
+  const provided = Buffer.from(req.header("authorization")?.match(/^Bearer ([^\s]{1,256})$/i)?.[1] ?? "");
+  if (!expected.length || expected.length !== provided.length || !chaosTimingSafeEqual(expected, provided)) {
+    res.status(403).json({ error: "FARM_CHAOS_MAIL_SWEEP_FORBIDDEN" });
+    return;
+  }
+  const settled = await Promise.allSettled([ordinaryChaosMailbox.sweep(), farmPlanterRewards.sweepChaosInbox()]);
+  const result = settled.map((outcome) => outcome.status === "fulfilled" ? outcome.value : void 0);
+  if (result.some((value) => value === void 0)) {
+    res.status(503).json({ error: "FARM_CHAOS_MAIL_SWEEP_UNAVAILABLE" });
+    return;
+  }
+  res.json({ ordinary: result[0], crystal: result[1] });
+});
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
 // Operator-only transaction health. Closed unless an operator key is set, and
@@ -244,6 +269,27 @@ router.get("/farm/v2/bonuses", async (_req, res) => {
   }
 });
 mountFarmV2ReleasedRosterStatus(router, readReleasedFriendRosterStatus);
+router.post("/farm/v2/chaos-crystal/sync", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!chaosMailOn()) {
+    res.status(404).json({ error: "FARM_CHAOS_MAIL_DISABLED" });
+    return;
+  }
+  if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length !== 0)) {
+    res.status(400).json({ error: "INVALID_FARM_CHAOS_CRYSTAL_REQUEST" });
+    return;
+  }
+  try {
+    res.json(await farmPlanterRewards.settleChaos(String(res.locals.authenticatedUserId ?? "")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
 router.get("/farm/v2/first-purchase", async (_req,res,next) => {
  try {
   const result=await farmFirstPurchasePlatformRequest(String(res.locals.launchToken),"status");
@@ -872,4 +918,3 @@ router.post("/farm/v2/signin/:action", async (req, res, next) => {
 router.use("/farm/v2", farmV2ErrorHandler);
 
 export default router;
-
