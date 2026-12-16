@@ -47,6 +47,7 @@ vi.mock("../lib/farm-v2-friend-authority", () => ({
   withFarmFriendAuthority: vi.fn(),
 }));
 vi.mock("../lib/farm-v2-workshop", () => ({ mutateFarmV2Workshop: vi.fn() }));
+vi.mock("../lib/farm-v2-idempotency", () => ({ runFarmV2IdempotentMutation: vi.fn() }));
 vi.mock("../lib/farm-v2-friends", () => ({
   readFarmV2Friends: vi.fn(),
   readReleasedFriendRosterStatus: vi.fn(),
@@ -96,6 +97,10 @@ const paths = [
   "seeds/6/purchase",
   "crops/6/exchange",
   "consumables/use",
+  "consumables/mystic-pot",
+  "consumables/planter-upgrade",
+  "consumables/random-earth-pot",
+  "consumables/random-yellow-pot",
   "internal/effective-paid/reconcile",
 ];
 it.each(paths)(

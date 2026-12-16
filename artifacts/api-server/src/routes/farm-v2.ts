@@ -18,6 +18,7 @@ import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { pool } from "@workspace/db";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
+import { useFarmV2PlanterUpgrade, useFarmV2MysticPotUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
 import { readFarmV2Friends, readReleasedFriendRosterStatus, visitFarmV2Cave } from "../lib/farm-v2-friends";
@@ -810,6 +811,68 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
     next(error);
   }
 },true));
+
+const mysticPotUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_mystic_pot(text,text,text)'),'EXECUTE'),false)";
+const planterUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_planter_pot(text,text,text,text)'),'EXECUTE'),false) AND coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_planter_upgrades(text)'),'EXECUTE'),false)";
+const planterUpgradeConflicts = ["FARM_MYSTIC_POT_NOT_ELIGIBLE", "FARM_TALISMAN_NO_STOCK", "WORKSHOP_RECOVERY_REQUIRED", "REQUEST_ID_ACTION_MISMATCH", "MUTATION_IN_PROGRESS", "MUTATION_RECOVERY_REQUIRED", "FARM_PLANTER_UPGRADE_USE_NEW_CLIENT"];
+router.post("/farm/v2/consumables/planter-upgrade", authorizedRoute(async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const { potId, itemId } = req.body ?? {};
+  if (!validFarmMysticPotId(potId) || !validFarmPlanterUpgradeItem(itemId) || Object.keys(req.body ?? {}).length !== 2) {
+    res.status(400).json({ error: "INVALID_FARM_MYSTIC_POT_UPGRADE" });
+    return;
+  }
+  const requestId = String(req.header("x-request-id") ?? "").trim();
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) {
+    res.status(400).json({ error: "REQUEST_ID_REQUIRED" });
+    return;
+  }
+  try {
+    const capability = await pool.query("select " + planterUpgradePermission + " as enabled");
+    if (capability.rows[0]?.enabled !== true) {
+      res.status(404).json({ error: "FARM_MYSTIC_POT_UPGRADE_NOT_OPEN" });
+      return;
+    }
+    res.json(await useFarmV2PlanterUpgrade({ userId: String(res.locals.authenticatedUserId), requestId, potId, itemId }));
+  } catch (error) {
+    const cause = error as {message?: string; cause?: {message?: string}};
+    const reason = cause.cause?.message ?? cause.message;
+    if (reason && planterUpgradeConflicts.includes(reason)) {
+      res.status(409).json({ error: reason });
+      return;
+    }
+    next(error);
+  }
+}, true));
+router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const potId = req.body?.potId;
+  if (!validFarmMysticPotId(potId) || Object.keys(req.body).length !== 1) {
+    res.status(400).json({ error: "INVALID_FARM_MYSTIC_POT_UPGRADE" });
+    return;
+  }
+  const requestId = String(req.header("x-request-id") ?? "").trim();
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) {
+    res.status(400).json({ error: "REQUEST_ID_REQUIRED" });
+    return;
+  }
+  try {
+    const capability = await pool.query("select " + mysticPotUpgradePermission + " as enabled");
+    if (capability.rows[0]?.enabled !== true) {
+      res.status(404).json({ error: "FARM_MYSTIC_POT_UPGRADE_NOT_OPEN" });
+      return;
+    }
+    res.json(await useFarmV2MysticPotUpgrade({ userId: String(res.locals.authenticatedUserId), requestId, potId }));
+  } catch (error) {
+    const cause = error as {message?: string; cause?: {message?: string}};
+    const reason = cause.cause?.message ?? cause.message;
+    if (reason && ["FARM_MYSTIC_POT_NOT_ELIGIBLE", "FARM_TALISMAN_NO_STOCK", "WORKSHOP_RECOVERY_REQUIRED", "REQUEST_ID_ACTION_MISMATCH"].includes(reason)) {
+      res.status(409).json({ error: reason });
+      return;
+    }
+    next(error);
+  }
+}, true));
 
 mountFarmV2PlanterVouchers(router, (sql, params) => pool.query(sql, params),
   () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1");
