@@ -18,11 +18,13 @@ describe("Farm V2 runtime capabilities", () => {
       linlang: { commerce: true, display: true, growth: "true", sale: 1, purchase: true },
       friends: { oneClick: true, batch: "1" },
       talisman: true,
+      merit: false,
       harvest: { manual0051: true, quick0051: "1" },
     })).toEqual({
       linlang: { commerce: true, display: true, growth: false, sale: false, purchase: true },
       friends: { oneClick: true, batch: false },
       talisman: true,
+      merit: false,
       terrace: { fruitShop: false, treasureDisplay: false },
       harvest: { manual0051: true, quick0051: false },
     });

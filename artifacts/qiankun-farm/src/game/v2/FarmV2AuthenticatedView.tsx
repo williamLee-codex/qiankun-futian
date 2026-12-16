@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import "./farmHarvestReceipt.css";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
@@ -59,7 +60,7 @@ const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
   <p role="status">開啟介面中…</p>
   <button type="button" onClick={back}>返回外觀</button>
 </div>;
-const hallInteriors:FarmHallInteriors={
+const baseHallInteriors:FarmHallInteriors={
   heaven:back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} onClose={back}/></Suspense>,
   merit:back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back}/></Suspense>,
   mountain:back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back}/></Suspense>,
@@ -140,6 +141,10 @@ export function FarmV2AuthenticatedView(props: {
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   // The server decides which approved surfaces render; a build flag cannot override it.
   const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
+  const hallInteriors = useMemo<FarmHallInteriors>(() => capabilities.merit && firstPurchaseApi?.meritTransport
+    ? {...baseHallInteriors, merit: back => <Suspense fallback={hallLoading(back)}>
+        <MeritInterior embeddedInDialog onClose={back} transport={firstPurchaseApi.meritTransport}/></Suspense>}
+    : baseHallInteriors, [capabilities.merit, firstPurchaseApi?.meritTransport]);
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);

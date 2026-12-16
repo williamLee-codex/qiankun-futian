@@ -22,6 +22,7 @@ import { db, pool } from "@workspace/db";
 import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
+import { mountFarmV2Merit } from "./farm-v2-merit";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -290,6 +291,35 @@ mountFarmTerraceFruitShop(router, {
 mountFarmTerraceTreasureDisplay(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
+});
+mountFarmV2Merit(router, {
+  enabled: () => process.env.FARM_V2_MERIT_ENABLED === "1",
+  now: () => Date.now(),
+  wallet: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_wallet($1::uuid) as coins", [actor]);
+    const coins = (rows[0] as { coins?: unknown } | undefined)?.coins;
+    if (typeof coins !== "number" || !Number.isSafeInteger(coins) || coins < 0) throw new Error("MERIT_WALLET_UNAVAILABLE");
+    return coins;
+  },
+  donations: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_donations($1::uuid) as result", [actor]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
+  },
+  mountains: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
+  },
+  debit: async (actor, requestId, coins) => {
+    await pool.query("select farm_v2_bank.post_coin($1::uuid,$2::uuid,$3::int,'debit','merit_donation',$4::text)", [actor, requestId, coins, requestId]);
+  },
+  recordDonation: async (actor, entry) => {
+    await pool.query("select farm_v2_merit_record_donation($1::uuid,$2::uuid,$3::int,$4::int,$5::text,$6::int,$7::timestamptz)",
+      [actor, entry.requestId, entry.coins, entry.merit, entry.month, entry.carry, new Date(entry.occurredAt).toISOString()]);
+  },
+  recordMountain: async (actor, entry) => {
+    await pool.query("select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz)",
+      [actor, entry.species, new Date(entry.plantedAt).toISOString()]);
+  },
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/capabilities", (_req, res) => {

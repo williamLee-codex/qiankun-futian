@@ -7,6 +7,7 @@ describe("Farm V2 server capability authority", () => {
       linlang: { commerce: false, display: false, growth: false, sale: false, purchase: false },
       friends: { oneClick: false, batch: false },
       talisman: false,
+      merit: false,
       terrace: { fruitShop: false, treasureDisplay: false },
       harvest: { manual0051: false, quick0051: false },
     });

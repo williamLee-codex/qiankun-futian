@@ -9,6 +9,7 @@ export type FarmV2Capabilities = {
   linlang: { commerce: boolean; display: boolean; growth: boolean; sale: boolean; purchase: boolean };
   friends: { oneClick: boolean; batch: boolean };
   talisman: boolean;
+  merit: boolean;
   terrace: { fruitShop: boolean; treasureDisplay: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
@@ -17,6 +18,7 @@ export const CLOSED_FARM_V2_CAPABILITIES: FarmV2Capabilities = {
   linlang: { commerce: false, display: false, growth: false, sale: false, purchase: false },
   friends: { oneClick: false, batch: false },
   talisman: false,
+  merit: false,
   terrace: { fruitShop: false, treasureDisplay: false },
   harvest: { manual0051: false, quick0051: false },
 };
@@ -41,6 +43,7 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
     },
     friends: { oneClick: friends("oneClick"), batch: friends("batch") },
     talisman: (value as { talisman?: unknown }).talisman === true,
+    merit: (value as { merit?: unknown }).merit === true,
     terrace: {
       fruitShop: group((value as { terrace?: unknown }).terrace)("fruitShop"),
       treasureDisplay: group((value as { terrace?: unknown }).terrace)("treasureDisplay"),
