@@ -888,7 +888,7 @@ span.farm-v2-cave-formation { pointer-events: none; }
   background:linear-gradient(145deg,#1b392d,#142920);
 }
 .farm-formation-panel :is(.farm-formation-hero,.farm-formation-thumb) {
-  margin:0; display:block; width:100%; height:clamp(100px,23vh,190px); object-fit:contain;
+  margin:0; display:block; width:100%; height:clamp(100px,23vh,190px); max-height:none; object-fit:contain;
 }
 .farm-formation-card { display:grid; gap:5px; font-size:.82rem; }
 .farm-formation-card > span { line-height:1.3; }
