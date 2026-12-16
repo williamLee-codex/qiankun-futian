@@ -4,9 +4,9 @@ import { farmV2PlatformFetch } from "../src/lib/farm-v2-platform-fetch";
 import { requestFarmV2PlatformSession } from "../src/lib/farm-v2-platform";
 import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-auth";
 
-const core = "https://farm-v2-test-core-20261216-3hqks2gqd-williamlee-codexs-projects.vercel.app";
+const core = "https://farm-v2-test-core-20261216-69081b75w-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-preview-http-proof-20261216";
+const ref = "xiaowei/farm-v2-b10-neon-browser-proof-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
@@ -88,11 +88,20 @@ async function prove() {
     const {default:app}=await import("../src/app");
     const {pool} = await import("@workspace/db");
     const {farmAuthorityPool} = await import("../src/lib/farm-v2-authority");
+    const {default:express}=await import("express");
+    const {resolve:resolveStatic}=await import("node:path");
+    const staticApp=express();
+    staticApp.use(express.static(resolveStatic("artifacts/qiankun-farm/dist/public"),{dotfiles:"deny",index:"index.html"}));
     const server=createServer((req,res)=>{
-      const path=req.url;
-      if (req.method!=="GET" || !["/api/farm/v2/state","/api/farm/v2/tasks"].includes(path ?? "")
-        || req.socket.remoteAddress!=="127.0.0.1") {
-        res.statusCode=404; return void res.end();
+      const path=new URL(req.url??"/","http://127.0.0.1").pathname;
+      if(req.socket.remoteAddress!=="127.0.0.1"){res.statusCode=404;return void res.end();}
+      if(!path.startsWith("/api/")) {
+        if(req.method==="GET"||req.method==="HEAD") return staticApp(req,res);
+        res.statusCode=405;return void res.end();
+      }
+      const knownRead=req.method==="GET" && ["/api/farm/v2/state","/api/farm/v2/tasks","/api/farm/v2/capabilities","/api/farm/v2/bonuses"].includes(path);
+      if(!knownRead && !(req.method==="POST" && path==="/api/farm/v2/session")){
+        res.statusCode=404;return void res.end();
       }
       app(req,res);
     });
@@ -101,6 +110,7 @@ async function prove() {
       const address=server.address();
       assert(address && typeof address!=="string" && address.address==="127.0.0.1");
       const origin="http://127.0.0.1:"+address.port;
+      e.FARM_V2_ALLOWED_ORIGIN=origin;
       const get=(path:string,token?:string)=>fetch(origin+path,{headers:token?{authorization:"Bearer "+token}:{},redirect:"error",signal:AbortSignal.timeout(19000)});
       stage="loopback_default_closed";
       const disabled=await get("/api/farm/v2/state",session);
@@ -147,6 +157,60 @@ async function prove() {
         if(priorStart===undefined) delete e.FARM_V2_TASKS_START_AT;
         else e.FARM_V2_TASKS_START_AT=priorStart;
       }
+      stage="native_chromium_start";
+      const {resolve}=await import("node:path");
+      const {pathToFileURL}=await import("node:url");
+      const qaRequire=createRequire(pathToFileURL(resolve(".qa-browser-deps/package.json")));
+      const {chromium}=await import(pathToFileURL(qaRequire.resolve("playwright-core")).href);
+      const {default:pack}=await import(pathToFileURL(qaRequire.resolve("@sparticuz/chromium")).href);
+      const browser=await chromium.launch({headless:true,args:pack.args,executablePath:await pack.executablePath()});
+      try {
+        for(const viewport of [{width:1366,height:768},{width:393,height:852}]) {
+          stage="native_chromium_login_"+viewport.width;
+          const fixture=await farmV2PlatformFetch(new URL("/api/replit/farm-v2/preview-fixture",core),{
+            method:"POST",headers:{"content-type":"application/json","x-farm-v2-shared-secret":e.FARM_V2_BRIDGE_SHARED_SECRET!},
+            body:"{}",signal:AbortSignal.timeout(18000),cache:"no-store"
+          });
+          assert.equal(fixture.status,200);
+          const entry=await fixture.json();
+          assert.equal(typeof entry.launchToken,"string");
+          const context=await browser.newContext({viewport,serviceWorkers:"block"});
+          let browserSession: string | undefined;
+          const sessionAudit: Promise<unknown>[]=[];
+          try {
+            await context.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+            const page=await context.newPage();
+            page.on("response",response=>{
+              if(response.url()!==origin+"/api/farm/v2/session"||response.request().method()!=="POST"||!response.ok())return;
+              sessionAudit.push(response.json().then(body=>{if(body.userId===actor&&/^fvs1\.[A-Za-z0-9_-]{43}$/.test(body.sessionToken))browserSession=body.sessionToken;}).catch(()=>{}));
+            });
+            const waitState=page.waitForResponse((r)=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==="/api/farm/v2/state"&&r.request().method()==="GET",{timeout:20000});
+            await page.goto(origin+"/?launchToken="+encodeURIComponent(entry.launchToken),{waitUntil:"domcontentloaded",timeout:20000});
+            const stateResponse=await waitState;
+            assert.equal(stateResponse.status(),200);
+            const browserState=await stateResponse.json();
+            assert.equal(browserState.player.userId,actor);
+            assert.deepEqual(browserState.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
+            assert.equal(new URL(page.url()).searchParams.has("launchToken"),false);
+            stage="native_chromium_field_dialog_"+viewport.width;
+            const fields=page.locator("button[data-farm-plot]");
+            await fields.last().waitFor({state:"visible",timeout:15000});
+            assert.equal(await fields.count(),6);
+            await page.locator('button[data-farm-plot="2"]').click({timeout:10000});
+            await page.locator(".farm-v2-field-dialog .farm-v2-field-card").waitFor({state:"visible",timeout:10000});
+            await Promise.allSettled(sessionAudit);
+            assert(browserSession);
+          } finally {
+            await Promise.allSettled(sessionAudit);
+            await context.close().catch(()=>{});
+            if(browserSession){
+              const revoked=await requestFarmV2PlatformSession(browserSession,"revoke");
+              assert("revoked" in revoked && revoked.revoked===true);
+            }
+          }
+        }
+      } finally { await browser.close(); }
+
       classification="ready";
     } finally {
       e.FARM_V2_ENTRY_ENABLED="0";
@@ -168,9 +232,9 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_PREVIEW_HTTP PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true");
+  console.log("FARM_B10_NEON_BROWSER PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true desktop=pass mobile=pass");
 }
 await prove().catch(()=>{
-  console.error("FARM_B10_PREVIEW_HTTP FAIL stage="+stage);
+  console.error("FARM_B10_NEON_BROWSER FAIL stage="+stage);
   process.exitCode = 1;
 });
