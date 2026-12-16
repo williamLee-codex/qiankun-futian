@@ -1237,3 +1237,14 @@ span.farm-v2-cave-formation { pointer-events: none; }
   .farm-formation-panel label.farm-formation-picker {left:51%;}
   .farm-formation-panel .farm-formation-catalog, .farm-formation-panel .farm-formation-claim {inset:16.5% 8.3% 10%;}
 }
+
+/* Short desktop windows: keep the corner tools with the scene so they
+   cannot cover the warehouse or fields when the player scrolls down. */
+@media (min-width: 1001px) and (max-height: 700px) {
+  .farm-v2-authenticated-view .farm-v2-scene-tools-anchor > .farm-v2-corner-tools {
+    position: absolute;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 174px !important;
+    gap: 6px !important;
+  }
+}
