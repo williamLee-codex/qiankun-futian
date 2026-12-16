@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
-  "buildCommand": "node artifacts/api-server/qa/build-b10-preview-login-proof.mjs && mkdir -p public && printf '%s' 'isolated first-entry test; no API routes' > public/index.html",
+  "buildCommand": "NODE_ENV=production node artifacts/api-server/qa/build-b10-preview-login-proof.mjs && mkdir -p public && printf '%s' 'isolated first-entry test; no API routes' > public/index.html",
   "outputDirectory": "public",
   "git": {"deploymentEnabled": false},
   "regions": ["sin1"]
