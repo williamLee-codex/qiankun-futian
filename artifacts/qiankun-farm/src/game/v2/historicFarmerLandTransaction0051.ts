@@ -6,7 +6,7 @@ import { applyHarvestYield, formationBonuses, type FormationBonuses } from "./fo
 import { applyNewbieHarvestMultiplier, isNewbieHarvestWindow } from "./timeRuntime";
 import { depositHarvest } from "./warehouseRuntime";
 import { addWholeHarvestToReceipt, creditFarmHarvestCarry, forgetFarmHarvestBatch, stampFarmHarvestBatch } from "./farmHarvestCarry";
-import { creditLinlangYield, stampLinlangYieldBatch } from "./linlangYieldBonus";
+import { creditLinlangYield } from "./linlangYieldBonus";
 import type { readFieldBonusSources } from "./farmAdditiveFieldBonuses";
 
 type CarryWarehouse = Parameters<typeof stampFarmHarvestBatch>[0];
@@ -28,8 +28,6 @@ type Input = {
   stampNewHarvestBatches?: boolean;
   fixedSpiritYieldAt?: (land: FarmLandId, at: number) => number | undefined;
   waiveSeedDebit?: (land: FarmLandId, at: number) => boolean;
-  /** Approved Linlang yield rate for a batch, in half-percent units. 0 keeps the released behaviour. */
-  linlangYieldAt?: (land: FarmLandId, plantedAt: number) => number;
   onActivity?: (activity: Activity) => void; onRankHarvest?: (batch: RankBatch) => void;
 };
 type Result = {land: FarmLandEntity; warehouse: CarryWarehouse; rawHarvestedQuantity: number;
@@ -46,9 +44,6 @@ function applyFixedSpiritYield(baseQuantity: number, bonuses: FormationBonuses, 
       denominator: denominator * 100
     }
   });
-}
-function stampLinlangYield(warehouse: CarryWarehouse, landId: FarmLandId, plantedAt: number, units: number) {
-  return units > 0 ? stampLinlangYieldBatch(warehouse, landId, plantedAt, units) : warehouse;
 }
 function settleFarmerLand(input: CycleInput): FarmerLandSettlement {
   const { farmer, land, now } = input;
@@ -144,6 +139,7 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
     const legacyFormation = formationBonuses(input.warehouse, now);
     let warehouse = input.warehouse;
     let wholeLegacy = 0;
+    let wholeLinlang = 0;
     let receipt: CarryReceipt | undefined;
     const settlement2 = settleFarmerLand({
       farmer: input.farmer,
@@ -162,7 +158,6 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
         if ((stamped || plantedSources) && matureSources) {
           const batch = { ...land, plantedAt };
           if (!stamped) warehouse = stampFarmHarvestBatch(warehouse, batch, plantedSources!.planter.harvest);
-          warehouse = stampLinlangYield(warehouse, landId, plantedAt, input.linlangYieldAt?.(landId, plantedAt) ?? 0);
           const settled = creditFarmHarvestCarry({
             warehouse,
             land: batch,
@@ -176,12 +171,13 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
           const linlang = creditLinlangYield({ warehouse: settled.warehouse, landId, plantedAt, rawQuantity: raw });
           warehouse = linlang.warehouse;
           const credited = settled.creditedQuantity + linlang.creditedQuantity;
+          const batchReceipt = addWholeHarvestToReceipt(settled.harvestCarry, linlang.creditedQuantity);
           receipt = receipt ? {
-            ...settled.harvestCarry,
+            ...batchReceipt,
             carryIn: receipt.carryIn,
-            cropHundredths: receipt.cropHundredths + settled.harvestCarry.cropHundredths,
+            cropHundredths: receipt.cropHundredths + batchReceipt.cropHundredths,
             creditedQuantity: receipt.creditedQuantity + credited
-          } : addWholeHarvestToReceipt(settled.harvestCarry, linlang.creditedQuantity);
+          } : batchReceipt;
           if (!Number.isSafeInteger(receipt.cropHundredths) || !Number.isSafeInteger(receipt.creditedQuantity))
             throw new Error("FARM_FARMER_HARVEST_OVERFLOW");
           input.onRankHarvest?.({
@@ -193,8 +189,12 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
         }
         const yieldQuantity = applyFixedSpiritYield(raw, legacyFormation, landId, historicSpirit);
         const creditedQuantity = applyNewbieHarvestMultiplier(yieldQuantity, firstFarmEnteredAt, occurredAt);
+        const linlang = creditLinlangYield({ warehouse, landId, plantedAt, rawQuantity: raw });
+        warehouse = linlang.warehouse;
         wholeLegacy += creditedQuantity;
-        input.onRankHarvest?.({ occurredAt, creditedQuantity, newcomerExtraQuantity: creditedQuantity - yieldQuantity });
+        // Bonus has been deposited by its own ledger, not via depositHarvest below.
+        wholeLinlang += linlang.creditedQuantity;
+        input.onRankHarvest?.({ occurredAt, creditedQuantity: creditedQuantity + linlang.creditedQuantity, newcomerExtraQuantity: creditedQuantity - yieldQuantity });
       }
     });
     if (settlement2.land.plantedAt !== land.plantedAt) {
@@ -203,7 +203,6 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
       const sources = enroll && plantedAt !== null && plantedAt >= harvestCutoverMs ? harvestSourceAt(landId, plantedAt) : void 0;
       if (sources) {
         warehouse = stampFarmHarvestBatch(warehouse, settlement2.land, sources.planter.harvest);
-        warehouse = stampLinlangYield(warehouse, landId, plantedAt!, input.linlangYieldAt?.(landId, plantedAt!) ?? 0);
       }
     }
     return {
@@ -213,17 +212,26 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
         seeds: { ...warehouse.seeds, [landId]: settlement2.seedsRemaining }
       },
       rawHarvestedQuantity: settlement2.harvestedQuantity,
-      creditedHarvestQuantity: wholeLegacy + (receipt?.creditedQuantity ?? 0),
+      creditedHarvestQuantity: wholeLegacy + wholeLinlang + (receipt?.creditedQuantity ?? 0),
       completedCycles: settlement2.completedCycles,
-      ...receipt ? { harvestCarry: addWholeHarvestToReceipt(receipt, wholeLegacy) } : {}
+      ...receipt ? { harvestCarry: addWholeHarvestToReceipt(receipt, wholeLegacy + wholeLinlang) } : {}
     };
   }
+  let warehouse = input.warehouse;
+  const linlangByMaturity = new Map<number, number>();
   const settlement = settleFarmerLand({
     farmer: input.farmer,
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
     onActivity: input.onActivity,
+    // Only a matching sow-time stamp can pay. Offline generated replacements
+    // have no trusted display provenance and intentionally receive no new stamp.
+    onHarvest: (rawQuantity, occurredAt, plantedAt) => {
+      const linlang = creditLinlangYield({ warehouse, landId, plantedAt, rawQuantity });
+      warehouse = linlang.warehouse;
+      if (linlang.creditedQuantity > 0) linlangByMaturity.set(occurredAt, linlang.creditedQuantity);
+    },
     waiveSeedDebit
   });
   const bonuses = formationBonuses(input.warehouse, input.now);
@@ -249,7 +257,7 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
     creditedHarvestQuantity = spiritAt ? firstCredit : firstCredit + nextYield * (blessed * 6 + later - blessed);
     if (firstCredit > 0) input.onRankHarvest?.({
       occurredAt: input.land.maturesAt,
-      creditedQuantity: firstCredit,
+      creditedQuantity: firstCredit + (linlangByMaturity.get(input.land.maturesAt) ?? 0),
       newcomerExtraQuantity: firstCredit - firstYield
     });
     if (spiritAt || input.onRankHarvest) for (let i = 1; i <= later; i++) {
@@ -260,7 +268,7 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
       if (spiritAt) creditedHarvestQuantity += batchCredit;
       input.onRankHarvest?.({
         occurredAt,
-        creditedQuantity: batchCredit,
+        creditedQuantity: batchCredit + (linlangByMaturity.get(occurredAt) ?? 0),
         newcomerExtraQuantity
       });
     }
@@ -268,14 +276,14 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
   return {
     land: settlement.land,
     warehouse: {
-      ...depositHarvest(input.warehouse, landId, creditedHarvestQuantity),
+      ...depositHarvest(warehouse, landId, creditedHarvestQuantity),
       seeds: {
         ...input.warehouse.seeds,
         [landId]: settlement.seedsRemaining
       }
     },
     rawHarvestedQuantity: settlement.harvestedQuantity,
-    creditedHarvestQuantity,
+    creditedHarvestQuantity: creditedHarvestQuantity + [...linlangByMaturity.values()].reduce((n, value) => n + value, 0),
     completedCycles: settlement.completedCycles
   };
 }
