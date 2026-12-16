@@ -48,14 +48,16 @@ async function run() {
   const rolledBack=new Error("expected disposable rollback");
   const simulated=new Error("expected savepoint rollback");
   const db=drizzle(client,{schema});
-  const invoke=()=>harvestFarmV2Land({userId:actor,requestId,landId:1,now:current});
-  const read=async()=> {
+  const ids=[1,2,3,4,5,6];
+  const receiptId=landId=>requestId+"-"+landId;
+  const invoke=(landId,id=receiptId(landId))=>harvestFarmV2Land({userId:actor,requestId:id,landId,now:current});
+  const read=async(landId)=> {
     const result=await client.query(`select l.lifecycle,l.version::int as version,
-     coalesce((p.warehouse_state->'crops'->>'1')::int,0) as stock,
+     coalesce((p.warehouse_state->'crops'->>$3::text)::int,0) as stock,
      (select count(*)::int from public.farm_v2_mutation where user_id=$1 and request_id=$2
-       and action='HARVEST:1' and transaction_state='COMPLETED') as completed
+       and action='HARVEST:'||$3::text and transaction_state='COMPLETED') as completed
      from public.farm_v2_player_state p join public.farm_v2_land l using(user_id)
-     where p.user_id=$1 and l.land_id=1`,[actor,requestId]);
+     where p.user_id=$1 and l.land_id=$3::text::integer`,[actor,receiptId(landId),String(landId)]);
     assert.equal(result.rowCount,1);return result.rows[0];
   };
   step="fixture";
@@ -69,25 +71,32 @@ async function run() {
         [actor,new Date(+current-1000),createEmptyFarmWarehouse(),createMissionState(+current)]);
     await client.query(`insert into public.farm_v2_land
         (user_id,land_id,access_active,lifecycle,planted_quantity,planted_at,matures_at,version)
-        values($1,1,true,'MATURE',3,$2,$3,7)`,[actor,at,new Date(+current-1000)]);
+        select $1, id, true, 'MATURE', case when id=6 then 2 else 3 end, $2, $3, 7 from generate_series(1,6) id`,[actor,at,new Date(+current-1000)]);
     step="savepoint";
     await assert.rejects(outer.transaction(async nested=>{
       globalThis.neonQA=nested;
-      const first=await invoke();
+      const first=await invoke(1);
       assert.equal(first.creditedQuantity,18);
       throw simulated;
     }),e=>e===simulated);
     globalThis.neonQA=outer;
-    assert.deepEqual(await read(),{lifecycle:"MATURE",version:7,stock:0,completed:0});
-    step="harvest";
-    const first=await invoke(), second=await invoke();
-    assert.equal(first.creditedQuantity,18);
-    assert.deepEqual(JSON.parse(JSON.stringify(second)),JSON.parse(JSON.stringify(first)));
-    const after=await read();
-    assert.notEqual(after.lifecycle,"MATURE");
-    assert.equal(after.version,8);
-    assert.equal(after.stock,18);
-    assert.equal(after.completed,1);
+    assert.deepEqual(await read(1),{lifecycle:"MATURE",version:7,stock:0,completed:0});
+    for (const landId of ids) {
+     step="harvest_field_"+landId;
+     const first=await invoke(landId), second=await invoke(landId);
+     const expected=landId===6?12:18;
+     assert.equal(first.creditedQuantity,expected);
+     assert.deepEqual(JSON.parse(JSON.stringify(second)),JSON.parse(JSON.stringify(first)));
+     const after=await read(landId);
+     assert.notEqual(after.lifecycle,"MATURE");
+     assert.equal(after.version,8);
+     assert.equal(after.stock,expected);
+     assert.equal(after.completed,1);
+     if(landId===1) {
+      await assert.rejects(invoke(2,receiptId(1)),/REQUEST_ID_ACTION_MISMATCH/);
+      assert.deepEqual(await read(2),{lifecycle:"MATURE",version:7,stock:0,completed:0});
+     }
+    }
     throw rolledBack;
    });
    throw Error("unexpected commit");
@@ -98,7 +107,7 @@ async function run() {
     (select count(*)::int from public.farm_v2_land where user_id=$1) as lands,
     (select count(*)::int from public.farm_v2_mutation where user_id=$1) as mutations`,[actor]);
   assert.deepEqual(counts,{players:0,lands:0,mutations:0});
-  console.log("FARM_NEON_OWNER_ROLLBACK PASS field=1 credited=18 replay=one_receipt rolled_back=true");
+  console.log("FARM_NEON_OWNER_ROLLBACK PASS fields=6 credits=18,18,18,18,18,12 replay=one_receipt_per_field rolled_back=true");
  } finally {
   delete globalThis.neonQA; globalThis.fetch=origFetch; await client.end().catch(()=>{});
  }
