@@ -1147,3 +1147,83 @@ span.farm-v2-cave-formation { pointer-events: none; }
   position:absolute; z-index:0; display:block; object-fit:fill;
   pointer-events:none; user-select:none;
 }
+
+/* Approved desktop/mobile panel frames. All interactive hit areas keep native controls. */
+.farm-v2-operation-dialog.farm-formation-dialog {
+  display:block; width:min(94vw, 158dvh, 1160px); max-width:none; padding:0; border:0;
+  border-radius:0; background:transparent; box-shadow:none; overflow:visible;
+}
+.farm-formation-panel {
+  position:relative; display:block; container-type:inline-size; isolation:isolate;
+  aspect-ratio:1672 / 941;
+  background:url("/images/farm/formations/formation-panel-desktop.png") center / 100% 100% no-repeat;
+}
+.farm-v2-operation-dialog.farm-formation-dialog > button {
+  position:absolute; z-index:2; inset:2.8% 1.2% auto auto; width:5.8%; height:11%; min-height:0;
+  padding:0; border:0; background:transparent; box-shadow:none; opacity:1;
+}
+.farm-formation-dialog > button svg { opacity:0; }
+.farm-formation-dialog > button:focus-visible { outline:2px solid #fff1a5; }
+.farm-formation-panel .farm-formation-switches { display:contents; }
+.farm-formation-panel .farm-formation-switches button {
+  position:absolute; z-index:1; top:12.3%; height:9.4%; width:24%;
+  padding:0; min-height:0; color:transparent; border:0; box-shadow:none; border-radius:8px; background:transparent;
+}
+.farm-formation-panel .farm-formation-switches button:nth-child(1) {left:9.7%}
+.farm-formation-panel .farm-formation-switches button:nth-child(2) {left:37.9%}
+.farm-formation-panel .farm-formation-switches button:nth-child(3) {left:61.2%}
+.farm-formation-panel .farm-formation-switches button[aria-pressed=true] {color:transparent; background:#efd18518; box-shadow:inset 0 0 0 1px #ffe7a28c}
+.farm-formation-panel :is(button,select):focus-visible {outline:2px solid #ffebad;outline-offset:1px;}
+.farm-formation-panel .farm-formation-owned {display:block;}
+.farm-formation-panel .farm-formation-art-slots {display:contents;}
+.farm-formation-art-slots > :is(span,strong,div,button), .farm-formation-panel label.farm-formation-picker {
+  position:absolute; display:grid; place-items:center; margin:0; min-width:0; box-sizing:border-box;
+  padding:0 1%; font-size:clamp(12px, 1.75cqw, 19px); text-align:center; overflow-wrap:anywhere;
+}
+.farm-formation-art-slots .farm-formation-art-image { inset:26% 50% 40% 5%; }
+.farm-formation-art-slots .farm-formation-art-image img {width:100%; height:100%; max-height:none; object-fit:contain;}
+.farm-formation-art-slots .farm-formation-art-name { inset:62.8% 62% 32% 11%; font-weight:800; }
+.farm-formation-art-slots .farm-formation-art-status { inset:70% 50.5% 24.6% 19%; }
+.farm-formation-art-slots .farm-formation-art-expiry { inset:76.1% 50.5% 18.6% 19%;font-size:clamp(10px,1.5cqw,16px); }
+.farm-formation-art-slots .farm-formation-art-effects { inset:32% 5% 51% 54%; font-weight:800; }
+.farm-formation-art-slots .farm-formation-art-source { inset:61% 5% 21% 54%; }
+.farm-formation-panel button.farm-formation-art-equip,
+.farm-formation-panel label.farm-formation-picker { top:84.8%; height:8.5%; width:23%; border-radius:8px; }
+.farm-formation-panel button.farm-formation-art-equip { left:23.8%; min-height:0; color:#ffe9ad; padding:0;
+  background:radial-gradient(ellipse at center,#1a4536 55%,transparent 75%); border:0; box-shadow:none; }
+.farm-formation-panel button.farm-formation-art-equip[data-equipped=true] {color:transparent; background:transparent;}
+.farm-formation-panel label.farm-formation-picker {left:53%; padding:0;}
+.farm-formation-picker span[aria-hidden] {pointer-events:none; color:transparent;}
+.farm-formation-picker select {
+  position:absolute; inset:0; display:block; width:100%; height:100%; opacity:0; cursor:pointer;
+}
+.farm-formation-picker:focus-within { outline:2px solid #ffe7a2; }
+.farm-formation-picker select:disabled { cursor:default; }
+.farm-formation-panel .farm-formation-catalog, .farm-formation-panel .farm-formation-claim {
+  position:absolute; inset:24% 4.2% 7%;
+  overflow:auto; align-content:start; padding:clamp(9px,1.6cqw,20px); border:1px solid #be9c61;
+  border-radius:10px; background:#0c2821; scrollbar-width:thin;
+}
+.farm-formation-panel .farm-formation-claim > button { min-height:36px; }
+@media(max-width:640px) and (orientation:portrait) {
+  .farm-v2-operation-dialog.farm-formation-dialog { width:min(97vw, 63dvh); padding:0; }
+  .farm-formation-panel { aspect-ratio:2 / 3;
+    background-image:url("/images/farm/formations/formation-panel-mobile.png"); }
+  .farm-v2-operation-dialog.farm-formation-dialog > button { inset:2.5% 6% auto auto; width:12%; height:7%; }
+  .farm-formation-panel .farm-formation-switches button {top:9.7%; height:5.6%; width:26.5%;}
+  .farm-formation-panel .farm-formation-switches button:nth-child(1) {left:8.6%}
+  .farm-formation-panel .farm-formation-switches button:nth-child(2) {left:36%; width:28%}
+  .farm-formation-panel .farm-formation-switches button:nth-child(3) {left:64.9%}
+  .farm-formation-art-slots > :is(span,strong,div,button) {font-size:clamp(12px,3.6cqw,17px);}
+  .farm-formation-art-slots .farm-formation-art-image { inset:17% 9% 63.4%; }
+  .farm-formation-art-slots .farm-formation-art-name { inset:37.6% 31% 58% 31%; font-size:clamp(10px,3.15cqw,15px);}
+  .farm-formation-art-slots .farm-formation-art-status { inset:43% 9.5% 53.6% 33%; }
+  .farm-formation-art-slots .farm-formation-art-expiry { inset:47% 9.5% 49.6% 33%;font-size:clamp(9px,2.9cqw,14px); }
+  .farm-formation-art-slots .farm-formation-art-effects { inset:55% 10% 35.6%; }
+  .farm-formation-art-slots .farm-formation-art-source { inset:70.4% 10% 18.5%; }
+  .farm-formation-panel button.farm-formation-art-equip,
+  .farm-formation-panel label.farm-formation-picker {top:84.1%; height:6%; width:38%;}
+  .farm-formation-panel button.farm-formation-art-equip {left:11%;}
+  .farm-formation-panel label.farm-formation-picker {left:51%;}
+  .farm-formation-panel .farm-formation-catalog, .farm-formation-panel .farm-formation-claim {inset:16.5% 8.3% 10%;}
+}
