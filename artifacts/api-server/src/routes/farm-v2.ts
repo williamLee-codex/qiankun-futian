@@ -23,6 +23,7 @@ import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
+import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -291,6 +292,14 @@ mountFarmTerraceFruitShop(router, {
 mountFarmTerraceTreasureDisplay(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
+});
+mountFarmV2RandomPot(router, {
+  enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",
+  redeem: async (actor, grade, requestId) => {
+    const { rows } = await pool.query(
+      "select farm_v2_random_pot_redeem($1::uuid,$2::uuid,$3::text) as result", [actor, requestId, grade]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing_item" }) as never;
+  },
 });
 mountFarmV2Merit(router, {
   enabled: () => process.env.FARM_V2_MERIT_ENABLED === "1",

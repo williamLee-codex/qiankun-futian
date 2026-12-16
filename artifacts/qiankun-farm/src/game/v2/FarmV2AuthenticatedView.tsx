@@ -141,10 +141,20 @@ export function FarmV2AuthenticatedView(props: {
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   // The server decides which approved surfaces render; a build flag cannot override it.
   const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
-  const hallInteriors = useMemo<FarmHallInteriors>(() => capabilities.merit && firstPurchaseApi?.meritTransport
-    ? {...baseHallInteriors, merit: back => <Suspense fallback={hallLoading(back)}>
-        <MeritInterior embeddedInDialog onClose={back} transport={firstPurchaseApi.meritTransport}/></Suspense>}
-    : baseHallInteriors, [capabilities.merit, firstPurchaseApi?.meritTransport]);
+  const hallInteriors = useMemo<FarmHallInteriors>(() => {
+    const interiors = {...baseHallInteriors};
+    if (firstPurchaseApi?.rankTransport) {
+      const transport = firstPurchaseApi.rankTransport;
+      interiors.heaven = back => <Suspense fallback={hallLoading(back)}>
+        <HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={transport} onClose={back}/></Suspense>;
+    }
+    if (capabilities.merit && firstPurchaseApi?.meritTransport) {
+      const transport = firstPurchaseApi.meritTransport;
+      interiors.merit = back => <Suspense fallback={hallLoading(back)}>
+        <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
+    }
+    return interiors;
+  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport]);
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);

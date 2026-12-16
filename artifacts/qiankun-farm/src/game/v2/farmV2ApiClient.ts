@@ -4,6 +4,7 @@ import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActi
 import { fruitShopTransport } from "./farmTerraceFruitShopTransport";
 import { treasureTransport } from "./farmTerraceTreasureTransport";
 import { meritTransport } from "./farmV2MeritTransport";
+import { rankTransport } from "./farmV2RankTransport";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},
@@ -445,6 +446,7 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     meritTransport: meritTransport(
       (path, method, body) => request<unknown>(path, method, body),
       () => crypto.randomUUID(),
