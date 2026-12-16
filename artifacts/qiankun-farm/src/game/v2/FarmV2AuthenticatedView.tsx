@@ -15,6 +15,7 @@ import { useFarmV2Capabilities } from "./farmV2Capabilities";
 import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
+import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -320,6 +321,7 @@ export function FarmV2AuthenticatedView(props: {
   const [charmBusy, setCharmBusy] = useState(false);
   const [upgradeEntry, setUpgradeEntry] = useState<PlanterUpgradeItem | undefined>();
   const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
+  const [upgradeTalisman, setUpgradeTalisman] = useState<PlanterUpgradeItem | null>(null);
   const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
   const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
   const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
@@ -919,7 +921,7 @@ export function FarmV2AuthenticatedView(props: {
           if (item.id==="random_yellow_pot" || item.id==="random_earth_pot") {
             setVoucherGrade(item.id==="random_earth_pot" ? "地" : "黃");
           } else if (isPlanterUpgradeItem(item.id)) {
-            openPanel("盆栽", null, item.id);
+            setUpgradeTalisman(item.id);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
@@ -961,6 +963,18 @@ export function FarmV2AuthenticatedView(props: {
           const refreshed = await refresh();
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
+        }} />}
+      {upgradeTalisman && <FarmMysticPotUpgradeDialog item={upgradeTalisman}
+        pots={workshopState(data.warehouse).pots}
+        onClose={() => setUpgradeTalisman(null)}
+        onUpgrade={async potId => {
+          if (charmInventory?.planterUpgradeUsable !== true) throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_OPEN");
+          const result = await upgradePlanterPot(upgradeTalisman, potId);
+          if (!result.successful || result.potId !== potId || result.toGrade !== planterUpgradeRules[upgradeTalisman].to)
+            throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_CONFIRMED");
+          await refresh();
+          setCharmInventory(await readCharmInventory());
+          setUpgradeTalisman(null);
         }} />}
       <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
         {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>

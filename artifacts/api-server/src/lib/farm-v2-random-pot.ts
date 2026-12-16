@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomInt } from "node:crypto";
 
 export const RANDOM_POT_GRADES = ["黃", "地"] as const;
 export type RandomPotGrade = (typeof RANDOM_POT_GRADES)[number];
@@ -8,17 +8,21 @@ export function isRandomPotGrade(value: unknown): value is RandomPotGrade {
   return typeof value === "string" && (RANDOM_POT_GRADES as readonly string[]).includes(value);
 }
 
+export type SpeciesDraw = (species: readonly number[]) => number;
+
+/** Uniform pick over the six approved species using the CSPRNG. */
+export const secureSpeciesDraw: SpeciesDraw = species => species[randomInt(0, species.length)]!;
+
 /**
- * The grade is fixed by the voucher and the species set is the six approved
- * farm species. The draw is derived from the user and their request id, so the
- * server alone decides it and the same request always yields the same pot.
+ * The grade comes from the voucher and the species is drawn by the server with
+ * a secure random source. Nothing a player sends can steer the draw, and the
+ * result is persisted before it is returned so a replay never re-rolls.
  */
-export function drawRandomPot(input: { userId: string; requestId: string; grade: RandomPotGrade }) {
+export function drawRandomPot(input: { grade: RandomPotGrade; draw?: SpeciesDraw }) {
   if (!isRandomPotGrade(input.grade)) throw new Error("RANDOM_POT_GRADE_INVALID");
-  const digest = createHash("sha256")
-    .update(`farm_v2_random_pot:${input.userId.toLowerCase()}:${input.requestId.toLowerCase()}:${input.grade}`)
-    .digest();
-  const species = FARM_SPECIES[digest[0]! % FARM_SPECIES.length]!;
+  const draw = input.draw ?? secureSpeciesDraw;
+  const species = draw(FARM_SPECIES);
+  if (!(FARM_SPECIES as readonly number[]).includes(species)) throw new Error("RANDOM_POT_DRAW_INVALID");
   return { id: `pot-${species}-${input.grade}`, species, grade: input.grade };
 }
 

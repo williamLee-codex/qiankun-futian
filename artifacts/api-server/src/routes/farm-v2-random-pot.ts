@@ -15,8 +15,8 @@ function requestId(req: { body?: unknown; headers?: Record<string, unknown> }): 
 
 export type RandomPotDeps = {
   enabled(grade: RandomPotGrade): boolean;
-  /** Consumes one voucher of the grade; returns the stored receipt on replay. */
-  redeem(actor: string, grade: RandomPotGrade, requestId: string): Promise<
+  /** One atomic step: voucher debit, draw, warehouse grant and receipt. */
+  redeem(actor: string, grade: RandomPotGrade, requestId: string, species: number): Promise<
     | { status: "redeemed" | "already_redeemed"; reward: { id: string; species: number; grade: string } }
     | { status: "missing_item" | "recovery_required" }
   >;
@@ -40,10 +40,12 @@ export function mountFarmV2RandomPot(router: IRouter, deps: RandomPotDeps) {
     const id = requestId(req);
     if (!id) { res.status(400).json({ status: "invalid_request" }); return; }
     try {
-      const outcome = await deps.redeem(actor, grade, id);
+      const drawn = drawRandomPot({ grade });
+      const outcome = await deps.redeem(actor, grade, id, drawn.species);
       if (!("reward" in outcome)) { res.status(409).json(outcome); return; }
-      const expected = drawRandomPot({ userId: actor, requestId: id, grade });
-      if (outcome.reward.id !== expected.id || outcome.reward.species !== expected.species) {
+      // A replay keeps the stored pot, so only a mismatch signals a broken ledger.
+      if (outcome.reward.grade !== grade || !Number.isInteger(outcome.reward.species)
+          || outcome.reward.id !== `pot-${outcome.reward.species}-${grade}`) {
         res.status(503).json({ status: "recovery_required" }); return;
       }
       res.json(outcome);

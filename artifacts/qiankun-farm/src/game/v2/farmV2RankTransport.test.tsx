@@ -63,6 +63,18 @@ describe("天道殿 panel", () => {
     expect(peak.mock.calls[0]![1]).toBeNull();
   });
 
+  it("keeps working on a phone viewport", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const board = vi.fn().mockResolvedValue(boardRead);
+    const peak = vi.fn().mockResolvedValue(peakRead);
+    const { container } = render(<FarmRankCandidatePanel enabled transport={{ board, peak }} assetBase="/" onClose={vi.fn()} embeddedInDialog />);
+    expect(container.querySelector(".farm-rank-art-mobile")).toBeTruthy();
+    await waitFor(() => expect(board).toHaveBeenCalledWith("week", "total", null));
+    expect(await screen.findByText("1,440,000")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "登峰" }));
+    await waitFor(() => expect(peak).toHaveBeenCalled());
+  });
+
   it("requests nothing without a transport", () => {
     render(<FarmRankCandidatePanel enabled assetBase="/" onClose={vi.fn()} embeddedInDialog />);
     expect(screen.queryByText("1,440,000")).toBeNull();

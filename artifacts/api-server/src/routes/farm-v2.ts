@@ -295,9 +295,9 @@ mountFarmTerraceTreasureDisplay(router, {
 });
 mountFarmV2RandomPot(router, {
   enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",
-  redeem: async (actor, grade, requestId) => {
+  redeem: async (actor, grade, requestId, species) => {
     const { rows } = await pool.query(
-      "select farm_v2_random_pot_redeem($1::uuid,$2::uuid,$3::text) as result", [actor, requestId, grade]);
+      "select farm_v2_random_pot_redeem($1::uuid,$2::uuid,$3::text,$4::int) as result", [actor, requestId, grade, species]);
     return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing_item" }) as never;
   },
 });
