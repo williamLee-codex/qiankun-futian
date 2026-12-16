@@ -23,3 +23,18 @@ it("shows the fixed sixth title and a separate item name; chooses change only if
   fireEvent.click(screen.getByRole("button",{name:"更換陳設品"}));
   expect(props.onChooseDecor).toHaveBeenCalledWith(6, expect.any(HTMLButtonElement));
 });
+
+it("uses the approved two-image dashboard only for owner placement and preserves live actions", () => {
+  const props=mock();
+  render(<FarmCaveDisplayBrowser {...props} snapshot={snapshot} selection={1} busy={false} />);
+  const desktop=document.querySelector<HTMLImageElement>(".farm-cave-dashboard-background img");
+  const mobile=document.querySelector<HTMLSourceElement>(".farm-cave-dashboard-background source");
+  expect(desktop?.getAttribute("src")).toContain("images/farm/cave-display-dashboard/desktop.webp");
+  expect(mobile?.getAttribute("srcset")).toContain("images/farm/cave-display-dashboard/mobile.webp");
+  expect(screen.getByText("110／120")).toBeTruthy();
+  expect(screen.getByText("第 1 位／2")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"上一個展示位"}));
+  expect(props.onBrowse).toHaveBeenCalledWith(-1);
+  fireEvent.click(screen.getByRole("button",{name:"關閉展示位面板"}));
+  expect(props.onClose).toHaveBeenCalledOnce();
+});
