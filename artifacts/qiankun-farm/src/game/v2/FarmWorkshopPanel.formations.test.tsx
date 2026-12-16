@@ -127,7 +127,7 @@ it('keeps the permanent formation effects paired and separates equip controls fr
   expect([...card.querySelectorAll('.farm-formation-effect')].map(effect => effect.textContent)).toEqual([
     '生長 +20%', '收成 +15%', '金幣 +15%', '靈寵 +20%',
   ]);
-  expect(screen.getByRole('button', { name: '裝備', exact: true })).toBeTruthy();
-  fireEvent.click(within(card).getByRole('button', { name: '卸下護陣', exact: true }));
+  expect(screen.getByRole('button', { name: /^裝備$/ })).toBeTruthy();
+  fireEvent.click(within(card).getByRole('button', { name: /^卸下護陣$/ }));
   expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: null });
 });
