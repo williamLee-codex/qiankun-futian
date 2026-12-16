@@ -298,22 +298,40 @@ mountFarmTerraceTreasureDisplay(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
 });
+async function queryFarmMailForActor(actor: string, statement: string, rest: string[] = []) {
+  const client = await pool.connect();
+  let reusable = true;
+  try {
+    await client.query("begin");
+    await client.query("select set_config('farm_v2.mail_actor', $1, true)", [actor]);
+    const result = await client.query(statement, [actor, ...rest]);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    try { await client.query("rollback"); } catch { reusable = false; }
+    throw error;
+  } finally {
+    client.release(!reusable);
+  }
+}
+
 mountFarmV2Mail(router, {
-  enabled: () => process.env.FARM_V2_MAIL_ENABLED !== "0",
+  enabled: () => process.env.FARM_V2_MAIL_ENABLED === "1",
   list: async actor => {
-    const { rows } = await pool.query("select farm_v2_mail_list($1::uuid) as result", [actor]);
+    const { rows } = await queryFarmMailForActor(actor, "select farm_v2_mail_list($1::uuid) as result");
     return (rows[0] as { result?: unknown } | undefined)?.result ?? [];
   },
   read: async (actor, letterId) => {
-    const { rows } = await pool.query("select farm_v2_mail_read($1::uuid,$2::uuid) as result", [actor, letterId]);
+    const { rows } = await queryFarmMailForActor(actor, "select farm_v2_mail_read($1::uuid,$2::uuid) as result", [letterId]);
     return String((rows[0] as { result?: unknown } | undefined)?.result ?? "missing");
   },
   claim: async (actor, letterId, requestId) => {
-    const { rows } = await pool.query(
-      "select farm_v2_mail_claim($1::uuid,$2::uuid,$3::uuid) as result", [actor, letterId, requestId]);
+    const { rows } = await queryFarmMailForActor(actor,
+      "select farm_v2_mail_claim($1::uuid,$2::uuid,$3::uuid) as result", [letterId, requestId]);
     return parseMailClaim((rows[0] as { result?: unknown } | undefined)?.result);
   },
 });
+
 
 mountFarmV2RandomPot(router, {
   enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",

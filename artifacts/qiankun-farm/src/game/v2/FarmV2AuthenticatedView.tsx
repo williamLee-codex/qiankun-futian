@@ -169,7 +169,7 @@ export function FarmV2AuthenticatedView(props: {
       { name: "upgrade", close: () => setUpgradeTalisman(null) },
       { name: "voucher", close: () => setVoucherGrade(null) },
       { name: "charm", close: () => setSelectedCharm(null) },
-      { name: "mail", close: () => setMailOpen(false) },
+      { name: "mail", close: () => closeFarmMailbox() },
     ],
     isOpen: name => ({
       panel: panelOpen,
@@ -249,7 +249,7 @@ export function FarmV2AuthenticatedView(props: {
   const cultivationInboxButton = useRef<HTMLButtonElement | null>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
   useEffect(() => {
-    if (!embeddedFarm) return;
+    if (!embeddedFarm || window.location.origin === "null") return;
     const restore = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== window.parent ||
           event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
@@ -349,6 +349,17 @@ export function FarmV2AuthenticatedView(props: {
   const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
   const [upgradeTalisman, setUpgradeTalisman] = useState<PlanterUpgradeItem | null>(null);
   const [mailOpen, setMailOpen] = useState(false);
+  const mailOpenedFromCultivation = useRef(false);
+  function closeFarmMailbox() {
+    setMailOpen(false);
+    if (mailOpenedFromCultivation.current) setCultivationOpen(true);
+    mailOpenedFromCultivation.current = false;
+  }
+  function openFarmMailboxFromCultivation() {
+    mailOpenedFromCultivation.current = true;
+    setCultivationOpen(false);
+    setMailOpen(true);
+  }
   const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
   const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
   const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
@@ -992,7 +1003,7 @@ export function FarmV2AuthenticatedView(props: {
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
       {mailOpen && mailTransport && <FarmMailPanel transport={mailTransport}
-        onClose={() => setMailOpen(false)}
+        onClose={closeFarmMailbox}
         onWarehouseChanged={async () => { await refresh(); }} />}
       {upgradeTalisman && <FarmMysticPotUpgradeDialog item={upgradeTalisman}
         pots={workshopState(data.warehouse).pots}
@@ -1160,7 +1171,8 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
         farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
-        openChaosInbox={mailTransport ? () => setMailOpen(true) : embeddedFarm ? trigger => {
+        onFarmInbox={mailTransport ? openFarmMailboxFromCultivation : undefined}
+        openChaosInbox={embeddedFarm && window.location.origin !== "null" ? trigger => {
           cultivationInboxButton.current = trigger;
           window.parent.postMessage({type:"qiankun-farm-v2:open-inbox"}, window.location.origin);
         } : undefined}

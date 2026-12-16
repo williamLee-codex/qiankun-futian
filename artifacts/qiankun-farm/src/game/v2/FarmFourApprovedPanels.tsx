@@ -53,12 +53,12 @@ export function FarmerArtPanel({ open, close, busy, plots, entitled, enabled, pe
   </Dialog>;
 }
 
-export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos, onSeedRecovery, farmerReceipt, ordinaryChaosDelivery = "legacy", openChaosInbox}: Common & {
+export function CultivationArtPanel({open, close, busy, plots, count, quantity, setQuantity, buy, sow, manage, quick, labels, chaosPending, claimChaos, onSeedRecovery, farmerReceipt, ordinaryChaosDelivery = "legacy", openChaosInbox, onFarmInbox}: Common & {
   count: (plot: Plot) => number; quantity: (id: number) => number; setQuantity: (id: number, n: number) => void;
   buy: (id: number, n: number) => void; sow: (id: number) => void; manage: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
   labels: Record<FarmV2QuickAction, string>;
   chaosPending: number; claimChaos: () => void; onSeedRecovery?: () => void; farmerReceipt?: string | null;
-  ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery; openChaosInbox?: (trigger: HTMLButtonElement) => void;
+  ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery; openChaosInbox?: (trigger: HTMLButtonElement) => void; onFarmInbox?: () => void;
 }) {
   const [readingFarmerReceipt, setReadingFarmerReceipt] = useState(false);
   const receiptEntry = useRef<HTMLButtonElement>(null);
@@ -143,7 +143,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
               {seed.purchasable ? <>
                 <span className="farm-four-price-unit">單價 <strong>{seed.price}</strong><small>／包</small></span>
                 <span className="farm-four-price-total">總價 <strong>{n * seed.price}</strong></span>
-              </> : ordinaryChaosInbox ? <span>站內信<br/>領取</span> : <span>待領 <strong>{chaosPending}</strong> 顆</span>}
+              </> : ordinaryChaosInbox ? (openChaosInbox ? <span>站內信<br/>領取</span> : <span>請到主站站內信領取</span>) : <span>待領 <strong>{chaosPending}</strong> 顆</span>}
             </output>
             <button className="farm-four-control farm-four-sow" aria-label={`${name}播種`}
               disabled={busy || !plot.unlocked || plot.state !== "empty" || count(plot) < plot.maxSeeds}
@@ -155,6 +155,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
           disabled={busy || !plots.some(plot => plot.id+1===FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)}
           onClick={() => quick(action)}><span className="farm-four-mobile-label">{labels[action]}</span></button>)}</div>
         <div className="farm-four-cultivation-footer">
+          {onFarmInbox && <button className="farm-four-recover-seeds" type="button" onClick={onFarmInbox}>福田站內信</button>}
           {farmerReceipt && <button ref={receiptEntry} className="farm-four-recover-seeds" type="button"
             onClick={() => setReadingFarmerReceipt(true)}>農夫收成明細</button>}
           {onSeedRecovery && <button className="farm-four-recover-seeds" type="button" disabled={busy} onClick={onSeedRecovery}>查核未完成買種子</button>}
