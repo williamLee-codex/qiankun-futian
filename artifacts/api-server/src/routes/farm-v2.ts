@@ -17,6 +17,7 @@ import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
 import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { db, pool } from "@workspace/db";
+import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -276,6 +277,7 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+mountFarmTerraceChest(router, pool);
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/bonuses", async (_req, res) => {
   try {

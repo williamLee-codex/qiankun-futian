@@ -1,4 +1,4 @@
-import type {RequestHandler} from "express";
+import type {IRouter,RequestHandler} from "express";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rewardCodes=new Set(["T01","T02","T03","T04","T05","T06","T07","T08","T09","T10","T11","T12",
@@ -47,7 +47,7 @@ function receipt(input:unknown) {
   });
   return {status:"opened",items,totals};
 }
-/** Candidate for the verified Farm V2 platform-auth router; never mounted by the QA entry. */
+/** Mounted only after the Farm V2 launch identity guard. */
 export function createFarmTerraceChestHandler(deps:{
   read(actor:string):Promise<unknown>;
   open(actor:string,command:Command):Promise<unknown>;
@@ -69,4 +69,19 @@ export function createFarmTerraceChestHandler(deps:{
     try{res.json(command ? receipt(await deps.open(actor,command)) : counts(await deps.read(actor)));}
     catch{res.status(503).json({error:"TERRACE_CHEST_UNCONFIRMED"});}
   };
+}
+
+type Pool = {query(statement:string,values:unknown[]):Promise<{rows:{result?:unknown}[]}>};
+export function mountFarmTerraceChest(router:Pick<IRouter,"get"|"post">,pool:Pool) {
+ const read=async(actor:string)=>(await pool.query(
+   "SELECT farm_v2_terrace_chest_delivery.read_mine($1::uuid) AS result",[actor])).rows[0]?.result;
+ const handle=createFarmTerraceChestHandler({
+   enabled:()=>process.env.FARM_V2_TERRACE_CHEST_ENABLED==="1",
+   read,
+   open:async(actor,cmd)=>(await pool.query(
+     "SELECT farm_v2_terrace_chest_delivery.open_mine($1::uuid,$2::uuid,$3::text,$4::integer) AS result",
+     [actor,cmd.id,cmd.tier,cmd.mode==="one"?1:2147483647])).rows[0]?.result,
+ });
+ router.get("/farm/v2/terrace/chests",handle);
+ router.post("/farm/v2/terrace/chests",handle);
 }
