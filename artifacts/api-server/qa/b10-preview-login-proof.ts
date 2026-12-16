@@ -169,20 +169,22 @@ async function prove() {
       stage="native_chromium_unpack";
       const executablePath=await pack.executablePath();
       stage="native_chromium_process";
-      const browser=await chromium.launch({headless:true,args:pack.args,executablePath,timeout:20000}).catch(error=>{
+      const launchBrowser=()=>chromium.launch({headless:true,args:pack.args,executablePath,timeout:20000}).catch(error=>{
         const m=String(error?.message??"").match(/lib[A-Za-z0-9_.+-]+\.so(?:\.\d+)*/);
         if(m) console.error("FARM_B10_BROWSER_MISSING_LIBRARY "+m[0]);
         else if(/timeout/i.test(String(error?.message??""))) console.error("FARM_B10_BROWSER_PROCESS_TIMEOUT");
         else console.error("FARM_B10_BROWSER_PROCESS_FAILED");
         throw error;
       });
-      try {
-        for(const viewport of [{width:1366,height:768},{width:393,height:852}]) {
+      for(const viewport of [{width:1366,height:768},{width:393,height:852}]) {
+        const browser=await launchBrowser();
+        try {
           stage="native_chromium_login_"+viewport.width;
           const fixture=await farmV2PlatformFetch(new URL("/api/replit/farm-v2/preview-fixture",core),{
             method:"POST",headers:{"content-type":"application/json","x-farm-v2-shared-secret":e.FARM_V2_BRIDGE_SHARED_SECRET!},
             body:"{}",signal:AbortSignal.timeout(18000),cache:"no-store"
           });
+          if(fixture.status!==200) stage+="_http_"+fixture.status;
           assert.equal(fixture.status,200);
           const entry=await fixture.json();
           assert.equal(typeof entry.launchToken,"string");
@@ -220,8 +222,9 @@ async function prove() {
               assert("revoked" in revoked && revoked.revoked===true);
             }
           }
-        }
-      } finally { await browser.close(); }
+          console.log("FARM_B10_BROWSER_VIEW_PASS width="+viewport.width);
+        } finally { await browser.close(); }
+      }
 
       classification="ready";
     } finally {
