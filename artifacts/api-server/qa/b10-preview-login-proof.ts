@@ -6,7 +6,7 @@ import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-a
 
 const core = "https://farm-v2-test-core-20261216-3hqks2gqd-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-preview-first-entry-proof-20261216";
+const ref = "xiaowei/farm-v2-b10-preview-http-proof-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
@@ -83,31 +83,61 @@ async function prove() {
     assert.equal(identity.actor,actor);
     await client.query("ROLLBACK");
     inTransaction = false;
-    stage = "native_first_entry";
-    const {ensureFarmV2PlayerInitialized} = await import("../src/lib/farm-v2-init");
+    stage = "native_loopback_app";
+    const {createServer}=await import("node:http");
+    const {default:app}=await import("../src/app");
     const {pool} = await import("@workspace/db");
-    const {farmAuthorityPool,withFarmAuthority} = await import("../src/lib/farm-v2-authority");
+    const {farmAuthorityPool} = await import("../src/lib/farm-v2-authority");
+    const server=createServer((req,res)=>{
+      const path=req.url;
+      if (req.method!=="GET" || !["/api/farm/v2/state","/api/farm/v2/tasks"].includes(path ?? "")
+        || req.socket.remoteAddress!=="127.0.0.1") {
+        res.statusCode=404; return void res.end();
+      }
+      app(req,res);
+    });
     try {
-      const before = await client.query("select (select count(*)::int from public.farm_v2_player_state where user_id=$1) as players, (select count(*)::int from public.farm_v2_land where user_id=$1) as fields",[actor]);
-      assert.deepEqual(before.rows[0],{players:0,fields:0});
-      const {randomUUID}=await import("node:crypto");
-      const initialize = async (requestId:string) => withFarmAuthority(
-        {userId:actor!,launchToken:session!,requestId,action:"GET:/state"},
-        () => ensureFarmV2PlayerInitialized({userId:actor!}),
-      );
-      const first = await initialize("preview-first-entry-"+randomUUID());
-      const repeated = await initialize("preview-first-entry-repeat-"+randomUUID());
+      await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+      const address=server.address();
+      assert(address && typeof address!=="string" && address.address==="127.0.0.1");
+      const origin="http://127.0.0.1:"+address.port;
+      const get=(path:string,token?:string)=>fetch(origin+path,{headers:token?{authorization:"Bearer "+token}:{},redirect:"error",signal:AbortSignal.timeout(19000)});
+      stage="loopback_default_closed";
+      const disabled=await get("/api/farm/v2/state",session);
+      assert.equal(disabled.status,503);
+      assert.equal((await disabled.json()).error,"FARM_V2_ENTRY_DISABLED");
+      // Scope the ordinary product flag to this build process. No HTTP artifact
+      // or reachable listener is deployed. Product authentication stays on.
+      e.FARM_V2_ENTRY_ENABLED="1";
+      stage="loopback_reject_anonymous";
+      const anonymous=await get("/api/farm/v2/state");
+      assert.equal(anonymous.status,401);
+      const snapshot=async()=>{
+        const response=await get("/api/farm/v2/state",session);
+        if(!response.ok) {
+          const error=(await response.json().catch(()=>({}))).error;
+          stage+="_http_"+response.status+(/^[A-Z0-9_]{1,80}$/.test(error??"")?"_"+error:"");
+          throw Error("native state failed");
+        }
+        return await response.json();
+      };
+      stage="native_state_http";
+      const first=await snapshot(),second=await snapshot();
       assert.equal(first.player.userId,actor);
       assert.equal(first.player.effectivePaidCrystals,0);
-      assert(first.player.firstFarmEnteredAt instanceof Date);
-      assert.equal(repeated.player.firstFarmEnteredAt?.getTime(),first.player.firstFarmEnteredAt?.getTime());
-      assert.deepEqual(first.lands.map(field=>field.landId),[1,2,3,4,5,6]);
-      assert.deepEqual(repeated.lands.map(field=>field.landId),[1,2,3,4,5,6]);
-      stage = "canonical_task_rpc_after_first_entry";
-      const {rows:[task]}=await client.query("select farm_v2_rewards.recurring_tasks($1::text)->>'status' as status",[actor]);
-      assert.equal(task?.status,"ready");
-      classification=task.status;
+      assert(Number.isFinite(Date.parse(first.player.firstFarmEnteredAt)));
+      assert.equal(first.player.firstFarmEnteredAt,second.player.firstFarmEnteredAt);
+      assert.deepEqual(first.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
+      assert.deepEqual(second.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
+      stage="native_tasks_http";
+      const task=await get("/api/farm/v2/tasks",session);
+      assert.equal(task.status,200);
+      assert.equal((await task.json()).status,"ready");
+      classification="ready";
     } finally {
+      e.FARM_V2_ENTRY_ENABLED="0";
+      server.closeAllConnections();
+      await new Promise<void>(resolve=>server.close(()=>resolve()));
       await Promise.allSettled([pool.end(),farmAuthorityPool.end()]);
     }
 
@@ -124,9 +154,9 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_PREVIEW_FIRST_ENTRY PASS canonical_task_status="+classification+" revoked=true native_fields=6 entry_timestamp_stable=true");
+  console.log("FARM_B10_PREVIEW_HTTP PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true");
 }
 await prove().catch(()=>{
-  console.error("FARM_B10_PREVIEW_FIRST_ENTRY FAIL stage="+stage);
+  console.error("FARM_B10_PREVIEW_HTTP FAIL stage="+stage);
   process.exitCode = 1;
 });
