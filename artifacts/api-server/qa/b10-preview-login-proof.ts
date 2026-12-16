@@ -4,15 +4,17 @@ import { farmV2PlatformFetch } from "../src/lib/farm-v2-platform-fetch";
 import { requestFarmV2PlatformSession } from "../src/lib/farm-v2-platform";
 import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-auth";
 
-const core = "https://farm-v2-test-core-20261216-77zt2zvco-williamlee-codexs-projects.vercel.app";
+const core = "https://farm-v2-test-core-20261216-3hqks2gqd-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-preview-login-proof-20261216";
+const ref = "xiaowei/farm-v2-b10-preview-first-entry-proof-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
 async function prove() {
   const e = process.env;
   assert.equal(e.VERCEL_ENV, "preview");
+  assert.equal(e.NODE_ENV, "production");
+  assert(!e.FARM_DB_CA_FILE);
   assert.equal(e.VERCEL_GIT_COMMIT_REF, ref);
   assert.equal(e.VERCEL_PROJECT_ID, project);
   assert.equal(e.FARM_V2_ENTRY_ENABLED, "0");
@@ -79,12 +81,36 @@ async function prove() {
     const identity=await verifyIdentity(session);
     assert.equal(identity.advanced,true);
     assert.equal(identity.actor,actor);
-    stage = "canonical_task_rpc_read_only";
-    const {rows:[task]}=await client.query("select farm_v2_rewards.recurring_tasks($1::text)->>'status' as status",[actor]);
-    assert(["ready","not_initialized","unverified_identity"].includes(task?.status ?? ""));
-    classification=task.status;
     await client.query("ROLLBACK");
     inTransaction = false;
+    stage = "native_first_entry";
+    const {ensureFarmV2PlayerInitialized} = await import("../src/lib/farm-v2-init");
+    const {pool} = await import("@workspace/db");
+    const {farmAuthorityPool,withFarmAuthority} = await import("../src/lib/farm-v2-authority");
+    try {
+      const before = await client.query("select (select count(*)::int from public.farm_v2_player_state where user_id=$1) as players, (select count(*)::int from public.farm_v2_land where user_id=$1) as fields",[actor]);
+      assert.deepEqual(before.rows[0],{players:0,fields:0});
+      const {randomUUID}=await import("node:crypto");
+      const initialize = async (requestId:string) => withFarmAuthority(
+        {userId:actor!,launchToken:session!,requestId,action:"GET:/state"},
+        () => ensureFarmV2PlayerInitialized({userId:actor!}),
+      );
+      const first = await initialize("preview-first-entry-"+randomUUID());
+      const repeated = await initialize("preview-first-entry-repeat-"+randomUUID());
+      assert.equal(first.player.userId,actor);
+      assert.equal(first.player.effectivePaidCrystals,0);
+      assert(first.player.firstFarmEnteredAt instanceof Date);
+      assert.equal(repeated.player.firstFarmEnteredAt?.getTime(),first.player.firstFarmEnteredAt?.getTime());
+      assert.deepEqual(first.lands.map(field=>field.landId),[1,2,3,4,5,6]);
+      assert.deepEqual(repeated.lands.map(field=>field.landId),[1,2,3,4,5,6]);
+      stage = "canonical_task_rpc_after_first_entry";
+      const {rows:[task]}=await client.query("select farm_v2_rewards.recurring_tasks($1::text)->>'status' as status",[actor]);
+      assert.equal(task?.status,"ready");
+      classification=task.status;
+    } finally {
+      await Promise.allSettled([pool.end(),farmAuthorityPool.end()]);
+    }
+
     stage = "revoke_and_replay";
     const revoked = await requestFarmV2PlatformSession(session,"revoke");
     assert("revoked" in revoked && revoked.revoked === true);
@@ -98,9 +124,9 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_PREVIEW_LOGIN PASS canonical_task_status="+classification+" revoked=true neon_read_only=true");
+  console.log("FARM_B10_PREVIEW_FIRST_ENTRY PASS canonical_task_status="+classification+" revoked=true native_fields=6 entry_timestamp_stable=true");
 }
 await prove().catch(()=>{
-  console.error("FARM_B10_PREVIEW_LOGIN FAIL stage="+stage);
+  console.error("FARM_B10_PREVIEW_FIRST_ENTRY FAIL stage="+stage);
   process.exitCode = 1;
 });
