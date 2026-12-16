@@ -427,7 +427,12 @@ export function FarmWorkshopPanel(props: {
                   <span className="farm-formation-art-status">{current && state.activeFormation === current.id ? "裝備中" : "未裝備"}</span>
                   <span className="farm-formation-art-expiry">{!current ? "無" : current.expiresAt === null ? "永久有效" : "有效至 " + new Date(current.expiresAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false }) + "（台灣時間）"}</span>
                   <span className="farm-formation-art-effects">{currentDefinition ?
-                    <>生長 +{formationPercent(currentDefinition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(currentDefinition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(currentDefinition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(currentDefinition.bonusRatios.petAssist)}%</>
+                    <>
+                      <span className="farm-formation-effect">生長 +{formationPercent(currentDefinition.bonusRatios.growthSpeed)}%</span>
+                      <span className="farm-formation-effect">收成 +{formationPercent(currentDefinition.bonusRatios.harvestYield)}%</span>
+                      <span className="farm-formation-effect">金幣 +{formationPercent(currentDefinition.bonusRatios.coinReward)}%</span>
+                      <span className="farm-formation-effect">靈寵 +{formationPercent(currentDefinition.bonusRatios.petAssist)}%</span>
+                    </>
                     : "無可顯示的能力加成"}</span>
                   <span className="farm-formation-art-source">{currentDefinition ? "玄天陣典取得，永久持有" :
                     current?.id.startsWith("FORMATION_FESTIVAL_") ? "官方節慶碼兌換" :
@@ -436,7 +441,7 @@ export function FarmWorkshopPanel(props: {
                   <button className="farm-formation-art-equip" type="button" disabled={props.busy || !current}
                     data-equipped={Boolean(current && state.activeFormation === current.id)}
                     onClick={() => current && void props.transact({ kind: "switchFormation", formationId: state.activeFormation === current.id ? null : current.id })}>
-                    {current && state.activeFormation === current.id ? "卸下" : "裝備"}
+                    <span className="farm-formation-equip-caption">{current && state.activeFormation === current.id ? "卸下護陣" : "裝備護陣"}</span>
                   </button>
                 </div>
               </div>

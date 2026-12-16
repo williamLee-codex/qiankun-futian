@@ -1185,12 +1185,23 @@ span.farm-v2-cave-formation { pointer-events: none; }
 .farm-formation-art-slots .farm-formation-art-name { inset:62.8% 62% 32% 11%; font-weight:800; }
 .farm-formation-art-slots .farm-formation-art-status { inset:70% 50.5% 24.6% 19%; }
 .farm-formation-art-slots .farm-formation-art-expiry { inset:76.1% 50.5% 18.6% 19%;font-size:clamp(10px,1.5cqw,16px); }
-.farm-formation-art-slots .farm-formation-art-effects { inset:32% 5% 51% 54%; font-weight:800; }
+.farm-formation-art-slots .farm-formation-art-effects {
+  inset:32% 5% 51% 54%; font-weight:800;
+  display:flex; flex-wrap:wrap; justify-content:center; align-content:center; align-items:center;
+  gap:.18em .7em;
+}
+.farm-formation-effect { white-space:nowrap; }
 .farm-formation-art-slots .farm-formation-art-source { inset:61% 5% 21% 54%; }
 .farm-formation-panel button.farm-formation-art-equip,
 .farm-formation-panel label.farm-formation-picker { top:84.8%; height:8.5%; width:23%; border-radius:8px; }
 .farm-formation-panel button.farm-formation-art-equip { left:23.8%; min-height:0; color:#ffe9ad; padding:0;
   background:radial-gradient(ellipse at center,#1a4536 55%,transparent 75%); border:0; box-shadow:none; }
+/* Only the un-equipped caption replaces the text printed into the original frame. */
+.farm-formation-equip-caption { white-space:nowrap; }
+.farm-formation-panel button.farm-formation-art-equip[data-equipped=false] .farm-formation-equip-caption {
+  display:grid; place-items:center; width:73%; height:62%; border-radius:3px;
+  background:#133629; box-shadow:0 0 6px 2px #133629;
+}
 .farm-formation-panel button.farm-formation-art-equip[data-equipped=true] {color:transparent; background:transparent;}
 .farm-formation-panel label.farm-formation-picker {left:53%; padding:0;}
 .farm-formation-picker select {

@@ -88,7 +88,7 @@ describe('玄天陣典 formation storefront', () => {
   it('marks an owned but unequipped tier and keeps switching in the owned list', () => {
     const transact = renderTab([{ id: tier1.id, expiresAt: null }]);
     expect(owned().getByText('未裝備')).toBeTruthy();
-    fireEvent.click(owned().getByRole('button', { name: '裝備' }));
+    fireEvent.click(owned().getByRole('button', { name: '裝備護陣' }));
     expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: tier1.id });
     expect(owned().getByText('永久有效')).toBeTruthy();
   });
@@ -119,4 +119,15 @@ it('lists only the three released purchase formations without hiding valid owned
   const offered = within(screen.getByRole('combobox', { name: '選擇靈陣' }))
     .getAllByRole('option').map(option => (option as HTMLOptionElement).value);
   expect(offered).toEqual([tier1.id, tier2.id, tier3.id]);
+});
+
+it('keeps the permanent formation effects paired and separates equip controls from the equipment tab', () => {
+  const transact = renderTab([{ id: tier3.id, expiresAt: null }], tier3.id);
+  const card = owned().getByRole('listitem');
+  expect([...card.querySelectorAll('.farm-formation-effect')].map(effect => effect.textContent)).toEqual([
+    '生長 +20%', '收成 +15%', '金幣 +15%', '靈寵 +20%',
+  ]);
+  expect(screen.getByRole('button', { name: '裝備', exact: true })).toBeTruthy();
+  fireEvent.click(within(card).getByRole('button', { name: '卸下護陣', exact: true }));
+  expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: null });
 });
