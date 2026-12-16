@@ -49,6 +49,7 @@ vi.mock("../lib/farm-v2-friend-authority", () => ({
 vi.mock("../lib/farm-v2-workshop", () => ({ mutateFarmV2Workshop: vi.fn() }));
 vi.mock("../lib/farm-v2-friends", () => ({
   readFarmV2Friends: vi.fn(),
+  readReleasedFriendRosterStatus: vi.fn(),
   visitFarmV2Cave: vi.fn(),
 }));
 import router from "./farm-v2";
@@ -83,6 +84,8 @@ const paths = [
   "state",
   "workshop",
   "friends",
+  "friends/status",
+  "bonuses",
   "friends/someone/cave",
   "friends/someone/actions",
   "chaos/claim",
@@ -408,3 +411,11 @@ it.each([false, true])(
     expect(authority).toHaveBeenCalledTimes(legacy ? 1 : 0);
   },
 );
+
+it.each(["friends/status", "bonuses"])("restored production read rejects unauthenticated request to %s", async (path) => {
+  vi.stubEnv("FARM_V2_ENTRY_ENABLED", "1");
+  const response = await fetch(`${base}/api/farm/v2/${path}`);
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({error:"MISSING_LAUNCH_TOKEN"});
+  if(path==="bonuses")expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
