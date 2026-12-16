@@ -32,6 +32,20 @@ export function caveDecorLabel(w: WorkshopWarehouse, slot: number): string | und
   return current ? catalogFor(current.catalogId)?.name ?? "已擺放陳設" : undefined;
 }
 
+/** Approved origin of a slot's furnishing, read from the catalogue that owns it. */
+export function caveDecorAcquisition(w: WorkshopWarehouse, slot: number): string | undefined {
+  if (!Number.isInteger(slot) || slot < 1 || slot > 6) return undefined;
+  if (slot === 6) {
+    const selected = selectedLimitedDecor(w);
+    const art = selected ? farmV2LimitedDecorArt(selected) : undefined;
+    if (art?.sourceLabel) return art.sourceLabel;
+    return "限定陳設位，僅能放置已獲得的限定陳設品（登峰成就或季榜獎勵）。";
+  }
+  const current = w.workshop?.decor.find(d => d.slot === slot);
+  if (current && !catalogFor(current.catalogId)) return undefined;
+  return current ? "琳琅閣陳設，可於琳琅閣更換。" : "琳琅閣陳設，可從已持有的陳設品中選取。";
+}
+
 export function caveDecorSlotName(slot: number): string {
   return slot === 6 ? "限定陳設位" : `陳設位 ${slot}`;
 }

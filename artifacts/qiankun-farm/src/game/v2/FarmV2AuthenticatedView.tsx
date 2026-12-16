@@ -7,7 +7,7 @@ import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
-import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
+import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
@@ -806,6 +806,7 @@ export function FarmV2AuthenticatedView(props: {
         ownCaveDecor={{
           label: slot => caveDecorLabel(data.warehouse, slot),
           artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL),
+          acquisition: slot => caveDecorAcquisition(data.warehouse, slot),
           choose: (slot, anchor) => {
             if (busy || !data.caveLingyun?.slots.some(s => s.slot === slot && s.unlocked)) return;
             caveBagOpener.current = anchor;

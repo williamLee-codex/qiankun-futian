@@ -392,3 +392,192 @@
 .farm-cave-award-zoom[data-peak-portrait="true"] img {
   inline-size: min(calc(100vw - 24px), calc(100dvh - 66px), 600px);
 }
+
+
+/* Approved desktop (1536×1024) and mobile (1024×1536) cave dashboard artwork.
+   All coordinates are percentages of the un-cropped native image.  Keep the
+   previous compact/read-only panel untouched; the owner-only chooser uses
+   this artwork.  Image upload must accompany publication of these styles. */
+.farm-v2-canvas.interior > .farm-cave-display-card.farm-cave-artwork-board {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  width: min(95%, 880px, calc(88dvh * 1.5));
+  max-width: none;
+  aspect-ratio: 3 / 2;
+  box-sizing: border-box;
+  display: block;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 40%, #154c40, #062723 90%);
+  box-shadow: 0 8px 28px #0009;
+  color: #fff1c9;
+  font: 700 clamp(11px, 1.5vw, 18px)/1.25 "Noto Sans TC", system-ui, sans-serif;
+  isolation: isolate;
+}
+.farm-cave-artwork-board .farm-cave-dashboard-background {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: -1;
+}
+.farm-cave-artwork-board .farm-cave-dashboard-background img {
+  display: block; width: 100%; height: 100%; object-fit: fill;
+}
+.farm-cave-artwork-board .farm-lingyun-display-header,
+.farm-cave-artwork-board .farm-lingyun-carousel,
+.farm-cave-artwork-board .farm-lingyun-inplace-actions { display: contents; }
+.farm-cave-artwork-board .farm-lingyun-inplace-summary,
+.farm-cave-artwork-board .farm-lingyun-slot-requirement,
+.farm-cave-artwork-board .farm-lingyun-inplace-footer,
+.farm-cave-artwork-board .farm-lingyun-selected h3 {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-display-close {
+  position: absolute; left: 91.5%; top: 2%; width: 7.5%; height: 11%;
+  padding: 0; border: 0; border-radius: 50%; color: transparent;
+  background: transparent; box-shadow: none; cursor: pointer;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-display-close svg { display: none; }
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-display-close:is(:hover,:focus-visible) {
+  background: #fff3a31a; outline: 2px solid #fff4bc;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow {
+  position: absolute; top: 37%; width: 7%; height: 14%; padding: 0;
+  border: 0; background: transparent; border-radius: 0;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow:first-child { left: 2%; }
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow:last-child { left: 43%; }
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow::before,
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow svg { display: none; }
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow:is(:hover,:focus-visible) {
+  background: #fff1aa1c; outline: 2px solid #fff0ac;
+}
+.farm-cave-artwork-board .farm-lingyun-selected {
+  position: absolute; inset: 16% auto auto 9%; width: 37%; height: 74%;
+  display: block; min-width: 0; margin: 0; padding: 0; text-align: center;
+  overflow: visible;
+}
+/* The approved originals carry their own gold nameplate, so the portrait spans
+   the painted niche down onto the baked plaque instead of stopping inside it. */
+.farm-cave-artwork-board .farm-cave-award-thumb {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: auto; height: 100%; display: block;
+  margin: 0; padding: 0; border: 0; background: transparent;
+}
+.farm-cave-artwork-board .farm-cave-award-portrait {
+  display: block; width: auto; height: 100%; max-width: none; object-fit: contain;
+  filter: drop-shadow(0 6px 8px #002c);
+}
+.farm-cave-artwork-board .farm-cave-display-emblem {
+  position: absolute; left: 50%; top: 25%; width: 40%; max-width: none;
+  transform: translateX(-50%);
+}
+.farm-cave-artwork-board .farm-cave-display-item {
+  position: absolute; left: 0; bottom: 4%; width: 100%; max-width: 100%;
+  box-sizing: border-box; padding-inline: 8%; font-size: clamp(11px, 1.65vw, 21px);
+  line-height: 1.2; overflow-wrap: anywhere;
+  color: #ffe7a7; text-shadow: 0 2px 3px #001c;
+}
+.farm-cave-artwork-board .farm-cave-award-grade {
+  display: inline; margin-inline-start: .3em; color: #ffdf97; font-size: .7em;
+}
+.farm-cave-artwork-board .farm-cave-dashboard-values {
+  position: absolute; left: 71.6%; top: 17.85%; width: 22.7%; height: 26.9%;
+  display: grid; grid-template-rows: repeat(4, 1fr); align-items: center;
+  justify-items: center; text-align: center; font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 1.6vw, 19px); color: #fff0cc;
+  text-shadow: 0 2px 2px #002d;
+}
+.farm-cave-artwork-board .farm-cave-dashboard-acquisition {
+  position: absolute; left: 53.3%; top: 56.1%; width: 40.3%; height: 14.2%;
+  display: grid; place-items: center; margin: 0; padding: 1% 2%;
+  box-sizing: border-box; text-align: center; overflow-wrap: anywhere;
+  font-size: clamp(10px, 1.25vw, 16px); color: #ffe7b6;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-display-primary {
+  position: absolute; left: 53.5%; top: 74%; width: 39.5%; height: 12.5%;
+  min-height: 0; padding: 0; border: 0; border-radius: 32%;
+  background: transparent; color: transparent; font-size: 0;
+  cursor: pointer; box-shadow: none;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-display-primary:disabled {
+  opacity: .46; cursor: not-allowed; background: #091e1e65;
+}
+/* The two secondary entries sit in the empty band under the baked action, and
+   the remove control under them; nothing overlaps the painted plaque. */
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:not(.farm-cave-display-primary) {
+  position: absolute; top: 88.4%; height: 5%;
+  min-height: 0; padding: 0 2px;
+  border: 1px solid #f0ca76b0; border-radius: 12px;
+  background: #123e37dc; color: #ffe3a6; font: 600 clamp(9px, 1.1vw, 14px)/1.1 "Noto Sans TC", sans-serif;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:first-of-type {
+  left: 53.5%; width: 18%;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-linlang-entry {
+  left: 73%; width: 18%;
+}
+.farm-v2-canvas.interior .farm-cave-artwork-board .farm-cave-display-remove {
+  position: absolute; left: 53.5%; top: 93.8%; width: 37.5%; height: 3.4%;
+  margin: 0; padding: 0; border: 0; background: #002a2699;
+  color: #ffe6b3; font: 600 clamp(9px, 1.05vw, 13px)/1.1 "Noto Sans TC", sans-serif;
+  text-decoration: underline;
+}
+.farm-cave-artwork-board button:focus-visible {
+  outline: 2px solid #fff3a9 !important; outline-offset: 0;
+}
+@media (max-width: 767px) {
+  .farm-v2-interaction.mobile .farm-v2-canvas.interior > .farm-cave-artwork-board {
+    inset: 50% auto auto 50%; margin: 0; padding: 0;
+    width: min(96%, calc(90dvh * 2 / 3));
+    max-width: none; aspect-ratio: 2 / 3; gap: 0;
+    transform: translate(-50%, -50%);
+    font-size: clamp(10px, 2.8vw, 17px);
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-display-close {
+    left: 87%; top: 0%; width: 12%; height: 7%;
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow {
+    top: 20.6%; width: 9%; height: 7.5%;
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow:first-child { left: 17%; }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-arrow:last-child { left: 73.5%; }
+  .farm-cave-artwork-board .farm-lingyun-selected {
+    inset: 12% auto auto 26%; width: 48%; height: 31%;
+  }
+  .farm-cave-artwork-board .farm-cave-award-thumb { top: 0; width: auto; height: 100%; }
+  .farm-cave-artwork-board .farm-cave-display-emblem { top: 22%; width: 42%; }
+  .farm-cave-artwork-board .farm-cave-display-item {
+    bottom: 3%; font-size: clamp(10px, 3.05vw, 17px);
+  }
+  .farm-cave-artwork-board .farm-cave-dashboard-values {
+    left: 43.6%; top: 44.1%; width: 46.2%; height: 17.9%;
+    font-size: clamp(10px, 3.1vw, 17px);
+  }
+  .farm-cave-artwork-board .farm-cave-dashboard-acquisition {
+    left: 8%; top: 69.7%; width: 84%; height: 10.2%;
+    font-size: clamp(10px, 2.7vw, 15px);
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-display-primary {
+    left: 15.3%; top: 80.7%; width: 69.6%; height: 10.4%;
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:not(.farm-cave-display-primary) {
+    top: 91.8%; height: 3.4%;
+    font-size: clamp(8px, 2vw, 11px);
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > button:first-of-type {
+    left: 15.3%; width: 32%;
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-lingyun-inplace-actions > .farm-cave-linlang-entry {
+    left: 52.7%; width: 32%;
+  }
+  .farm-v2-canvas.interior .farm-cave-artwork-board .farm-cave-display-remove {
+    left: 15.3%; top: 95.4%; width: 69.6%; height: 2.6%;
+    font-size: clamp(8px, 1.9vw, 10px);
+  }
+}

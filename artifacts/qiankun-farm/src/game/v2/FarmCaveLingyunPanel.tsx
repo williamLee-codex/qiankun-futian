@@ -32,12 +32,18 @@ export function FarmCaveDisplayBrowser(props: {
   onManage: () => void;
   onChooseDecor?: (slot: number, anchor: HTMLButtonElement) => void;
   onRemoveDecor?: () => void;
+  acquisition?: string;
 }) {
   const snapshot = props.snapshot;
   const slot = snapshot?.slots.find((s) => s.slot === props.selection);
   const styled = Boolean(props.onChooseDecor);
   const awardArt = slot?.unlocked && props.decorName ? props.decorArt : undefined;
-  return <section aria-label="洞府靈韻與展示位" className={`farm-lingyun-interior${styled ? " farm-cave-display-card" : ""}`}>
+  return <section aria-label="洞府靈韻與展示位" className={`farm-lingyun-interior${styled ? " farm-cave-display-card farm-cave-artwork-board" : ""}`}>
+    {styled && <picture className="farm-cave-dashboard-background" aria-hidden="true">
+      <source media="(max-width: 767px)" type="image/webp" srcSet={`${import.meta.env.BASE_URL}images/farm/cave-display-dashboard/mobile.webp`} />
+      <img src={`${import.meta.env.BASE_URL}images/farm/cave-display-dashboard/desktop.webp`}
+        alt="" width={1536} height={1024} decoding="async" draggable={false} />
+    </picture>}
     <div className="farm-lingyun-display-header">
       {snapshot && slot ? <div className="farm-lingyun-inplace-summary">
         <span>洞府靈韻 <b>{snapshot.total}</b></span>
@@ -47,6 +53,17 @@ export function FarmCaveDisplayBrowser(props: {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
       </button>
     </div>
+    {styled && snapshot && slot && <div className="farm-cave-dashboard-values" aria-label="陳設位狀態">
+      <span>{snapshot.total}／120</span>
+      <span>第 {slot.slot} 位／{snapshot.slots.length}</span>
+      <span>{slot.unlocked ? "已解鎖" : "未解鎖"}</span>
+      <span>{slot.threshold} 靈韻</span>
+    </div>}
+    {styled && snapshot && slot && <p className="farm-cave-dashboard-acquisition">
+      {slot.unlocked
+        ? props.acquisition ?? "可從已持有的陳設品中選取。"
+        : `洞府靈韻達 ${slot.threshold} 後解鎖，解鎖前不可放置。`}
+    </p>}
     {snapshot && slot && <>
       <div className="farm-lingyun-carousel" role="group" aria-label="切換洞府展示位">
         <button type="button" className="farm-lingyun-arrow" aria-label="上一個展示位" onClick={() => props.onBrowse(-1)}>

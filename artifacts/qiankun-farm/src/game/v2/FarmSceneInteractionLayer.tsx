@@ -53,6 +53,7 @@ export function FarmSceneInteractionLayer(props: {
     choose: (slot: number, anchor: HTMLButtonElement) => void;
     remove: (slot: number) => void;
     canRemove: (slot: number) => boolean;
+    acquisition?: (slot: number) => string | undefined;
   };
   onCultivationOpen?: () => void;
   onBonusOpen?: () => void;
@@ -296,7 +297,8 @@ export function FarmSceneInteractionLayer(props: {
                 onContributions={() => { setCaveDetail(null); setLingyunOpen(true); }}
                 onManage={() => { setCaveDetail(null); section("洞府"); }}
                 onChooseDecor={props.ownCaveDecor ? (slot, anchor) => { setCaveDetail(null); props.ownCaveDecor?.choose(slot, anchor); } : undefined}
-                onRemoveDecor={props.ownCaveDecor?.canRemove(caveSlot) ? () => props.ownCaveDecor?.remove(caveSlot) : undefined} />
+                onRemoveDecor={props.ownCaveDecor?.canRemove(caveSlot) ? () => props.ownCaveDecor?.remove(caveSlot) : undefined}
+                acquisition={props.ownCaveDecor?.acquisition?.(caveSlot)} />
               {lingyunOpen && <FarmCaveLingyunPanel
                 open={lingyunOpen} onOpenChange={setLingyunOpen} snapshot={lingyun}
                 onReturnFocus={() => (lingyunTrigger.current ?? caveExit.current)?.focus({ preventScroll: true })}
