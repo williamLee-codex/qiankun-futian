@@ -26,3 +26,18 @@ test("cron path precedes user auth; sync is installed after launch identity",()=
  assert.ok(s.indexOf('router.post("/farm/v2/chaos-crystal/sync"')>auth);
  assert.ok(s.includes("chaosTimingSafeEqual(expected, provided)"));
 });
+test("absent routines do not grant a reward, and permission-denied routines fail closed", async ()=>{
+ const calls=[];
+ const absent=async(q)=>{calls.push(q); return {rows:[{installed:false,allowed:false,enabled:false}]};};
+ assert.equal(await createOrdinaryChaosMailbox(absent).sweep(),undefined);
+ assert.equal(await createFarmPlanterRewards(absent).sweepChaosInbox(),undefined);
+ assert.deepEqual(await createFarmPlanterRewards(absent).settleChaos("actor"),{status:"not_active"});
+ assert.ok(calls.every(q=>q.includes("to_regprocedure")));
+ await assert.rejects(createOrdinaryChaosMailbox(async()=>({rows:[{installed:true,allowed:false}]})).sweep(),/MAIL_UNAVAILABLE/);
+});
+test("cross-stream or oversized mail receipts fail closed",async ()=>{
+ const ordinary=async(q)=>({rows:[q.includes("to_regprocedure")?{installed:true,allowed:true}:{result:{status:"ready",processed:1,failed:0}}]});
+ const crystal=async(q)=>({rows:[q.includes("to_regprocedure")?{enabled:true}:{result:{status:"ready",processed:4,failed:2}}]});
+ await assert.rejects(createOrdinaryChaosMailbox(ordinary).sweep(),/BAD_RECEIPT/);
+ await assert.rejects(createFarmPlanterRewards(crystal).sweepChaosInbox(),/BAD_SWEEP_RECEIPT/);
+});
