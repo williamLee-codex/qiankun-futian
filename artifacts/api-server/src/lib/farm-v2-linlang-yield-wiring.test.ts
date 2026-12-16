@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { executeLinlangSowTransaction, stampSownLinlangYield } from "./farm-v2-linlang-growth";
 import { executeOwnerHarvest0051 } from "../../../qiankun-farm/src/game/v2/ownerHarvest0051";
+import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { stampLinlangYieldBatch } from "../../../qiankun-farm/src/game/v2/linlangYieldBonus";
 import { createInitialLandEntities } from "../../../qiankun-farm/src/game/v2/landRuntime";
 import { createEmptyFarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import { createMissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -72,5 +74,25 @@ describe("Linlang yield wiring", () => {
     });
     expect(harvest.creditedQuantity).toBe(20);
     expect(readLinlangYieldCarry(harvest.warehouse as LinlangYieldWarehouse, 1)).toEqual({ hundredths: 0, halfHundredth: 0 });
+  });
+
+  it("credits the identical bonus through the legacy owner harvest path", () => {
+    const plantedAt = now;
+    const maturesAt = now + 4 * 60 * 60 * 1000;
+    const base = state();
+    const warehouse = stampLinlangYieldBatch(
+      { ...base.warehouse, seeds: { ...base.warehouse.seeds, 1: 0 } }, 1, plantedAt, 40,
+    );
+    const result = executeOwnerHarvestTransaction({
+      state: {
+        land: { ...base.land, lifecycle: "GROWING", plantedQuantity: 20, plantedAt, maturesAt },
+        warehouse, missions: base.missions,
+      },
+      firstFarmEnteredAt: enteredAt, now: maturesAt,
+    });
+    // 20 base crops plus the 20% bonus on the same raw quantity, credited once.
+    expect(result.creditedQuantity).toBe(24);
+    expect(readLinlangYieldCarry(result.warehouse as LinlangYieldWarehouse, 1))
+      .toEqual({ hundredths: 0, halfHundredth: 0 });
   });
 });

@@ -9,6 +9,7 @@ import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmTerraceChestBag, type FarmTerraceChestTransport } from "./FarmTerraceChestBag";
 import { terraceChestLaunchGate } from "./terraceChestLaunchGate";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
+import { useFarmV2Capabilities } from "./farmV2Capabilities";
 import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
@@ -93,9 +94,6 @@ function MaturityCountdown({ end }: { end: number }) {
 export function FarmV2AuthenticatedView(props: {
   apiBaseUrl: string;
   launchToken: string;
-  /** Only supplied after the server purchase capability has passed release acceptance. */
-  linlangCommerceEnabled?: boolean;
-  linlangDisplayEnabled?: boolean;
   terraceChestReleaseFlag?: string;
   terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
@@ -139,6 +137,8 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  // The server decides which approved surfaces render; a build flag cannot override it.
+  const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
@@ -625,8 +625,8 @@ export function FarmV2AuthenticatedView(props: {
     setFriendSettled(false);
     setPanelOpen(true);
   }
-  const linlangOwnedEnabled = props.linlangDisplayEnabled === true || props.linlangCommerceEnabled === true;
-  const displayedCave = projectLinlangDisplaySlots(data?.caveLingyun ?? null, props.linlangDisplayEnabled === true);
+  const linlangOwnedEnabled = capabilities.linlang.display || capabilities.linlang.commerce;
+  const displayedCave = projectLinlangDisplaySlots(data?.caveLingyun ?? null, capabilities.linlang.display);
   const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL, linlangOwnedEnabled) : [];
   if (visit?.startInCave) {
     return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
@@ -907,7 +907,7 @@ export function FarmV2AuthenticatedView(props: {
         }} />}
       {linlangOpen && <FarmLinlangGallery warehouse={data.warehouse} open={linlangOpen} onOpenChange={setLinlangOpen}
         onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})}
-        commerce={props.linlangCommerceEnabled ? {busy,purchase:catalogId=>workshop({kind:"buyDecor",catalogId})} : undefined} />}
+        commerce={capabilities.linlang.commerce ? {busy,purchase:catalogId=>workshop({kind:"buyDecor",catalogId})} : undefined} />}
       {caveBag !== null && <FarmInventoryPanel key={caveBag} kind="treasure-bag" items={caveOptions.map(choice => choice.item)}
         unavailable={false} onClose={closeCaveBag}
         placement={{
@@ -1024,8 +1024,8 @@ export function FarmV2AuthenticatedView(props: {
             </svg>
           </button>}
             <FarmWorkshopPanel
-              linlangCommerceEnabled={props.linlangCommerceEnabled}
-              linlangDisplayEnabled={props.linlangDisplayEnabled}
+              linlangCommerceEnabled={capabilities.linlang.commerce}
+              linlangDisplayEnabled={capabilities.linlang.display}
               key={focusedPetId ?? panelTab}
               tab={panelTab}
               petId={focusedPetId}

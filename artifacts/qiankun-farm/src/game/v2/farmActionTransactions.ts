@@ -5,6 +5,7 @@ import { settleHarvestToWarehouse } from './harvestSettlement';
 import type { MissionState } from './missionRuntime';
 import { recordMissionEvent } from './missionRuntime';
 import { formationBonuses, type FormationBonuses } from './formationEffects';
+import { creditLinlangYield, type LinlangYieldWarehouse } from './linlangYieldBonus';
 
 export interface FarmActionState {
   land: FarmLandEntity;
@@ -57,10 +58,19 @@ export function executeOwnerHarvestTransaction(input: {
     bonuses: formationBonuses(input.state.warehouse, input.now),
   });
 
+  // Same Linlang yield settlement as the released owner path: one credit on
+  // the raw quantity of the batch that was sown, no re-read of the display.
+  const linlang = creditLinlangYield({
+    warehouse: settled.warehouse as LinlangYieldWarehouse,
+    landId: matureLand.landId,
+    plantedAt: matureLand.plantedAt,
+    rawQuantity: harvested.harvestedQuantity,
+  });
+
   return {
     land: harvested.land,
-    warehouse: settled.warehouse,
+    warehouse: linlang.warehouse,
     missions: recordMissionEvent(input.state.missions, 'HARVEST', input.now),
-    creditedQuantity: settled.creditedQuantity,
+    creditedQuantity: settled.creditedQuantity + linlang.creditedQuantity,
   };
 }

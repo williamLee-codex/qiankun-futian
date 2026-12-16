@@ -6,6 +6,7 @@ import { applyHarvestYield, formationBonuses, type FormationBonuses } from "./fo
 import { applyNewbieHarvestMultiplier, isNewbieHarvestWindow } from "./timeRuntime";
 import { depositHarvest } from "./warehouseRuntime";
 import { addWholeHarvestToReceipt, creditFarmHarvestCarry, forgetFarmHarvestBatch, stampFarmHarvestBatch } from "./farmHarvestCarry";
+import { creditLinlangYield, stampLinlangYieldBatch } from "./linlangYieldBonus";
 import type { readFieldBonusSources } from "./farmAdditiveFieldBonuses";
 
 type CarryWarehouse = Parameters<typeof stampFarmHarvestBatch>[0];
@@ -27,6 +28,8 @@ type Input = {
   stampNewHarvestBatches?: boolean;
   fixedSpiritYieldAt?: (land: FarmLandId, at: number) => number | undefined;
   waiveSeedDebit?: (land: FarmLandId, at: number) => boolean;
+  /** Approved Linlang yield rate for a batch, in half-percent units. 0 keeps the released behaviour. */
+  linlangYieldAt?: (land: FarmLandId, plantedAt: number) => number;
   onActivity?: (activity: Activity) => void; onRankHarvest?: (batch: RankBatch) => void;
 };
 type Result = {land: FarmLandEntity; warehouse: CarryWarehouse; rawHarvestedQuantity: number;
@@ -43,6 +46,9 @@ function applyFixedSpiritYield(baseQuantity: number, bonuses: FormationBonuses, 
       denominator: denominator * 100
     }
   });
+}
+function stampLinlangYield(warehouse: CarryWarehouse, landId: FarmLandId, plantedAt: number, units: number) {
+  return units > 0 ? stampLinlangYieldBatch(warehouse, landId, plantedAt, units) : warehouse;
 }
 function settleFarmerLand(input: CycleInput): FarmerLandSettlement {
   const { farmer, land, now } = input;
@@ -156,6 +162,7 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
         if ((stamped || plantedSources) && matureSources) {
           const batch = { ...land, plantedAt };
           if (!stamped) warehouse = stampFarmHarvestBatch(warehouse, batch, plantedSources!.planter.harvest);
+          warehouse = stampLinlangYield(warehouse, landId, plantedAt, input.linlangYieldAt?.(landId, plantedAt) ?? 0);
           const settled = creditFarmHarvestCarry({
             warehouse,
             land: batch,
@@ -166,18 +173,20 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
             spiritHarvestPercent: historicSpirit
           });
           if (!settled) throw new Error("FARM_FARMER_HARVEST_SNAPSHOT_MISSING");
-          warehouse = settled.warehouse;
+          const linlang = creditLinlangYield({ warehouse: settled.warehouse, landId, plantedAt, rawQuantity: raw });
+          warehouse = linlang.warehouse;
+          const credited = settled.creditedQuantity + linlang.creditedQuantity;
           receipt = receipt ? {
             ...settled.harvestCarry,
             carryIn: receipt.carryIn,
             cropHundredths: receipt.cropHundredths + settled.harvestCarry.cropHundredths,
-            creditedQuantity: receipt.creditedQuantity + settled.creditedQuantity
-          } : settled.harvestCarry;
+            creditedQuantity: receipt.creditedQuantity + credited
+          } : addWholeHarvestToReceipt(settled.harvestCarry, linlang.creditedQuantity);
           if (!Number.isSafeInteger(receipt.cropHundredths) || !Number.isSafeInteger(receipt.creditedQuantity))
             throw new Error("FARM_FARMER_HARVEST_OVERFLOW");
           input.onRankHarvest?.({
             occurredAt,
-            creditedQuantity: settled.creditedQuantity,
+            creditedQuantity: credited,
             newcomerExtraQuantity: isNewbieHarvestWindow(firstFarmEnteredAt, occurredAt) ? raw * 5 : 0
           });
           return;
@@ -192,7 +201,10 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
       warehouse = forgetFarmHarvestBatch(warehouse, land);
       const plantedAt = settlement2.land.plantedAt;
       const sources = enroll && plantedAt !== null && plantedAt >= harvestCutoverMs ? harvestSourceAt(landId, plantedAt) : void 0;
-      if (sources) warehouse = stampFarmHarvestBatch(warehouse, settlement2.land, sources.planter.harvest);
+      if (sources) {
+        warehouse = stampFarmHarvestBatch(warehouse, settlement2.land, sources.planter.harvest);
+        warehouse = stampLinlangYield(warehouse, landId, plantedAt!, input.linlangYieldAt?.(landId, plantedAt!) ?? 0);
+      }
     }
     return {
       land: settlement2.land,

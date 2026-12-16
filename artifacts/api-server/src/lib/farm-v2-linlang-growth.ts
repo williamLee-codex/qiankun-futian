@@ -46,16 +46,21 @@ export function executeLinlangSowTransaction(input: {
  * Fixes the yield rate for the batch that was just sown. Runs under the same
  * player lock as the sow transaction; a later display change cannot alter it.
  */
+export function linlangYieldUnitsForDisplay(warehouse: unknown, display: unknown): number {
+  if (display !== "1") return 0;
+  const workshop = workshopState(warehouse as WorkshopWarehouse);
+  if (workshop.decorMode !== "auto" && workshop.decorMode !== "manual") return 0;
+  return verifiedLinlangDisplayBonus(workshop, true).yieldPct * 2;
+}
+
 export function stampSownLinlangYield(input: {
   warehouse: unknown;
   land: { landId: FarmLandId; plantedAt: number | null };
   display: unknown;
 }): unknown {
   const { warehouse, land, display } = input;
-  if (display !== "1" || land.plantedAt === null) return warehouse;
-  const workshop = workshopState(warehouse as WorkshopWarehouse);
-  if (workshop.decorMode !== "auto" && workshop.decorMode !== "manual") return warehouse;
-  const units = verifiedLinlangDisplayBonus(workshop, true).yieldPct * 2;
+  if (land.plantedAt === null) return warehouse;
+  const units = linlangYieldUnitsForDisplay(warehouse, display);
   if (units <= 0) return warehouse;
   return stampLinlangYieldBatch(
     warehouse as LinlangYieldWarehouse, land.landId, land.plantedAt, units,

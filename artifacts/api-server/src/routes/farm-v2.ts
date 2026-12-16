@@ -8,6 +8,7 @@ import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
+import { readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
 import {
   readFarmCoinBalances,
   transferFarmCoins,
@@ -281,6 +282,10 @@ router.use("/farm/v2", requireFarmV2LaunchIdentity);
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
 mountFarmTerraceChest(router, pool);
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
+router.get("/farm/v2/capabilities", (_req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(readFarmV2Capabilities(process.env));
+});
 router.get("/farm/v2/bonuses", async (_req, res) => {
   try {
     const { friends } = await readFarmV2Friends(String(res.locals.launchToken));

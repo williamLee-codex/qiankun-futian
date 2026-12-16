@@ -20,6 +20,7 @@ import {
 
 import { FARM_V2_LANDS } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
 import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
+import { linlangYieldUnitsForDisplay } from "./farm-v2-linlang-growth";
 import { executeHistoricFarmerLandTransaction0051 } from "../../../qiankun-farm/src/game/v2/historicFarmerLandTransaction0051";
 import { addWholeHarvestToReceipt } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestHistory0051 } from "./farm-v2-harvest-history-0051";
@@ -160,6 +161,11 @@ export function settleFarmV2Farmer(input: Input) {
       const harvestCarry: Parameters<typeof addWholeHarvestToReceipt>[0][] = [];
       const captureRank = history !== undefined && farmRankCaptureEnabled();
       let warehouse: typeof previousWarehouse = recordFarmAttendance(previousWarehouse, now);
+      // Display is fixed for the whole farmer run, so every batch it sows or
+      // harvests here uses the same approved yield rate.
+      const linlangYieldUnits = linlangYieldUnitsForDisplay(
+        warehouse, process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+      );
       let creditedQuantity = 0;
       for (const [index, row] of rows.entries()) {
         const land = lands[index];
@@ -168,6 +174,7 @@ export function settleFarmV2Farmer(input: Input) {
           ? executeHistoricFarmerLandTransaction0051({
               ...args, harvestCutoverMs: history.epoch, harvestSourceAt: history.sourceAt,
               growthAt: history.growthAt, stampNewHarvestBatches,
+              linlangYieldAt: () => linlangYieldUnits,
               onRankHarvest: captureRank ? (batch) => rankings.push(settledHarvestRank(
                 input.userId, input.requestId, batch.occurredAt, `farmer:${land.landId}:${batch.occurredAt}`,
                 land.landId, batch.creditedQuantity, batch.newcomerExtraQuantity,
