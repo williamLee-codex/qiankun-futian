@@ -130,9 +130,23 @@ async function prove() {
       assert.deepEqual(first.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
       assert.deepEqual(second.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
       stage="native_tasks_http";
-      const task=await get("/api/farm/v2/tasks",session);
-      assert.equal(task.status,200);
-      assert.equal((await task.json()).status,"ready");
+      const priorStart=e.FARM_V2_TASKS_START_AT;
+      try {
+        delete e.FARM_V2_TASKS_START_AT;
+        const legacy=await get("/api/farm/v2/tasks",session);
+        assert.equal(legacy.status,200);
+        assert.equal((await legacy.json()).status,"legacy");
+        // An already elapsed Sunday 21:00 UTC, only in this isolated process.
+        e.FARM_V2_TASKS_START_AT="2026-12-13T21:00:00Z";
+        const task=await get("/api/farm/v2/tasks",session);
+        assert.equal(task.status,200);
+        const body=await task.json();
+        assert.equal(body.status,"ready");
+        assert.equal(body.weekly.length,7);
+      } finally {
+        if(priorStart===undefined) delete e.FARM_V2_TASKS_START_AT;
+        else e.FARM_V2_TASKS_START_AT=priorStart;
+      }
       classification="ready";
     } finally {
       e.FARM_V2_ENTRY_ENABLED="0";
