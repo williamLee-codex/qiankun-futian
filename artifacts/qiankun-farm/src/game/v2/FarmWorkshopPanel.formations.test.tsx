@@ -30,7 +30,7 @@ function warehouse(
 }
 
 const catalog = () => within(screen.getByRole('list', { name: '玄天陣典靈陣' }));
-const owned = () => within(screen.getByRole('list', { name: '持有護陣道具' }));
+const owned = () => within(screen.getByRole('list', { name: '持有靈陣' }));
 const selectCatalog = (id = tier1.id) => {
   fireEvent.click(screen.getByRole('button', { name: '玄天陣典' }));
   fireEvent.change(screen.getByRole('combobox', { name: '選擇靈陣' }), { target: { value: id } });
@@ -92,4 +92,31 @@ describe('玄天陣典 formation storefront', () => {
     expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: tier1.id });
     expect(owned().getByText('永久有效')).toBeTruthy();
   });
+});
+
+it('shows one owned card with original artwork, abilities, expiry and status', () => {
+  renderTab([{ id: tier1.id, expiresAt: null }], tier1.id);
+  const card = owned().getByRole('listitem');
+  expect(card.querySelectorAll('img')).toHaveLength(1);
+  expect(card.textContent).toContain('生長 +');
+  expect(card.textContent).toContain('永久有效');
+  expect(card.textContent).toContain('裝備中');
+});
+
+it('does not show an expired formation as equipped when the persisted selection is stale', () => {
+  const transact = renderTab([{ id: tier1.id, expiresAt: 1 }], tier1.id);
+  expect(owned().queryByText('裝備中')).toBeNull();
+  selectCatalog(tier1.id);
+  expect(catalog().queryByText('裝備中')).toBeNull();
+  expect(catalog().getByText('尚未持有')).toBeTruthy();
+  expect(transact).not.toHaveBeenCalled();
+});
+
+it('lists only the three released purchase formations without hiding valid owned rights', () => {
+  renderTab([{ id: 'FORMATION_ATTEND', expiresAt: null }], 'FORMATION_ATTEND');
+  expect(owned().getByText('天道酬勤')).toBeTruthy();
+  selectCatalog();
+  const offered = within(screen.getByRole('combobox', { name: '選擇靈陣' }))
+    .getAllByRole('option').map(option => (option as HTMLOptionElement).value);
+  expect(offered).toEqual([tier1.id, tier2.id, tier3.id]);
 });
