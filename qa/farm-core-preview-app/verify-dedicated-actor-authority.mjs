@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {randomBytes,randomUUID} from "node:crypto";
 import {createHandler as launch} from "./api/apps/qiankun-futian/launch.mjs";
 import {createHandler as session} from "./api/replit/farm-v2/session.mjs";
 import {makePaidHandler} from "./lib/paid-authority.mjs";
@@ -11,12 +11,12 @@ const runtime={...e,VERCEL_PROJECT_ID:"prj_0hL06cdlv0cUn60xaEjjWDinuEw0",FARM_V2
 const headers={"x-farm-v2-shared-secret":bridge};
 let stage="guard", errStage, access, opaque, beginSucceeded=false, settled=false, revoked=false;
 const check=c=>{if(!c)throw Error("test_condition");};
-async function upstream(path,body,admin=false,bearer) {
+async function upstream(path,body,admin=false,bearer,method="POST") {
  const k=admin?key:pub;
  const h={apikey:k,"content-type":"application/json"};
  if(admin&&!k.startsWith("sb_secret_"))h.authorization="Bearer "+k;
  if(bearer)h.authorization="Bearer "+bearer;
- return fetch(origin+"/auth/v1/"+path,{method:"POST",body:JSON.stringify(body),headers:h,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6500)});
+ return fetch(origin+"/auth/v1/"+path,{method,body:body===undefined?undefined:JSON.stringify(body),headers:h,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6500)});
 }
 async function invoke(handler,body,items=headers){
  let answer;
@@ -31,15 +31,17 @@ try {
  check(e.VERCEL_ENV==="preview"&&e.VERCEL_GIT_COMMIT_REF==="xiaowei/farm-v2-core-paid-authority-20261216"&&
    (!e.VERCEL_PROJECT_ID||e.VERCEL_PROJECT_ID===runtime.VERCEL_PROJECT_ID)&&e.FARM_V2_ENTRY_ENABLED==="0"&&
    [origin,origin+"/"].includes(e.SUPABASE_URL)&&uuid.test(actor??"")&&key&&key!==pub&&/^sb_publishable_/.test(pub??""));
- stage="generate_without_email";
- const grant=await upstream("admin/generate_link",{type:"magiclink",email},true);
- check(grant.ok);
- const generated=await grant.json();
- check(generated.id===actor&&generated.email===email&&generated.app_metadata?.farm_preview_fixture==="qiankun-farm-v2-preview-e2e"&&
-  typeof generated.hashed_token==="string"&&/^[a-f0-9]{64}$/i.test(generated.hashed_token)&&
-  ["magiclink","email"].includes(generated.verification_type));
+ stage="verify_existing_actor";
+ const existing=await upstream("admin/users/"+actor,undefined,true,undefined,"GET");
+ check(existing.ok);
+ const known=await existing.json();
+ check(known.id===actor&&known.email===email&&known.app_metadata?.farm_preview_fixture==="qiankun-farm-v2-preview-e2e"&&typeof known.email_confirmed_at==="string");
+ const password=randomBytes(32).toString("base64url")+"Aa7!";
+ stage="rotate_synthetic_password";
+ const changed=await upstream("admin/users/"+actor,{password},true,undefined,"PUT");
+ check(changed.ok);
  stage="go_true_login";
- const verified=await upstream("verify",{token_hash:generated.hashed_token,type:generated.verification_type});
+ const verified=await upstream("token?grant_type=password",{email,password});
  check(verified.ok);
  const login=await verified.json();
  access=login.access_token;
