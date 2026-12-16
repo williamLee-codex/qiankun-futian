@@ -373,6 +373,7 @@ export function FarmWorkshopPanel(props: {
               {(["裝備", "玄天陣典", "領取與兌換"] as const).map(view => <button key={view} type="button" aria-pressed={formationView === view} onClick={() => setFormationView(view)}>{view}</button>)}
             </div>
             {formationView === "領取與兌換" && <section className="farm-formation-claim">
+            <h3>天道酬勤</h3>
             <p>
               當月登入 {state.attendance?.days.length ?? 0} 天・門檻{" "}
               {state.attendance
@@ -386,6 +387,7 @@ export function FarmWorkshopPanel(props: {
                 : "依月份計算"}{" "}
               天；達標後次月可手動啟用天道酬勤。
             </p>
+            <h3>節慶兌換</h3>
             <label>
               官方節慶碼
               <input
@@ -396,7 +398,7 @@ export function FarmWorkshopPanel(props: {
               />
             </label>
             <button
-              disabled={!festivalCode.trim()}
+              disabled={props.busy || !festivalCode.trim()}
               onClick={() => {
                 const code = festivalCode.trim();
                 setFestivalCode("");
@@ -414,7 +416,9 @@ export function FarmWorkshopPanel(props: {
             >
               兌換節慶護陣
             </button>
+            <h3>成就領取</h3>
             <button
+              disabled={props.busy}
               onClick={() =>
                 void props.transact({ kind: "claimAchievementFormations" })
               }
@@ -462,7 +466,7 @@ export function FarmWorkshopPanel(props: {
                 const upgrade = !owned && highest !== null && highest.priceCrystals < definition.priceCrystals;
                 return (
                   <div role="listitem" key={definition.id} className="farm-formation-card">
-                    <img className="farm-formation-thumb" src={formationArt(definition.id) ?? undefined} alt={`${definition.name}核定美術`} />
+                    <img className="farm-formation-thumb" style={{width:"min(100%, 320px)",height:160,objectFit:"contain",alignSelf:"center"}} src={formationArt(definition.id) ?? undefined} alt={`${definition.name}核定美術`} />
                     <strong>{definition.name}</strong>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>永久持有・{definition.priceCrystals} 水晶</span>
                     <span style={{ fontSize: 12, color: "#c6d3c9" }}>生長 +{formationPercent(definition.bonusRatios.growthSpeed)}%・收成 +{formationPercent(definition.bonusRatios.harvestYield)}%・金幣 +{formationPercent(definition.bonusRatios.coinReward)}%・靈寵 +{formationPercent(definition.bonusRatios.petAssist)}%</span>
