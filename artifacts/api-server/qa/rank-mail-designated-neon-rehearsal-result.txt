@@ -1,0 +1,8 @@
+Neon hosted rollback-only trial: qiankun-farm-v2-test / main / neondb, 2026-12-17 Taiwan.
+Reused the pre-existing isolated worker public.farm_v2_rank_mail_preview_qa_v1(), exact body MD5 f9226374b46966c87a1cfbca933d585b. No installed procedure was changed.
+4: SELECT 1 returned:
+{"dedup":true,"stage":"farm-v2-rank-mail-90","sentKinds":3,"claimedKinds":3,"realRecipients":0,"fixtureReverted":true,"accessRestricted":true,"roundedLocalGold":38,"lateFailureReverted":true}
+5: ROLLBACK.
+6: SELECT 1 returned no_test_residue=t.
+Before this run, a combined closed migration rehearsal was blocked safely by its existing-legacy-QA-worker guard (P0001 at statement 136). Explicitly rolled it back; shared inbox and rank intents remained absent. Reused the installed QA worker instead of replacing it or installing the production migration.
+No player data, production flags, week/season cutovers or scheduler configurations changed. Test results are not formal cycle scores or rewards.
