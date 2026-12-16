@@ -93,3 +93,26 @@ describe('玄天陣典 formation storefront', () => {
     expect(owned().getByText('永久有效')).toBeTruthy();
   });
 });
+
+ describe('formation equipment presentation', () => {
+  it('shows the selected owned formation artwork and canonical bonuses', () => {
+    const transact = renderTab([{ id: tier3.id, expiresAt: null }], tier3.id);
+    expect(owned().getByRole('img', { name: tier3.name })).toBeTruthy();
+    expect(owned().getByText('生長速度 +20%')).toBeTruthy();
+    expect(owned().getByText('作物收成 +15%')).toBeTruthy();
+    expect(owned().getByText('收成金幣 +15%')).toBeTruthy();
+    expect(owned().getByText('靈寵輔助 +20%')).toBeTruthy();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    fireEvent.click(owned().getByRole('button', { name: '卸下' }));
+    expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: null });
+  });
+  it('keeps claim sources distinct and preserves achievement action', () => {
+    const transact = renderTab();
+    fireEvent.click(screen.getByRole('button', { name: '領取與兌換' }));
+    expect(screen.getByRole('heading', { name: '天道酬勤' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '節慶兌換' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '兌換節慶護陣' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '領取已達成的成就護陣' }));
+    expect(transact).toHaveBeenCalledWith({ kind: 'claimAchievementFormations' });
+  });
+});
