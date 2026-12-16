@@ -1078,7 +1078,7 @@ export function FarmV2AuthenticatedView(props: {
             }
           }}
         >
-          <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
+          <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab === "護陣" ? "靈陣" : panelTab}</DialogTitle>
           {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
             className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
             onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
