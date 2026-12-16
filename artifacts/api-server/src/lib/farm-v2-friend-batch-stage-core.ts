@@ -60,8 +60,7 @@ export async function verifyFriendBatchStageRoster(actor: string, deps: Dependen
 /** Default-off, private staging adapter. Supports only verified Farm sessions,
  * not direct HTTP request bodies, client roster assertions or legacy credentials.
  */
-export async function readFriendBatchStageCoreRoster(input: {actorId: string; launchToken: string},
-  env = process.env) {
+function stageCoreReads(input: {actorId: string; launchToken: string}, env: Record<string,string|undefined>) {
   if (env.FARM_V2_FRIEND_BATCH_CORE_STAGING !== "1" || env.NODE_ENV !== "test") throw unavailable();
   const { actorId, launchToken } = input;
   if (!uuid.test(actorId) || !session.test(launchToken)) throw unavailable();
@@ -80,10 +79,19 @@ export async function readFriendBatchStageCoreRoster(input: {actorId: string; la
   }
   const friendPath = "/api/replit/farm-v2/friends";
   const operationHeaders = farmV2OperationBridgeHeaders(launchToken,secret);
-  return verifyFriendBatchStageRoster(actorId, {
+  return {
     authenticate: () => call("/api/replit/farm-v2/identity",
       { [sessionSecretHeader]: sessionSecret }, { launchToken, farmV2: true }),
     readRoster: () => call(friendPath, operationHeaders,{ launchToken }),
-    readTarget: (targetId) => call(friendPath, operationHeaders,{ launchToken,targetId }),
-  });
+    readTarget: (targetId: string) => call(friendPath, operationHeaders,{ launchToken,targetId }),
+  };
+}
+
+export async function assertFriendBatchStageCoreActor(input: {actorId: string; launchToken: string}, env = process.env) {
+  const identity = record(await stageCoreReads(input,env).authenticate());
+  if (identity?.userId !== input.actorId || identity.appId !== "qiankun-futian") throw unavailable();
+}
+
+export async function readFriendBatchStageCoreRoster(input: {actorId: string; launchToken: string}, env = process.env) {
+  return verifyFriendBatchStageRoster(input.actorId, stageCoreReads(input,env));
 }

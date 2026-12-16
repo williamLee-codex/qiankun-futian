@@ -25,7 +25,7 @@ export type BorrowAllPlan = Readonly<{
   actorId:string; requestId:string; dayStart:number; kind?:FriendBatchKind; targets:readonly Target[];
 }>;
 
-function child(actorId:string, requestId:string, targetId:string,kind:FriendBatchKind): string {
+export function friendBatchChildId(actorId:string, requestId:string, targetId:string,kind:FriendBatchKind): string {
   const h = createHash("sha256")
     .update(JSON.stringify([kind==="BORROW"?"farm.v2.borrow.all.v1":"farm.v2.assist.all.v1",actorId,requestId,targetId])).digest("hex");
   return [h.slice(0,8),h.slice(8,12),"4"+h.slice(13,16),"8"+h.slice(17,20),h.slice(20,32)].join("-");
@@ -48,7 +48,7 @@ export function makeBorrowAllPlan(input:{
   return {
     actorId,requestId,dayStart:trustedDay(now),...kind==="ASSIST"&&{kind},
     targets:roster.map(f=>f.id).sort().map(targetId=>({
-      targetId,requestId:child(actorId,requestId,targetId,kind),
+      targetId,requestId:friendBatchChildId(actorId,requestId,targetId,kind),
     })),
   };
 }
@@ -75,7 +75,7 @@ export async function runBorrowAllPlan(input:{
       (kind!=="BORROW"&&kind!=="ASSIST")||!Number.isSafeInteger(dayStart)||startOfFarmDay(dayStart)!==dayStart||
       !Array.isArray(targets)||targets.length>512||
       targets.some((t,i)=>!t||!UUID.test(t.targetId)||t.targetId===actorId||
-        t.requestId!==child(actorId,requestId,t.targetId,kind)||(i>0&&targets[i-1].targetId>=t.targetId))) {
+        t.requestId!==friendBatchChildId(actorId,requestId,t.targetId,kind)||(i>0&&targets[i-1].targetId>=t.targetId))) {
     throw new Error("INVALID_BORROW_ALL_PLAN");
   }
   let {successful,skipped}=input.progress??{successful:0,skipped:0};
