@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import pg from "pg";
 import { sql } from "drizzle-orm";
+import { friendBatchChildId, makeBorrowAllPlan } from "../../artifacts/api-server/src/lib/farm-v2-borrow-all";
 
 async function main() {
   const port=Number(process.env.CORE_FENCE_STAGE_PORT), root=process.env.FRIEND_STAGE_ROOT;
@@ -12,6 +13,7 @@ async function main() {
   const admin=new pg.Pool({...cfg,database:"postgres"});
   const farm=new pg.Pool({...cfg,database:"farm_v2_friend_one_click"});
   const core=new pg.Pool({...cfg,database:"farm_core_friend_fence_stage"});
+  const journal=new pg.Pool({...cfg,database:"farm_v2_friend_batch_stage"});
   const id=(i:number)=>"00000000-0000-4000-8000-"+String(i).padStart(12,"0");
   const source=(n:string)=>execFileSync("git",["-C",coreSource,"show","0b617d2e:supabase/migrations/"+n],{encoding:"utf8"});
   const busy={code:"55P03",message:"FARM_BATCH_MEMBERSHIP_BUSY"};
@@ -28,8 +30,9 @@ async function main() {
     const actor=id(slot), ids=[id(slot*1000),id(slot*1000+1)];
     const members=Array.from({length:30},(_,i)=>id(slot*100+i+10));
     const day=Math.floor((Date.now()+10800000)/86400000)*86400000-10800000;
-    const request="farm-assist-all:"+day+":"+id(slot*1000+2);
-    const p={actor,members,ids,request,args:[actor,members[0],...ids,request,"ASSIST",id(slot*1000+3),day]};
+    const parent=id(slot*1000+3);
+    const request="farm-assist-all:"+day+":"+friendBatchChildId(actor,parent,members[0],"ASSIST");
+    const p={actor,members,ids,request,args:[actor,members[0],...ids,request,"ASSIST",parent,day]};
     await core.query("insert into auth.users(id) select unnest($1::uuid[])",[[actor,...members]]);
     await core.query("insert into core.users(id,auth_user_id,status) select u,u,'active' from unnest($1::uuid[]) u",[[actor,...members]]);
     await core.query("insert into public.platform_friendships(user_a_id,user_b_id) select $1,u from unnest($2::uuid[]) u",[actor,members]);
@@ -43,6 +46,9 @@ async function main() {
     assert.deepEqual((await admin.query("select host(inet_server_addr()) host,current_database() db")).rows[0],{host:"127.0.0.1",db:"postgres"});
     await admin.query("CREATE DATABASE farm_core_friend_fence_stage");
     await admin.query("CREATE DATABASE farm_v2_friend_one_click");
+    await admin.query("CREATE DATABASE farm_v2_friend_batch_stage");
+    await journal.query("SET farm_v2.friend_batch_stage_install='isolated';"+
+      await readFile(root+"/qa/farm-friend-batch-stage/journal.sql","utf8"));
     await core.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;
       CREATE SCHEMA auth; CREATE SCHEMA core;
       CREATE TABLE auth.users(id uuid PRIMARY KEY,banned_until timestamptz,deleted_at timestamptz);
@@ -64,6 +70,8 @@ async function main() {
     delete process.env.FARM_V2_LOCAL_COINS_ENABLED;
     const {runFarmV2IdempotentMutation}=await import("../../artifacts/api-server/src/lib/farm-v2-idempotency");
     const {farmAuthorityContext}=await import("../../artifacts/api-server/src/lib/farm-v2-authority-context");
+    const {recoverStagedFriendPair}=await import("./recover-staged-pair");
+    process.env.FARM_V2_FRIEND_BATCH_RECOVERY_PROOF="1";
     const {fenceFarmAuthorization}=await import("../../artifacts/api-server/src/lib/farm-v2-reconciliation");
     const {farmAuthorityPool}=await import("../../artifacts/api-server/src/lib/farm-v2-authority");
     const {pool}=await import("@workspace/db");
@@ -152,9 +160,60 @@ async function main() {
     assert.equal((await witnessDrop(unsafe)).rowCount,1);
     assert.equal((await run(unsafe)).successful,true);
     assert.equal(await writes(unsafe),1);
+    // Verify the new private orchestration using an authenticated staging-writer
+    // plan, persisted Core claim, actual Farm receipts and native Core grants.
+    async function persist(p:Group) {
+      const parent=String(p.args[6]);
+      const plan=makeBorrowAllPlan({actorId:p.actor,requestId:parent,kind:"ASSIST",now:Date.now(),
+        verifiedRoster:{allowed:true,ownerId:p.actor,friends:p.members.map(id=>({id,farmerEligible:false}))}});
+      const c=await journal.connect();
+      try {
+        await c.query("BEGIN; SET LOCAL ROLE farm_friend_batch_stage_writer");
+        await c.query("select set_config('farm_v2.friend_batch_actor',$1,true)",[p.actor]);
+        await c.query("select farm_friend_batch_stage.apply('put',$1::uuid,$2::uuid,$3::jsonb)",[p.actor,parent,JSON.stringify(plan)]);
+        await c.query("COMMIT");
+      } catch(e){await c.query("ROLLBACK");throw e;} finally{c.release();}
+    }
+    const saved=await seed(5);
+    const recovery={operationId:saved.ids[0],operator:"isolated-pair-operator",evidence:"verified staged saved pair"};
+    await assert.rejects(recoverStagedFriendPair(recovery,{core,journal}),{message:"FARM_FRIEND_RECOVERY_EVIDENCE_REQUIRED"});
+    assert.deepEqual((await farmState(saved)).map(x=>x.state),["OPEN","OPEN"]);
+    await persist(saved);
+    await run(saved);
+    const steps:string[]=[];
+    await assert.rejects(recoverStagedFriendPair(recovery,{core,journal,afterEnd:async half=>{
+      steps.push(half.permit);
+      assert.deepEqual((await farmState(saved)).map(x=>x.state),["FENCED","FENCED"]);
+      throw Error("QA_RECOVERY_ACK_LOST");
+    }}),{message:"QA_RECOVERY_ACK_LOST"});
+    assert.equal(await coreState(saved),"OPEN");
+    await assert.rejects(witnessDrop(saved),busy);
+    assert.deepEqual(await recoverStagedFriendPair(recovery,{core,journal,afterEnd:async half=>{steps.push(half.permit);}}),
+      {state:"settled",outcome:"replay"});
+    assert.deepEqual(steps,[saved.ids[0],saved.ids[0],saved.ids[1]]);
+    assert.deepEqual(await recoverStagedFriendPair(recovery,{core,journal,afterEnd:async()=>{throw Error("NO_REPEAT_END");}}),
+      {state:"settled",outcome:"replay"});
+    assert.equal(await writes(saved),1);
+    assert.equal((await witnessDrop(saved)).rowCount,1);
+
+    const stopped=await seed(6);
+    await persist(stopped);
+    // Uncertain/wrong durable receipt must block both End calls, without changing any local attempt.
+    await farm.query("insert into farm_v2_mutation(request_id,user_id,action) values($1,$2,'QA:UNCONFIRMED')",[stopped.request,stopped.actor]);
+    await assert.rejects(recoverStagedFriendPair({...recovery,operationId:stopped.ids[0]},{core,journal}),
+      {message:"FARM_FRIEND_RECOVERY_EVIDENCE_REQUIRED"});
+    assert.deepEqual((await farmState(stopped)).map(x=>x.state),["OPEN","OPEN"]);
+    await assert.rejects(witnessDrop(stopped),busy);
+    await farm.query("delete from farm_v2_mutation where request_id=$1 and user_id=$2",[stopped.request,stopped.actor]);
+    assert.deepEqual(await recoverStagedFriendPair({...recovery,operationId:stopped.ids[0]},{core,journal}),
+      {state:"settled",outcome:"no-write"});
+    assert.equal((await witnessDrop(stopped)).rowCount,1);
+    await assert.rejects(run(stopped),{message:"FARM_AUTHORIZATION_FENCED"});
+    assert.equal(await writes(stopped),0);
+    console.log("PASS private saved pair: read exact persisted claims+plan, atomic two-row Farm fence prior to End, audit retry, replay vs no-write and uncertain receipt refused.");
     console.log("PASS crash release: commit wins under share lock; no-write fenced before witness release; partial Begin canceled; lost End retried; Core-only End demonstrated unsafe.");
   }finally{
-    for(const p of [...pools,admin,farm,core])await p.end();
+    for(const p of [...pools,admin,farm,core,journal])await p.end();
   }
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
