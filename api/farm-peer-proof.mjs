@@ -1,5 +1,5 @@
 import {getVercelOidcToken} from "@vercel/oidc";
-const origin="https://farm-v2-test-core-20261216-d46usq155-williamlee-codexs-projects.vercel.app";
+const origin="https://farm-v2-test-core-20261216-qk8f2yiyp-williamlee-codexs-projects.vercel.app";
 const caller="prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const e=process.env;
 export default async function handler(req,res) {
