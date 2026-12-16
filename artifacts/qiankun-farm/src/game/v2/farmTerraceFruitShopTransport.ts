@@ -1,4 +1,4 @@
-import { FarmV2ApiError } from "./farmV2ApiClient";
+import { FarmV2ApiError } from "./farmV2ApiClient.ts";
 
 export type FruitShopBalance = { zhuguo: number; putiguo: number; zaohuaguo: number };
 export type FruitShopRow = {

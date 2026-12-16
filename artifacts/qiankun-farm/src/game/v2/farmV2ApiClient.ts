@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
-import { fruitShopTransport } from "./farmTerraceFruitShopTransport";
-import { treasureTransport } from "./farmTerraceTreasureTransport";
-import { meritTransport } from "./farmV2MeritTransport";
-import { rankTransport } from "./farmV2RankTransport";
+import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
+import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
+import { meritTransport } from "./farmV2MeritTransport.ts";
+import { rankTransport } from "./farmV2RankTransport.ts";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},

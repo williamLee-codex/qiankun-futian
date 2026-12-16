@@ -1,4 +1,4 @@
-import { FarmV2ApiError } from "./farmV2ApiClient";
+import { FarmV2ApiError } from "./farmV2ApiClient.ts";
 import type {
   MeritCandidateTransport, MeritCommit, MeritCommitResult, MeritWorkshopQuote, MeritWorkshopSnapshot,
 } from "./farmV2MeritContract";
