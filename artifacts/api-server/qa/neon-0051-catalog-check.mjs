@@ -32,7 +32,14 @@ async function run() {
   const {rows:[meta]}=await client.query("select current_database()='neondb' as db,current_user='farm_v2_runtime' as role,current_setting('transaction_read_only')='on' as readonly");
   assert(meta.db && meta.role && meta.readonly);
   step="catalog";
-  const script=readFileSync(new URL("../../../qa/backend-rebuild/neon-preflight/0051-catalog.sql",import.meta.url),"utf8");
+  const original=readFileSync(new URL("../../../qa/backend-rebuild/neon-preflight/0051-catalog.sql",import.meta.url),"utf8");
+  // Resolve catalog OIDs without needing USAGE on optional schemas.
+  // Never invoke the inspected procedure, or grant privilege for this check.
+  const catalogOid=signature=>"(SELECT p0.oid FROM pg_proc p0 JOIN pg_namespace n0 ON n0.oid=p0.pronamespace "+
+    "WHERE p0.prokind='f' AND n0.nspname||'.'||p0.proname||'('||replace(oidvectortypes(p0.proargtypes),' ','')||')' = "+signature+")";
+  const script=original.replaceAll("to_regprocedure(f.signature)",catalogOid("f.signature"))
+    .replaceAll("to_regprocedure(signature)",catalogOid("signature"));
+  assert.notEqual(script,original);
   const result=await client.query(script);
   const row=result.flatMap(q=>q.rows??[]).find(x=>typeof x.jsonb_build_object==="string");
   assert(row);
@@ -50,6 +57,7 @@ async function run() {
 }
 run().catch(err=>{
  const code=err?.cause?.code??err?.code;
- console.log("FARM_NEON_0051_CATALOG_FAIL stage="+step+(/^[0-9A-Z]{5}$/.test(code??"")?" sqlstate="+code:""));
+ const schema=String(err?.message??"").match(/^permission denied for schema ([a-z][a-z0-9_]{0,60})$/)?.[1];
+ console.log("FARM_NEON_0051_CATALOG_FAIL stage="+step+(/^[0-9A-Z]{5}$/.test(code??"")?" sqlstate="+code:"")+(schema?" schema="+schema:""));
  process.exitCode=1;
 });
