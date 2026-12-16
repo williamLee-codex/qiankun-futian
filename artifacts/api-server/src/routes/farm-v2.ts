@@ -24,6 +24,7 @@ import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
+import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -86,6 +87,8 @@ const ensureFarmV2PlayerInitialized = timeFarmV2Function(
   rawensureFarmV2PlayerInitialized,
 );
 const router: IRouter = Router();
+
+const countFarmTask = makeTaskCounter((sql, values) => pool.query(sql, values as unknown[]));
 const paidRefreshRequestId = "farm-v2:core-paid-refresh:v1";
 
 async function hasRecentPaidQualification(userId: string) {
@@ -633,7 +636,11 @@ router.post(
       const result = await measureFarmV2Stage("domain_quick_action", () => runFarmV2QuickAction({
         userId, launchToken, requestId, action: action as FarmV2QuickAction, approval,
       }), requestId);
-      res.json(await mutationResponse(true, userId, result));
+      const taskEvents = [
+        await countFarmTask(userId, requestId, "harvest", result.harvested),
+        await countFarmTask(userId, requestId, "sow", result.sown),
+      ];
+      res.json({ ...(await mutationResponse(true, userId, result)), taskEvents });
     } catch (error) {
       next(error);
     }
@@ -672,10 +679,12 @@ router.post(
         userId,
         landId: Number(req.params.landId),
       });
+      const taskEvent = await countFarmTask(userId, requestId, "sow", [Number(req.params.landId)]);
       res.setHeader("Cache-Control", "no-store");
-      res.json(
-        await mutationResponse(req.query.snapshot === "1", userId, result),
-      );
+      res.json({
+        ...(await mutationResponse(req.query.snapshot === "1", userId, result)),
+        taskEvent,
+      });
     } catch (error) {
       next(error);
     }
@@ -715,10 +724,12 @@ router.post(
         userId,
         landId: Number(req.params.landId),
       });
+      const taskEvent = await countFarmTask(userId, requestId, "harvest", [Number(req.params.landId)]);
       res.setHeader("Cache-Control", "no-store");
-      res.json(
-        await mutationResponse(req.query.snapshot === "1", userId, result),
-      );
+      res.json({
+        ...(await mutationResponse(req.query.snapshot === "1", userId, result)),
+        taskEvent,
+      });
     } catch (error) {
       next(error);
     }
@@ -973,6 +984,26 @@ router.get("/farm/v2/tasks", async (_req, res, next) => {
     const data = lookup.rows[0]?.result ?? {status: "not_initialized"};
     res.status(data.status === "unverified_identity" ? 409 : 200).json(data);
   } catch (error) { next(error); }
+});
+router.get("/farm/v2/tasks/counts", async (_req, res, next) => {
+  try {
+    const userId = String(res.locals.authenticatedUserId);
+    const bounds = periodBounds(Date.now());
+    const read = async (from: number, to: number) => {
+      const { rows } = await pool.query(
+        "select farm_v2_task_event_counts($1::uuid,$2::timestamptz,$3::timestamptz) as result",
+        [userId, new Date(from).toISOString(), new Date(to).toISOString()],
+      );
+      return ((rows[0] as { result?: unknown } | undefined)?.result ?? {}) as Record<string, number>;
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      daily: await read(bounds.dayStart, bounds.dayEnd),
+      weekly: await read(bounds.weekStart, bounds.weekEnd),
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 router.post("/farm/v2/tasks/claim", async (req, res, next) => {
   try {

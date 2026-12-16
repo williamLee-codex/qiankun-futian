@@ -16,6 +16,7 @@ import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
+import { useAndroidBack } from "./farmAndroidBack";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -156,6 +157,27 @@ export function FarmV2AuthenticatedView(props: {
     }
     return interiors;
   }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport]);
+  useAndroidBack({
+    enabled: true,
+    layers: [
+      { name: "panel", close: () => setPanelOpen(false) },
+      { name: "hallVisit", close: () => setHallVisit(null) },
+      { name: "linlang", close: () => setLinlangOpen(false) },
+      { name: "caveBag", close: () => closeCaveBag() },
+      { name: "upgrade", close: () => setUpgradeTalisman(null) },
+      { name: "voucher", close: () => setVoucherGrade(null) },
+      { name: "charm", close: () => setSelectedCharm(null) },
+    ],
+    isOpen: name => ({
+      panel: panelOpen,
+      hallVisit: hallVisit !== null,
+      linlang: linlangOpen,
+      caveBag: caveBag !== null,
+      upgrade: upgradeTalisman !== null,
+      voucher: voucherGrade !== null,
+      charm: selectedCharm !== null,
+    })[name] ?? false,
+  });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
