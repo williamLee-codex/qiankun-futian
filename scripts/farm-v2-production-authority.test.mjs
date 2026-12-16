@@ -9,25 +9,17 @@ import {
   grantsSql,
   guard,
 } from "./farm-v2-production-authority.mjs";
-const platform = "../imperial-compass-platform";
-test("offline sources, ordered versions and unauthorized execution", (t) => {
-  let ms;
-  try {
-    ms = loadFarmMigrations(platform);
-  } catch (error) {
-    // The platform map moved to a format without projectRef (and no longer
-    // publishes 0133), so the farm dependency chain cannot be validated here.
-    // Report it instead of pretending the gate ran.
-    assert.match(error.message, /PLATFORM_DEPENDENCY_MISSING/);
-    t.skip(`platform dependency map incompatible: ${error.message}`);
-    return;
-  }
+const platform = process.env.FARM_V2_PRODUCTION_PLATFORM_CHECKOUT;
+test("offline sources, ordered versions and unauthorized execution", {
+  skip: platform ? false : "set FARM_V2_PRODUCTION_PLATFORM_CHECKOUT to the pinned platform checkout",
+}, () => {
+  const ms = loadFarmMigrations(platform);
   assert.deepEqual(
     ms.map((m) => m.version),
     [
       "20261011000201", "20261011000202", "20261011000203", "20261111184000",
       "20261215000101", "20261215000102", "20261215000103", "20261215000104",
-      "20261215000105", "20261215000106", "20261215000107",
+      "20261215000105", "20261215000106",
     ],
   );
   for (const m of ms) {
@@ -45,7 +37,7 @@ test("offline sources, ordered versions and unauthorized execution", (t) => {
 });
 test(
   "isolated Journal atomicity, least-privilege runtime and Node 24 Functions",
-  { skip: process.env.LOCAL_TEST_POSTGRES_CONTAINER !== "farm-v2-p0-test-db" },
+  { skip: !platform || process.env.LOCAL_TEST_POSTGRES_CONTAINER !== "farm-v2-p0-test-db" },
   async () => {
     assert.match(process.version, /^v24\./);
     const container = process.env.LOCAL_TEST_POSTGRES_CONTAINER,

@@ -60,9 +60,23 @@ BEGIN
   RETURN jsonb_build_object('recorded', v_recorded, 'duplicate', v_duplicate);
 END; $$;
 
+REVOKE ALL ON FUNCTION
+  public.farm_v2_task_event_record(uuid,uuid,text,integer,timestamptz),
+  public.farm_v2_task_event_counts(uuid,timestamptz,timestamptz),
+  public.farm_v2_task_events_backfill(jsonb) FROM PUBLIC;
+
 DO $$
+DECLARE v_role name;
 BEGIN
+  FOR v_role IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role') LOOP
+    EXECUTE format('REVOKE ALL ON public.farm_v2_task_events FROM %I', v_role);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.farm_v2_task_event_record(uuid,uuid,text,integer,timestamptz), public.farm_v2_task_event_counts(uuid,timestamptz,timestamptz), public.farm_v2_task_events_backfill(jsonb) FROM %I',v_role);
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'farm_v2_runtime') THEN
+    CREATE POLICY farm_v2_task_events_runtime_read ON public.farm_v2_task_events
+      FOR SELECT TO farm_v2_runtime USING (true);
+    CREATE POLICY farm_v2_task_events_runtime_append ON public.farm_v2_task_events
+      FOR INSERT TO farm_v2_runtime WITH CHECK (true);
     GRANT SELECT, INSERT ON public.farm_v2_task_events TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_task_event_record(uuid,uuid,text,integer,timestamptz) TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_task_event_counts(uuid,timestamptz,timestamptz) TO farm_v2_runtime;

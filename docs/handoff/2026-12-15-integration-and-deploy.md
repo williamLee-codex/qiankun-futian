@@ -1,5 +1,7 @@
 # 雙工程線整合與正式部署（2026-12-15）
 
+> Superseded deployment instructions: use the pinned authority checkout and rollback-only B10 procedure in [the B10 rehearsal notes](../../qa/farm-v2-b10/README.md). Do not run the archived smoke SQL against any hosted database. Farm uses the shared host inbox.
+
 ## 1. 已在真實 Postgres 16 實跑的部分
 
 環境：`postgres:16-alpine`（本機容器，非 Neon），先建立權威物件的替身

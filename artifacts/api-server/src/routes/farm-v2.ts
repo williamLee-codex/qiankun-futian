@@ -24,8 +24,6 @@ import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
-import { mountFarmV2Mail } from "./farm-v2-mail";
-import { parseMailClaim } from "../lib/farm-v2-mail";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
@@ -298,23 +296,6 @@ mountFarmTerraceTreasureDisplay(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
 });
-mountFarmV2Mail(router, {
-  enabled: () => process.env.FARM_V2_MAIL_ENABLED !== "0",
-  list: async actor => {
-    const { rows } = await pool.query("select farm_v2_mail_list($1::uuid) as result", [actor]);
-    return (rows[0] as { result?: unknown } | undefined)?.result ?? [];
-  },
-  read: async (actor, letterId) => {
-    const { rows } = await pool.query("select farm_v2_mail_read($1::uuid,$2::uuid) as result", [actor, letterId]);
-    return String((rows[0] as { result?: unknown } | undefined)?.result ?? "missing");
-  },
-  claim: async (actor, letterId, requestId) => {
-    const { rows } = await pool.query(
-      "select farm_v2_mail_claim($1::uuid,$2::uuid,$3::uuid) as result", [actor, letterId, requestId]);
-    return parseMailClaim((rows[0] as { result?: unknown } | undefined)?.result);
-  },
-});
-
 mountFarmV2RandomPot(router, {
   enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",
   redeem: async (actor, grade, requestId, species) => {

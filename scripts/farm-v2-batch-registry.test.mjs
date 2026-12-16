@@ -19,12 +19,11 @@ test('every registered migration matches its file and keeps registry order', () 
 test('the farm batch migrations are registered with their targets', () => {
   const byFile = Object.fromEntries(map.migrations.map(entry => [entry.file, entry]));
   const batch = [
-    ['0015_farm_v2_terrace_fruit_shop.sql', 'farm_v2_terrace_fruit_shop'],
-    ['0016_farm_v2_terrace_treasure_display.sql', 'farm_v2_terrace_treasure_display'],
+    ['0015_farm_v2_terrace_fruit_shop.sql', 'farm_v2_terrace_fruit_catalog'],
+    ['0016_farm_v2_terrace_treasure_display.sql', 'farm_v2_terrace_treasure_ownership'],
     ['0017_farm_v2_merit.sql', 'farm_v2_merit_donations'],
     ['0018_farm_v2_random_pot.sql', 'farm_v2_random_pot_redemptions'],
     ['0020_farm_v2_task_events.sql', 'farm_v2_task_events'],
-    ['0021_farm_v2_mail.sql', 'farm_v2_mail_letters'],
   ];
   for (const [file, target] of batch) {
     const entry = byFile[`lib/db/migrations/${file}`];
@@ -33,6 +32,7 @@ test('the farm batch migrations are registered with their targets', () => {
   }
   const atomic = byFile['lib/db/migrations/0019_farm_v2_random_pot_atomic.sql'];
   assert.ok(atomic.functions.includes('public.farm_v2_random_pot_redeem(uuid,uuid,text,integer)'));
+  assert.equal(byFile['lib/db/migrations/0021_farm_v2_mail.sql'], undefined);
 });
 
 test('no migration registers a duplicate wallet or warehouse ledger', () => {
