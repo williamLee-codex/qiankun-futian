@@ -77,13 +77,22 @@ BEGIN
     RETURN jsonb_build_object('status','already_claimed','receipt',v_letter.claim_receipt);
   END IF;
   IF jsonb_array_length(v_letter.attachments) > 0
-     AND to_regprocedure('public.farm_v2_warehouse.grant_item(uuid,text,integer)') IS NULL THEN
+     AND to_regprocedure('farm_v2_warehouse.grant_item(uuid,text,integer,uuid)') IS NULL
+     AND to_regprocedure('farm_v2_warehouse.grant_item(uuid,text,integer)') IS NULL THEN
     RETURN jsonb_build_object('status','warehouse_unavailable');
   END IF;
   BEGIN
     FOR v_attachment IN SELECT * FROM jsonb_array_elements(v_letter.attachments) LOOP
-      PERFORM public.farm_v2_warehouse.grant_item(
-        p_user, v_attachment->>'item', coalesce((v_attachment->>'quantity')::integer, 1));
+      -- Same warehouse contract as the atomic pot redemption: the four-argument
+      -- form carries the request id so a retried grant stays idempotent.
+      IF to_regprocedure('farm_v2_warehouse.grant_item(uuid,text,integer,uuid)') IS NOT NULL THEN
+        EXECUTE 'SELECT farm_v2_warehouse.grant_item($1,$2,$3,$4)'
+          USING p_user, v_attachment->>'item',
+                coalesce((v_attachment->>'quantity')::integer, 1), p_request;
+      ELSE
+        PERFORM farm_v2_warehouse.grant_item(
+          p_user, v_attachment->>'item', coalesce((v_attachment->>'quantity')::integer, 1));
+      END IF;
     END LOOP;
   EXCEPTION WHEN OTHERS THEN
     -- The grants above roll back with this block, so a failed attachment never

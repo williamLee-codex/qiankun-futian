@@ -57,6 +57,103 @@
         "farm_v2_bank.purchase_land(uuid,text,smallint)"
       ],
       "executionAuthorized": false
+    },
+    {
+      "id": "0005",
+      "name": "farm_v2_terrace_fruit_shop",
+      "file": "lib/db/migrations/0015_farm_v2_terrace_fruit_shop.sql",
+      "version": "20261215000101",
+      "sha256": "5cbd0c1c9c9f2c1973447798c04f86e8f31996624fbc6907ecb8edec58c6ec55",
+      "targets": [
+        "farm_v2_terrace_fruit_shop"
+      ],
+      "functions": [
+        "public.farm_v2_terrace_fruit_shop_read(uuid)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0005 registers migration file 0015; applies after 0014"
+    },
+    {
+      "id": "0006",
+      "name": "farm_v2_terrace_treasure_display",
+      "file": "lib/db/migrations/0016_farm_v2_terrace_treasure_display.sql",
+      "version": "20261215000102",
+      "sha256": "5e1cfd96316459460d4f63cdfddba0bf5b78bfb54c349230e7dcc164fff09b81",
+      "targets": [
+        "farm_v2_terrace_treasure_display"
+      ],
+      "functions": [],
+      "executionAuthorized": false,
+      "note": "batch slot 0006 registers migration file 0016; applies after 0014"
+    },
+    {
+      "id": "0007",
+      "name": "farm_v2_merit",
+      "file": "lib/db/migrations/0017_farm_v2_merit.sql",
+      "version": "20261215000103",
+      "sha256": "7d59941cb58cd15df4a198aa28d7244aff54a74c9af83686db83a1233b33a0cb",
+      "targets": [
+        "farm_v2_merit_donations"
+      ],
+      "functions": [],
+      "executionAuthorized": false,
+      "note": "batch slot 0007 registers migration file 0017; applies after 0014"
+    },
+    {
+      "id": "0008",
+      "name": "farm_v2_random_pot",
+      "file": "lib/db/migrations/0018_farm_v2_random_pot.sql",
+      "version": "20261215000104",
+      "sha256": "77ffbeb53dc22edf252cabb08b85795b2c393ed6cafa57a2a53dc513854b3304",
+      "targets": [
+        "farm_v2_random_pot_redemptions"
+      ],
+      "functions": [],
+      "executionAuthorized": false,
+      "note": "batch slot 0008 registers migration file 0018; applies after 0014"
+    },
+    {
+      "id": "0009",
+      "name": "farm_v2_random_pot_atomic",
+      "file": "lib/db/migrations/0019_farm_v2_random_pot_atomic.sql",
+      "version": "20261215000105",
+      "sha256": "394180baa7c7e93a7e5f2a03def977aa2ebca202753b5c3543050a29da849f42",
+      "targets": [],
+      "functions": [
+        "public.farm_v2_random_pot_redeem(uuid,uuid,text,integer)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0009 registers migration file 0019; applies after 0014"
+    },
+    {
+      "id": "0010",
+      "name": "farm_v2_task_events",
+      "file": "lib/db/migrations/0020_farm_v2_task_events.sql",
+      "version": "20261215000106",
+      "sha256": "9cda8fbc269a974ca7d8aa4e9b1e40beccdbd0baa9982c9ea390ec9f7c8a6cc2",
+      "targets": [
+        "farm_v2_task_events"
+      ],
+      "functions": [
+        "public.farm_v2_task_event_record(uuid,uuid,text,integer,timestamp with time zone)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0010 registers migration file 0020; applies after 0014"
+    },
+    {
+      "id": "0011",
+      "name": "farm_v2_mail",
+      "file": "lib/db/migrations/0021_farm_v2_mail.sql",
+      "version": "20261215000107",
+      "sha256": "41449a5e4c46f752101ba4b353b311309c7db59507b3c8fc09c9dde25b62f48a",
+      "targets": [
+        "farm_v2_mail_letters"
+      ],
+      "functions": [
+        "public.farm_v2_mail_claim(uuid,uuid,uuid)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0011 registers migration file 0021; applies after 0014"
     }
   ]
 }
