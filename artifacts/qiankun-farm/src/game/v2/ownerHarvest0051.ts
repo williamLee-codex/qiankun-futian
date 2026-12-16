@@ -1,6 +1,7 @@
 import type { FarmActionState } from "./farmActionTransactions";
-import { creditFarmHarvestCarry, forgetFarmHarvestBatch } from "./farmHarvestCarry";
+import { addWholeHarvestToReceipt, creditFarmHarvestCarry, forgetFarmHarvestBatch } from "./farmHarvestCarry";
 import { applyHarvestYield, formationBonuses } from "./formationEffects";
+import { creditLinlangYield, type LinlangYieldWarehouse } from "./linlangYieldBonus";
 import { harvestMatureLand, settleLandMaturity } from "./landRuntime";
 import { recordMissionEvent } from "./missionRuntime";
 import { applyNewbieHarvestMultiplier, isNewbieHarvestWindow } from "./timeRuntime";
@@ -46,12 +47,26 @@ export function executeOwnerHarvest0051(input: {
     );
   }
 
+  // The Linlang yield rate was fixed when this batch was sown; it is credited
+  // once on the raw harvested quantity and never re-read from the live display.
+  const yieldCredit = creditLinlangYield({
+    warehouse: warehouse as LinlangYieldWarehouse,
+    landId: matureLand.landId,
+    plantedAt: matureLand.plantedAt,
+    rawQuantity: harvested.harvestedQuantity,
+  });
+  warehouse = yieldCredit.warehouse;
+  creditedQuantity += yieldCredit.creditedQuantity;
+  const harvestCarry = additive
+    ? addWholeHarvestToReceipt(additive.harvestCarry, yieldCredit.creditedQuantity)
+    : undefined;
+
   return {
     land: harvested.land,
     warehouse,
     missions: recordMissionEvent(input.state.missions, "HARVEST", input.now),
     creditedQuantity,
     newcomerExtraQuantity,
-    ...(additive ? { harvestCarry: additive.harvestCarry } : {}),
+    ...(harvestCarry ? { harvestCarry } : {}),
   };
 }
