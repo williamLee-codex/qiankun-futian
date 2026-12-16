@@ -83,11 +83,11 @@ describe("Formation item cards", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("永久有效")).toBeTruthy();
     expect(within(list).getByText("裝備中")).toBeTruthy();
-    fireEvent.click(within(list).getByRole("button", { name: "卸下" }));
+    fireEvent.click(within(list).getByRole("button", { name: /^卸下護陣$/ }));
     expect(transact).toHaveBeenCalledWith({ kind: "switchFormation", formationId: null });
     fireEvent.change(picker, { target: { value: "FORMATION_ACHIEVEMENT_01" } });
     expect(within(list).getByText(/有效至/)).toBeTruthy();
-    fireEvent.click(within(list).getByRole("button", { name: "裝備" }));
+    fireEvent.click(within(list).getByRole("button", { name: /^裝備護陣$/ }));
     expect(transact).toHaveBeenCalledWith({ kind: "switchFormation", formationId: "FORMATION_ACHIEVEMENT_01" });
     cleanup();
   });
