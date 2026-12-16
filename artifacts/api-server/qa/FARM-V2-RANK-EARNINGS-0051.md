@@ -36,3 +36,9 @@ Optional idempotency protocol: no existing caller receives it, and no environmen
     node artifacts/api-server/qa/run-rank-idempotency-protocol-qa.mjs PATH_TO_INSTALLED_NODE_MODULES
 
 That focused synthetic adapter runs the actual idempotency module, including failure and compensation branches. The separately runnable native PostgreSQL receipt/owner-intake proof is not evidence of a wired Farm route.
+
+Manual harvest gate audit (no endpoint wiring):
+
+    node artifacts/api-server/qa/farm-v2-manual-harvest-gap-0051.mjs PATH_TO_SERVERLESS_MJS
+
+Runs the hash-pinned released manual harvest function with fixture adapters and checks both route source contracts (identity from the authorized middleware, request ID, launch token, actor/request key, no body issuer). It proves the release resolves fixed spirit evidence and the stamped/additive harvest branch after locking player and land, then redeems the armed double and persists amended totals before rank capture. The rebuilt handler calls the older settlement contract without these inputs or redemption; an optional rank codec alone cannot restore the economics. In the controlled adapter case 18 credits + 2 redeemed credits yields 20, passing newcomer extra 3 unchanged into rank scoring; these are fixture values, not production harvest rates. Route authentication and cross-user behavior were checked as source contracts, not a connected endpoint. No test altered live balances or attached the protocol to any route.
