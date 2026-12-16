@@ -61,8 +61,14 @@ export async function bindStagedFriendBatchChild(input: {
     if (row.action !== `FRIEND:${kind}:${action.targetId}:AUTO`) throw refused();
     return receipt(row.response,kind);
   }
+  // Only cache this freshly authenticated invocation, never beyond a request
+  // or after a relationship/qualification refusal. Child grants are still live.
+  let roster: ReturnType<typeof readFriendBatchStageCoreRoster> | undefined;
+  const loadRoster = async () => verifyFriendBatchUnlock(
+    await (roster ??= readFriendBatchStageCoreRoster({actorId,launchToken})), actorId, kind,
+  );
   return {
-    lookupReceipt,
+    lookupReceipt, loadRoster,
     async borrow(action: BatchChildAction) {
       const childKey = check(action);
       const saved = await lookupReceipt(action);
@@ -70,9 +76,6 @@ export async function bindStagedFriendBatchChild(input: {
       if (startOfFarmDay(Date.now()) !== action.expectedFarmDayStart) throw clockRolled();
       const op = {userId:actorId,targetId:action.targetId,requestId:childKey,
         kind,launchToken,expectedFarmDayStart:action.expectedFarmDayStart};
-      const loadRoster = async () => verifyFriendBatchUnlock(
-        await readFriendBatchStageCoreRoster({actorId,launchToken}), actorId, kind,
-      );
       try {
         return receipt(await withFarmFriendAuthority(op, async () => {
           // Recheck after both permits were issued; original native mutation
@@ -85,7 +88,10 @@ export async function bindStagedFriendBatchChild(input: {
         // can be acknowledged without a new permit or a second game mutation.
         const committed = await lookupReceipt(action);
         if (committed) return committed;
-        if (error instanceof Error && error.message === "MUTUAL_FRIEND_REQUIRED") await loadRoster();
+        if (error instanceof Error && ["MUTUAL_FRIEND_REQUIRED","FRIEND_DAILY_LIMIT_UNVERIFIED"].includes(error.message)) {
+          roster = undefined;
+          await loadRoster();
+        }
         throw error;
       }
     },
