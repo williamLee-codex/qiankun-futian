@@ -1,0 +1,5 @@
+72h ordinary Chaos / shared inbox / designated Neon and rollback-only
+Base source: 0c90adc6951d3fa9b5c913902ec0ceb90e912da1
+Neon SQL statements: 136 DO passed; 137 SELECT 1 returned FARM_CHAOS_NEON_72H_600_SEND_CLAIM_REPLAY_PASS; 138 ROLLBACK; 139 SELECT 1 returned rolled_back=t.
+599 returned ineligible; 600 queued one mail. Repeat enqueue queued zero, before claim seed stock stayed 5, refund returned eligibility to 599, wrong owner returned not_found, eligible owner claimed once (stock 5 to 6, crops remained 4), replay returned claim_not_required; one claim ledger. Both synthetic accounts, synthetic accounting and DDL were rolled back.
+No 720h award retest, no production writes or deployment. Formal read-only metadata: tested 4 routine bodies match; runtime can queue/sweep, authenticated shared inbox only, grant private. Production config already has enqueue enabled and cutover configured; this does not verify that the current deployed scheduler invokes the sweep.
