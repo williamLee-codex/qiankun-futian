@@ -2708,15 +2708,17 @@ describe.skipIf(!enabled)(
         const express = (await import("express")).default;
         const { build } = await import("esbuild");
         const { fileURLToPath } = await import("node:url");
+        const { join } = await import("node:path");
+        const { tmpdir } = await import("node:os");
+        const artifacts = process.env.FARM_V2_BROWSER_ARTIFACT_DIR ?? tmpdir();
         const { mutateLegacyFarmV2Workshop: mutateFarmV2Workshop } =
           await import("./farm-v2-workshop");
         const { chromium } = await import(
-          process.env.FARM_V2_PLATFORM_CHECKOUT +
-            "/node_modules/@playwright/test/index.mjs"
+          process.env.FARM_V2_PLAYWRIGHT_MODULE ?? (process.env.FARM_V2_PLATFORM_CHECKOUT + "/node_modules/@playwright/test/index.mjs")
         );
         const bundle = await build({
           stdin: {
-            contents: `import React,{useState,useEffect} from 'react';import{createRoot}from'react-dom/client';import{FarmWorkshopPanel}from'./src/game/v2/FarmWorkshopPanel';function App(){const[data,setData]=useState(null);useEffect(()=>{fetch('/state').then(r=>r.json()).then(setData)},[]);if(!data)return <p>讀取中</p>;return <><p>隔離操作驗收・測試身分，非正式環境</p><FarmWorkshopPanel {...data} busy={false} transact={async command=>{const response=await fetch('/workshop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(command)});if(!response.ok)throw new Error(await response.text());setData(await(await fetch('/state')).json());return true;}}/></>;}createRoot(document.getElementById('root')).render(<App/>);`,
+            contents: `import React,{useState,useEffect} from 'react';import{createRoot}from'react-dom/client';import{FarmWorkshopPanel}from'./src/game/v2/FarmWorkshopPanel';function App(){const[data,setData]=useState(null);const[tab,setTab]=useState("盆栽");useEffect(()=>{fetch('/state').then(r=>r.json()).then(setData)},[]);if(!data)return <p>讀取中</p>;return <><p>隔離操作驗收・測試身分，非正式環境</p><button onClick={()=>setTab("洞府")}>從場景進入洞府</button><FarmWorkshopPanel {...data} tab={tab} onTabChange={setTab} readWallet={async()=>await(await fetch("/fixture-wallet")).json()} busy={false} transact={async command=>{const response=await fetch('/workshop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(command)});if(!response.ok)throw new Error(await response.text());setData(await(await fetch('/state')).json());return true;}}/></>;}createRoot(document.getElementById('root')).render(<App/>);`,
             resolveDir: fileURLToPath(
               new URL("../../../qiankun-farm", import.meta.url),
             ),
@@ -2725,8 +2727,8 @@ describe.skipIf(!enabled)(
           define: { "import.meta.env.BASE_URL": JSON.stringify("/") },
           bundle: true,
           write: false,
-          outfile: "/tmp/farm-v2-workshop-app.js",
-          platform: "browser",
+          outfile: join(artifacts, "farm-v2-workshop-app.js"),
+          platform: "browser", loader: { ".woff2": "dataurl", ".webp": "dataurl", ".png": "dataurl" },
           jsx: "automatic",
         });
         const app = express();
@@ -2757,6 +2759,7 @@ describe.skipIf(!enabled)(
             pets: { owned: [], activePetId: null, activeUntil: null },
           });
         });
+        app.get("/fixture-wallet", async (_req,res)=>{const {rows}=await corePool.query("SELECT coin_balance AS coins FROM public.core_wallets WHERE owner_id=$1",[userId]);res.json({coins:Number(rows[0]?.coins ?? 0)});});
         app.post("/workshop", async (req, res) => {
           try {
             res.json(
@@ -2778,7 +2781,7 @@ describe.skipIf(!enabled)(
         );
         const port = (server.address() as import("node:net").AddressInfo).port;
         const browser = await chromium.launch({
-          executablePath: "/usr/bin/chromium",
+          executablePath: process.env.FARM_V2_BROWSER_EXECUTABLE ?? "/usr/bin/chromium",
           headless: true,
           args: ["--no-sandbox"],
         });
@@ -2791,18 +2794,14 @@ describe.skipIf(!enabled)(
             page.setDefaultTimeout(5000);
             page.on("dialog", (d: any) => d.accept());
             await page.goto("http://127.0.0.1:" + port);
-            await page.getByRole("button", { name: "確認合成一株" }).click();
+            const synthesisReceipt=page.waitForResponse("**/workshop"); await page.getByRole("button", { name: "合成黃階盆栽", exact: true }).click(); expect((await synthesisReceipt).status()).toBe(200);
+            const show=page.getByRole("button",{name:"展示盆栽",exact:true});
+            const already=page.getByRole("button",{name:"取下盆栽",exact:true});
+            await show.or(already).waitFor();
+            if(label==="desktop"||await show.isVisible()){const displayReceipt=page.waitForResponse("**/workshop"); await show.click(); expect((await displayReceipt).status()).toBe(200);}
+            await page.getByRole("button", { name: "取下盆栽", exact: true }).waitFor();
             await page
-              .getByRole("button", { name: "展示／替換" })
-              .first()
-              .waitFor();
-            await page
-              .getByRole("button", { name: "展示／替換" })
-              .first()
-              .click();
-            await page.getByRole("button", { name: "取下" }).waitFor();
-            await page
-              .getByRole("button", { name: "洞府", exact: true })
+              .getByRole("button", { name: "從場景進入洞府", exact: true })
               .click();
             if (label === "desktop") {
               await page.getByText("陳設商店（V2）", { exact: true }).click();
@@ -2810,7 +2809,7 @@ describe.skipIf(!enabled)(
                 timeout: 5000,
               });
               await page
-                .getByRole("button", { name: "購買入倉" })
+                .getByRole("button", { name: /^購買/ })
                 .first()
                 .click();
               const purchaseResponse = await purchaseDone;
@@ -2841,7 +2840,7 @@ describe.skipIf(!enabled)(
               await page.evaluate("document.body.scrollWidth <= innerWidth"),
             ).toBe(true);
             await page.screenshot({
-              path: "/tmp/farm-v2-workshop-" + label + ".png",
+              path: join(artifacts, "farm-v2-workshop-" + label + ".png"),
               fullPage: true,
               animations: "disabled",
             });
