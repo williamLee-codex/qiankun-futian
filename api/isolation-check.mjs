@@ -1,5 +1,6 @@
 // Temporary Preview-only, read-only connectivity acceptance. Never merge to production.
 import { readFileSync } from 'node:fs';
+import { runNeonPreviewCheck } from '../lib/db/farm-neon-preview-probe.mjs';
 const SQL=`SELECT current_user AS role,
  (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,
  current_setting('statement_timeout')='15s' AS statement_timeout,
@@ -16,6 +17,7 @@ const SQL=`SELECT current_user AS role,
 export function createHandler(env,connect){
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');
+  if(env.FARM_V2_HOSTED_NEON_CHECK==='1')return runNeonPreviewCheck(env,connect,req,res);
   let url;try{url=new URL(env.DATABASE_URL)}catch{}
   if(env.VERCEL_ENV!=='preview'||env.FARM_V2_ENTRY_ENABLED!=='0'||env.FARM_V2_ATOMIC_POT_ENABLED!=='0'||env.FARM_DB_CONNECTION_MODE!=='session'||!url||url.hostname!=='aws-0-ap-southeast-1.pooler.supabase.com'||url.port!=='5432'||url.username!=='farm_v2_runtime.ijguwqserwiufpxizgzy'||url.pathname!=='/postgres')return res.status(404).json({status:'disabled'});
   if(req.method!=='GET')return res.status(405).json({status:'method_not_allowed'});
