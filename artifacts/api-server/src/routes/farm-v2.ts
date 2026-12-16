@@ -19,6 +19,7 @@ import { db, pool } from "@workspace/db";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
+import { readFarmV2Consumables } from "./farm-v2-consumables-read";
 import { useFarmV2PlanterUpgrade, useFarmV2MysticPotUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
@@ -890,12 +891,17 @@ mountFarmV2PlanterVouchers(router, (sql, params) => pool.query(sql, params),
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
-    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result", [String(res.locals.authenticatedUserId)]);
-    const data = read.rows[0]?.result;
-    if (data?.status !== "ready") {
-      res.status(409).json({status:"unverified_identity"}); return;
-    }
-    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1"});
+    const result = await readFarmV2Consumables(
+      String(res.locals.authenticatedUserId),
+      (sql, params) => pool.query(sql, params),
+      planterUpgradePermission,
+      {
+        talismans: process.env.FARM_V2_TALISMAN_ENABLED === "1",
+        taskGate: () => recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+        chaosMail: process.env.FARM_V2_CHAOS_MAIL_V2 === "1",
+      },
+    );
+    res.status(result.status).json(result.body);
   } catch (error) { next(error); }
 });
 
