@@ -21,6 +21,7 @@ import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { db, pool } from "@workspace/db";
 import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
+import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -285,6 +286,10 @@ mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED === "1",
+});
+mountFarmTerraceTreasureDisplay(router, {
+  query: (sql, values) => pool.query(sql, values as unknown[]),
+  enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/capabilities", (_req, res) => {
