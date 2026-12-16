@@ -116,6 +116,7 @@ export function FarmV2AuthenticatedView(props: {
     readSeedRecoveries,
     resumeSeedPurchase,
     readFriends,
+    readCapabilities,
     readFieldBonusSources,
     readWallet,
     firstPurchaseApi,
@@ -142,7 +143,7 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   // The server decides which approved surfaces render; a build flag cannot override it.
-  const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
+  const capabilities = useFarmV2Capabilities(readCapabilities);
   const hallInteriors = useMemo<FarmHallInteriors>(() => {
     const interiors = {...baseHallInteriors};
     if (firstPurchaseApi?.rankTransport) {

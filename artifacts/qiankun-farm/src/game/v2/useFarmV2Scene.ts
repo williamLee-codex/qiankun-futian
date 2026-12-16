@@ -405,6 +405,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     return api.readFieldBonusSources();
   }, [api]);
   return {
+    readCapabilities: api?.readCapabilities,
     readFieldBonusSources,
     readCharmInventory,
     readChaosCrystalCycle,

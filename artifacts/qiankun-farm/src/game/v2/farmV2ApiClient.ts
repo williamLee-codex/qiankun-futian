@@ -498,6 +498,7 @@ export function createFarmV2Api(input: {
             ]
           : [];
       }),
+    readCapabilities: () => request<unknown>("farm/v2/capabilities", "GET"),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
     friendOneClickProof: (typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&farmOneClickBrowserProofAllowed("1",browserOrigin,normalizedApiBase)?{

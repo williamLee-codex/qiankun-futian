@@ -16,6 +16,35 @@ function fetchWithSession(response: object) {
 }
 
 describe("Farm V2 API contract", () => {
+  it("reads capabilities and farm state through one native session exchange", async () => {
+    const profile = { linlang: { commerce: true } };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(session))
+      .mockImplementation(async (url: string) =>
+        Response.json(url.endsWith("/capabilities") ? profile : { player: {}, lands: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({ baseUrl: "https://farm.test/api", launchToken: "single-use-launch" });
+    const [flags] = await Promise.all([api.readCapabilities(), api.readState()]);
+    expect(flags).toEqual(profile);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/session"))).toHaveLength(1);
+    const [url, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/capabilities"))!;
+    expect(String(url)).toBe("https://farm.test/api/farm/v2/capabilities");
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer fvs1.session");
+    expect(init.redirect).toBe("error");
+  });
+  it("reads capabilities using the same-origin HttpOnly session without a bearer placeholder", async () => {
+    vi.stubGlobal("location", { origin: "https://farm.test" });
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ ...session, sessionToken: "cookie-session" }))
+      .mockImplementation(async () => Response.json({ linlang: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({baseUrl:"https://farm.test/api",launchToken:"browser-session"});
+    await api.readCapabilities();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://farm.test/api/farm/v2/session", "https://farm.test/api/farm/v2/capabilities",
+    ]);
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).has("authorization")).toBe(false);
+    expect(new Request(...fetchMock.mock.calls[1] as [string, RequestInit]).credentials).toBe("same-origin");
+  });
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))

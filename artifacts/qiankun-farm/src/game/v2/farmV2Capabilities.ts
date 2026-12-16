@@ -52,36 +52,26 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
   };
 }
 
-export async function readFarmV2Capabilities(input: {
-  baseUrl: string;
-  launchToken: string;
-  fetchImpl?: typeof fetch;
-}): Promise<FarmV2Capabilities> {
-  const doFetch = input.fetchImpl ?? (typeof fetch === "function" ? fetch : null);
-  if (!doFetch) return CLOSED_FARM_V2_CAPABILITIES;
-  const base = input.baseUrl.endsWith("/") ? input.baseUrl : `${input.baseUrl}/`;
+type CapabilityLoader = () => Promise<unknown>;
+
+export async function readFarmV2Capabilities(load?: CapabilityLoader): Promise<FarmV2Capabilities> {
+  if (!load) return CLOSED_FARM_V2_CAPABILITIES;
   try {
-    const response = await doFetch(`${base}farm/v2/capabilities`, {
-      headers: { authorization: `Bearer ${input.launchToken}` },
-      cache: "no-store",
-    });
-    if (!response.ok) return CLOSED_FARM_V2_CAPABILITIES;
-    return parseFarmV2Capabilities(await response.json());
+    return parseFarmV2Capabilities(await load());
   } catch {
     return CLOSED_FARM_V2_CAPABILITIES;
   }
 }
 
-export function useFarmV2Capabilities(input: { baseUrl: string; launchToken: string }): FarmV2Capabilities {
-  const [capabilities, setCapabilities] = useState<FarmV2Capabilities>(CLOSED_FARM_V2_CAPABILITIES);
+export function useFarmV2Capabilities(load?: CapabilityLoader): FarmV2Capabilities {
+  const [snapshot, setSnapshot] = useState<{ load?: CapabilityLoader; capabilities: FarmV2Capabilities }>();
   useEffect(() => {
     let live = true;
-    void readFarmV2Capabilities(input).then(next => {
-      if (live) setCapabilities(next);
+    void readFarmV2Capabilities(load).then(capabilities => {
+      if (live) setSnapshot({ load, capabilities });
     });
-    return () => {
-      live = false;
-    };
-  }, [input.baseUrl, input.launchToken]);
-  return capabilities;
+    return () => { live = false; };
+  }, [load]);
+  // Do not use flags belonging to a previous session while the new one loads.
+  return snapshot && snapshot.load === load ? snapshot.capabilities : CLOSED_FARM_V2_CAPABILITIES;
 }
