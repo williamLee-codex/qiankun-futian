@@ -14,14 +14,13 @@ afterEach(()=>{
 });
 
 function arrange(embedded:boolean,delivery:"inbox"|"legacy"="inbox"){
-  const postMessage=vi.fn();
-  if(embedded) Object.defineProperty(window,"parent",{configurable:true,value:{postMessage}});
+  if(embedded) Object.defineProperty(window,"parent",{configurable:true,value:{postMessage:vi.fn()}});
   vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener(){},removeEventListener(){}}));
   const warehouse={seeds:{1:20,2:0,3:0,4:0,5:0,6:5},crops:{1:0,2:0,3:0,4:0,5:0,6:0}};
-  const list=vi.fn().mockResolvedValue([]);
+  const localList=vi.fn().mockResolvedValue([]);
   scene.mockReturnValue({
     loading:false,busy:false,error:null,pendingWorkshop:[],pendingFriends:[],
-    mailTransport:{list,read:vi.fn(),claim:vi.fn()},
+    mailTransport:{list:localList,read:vi.fn(),claim:vi.fn()},
     data:{warehouse,...mapServerWarehouse(warehouse),ordinaryChaosDelivery:delivery,
       plots:mapServerLands([1,2,3,4,5,6].map(landId=>({
         landId,lifecycle:"EMPTY",accessActive:true,plantedQuantity:0,maturesAt:null,
@@ -30,38 +29,32 @@ function arrange(embedded:boolean,delivery:"inbox"|"legacy"="inbox"){
   });
   render(<FarmV2AuthenticatedView apiBaseUrl="https://farm.test/api/" launchToken="fixture-only"/>);
   fireEvent.click(screen.getByRole("button",{name:"福田耕作"}));
-  postMessage.mockClear();
-  return {postMessage,list,panel:screen.getByRole("dialog",{name:"福田耕作"})};
+  return {localList,panel:screen.getByRole("dialog",{name:"福田耕作"})};
 }
 
-it("opens the host inbox for ordinary Chaos, even with a local mail transport",()=>{
-  const {postMessage,list,panel}=arrange(true);
-  fireEvent.click(within(panel).getByRole("button",{name:"查看站內信領取混沌種子"}));
-  expect(postMessage).toHaveBeenCalledExactlyOnceWith({type:"qiankun-farm-v2:open-inbox"},window.location.origin);
-  expect(list).not.toHaveBeenCalled();
+it("points both the reward and regular mailbox entries to the same host inbox",()=>{
+  const {localList,panel}=arrange(true);
+  const reward=within(panel).getByRole("link",{name:"查看站內信領取混沌種子"});
+  const inbox=within(panel).getByRole("link",{name:"站內信",exact:true});
+  for(const link of [reward,inbox]){
+    expect(link.getAttribute("href")).toBe("/inbox");
+    expect(link.getAttribute("target")).toBe("_top");
+  }
+  expect(within(panel).queryByRole("button",{name:"福田站內信"})).toBeNull();
+  expect(localList).not.toHaveBeenCalled();
 });
 
-it("does not substitute the local mailbox for Core rewards in standalone mode",()=>{
-  const {postMessage,list,panel}=arrange(false);
-  expect(within(panel).queryByRole("button",{name:"查看站內信領取混沌種子"})).toBeNull();
+it("does not open a second mailbox when the farm runs standalone",()=>{
+  const {localList,panel}=arrange(false);
+  expect(within(panel).queryByRole("link",{name:"查看站內信領取混沌種子"})).toBeNull();
   expect(within(panel).getByText("請到主站站內信領取")).toBeTruthy();
-  expect(postMessage).not.toHaveBeenCalled();
-  expect(list).not.toHaveBeenCalled();
+  expect(within(panel).queryByRole("button",{name:"福田站內信"})).toBeNull();
+  expect(localList).not.toHaveBeenCalled();
 });
 
-it("keeps a separate local mailbox and returns to cultivation on close",async()=>{
-  const {postMessage,list,panel}=arrange(true);
-  fireEvent.click(within(panel).getByRole("button",{name:"福田站內信"}));
-  expect(await screen.findByText("目前沒有信件。")).toBeTruthy();
-  expect(list).toHaveBeenCalledOnce();
-  expect(postMessage).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"關閉站內信"}));
-  expect(screen.getByRole("dialog",{name:"福田耕作"})).toBeTruthy();
-});
-
-it("preserves the current legacy claim button",()=>{
-  const {postMessage,list,panel}=arrange(true,"legacy");
-  expect(within(panel).getByRole("button",{name:"領取混沌種子", exact:true})).toBeTruthy();
-  expect(postMessage).not.toHaveBeenCalled();
-  expect(list).not.toHaveBeenCalled();
+it("lets players open the shared inbox without changing the legacy Chaos claim",()=>{
+  const {localList,panel}=arrange(true,"legacy");
+  expect(within(panel).getByRole("button",{name:"領取混沌種子",exact:true})).toBeTruthy();
+  expect(within(panel).getByRole("link",{name:"站內信",exact:true}).getAttribute("href")).toBe("/inbox");
+  expect(localList).not.toHaveBeenCalled();
 });

@@ -17,7 +17,6 @@ import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName }
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
 import { useAndroidBack } from "./farmAndroidBack";
-import { FarmMailPanel } from "./FarmMailPanel";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -127,7 +126,6 @@ export function FarmV2AuthenticatedView(props: {
     inspectDailyActivity,
     readRecurringTasks,
     readCharmInventory,
-    mailTransport,
     upgradePlanterPot,
     redeemRandomYellowPot,
     redeemRandomEarthPot,
@@ -169,7 +167,6 @@ export function FarmV2AuthenticatedView(props: {
       { name: "upgrade", close: () => setUpgradeTalisman(null) },
       { name: "voucher", close: () => setVoucherGrade(null) },
       { name: "charm", close: () => setSelectedCharm(null) },
-      { name: "mail", close: () => closeFarmMailbox() },
     ],
     isOpen: name => ({
       panel: panelOpen,
@@ -179,7 +176,6 @@ export function FarmV2AuthenticatedView(props: {
       upgrade: upgradeTalisman !== null,
       voucher: voucherGrade !== null,
       charm: selectedCharm !== null,
-      mail: mailOpen,
     })[name] ?? false,
   });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
@@ -245,24 +241,10 @@ export function FarmV2AuthenticatedView(props: {
   const activeVisitAction = useRef(false);
   const [friendSettled, setFriendSettled] = useState(false);
   const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
-  const potInboxButton = useRef<HTMLButtonElement>(null);
-  const cultivationInboxButton = useRef<HTMLButtonElement | null>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
-  useEffect(() => {
-    if (!embeddedFarm || window.location.origin === "null") return;
-    const restore = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== window.parent ||
-          event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
-      const inboxTrigger = cultivationInboxButton.current;
-      cultivationInboxButton.current = null;
-      if (inboxTrigger?.isConnected) inboxTrigger.focus({ preventScroll: true });
-      else potInboxButton.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("message", restore);
-    return () => window.removeEventListener("message", restore);
-  }, [embeddedFarm]);
-
-
+  // The host serves the shared mailbox under the same origin. Do not forward
+  // credentials or depend on a message listener to navigate to it.
+  const sharedInboxHref = embeddedFarm && window.location.origin !== "null" ? "/inbox" : undefined;
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
@@ -348,18 +330,6 @@ export function FarmV2AuthenticatedView(props: {
   const [upgradeEntry, setUpgradeEntry] = useState<PlanterUpgradeItem | undefined>();
   const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
   const [upgradeTalisman, setUpgradeTalisman] = useState<PlanterUpgradeItem | null>(null);
-  const [mailOpen, setMailOpen] = useState(false);
-  const mailOpenedFromCultivation = useRef(false);
-  function closeFarmMailbox() {
-    setMailOpen(false);
-    if (mailOpenedFromCultivation.current) setCultivationOpen(true);
-    mailOpenedFromCultivation.current = false;
-  }
-  function openFarmMailboxFromCultivation() {
-    mailOpenedFromCultivation.current = true;
-    setCultivationOpen(false);
-    setMailOpen(true);
-  }
   const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
   const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
   const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
@@ -1002,9 +972,6 @@ export function FarmV2AuthenticatedView(props: {
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
-      {mailOpen && mailTransport && <FarmMailPanel transport={mailTransport}
-        onClose={closeFarmMailbox}
-        onWarehouseChanged={async () => { await refresh(); }} />}
       {upgradeTalisman && <FarmMysticPotUpgradeDialog item={upgradeTalisman}
         pots={workshopState(data.warehouse).pots}
         onClose={() => setUpgradeTalisman(null)}
@@ -1090,13 +1057,12 @@ export function FarmV2AuthenticatedView(props: {
           }}
         >
           <DialogTitle className={panelTab === "靈寵" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
-          {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
-            className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
-            onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
+          {panelTab === "盆栽" && sharedInboxHref && <a href={sharedInboxHref} target="_top"
+            className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m4 7 8 6 8-6" />
             </svg>
-          </button>}
+          </a>}
             <FarmWorkshopPanel
               linlangCommerceEnabled={capabilities.linlang.commerce}
               linlangDisplayEnabled={capabilities.linlang.display}
@@ -1171,11 +1137,7 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
         farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
-        onFarmInbox={mailTransport ? openFarmMailboxFromCultivation : undefined}
-        openChaosInbox={embeddedFarm && window.location.origin !== "null" ? trigger => {
-          cultivationInboxButton.current = trigger;
-          window.parent.postMessage({type:"qiankun-farm-v2:open-inbox"}, window.location.origin);
-        } : undefined}
+        sharedInboxHref={sharedInboxHref}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}

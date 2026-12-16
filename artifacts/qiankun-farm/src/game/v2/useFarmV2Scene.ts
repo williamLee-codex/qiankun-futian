@@ -400,13 +400,11 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     if (!api) throw new Error("AUTH_REQUIRED");
     return api.readCharmInventory();
   }, [api]);
-  const mailTransport = api?.mailTransport;
   const readFieldBonusSources = useCallback(() => {
     if (!api) return Promise.reject(new Error("AUTH_REQUIRED"));
     return api.readFieldBonusSources();
   }, [api]);
   return {
-    mailTransport,
     readFieldBonusSources,
     readCharmInventory,
     readChaosCrystalCycle,

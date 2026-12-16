@@ -5,7 +5,6 @@ import { fruitShopTransport } from "./farmTerraceFruitShopTransport";
 import { treasureTransport } from "./farmTerraceTreasureTransport";
 import { meritTransport } from "./farmV2MeritTransport";
 import { rankTransport } from "./farmV2RankTransport";
-import { mailTransport } from "./farmMailTransport";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},
@@ -444,7 +443,6 @@ export function createFarmV2Api(input: {
     redeemRandomEarthPot: () => request<FarmRandomEarthPotRedemption>(RANDOM_EARTH_POT_REDEMPTION, "POST"),
     readChaosCrystalCycle: () => request<unknown>("farm/v2/chaos-crystal/sync", "POST", {}),
     readCharmInventory: () => request<import("./treasureBagInventory").FarmCharmInventory>("farm/v2/consumables", "GET"),
-    mailTransport: mailTransport((path, method, body) => request<unknown>(path, method, body)),
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
