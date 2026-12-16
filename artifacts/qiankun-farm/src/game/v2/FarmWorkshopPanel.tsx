@@ -451,7 +451,7 @@ export function FarmWorkshopPanel(props: {
                 const owned = (state.formations ?? []).some(
                   (f) => f.id === definition.id && (f.expiresAt === null || f.expiresAt > clock),
                 );
-                const equipped = state.activeFormation === definition.id;
+                const equipped = owned && state.activeFormation === definition.id;
                 const highest = highestOwnedFormation(state.formations, clock);
                 const cost = formationPurchaseCost(definition, highest);
                 const upgrade = !owned && highest !== null && highest.priceCrystals < definition.priceCrystals;

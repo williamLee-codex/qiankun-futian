@@ -102,3 +102,21 @@ it('shows one owned card with original artwork, abilities, expiry and status', (
   expect(card.textContent).toContain('永久有效');
   expect(card.textContent).toContain('裝備中');
 });
+
+it('does not show an expired formation as equipped when the persisted selection is stale', () => {
+  const transact = renderTab([{ id: tier1.id, expiresAt: 1 }], tier1.id);
+  expect(owned().queryByText('裝備中')).toBeNull();
+  selectCatalog(tier1.id);
+  expect(catalog().queryByText('裝備中')).toBeNull();
+  expect(catalog().getByText('尚未持有')).toBeTruthy();
+  expect(transact).not.toHaveBeenCalled();
+});
+
+it('lists only the three released purchase formations without hiding valid owned rights', () => {
+  renderTab([{ id: 'FORMATION_ATTEND', expiresAt: null }], 'FORMATION_ATTEND');
+  expect(owned().getByText('天道酬勤')).toBeTruthy();
+  selectCatalog();
+  const offered = within(screen.getByRole('combobox', { name: '選擇靈陣' }))
+    .getAllByRole('option').map(option => (option as HTMLOptionElement).value);
+  expect(offered).toEqual([tier1.id, tier2.id, tier3.id]);
+});
