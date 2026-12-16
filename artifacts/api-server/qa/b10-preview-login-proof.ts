@@ -161,9 +161,21 @@ async function prove() {
       const {resolve}=await import("node:path");
       const {pathToFileURL}=await import("node:url");
       const qaRequire=createRequire(pathToFileURL(resolve(".qa-browser-deps/package.json")));
-      const {chromium}=await import(pathToFileURL(qaRequire.resolve("playwright-core")).href);
-      const {default:pack}=await import(pathToFileURL(qaRequire.resolve("@sparticuz/chromium")).href);
-      const browser=await chromium.launch({headless:true,args:pack.args,executablePath:await pack.executablePath()});
+      stage="native_chromium_module_load";
+      const {chromium}=qaRequire("playwright-core");
+      const imported=qaRequire("@sparticuz/chromium");
+      const pack=imported.default??imported;
+      assert.equal(typeof pack.executablePath,"function");
+      stage="native_chromium_unpack";
+      const executablePath=await pack.executablePath();
+      stage="native_chromium_process";
+      const browser=await chromium.launch({headless:true,args:pack.args,executablePath,timeout:20000}).catch(error=>{
+        const m=String(error?.message??"").match(/lib[A-Za-z0-9_.+-]+\.so(?:\.\d+)*/);
+        if(m) console.error("FARM_B10_BROWSER_MISSING_LIBRARY "+m[0]);
+        else if(/timeout/i.test(String(error?.message??""))) console.error("FARM_B10_BROWSER_PROCESS_TIMEOUT");
+        else console.error("FARM_B10_BROWSER_PROCESS_FAILED");
+        throw error;
+      });
       try {
         for(const viewport of [{width:1366,height:768},{width:393,height:852}]) {
           stage="native_chromium_login_"+viewport.width;
