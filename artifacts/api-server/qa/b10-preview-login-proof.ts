@@ -6,7 +6,7 @@ import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-a
 
 const core = "https://farm-v2-test-core-20261216-60mdmtzyt-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-neon-trades-rollback-20261216";
+const ref = "xiaowei/farm-v2-b10-neon-manual-carry-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
@@ -91,6 +91,9 @@ async function prove() {
     const {drizzle}=await import("drizzle-orm/node-postgres");
     const {sowFarmV2Land}=await import("../src/lib/farm-v2-sow");
     const {harvestFarmV2Land}=await import("../src/lib/farm-v2-harvest");
+    const {stampFarmHarvestBatch}=await import("../../qiankun-farm/src/game/v2/farmHarvestCarry");
+    const priorHarvest=e.FARM_V2_MANUAL_HARVEST_0051;
+    assert(e.FARM_V2_TALISMAN_ENABLED!=="1");
     const {randomUUID}=await import("node:crypto");
     const owner=actor!;
     const sowId="b10-rollback-sow-"+randomUUID(),harvestId="b10-rollback-harvest-"+randomUUID();
@@ -126,16 +129,26 @@ async function prove() {
         assert.equal((await read()).planted_quantity,20);
         assert.deepEqual(JSON.parse(JSON.stringify(await sowFarmV2Land(sowInput))),JSON.parse(JSON.stringify(sown)));
         assert.equal((await read()).receipts,1);
-        stage="native_neon_harvest_and_replay";
+        stage="native_neon_carry_fixture";
+        const stamped=stampFarmHarvestBatch({
+          ...sown.warehouse, harvestSettlementV1:{batchByLand:{},carryByLand:{1:48}},
+        },{landId:1,plantedAt:now},3,1);
+        assert.equal((await client.query("UPDATE public.farm_v2_player_state SET warehouse_state=$2::jsonb WHERE user_id=$1",[owner,JSON.stringify(stamped)])).rowCount,1);
+        e.FARM_V2_MANUAL_HARVEST_0051="1";
+        stage="native_neon_manual_carry_and_replay";
         // Advance only the supplied test clock, not the database or any live schedule.
         const harvestInput={userId:owner,landId:1,requestId:harvestId,now:new Date(now+6*3600000)};
         const harvested=await harvestFarmV2Land(harvestInput);
-        assert(harvested.creditedQuantity>0);
+        assert.equal(harvested.creditedQuantity,121);
+        assert.deepEqual(harvested.harvestCarry,{landId:1,cropHundredths:12080,carryIn:48,carryOut:28,creditedQuantity:121});
         assert.equal(harvested.warehouse.crops[1],harvested.creditedQuantity);
+        e.FARM_V2_MANUAL_HARVEST_0051="0";
         assert.deepEqual(JSON.parse(JSON.stringify(await harvestFarmV2Land(harvestInput))),JSON.parse(JSON.stringify(harvested)));
         const after=await read();
         assert.equal(after.warehouse_state.crops["1"],harvested.creditedQuantity);
         assert.equal(after.lifecycle,"EMPTY");
+        assert.equal(after.warehouse_state.harvestSettlementV1.carryByLand["1"],28);
+        assert.equal(after.warehouse_state.harvestSettlementV1.batchByLand["1"],undefined);
         assert.equal(Number(after.version),Number(baseline.version)+2);
         const {rows}=await client.query("SELECT transaction_state FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id IN ($2,$3)",[owner,sowId,harvestId]);
         assert.equal(rows.length,2);
@@ -150,9 +163,11 @@ async function prove() {
       assert.deepEqual(await read(),baseline);
       await client.query("ROLLBACK");
       inTransaction=false;
-      classification="trade_rollback_verified";
-      console.log("FARM_B10_NEON_TRADE_RECEIPTS receipts="+evidence.receipts+" credited="+evidence.quantity+" replay_exact=true rollback_exact=true");
+      classification="manual_0051_carry_rollback_verified";
+      console.log("FARM_B10_NEON_MANUAL_CARRY_RECEIPTS receipts="+evidence.receipts+" credited="+evidence.quantity+" carry_hundredths=28 replay_exact=true rollback_exact=true");
     } finally {
+      if(priorHarvest===undefined) delete e.FARM_V2_MANUAL_HARVEST_0051;
+      else e.FARM_V2_MANUAL_HARVEST_0051=priorHarvest;
       db.transaction=original;
       await pool.end();
     }
@@ -170,7 +185,7 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_NEON_TRADE PASS result="+classification+" revoked=true");
+  console.log("FARM_B10_NEON_MANUAL_CARRY PASS result="+classification+" revoked=true");
 }
 await prove().catch(()=>{
   console.error("FARM_B10_NEON_BROWSER FAIL stage="+stage);
