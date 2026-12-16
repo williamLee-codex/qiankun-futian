@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { executeOwnerHarvest0051 } from "../../../qiankun-farm/src/game/v2/ownerHarvest0051";
+import { coordinateQuickFarmV2Harvest0051 } from "./farm-v2-quick-harvest-0051";
+import { manualHarvest0051Inputs } from "./farm-v2-harvest-input-0051";
+import { attachRankEarnings, readPublicFarmReceipt, settledHarvestRank, writeFarmReceipt } from "./farm-v2-rank-receipt";
 import { planFarmV2QuickAction, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { executeLinlangSowTransaction } from "./farm-v2-linlang-growth";
 import type { FarmLandId } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
@@ -20,13 +24,25 @@ type Input = {
   now?: Date;
 };
 
-export async function runFarmV2QuickAction(input: Input) {
+type QuickActionResponse = {
+  harvested: readonly FarmLandId[];
+  sown: FarmLandId[];
+  confirmation: {quote:string; purchases: ReturnType<typeof planFarmV2QuickAction>["purchases"]} | null;
+  harvestCarry?: Awaited<ReturnType<typeof coordinateQuickFarmV2Harvest0051>>["harvestCarry"];
+};
+
+export async function runFarmV2QuickAction(input: Input): Promise<QuickActionResponse> {
   const timestamp = input.now ?? new Date();
   const now = timestamp.getTime();
-  return runFarmV2IdempotentMutation({
+  const restoredHarvest = process.env.FARM_V2_QUICK_HARVEST_0051 === "1";
+  return runFarmV2IdempotentMutation<QuickActionResponse>({
     userId: input.userId,
     requestId: input.requestId,
     action: `QUICK:${input.action}:${input.approval === null ? "skip" : input.approval ?? "start"}`,
+    receiptProtocol: {
+      encode: restoredHarvest ? writeFarmReceipt : async (result) => result,
+      decode: readPublicFarmReceipt,
+    },
     execute: async (tx) => {
       const [player] = await tx.select().from(farmV2PlayerStateTable)
         .where(eq(farmV2PlayerStateTable.userId, input.userId)).for("update").limit(1);
@@ -34,18 +50,35 @@ export async function runFarmV2QuickAction(input: Input) {
       if (!player.firstFarmEnteredAt) throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
       const rows = await tx.select().from(farmV2LandTable)
         .where(eq(farmV2LandTable.userId, input.userId)).orderBy(farmV2LandTable.landId).for("update");
-      const lands = new Map(rows.map(row => {
+      let lands = new Map(rows.map(row => {
         const entity = farmV2LandRowToEntity(row);
         return [entity.landId, entity] as const;
       }));
 
-      let warehouse = player.warehouseState as FarmWarehouse;
+      let warehouse = player.warehouseState as FarmWarehouse & Parameters<typeof manualHarvest0051Inputs>[1]["warehouse"];
       let missions = player.missionState as MissionState;
       const plan = planFarmV2QuickAction(input.action, [...lands.values()], warehouse.seeds, now, input.approval !== undefined);
       const quote = plan.purchases.map(entry => `${entry.landId}:${entry.packs}`).join(",");
       const awaitingApproval = input.action === "smart" && input.approval === undefined && quote !== "";
-      const changed = new Set<FarmLandId>();
-      for (const landId of plan.harvest) {
+      let changed = new Set<FarmLandId>();
+      let recovered: Awaited<ReturnType<typeof coordinateQuickFarmV2Harvest0051<
+        ReturnType<typeof farmV2LandRowToEntity>, MissionState, ReturnType<typeof settledHarvestRank>
+      >>> | undefined;
+      if (restoredHarvest) {
+        recovered = await coordinateQuickFarmV2Harvest0051(tx, {
+          userId: input.userId, requestId: input.requestId, harvest: plan.harvest,
+          lands, warehouse, missions, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now,
+        }, {
+          readFixedYield: async () => (await manualHarvest0051Inputs(tx, {
+            userId: input.userId, landId: 1, petState: player.petState,
+            lastReconciled: player.effectivePaidCrystals, now: timestamp, warehouse, plantedAt: null,
+          })).fixedSpiritYieldPercent,
+          settle: executeOwnerHarvest0051,
+          settledRank: (event) => settledHarvestRank(event.userId, event.requestId, event.occurredAt,
+            event.part, event.landId, event.creditedQuantity, event.newcomerExtraQuantity),
+        }, process.env);
+        ({lands, warehouse, missions, changed} = recovered);
+      } else for (const landId of plan.harvest) {
         const result = executeOwnerHarvestTransaction({
           state: {land: lands.get(landId)!, warehouse, missions},
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
@@ -104,11 +137,13 @@ export async function runFarmV2QuickAction(input: Input) {
         await tx.update(farmV2PlayerStateTable).set({warehouseState: warehouse, missionState: missions, updatedAt: timestamp})
           .where(eq(farmV2PlayerStateTable.userId, input.userId));
       }
-      return {
+      const response = {
         harvested: plan.harvest,
         sown: sow,
         confirmation: awaitingApproval ? {quote, purchases: plan.purchases} : null,
+        ...(recovered?.harvestCarry.length ? {harvestCarry: recovered.harvestCarry} : {}),
       };
+      return recovered ? attachRankEarnings(response, recovered.rankings) : response;
     },
   });
 }

@@ -12,7 +12,7 @@ type Outcome<L,M> = {land:L; warehouse:StampedFarmWarehouse; missions:M; credite
 
 // Unmounted. Caller holds the request journal and owner/land locks, supplies
 // the verified 0051 owner settlement, then persists one durable receipt.
-export async function coordinateQuickFarmV2Harvest0051<L extends LandIdentity,M>(
+export async function coordinateQuickFarmV2Harvest0051<L extends LandIdentity,M,R=unknown>(
   tx: Parameters<typeof redeemArmedDouble>[0],
   input: {userId:string; requestId:string; harvest:readonly FarmLandId[]; lands:Map<FarmLandId,L>;
     warehouse:StampedFarmWarehouse; missions:M; firstFarmEnteredAt:number; now:number},
@@ -21,12 +21,12 @@ export async function coordinateQuickFarmV2Harvest0051<L extends LandIdentity,M>
     settle: (input:{state:{land:L;warehouse:StampedFarmWarehouse;missions:M}; firstFarmEnteredAt:number;
       now:number; fixedSpiritYieldPercent:0|10|15; additiveHarvest:boolean}) => Outcome<L,M>;
     settledRank?: (input:{userId:string;requestId:string;occurredAt:number;part:string;landId:FarmLandId;
-      creditedQuantity:number;newcomerExtraQuantity:number}) => unknown;
+      creditedQuantity:number;newcomerExtraQuantity:number}) => R;
   },
   env: Record<string,string|undefined> = {},
 ) {
   const lands = new Map(input.lands);
-  const changed = new Set<FarmLandId>(), harvestCarry: Carry[] = [], rankings: unknown[] = [];
+  const changed = new Set<FarmLandId>(), harvestCarry: Carry[] = [], rankings: (R|null)[] = [];
   let {warehouse,missions} = input;
   const fixedSpiritYieldPercent = input.harvest.some(id=>id<=5) ? await dependencies.readFixedYield() : 0;
   for (const landId of input.harvest) {
