@@ -16,7 +16,15 @@ describe("Farm V2 runtime capabilities", () => {
   it("accepts only literal true from the server", () => {
     expect(parseFarmV2Capabilities({
       linlang: { commerce: true, display: true, growth: "true", sale: 1, purchase: true },
-    })).toEqual({ linlang: { commerce: true, display: true, growth: false, sale: false, purchase: true } });
+      friends: { oneClick: true, batch: "1" },
+      talisman: true,
+      harvest: { manual0051: true, quick0051: "1" },
+    })).toEqual({
+      linlang: { commerce: true, display: true, growth: false, sale: false, purchase: true },
+      friends: { oneClick: true, batch: false },
+      talisman: true,
+      harvest: { manual0051: true, quick0051: false },
+    });
   });
 
   it("asks the authoritative endpoint with the launch token", async () => {
@@ -31,6 +39,8 @@ describe("Farm V2 runtime capabilities", () => {
     });
     expect(calls).toEqual(["https://farm.test/api/farm/v2/capabilities"]);
     expect(result.linlang).toEqual({ commerce: true, display: true, growth: true, sale: true, purchase: false });
+    expect(result.friends).toEqual({ oneClick: false, batch: false });
+    expect(result.talisman).toBe(false);
   });
 
   it("closes new features when the endpoint fails", async () => {

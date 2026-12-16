@@ -11,6 +11,9 @@ export type FarmV2Capabilities = {
     sale: boolean;
     purchase: boolean;
   };
+  friends: { oneClick: boolean; batch: boolean };
+  talisman: boolean;
+  harvest: { manual0051: boolean; quick0051: boolean };
 };
 
 const enabled = (value: unknown) => value === "1";
@@ -25,6 +28,15 @@ export function readFarmV2Capabilities(
       growth: enabled(env.FARM_V2_LINLANG_GROWTH_BONUS_ENABLED),
       sale: enabled(env.FARM_V2_LINLANG_SALE_BONUS_ENABLED),
       purchase: enabled(env.FARM_V2_LINLANG_EXPANDED_PURCHASE_ENABLED),
+    },
+    friends: {
+      oneClick: enabled(env.FARM_V2_ONE_CLICK_FRIEND_PROOF),
+      batch: enabled(env.FARM_V2_FRIEND_SOCIAL_PROOF),
+    },
+    talisman: enabled(env.FARM_V2_TALISMAN_ENABLED),
+    harvest: {
+      manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),
+      quick0051: enabled(env.FARM_V2_QUICK_HARVEST_0051),
     },
   };
 }

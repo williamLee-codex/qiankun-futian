@@ -7,10 +7,16 @@ import { useEffect, useState } from "react";
  */
 export type FarmV2Capabilities = {
   linlang: { commerce: boolean; display: boolean; growth: boolean; sale: boolean; purchase: boolean };
+  friends: { oneClick: boolean; batch: boolean };
+  talisman: boolean;
+  harvest: { manual0051: boolean; quick0051: boolean };
 };
 
 export const CLOSED_FARM_V2_CAPABILITIES: FarmV2Capabilities = {
   linlang: { commerce: false, display: false, growth: false, sale: false, purchase: false },
+  friends: { oneClick: false, batch: false },
+  talisman: false,
+  harvest: { manual0051: false, quick0051: false },
 };
 
 export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
@@ -18,6 +24,11 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
   const linlang = (value as { linlang?: unknown }).linlang;
   if (!linlang || typeof linlang !== "object" || Array.isArray(linlang)) return CLOSED_FARM_V2_CAPABILITIES;
   const flag = (key: string) => (linlang as Record<string, unknown>)[key] === true;
+  const group = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value)
+    ? (key: string) => (value as Record<string, unknown>)[key] === true
+    : () => false);
+  const friends = group((value as { friends?: unknown }).friends);
+  const harvest = group((value as { harvest?: unknown }).harvest);
   return {
     linlang: {
       commerce: flag("commerce"),
@@ -26,6 +37,9 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
       sale: flag("sale"),
       purchase: flag("purchase"),
     },
+    friends: { oneClick: friends("oneClick"), batch: friends("batch") },
+    talisman: (value as { talisman?: unknown }).talisman === true,
+    harvest: { manual0051: harvest("manual0051"), quick0051: harvest("quick0051") },
   };
 }
 
