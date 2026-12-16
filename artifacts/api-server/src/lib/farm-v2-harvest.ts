@@ -10,6 +10,8 @@ import { finalizeFarmV2ManualHarvest0051 } from "./farm-v2-manual-finalize-0051"
 import { attachRankEarnings, readPublicFarmReceipt, settledHarvestRank, writeFarmReceipt } from "./farm-v2-rank-receipt";
 import { executeOwnerHarvest0051 } from "../../../qiankun-farm/src/game/v2/ownerHarvest0051";
 
+type FarmV2HarvestResponse = Omit<ReturnType<typeof executeOwnerHarvest0051>, "newcomerExtraQuantity">;
+
 export async function harvestFarmV2Land(input: {
   requestId: string;
   userId: string;
@@ -22,7 +24,7 @@ export async function harvestFarmV2Land(input: {
   const now = input.now ?? new Date();
   const releasedSettlement = process.env.FARM_V2_MANUAL_HARVEST_0051 === "1";
 
-  return runFarmV2IdempotentMutation({
+  return runFarmV2IdempotentMutation<FarmV2HarvestResponse>({
     requestId: input.requestId,
     userId: input.userId,
     action: `HARVEST:${input.landId}`,

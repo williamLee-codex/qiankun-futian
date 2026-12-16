@@ -1,5 +1,6 @@
 import { timingSafeEqual as chaosTimingSafeEqual } from "node:crypto";
 import { createOrdinaryChaosMailbox, createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-chaos-mail-0051";
+import { ordinaryChaosClaim } from "../lib/farm-v2-ordinary-chaos-delivery";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { recurringTasksOpen } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
@@ -493,12 +494,13 @@ router.post(
       launchToken: String(res.locals.launchToken),
       requestId: "farm-v2:core-paid-refresh:v1",
     });
-    res.json(
-      await claimFarmV2ChaosSeeds({
-        userId,
-        requestId: String(req.header("x-request-id")),
-      }),
+    const mail = chaosMailOn();
+    if (mail) res.setHeader("Cache-Control", "no-store");
+    const result = await ordinaryChaosClaim(mail, userId,
+      (actor) => ordinaryChaosMailbox.queue(actor),
+      () => claimFarmV2ChaosSeeds({userId, requestId: String(req.header("x-request-id"))}),
     );
+    res.status(result.status).json(result.body);
   }),
 );
 router.post(
