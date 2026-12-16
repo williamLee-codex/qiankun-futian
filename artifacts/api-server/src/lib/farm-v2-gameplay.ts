@@ -7,6 +7,7 @@ import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
 import {
   setFarmerLandEnabled,
+  type FarmerSettlementActivity,
   type FarmerState,
 } from "../../../qiankun-farm/src/game/v2/farmerRuntime";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
@@ -156,7 +157,10 @@ export function settleFarmV2Farmer(input: Input) {
       // before authorizing historic settlement with those features enabled.
       if (history && (process.env.FARM_V2_FARMER_SPIRIT_HISTORY === "1" ||
           process.env.FARM_V2_DOG_SEED_BATCH_FROM_MS)) throw new Error("FARM_FARMER_SPIRIT_SETTLEMENT_NOT_VERIFIED");
-      const farmerActivity: Parameters<NonNullable<Parameters<typeof executeHistoricFarmerLandTransaction0051>[0]["onActivity"]>>[0][] = [];
+      const farmerActivity: FarmerSettlementActivity[] = [];
+      const recordActivity = (activity: FarmerSettlementActivity) => {
+        if (farmerActivityWithin0051Window(now, activity.occurredAt)) farmerActivity.push(activity);
+      };
       const rankings: ReturnType<typeof settledHarvestRank>[] = [];
       const harvestCarry: Parameters<typeof addWholeHarvestToReceipt>[0][] = [];
       const captureRank = history !== undefined && farmRankCaptureEnabled();
@@ -164,7 +168,7 @@ export function settleFarmV2Farmer(input: Input) {
       let creditedQuantity = 0;
       for (const [index, row] of rows.entries()) {
         const land = lands[index];
-        const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now };
+        const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now, onActivity: recordActivity };
         const result: ReturnType<typeof executeHistoricFarmerLandTransaction0051> = history
           ? executeHistoricFarmerLandTransaction0051({
               ...args, harvestCutoverMs: history.epoch, harvestSourceAt: history.sourceAt,
@@ -173,9 +177,6 @@ export function settleFarmV2Farmer(input: Input) {
                 input.userId, input.requestId, batch.occurredAt, `farmer:${land.landId}:${batch.occurredAt}`,
                 land.landId, batch.creditedQuantity, batch.newcomerExtraQuantity,
               )) : undefined,
-              onActivity: (activity) => {
-                if (farmerActivityWithin0051Window(now, activity.occurredAt)) farmerActivity.push(activity);
-              },
             })
           : readLinlangHarvestBatch(
                 (warehouse as LinlangYieldWarehouse).linlangYieldV1?.batchByLand?.[land.landId], land.plantedAt,
@@ -215,7 +216,7 @@ export function settleFarmV2Farmer(input: Input) {
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
       return history ? attachRankEarnings({
         warehouse, creditedQuantity, farmerActivity, ...harvestCarry.length ? { harvestCarry } : {},
-      }, rankings) : { warehouse, creditedQuantity };
+      }, rankings) : { warehouse, creditedQuantity, ...(farmerActivity.length ? { farmerActivity } : {}) };
     },
   });
 }
