@@ -12,7 +12,10 @@ async function main() {
   const admin=connect("postgres"), game=connect("farm_v2_friend_one_click"), journal=connect("farm_v2_friend_batch_stage");
   const actor="00000000-0000-4000-8000-000000000001";
   const id=(i:number)=>"00000000-0000-4000-8000-"+String(i).padStart(12,"0");
-  const ids=Array.from({length:30},(_,i)=>id(100+i));
+  const kind=process.env.FRIEND_STAGE_KIND??"ASSIST";
+  assert.ok(kind==="BORROW"||kind==="ASSIST");
+  const targetCount=kind==="BORROW"?50:30;
+  const ids=Array.from({length:targetCount},(_,i)=>id(100+i));
   const token="fvs1."+randomBytes(32).toString("base64url"), secret=randomBytes(16).toString("hex");
   const active=new Map<string,{targetId:string;targetOperationId:string}>();
   let begin=0,end=0, rosterReads=0,targetReads=0, roll=false, fatallyLost=false;
@@ -33,7 +36,7 @@ async function main() {
       return;
     }
     if(req.url==="/api/replit/farm-v2/friends/authorization"){
-      if(payload.phase==="begin"&&ids.includes(payload.targetId)&&payload.kind==="ASSIST"){
+      if(payload.phase==="begin"&&ids.includes(payload.targetId)&&payload.kind===kind){
         begin++;active.set(payload.operationId,payload);
         if(begin===1){signalFirst();await firstRelease;}
         if(roll)Date.now=()=>realNow()+86400000;
@@ -62,8 +65,8 @@ async function main() {
       [uid,createEmptyFarmWarehouse()]);
     const past=new Date(Date.now()-7200000);
     for(const uid of ids.slice(0,2)) await game.query(
-      "INSERT INTO farm_v2_land(user_id,land_id,lifecycle,access_active,planted_quantity,planted_at,matures_at) VALUES ($1,1,'MATURE',true,20,$2,$2)",
-      [uid,past]);
+      "INSERT INTO farm_v2_land(user_id,land_id,lifecycle,access_active,planted_quantity,planted_at,matures_at) VALUES ($1,$3,'MATURE',true,20,$2,$2)",
+      [uid,past,kind==="BORROW"?2:1]);
     await new Promise<void>(r=>server.listen(0,"127.0.0.1",r));
     const addr=server.address();assert.ok(addr&&typeof addr==="object");
     delete process.env.VERCEL_ENV;
@@ -89,38 +92,38 @@ async function main() {
         finally{c.release(true);}
       },
     };
-    const req={actorId:actor,launchToken:token,requestId:id(12),kind:"ASSIST" as const};
+    const req={actorId:actor,launchToken:token,requestId:id(12),kind};
     const first=runStagedFriendBatch(req,stage);
     const held=setTimeout(releaseFirst,3500);
     try {
       await Promise.race([firstHeld,first.then(()=>{throw Error("Never reached held Core begin");})]);
       const competing=await runStagedFriendBatch(req,stage);
-      assert.deepEqual(competing,{status:"pending",successful:0,skipped:0,pending:30});
+      assert.deepEqual(competing,{status:"pending",successful:0,skipped:0,pending:targetCount});
       assert.equal(begin,1);
     } finally { clearTimeout(held);releaseFirst(); }
     const result=await first;
-    assert.deepEqual(result,{status:"complete",successful:2,skipped:28,pending:0});
-    assert.equal(begin,30);assert.equal(end,30);assert.equal(active.size,0);
-    assert.equal(rosterReads,2);assert.equal(targetReads,30);
+    assert.deepEqual(result,{status:"complete",successful:2,skipped:targetCount-2,pending:0});
+    assert.equal(begin,targetCount);assert.equal(end,targetCount);assert.equal(active.size,0);
+    assert.equal(rosterReads,2);assert.equal(targetReads,targetCount);
     const counts=async()=> (await game.query(`select
       (select count(*) from farm_v2_mutation where user_id=$1 and transaction_state='COMPLETED') as receipts,
       (select count(*) from farm_v2_mutation where user_id=$1 and response->>'successful'='true') as applied,
-      (select count(*) from farm_v2_land where lifecycle='EMPTY' and version=1) as depleted,
-      (select sum((warehouse_state->'crops'->>'1')::int) from farm_v2_player_state where user_id=ANY($2)) as crop`,
-      [actor,ids.slice(0,2)])).rows[0];
+      (select count(*) from farm_v2_land where version=1 and lifecycle=$3 and planted_quantity=$4) as changed,
+      (select sum((warehouse_state->'crops'->>$5)::int) from farm_v2_player_state where user_id=ANY($2)) as crop`,
+      [actor,kind==="BORROW"?[actor]:ids.slice(0,2),kind==="BORROW"?"MATURE":"EMPTY",kind==="BORROW"?14:0,kind==="BORROW"?"2":"1"])).rows[0];
     const initial=await counts();
-    assert.equal(initial.receipts,"30");assert.equal(initial.applied,"2");assert.equal(initial.depleted,"2"); assert.equal(initial.crop,"40");
+    assert.equal(initial.receipts,String(targetCount));assert.equal(initial.applied,"2");assert.equal(initial.changed,"2"); assert.equal(initial.crop,kind==="BORROW"?"12":"40");
     assert.deepEqual(await runStagedFriendBatch(req,stage),result);
     assert.deepEqual(await counts(),initial);
-    assert.equal(begin,30);assert.equal(rosterReads,2);
+    assert.equal(begin,targetCount);assert.equal(rosterReads,2);
     const attempts=await game.query("select count(*) as n from farm_v2_authorization_attempt where state='SETTLED'");
-    assert.equal(attempts.rows[0].n,"60");
+    assert.equal(attempts.rows[0].n,String(targetCount*2));
     roll=true;
     const expired=await runStagedFriendBatch({...req,requestId:id(13)},stage);
     Date.now=realNow;
-    assert.deepEqual(expired,{status:"expired",successful:0,skipped:0,pending:30});
-    assert.equal(begin,31);assert.equal(end,31);assert.deepEqual(await counts(),initial);
-    console.log("PASS native PG: two actual assists, 30 paired authority checks, crash-after-commit receipt recovery, one roster, immutable replay and 05:00 refusal.");
+    assert.deepEqual(expired,{status:"expired",successful:0,skipped:0,pending:targetCount});
+    assert.equal(begin,targetCount+1);assert.equal(end,targetCount+1);assert.deepEqual(await counts(),initial);
+    console.log("PASS native PG:",kind,"two actual writes,",targetCount,"paired authority checks, crash-after-commit receipt recovery, one roster, immutable replay and 05:00 refusal.");
   } finally {
     Date.now=realNow;
     server.close();
