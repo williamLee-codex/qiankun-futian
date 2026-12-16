@@ -17,6 +17,7 @@ import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-tim
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { pool } from "@workspace/db";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
+import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
 import { readFarmV2Friends, readReleasedFriendRosterStatus, visitFarmV2Cave } from "../lib/farm-v2-friends";
@@ -809,6 +810,9 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
     next(error);
   }
 },true));
+
+mountFarmV2PlanterVouchers(router, (sql, params) => pool.query(sql, params),
+  () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1");
 
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
