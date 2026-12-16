@@ -30,6 +30,26 @@ describe("task event", () => {
     expect(new Date(bounds.weekStart).toISOString()).toBe("2026-12-13T21:00:00.000Z");
   });
 
+  it("keeps Monday midnight open and resets both ledgers exactly at 05:00 Taipei", () => {
+    const mondayMidnight = Date.UTC(2026, 11, 13, 16);
+    const mondayReset = Date.UTC(2026, 11, 13, 21);
+    const receipts = [
+      event("visit", mondayMidnight - 1),
+      event("sow", mondayReset - 1),
+      event("harvest", mondayReset),
+      event("assist", mondayReset + 7 * 86400000),
+    ];
+
+    expect(periodBounds(mondayMidnight)).toMatchObject({ dayEnd: mondayReset, weekEnd: mondayReset });
+    const before = periodCounts(receipts, mondayReset - 1);
+    expect(before.daily).toMatchObject({ visit: 1, sow: 1, harvest: 0, assist: 0 });
+    expect(before.weekly).toMatchObject({ visit: 1, sow: 1, harvest: 0, assist: 0 });
+
+    expect(periodBounds(mondayReset)).toMatchObject({ dayStart: mondayReset, weekStart: mondayReset });
+    const after = periodCounts(receipts, mondayReset);
+    expect(after.daily).toMatchObject({ visit: 0, sow: 0, harvest: 1, assist: 0 });
+    expect(after.weekly).toMatchObject({ visit: 0, sow: 0, harvest: 1, assist: 0 });
+  });
   it("counts the day and the week apart", () => {
     const counts = periodCounts([
       event("sow", at - 3600000), event("harvest", at - 3600000),
