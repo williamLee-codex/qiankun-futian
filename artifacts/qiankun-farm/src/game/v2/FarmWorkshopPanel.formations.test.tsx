@@ -30,7 +30,7 @@ function warehouse(
 }
 
 const catalog = () => within(screen.getByRole('list', { name: '玄天陣典靈陣' }));
-const owned = () => within(screen.getByRole('list', { name: '持有護陣道具' }));
+const owned = () => within(screen.getByRole('list', { name: '持有靈陣' }));
 const selectCatalog = (id = tier1.id) => {
   fireEvent.click(screen.getByRole('button', { name: '玄天陣典' }));
   fireEvent.change(screen.getByRole('combobox', { name: '選擇靈陣' }), { target: { value: id } });
@@ -92,4 +92,13 @@ describe('玄天陣典 formation storefront', () => {
     expect(transact).toHaveBeenCalledWith({ kind: 'switchFormation', formationId: tier1.id });
     expect(owned().getByText('永久有效')).toBeTruthy();
   });
+});
+
+it('shows one owned card with original artwork, abilities, expiry and status', () => {
+  renderTab([{ id: tier1.id, expiresAt: null }], tier1.id);
+  const card = owned().getByRole('listitem');
+  expect(card.querySelectorAll('img')).toHaveLength(1);
+  expect(card.textContent).toContain('生長 +');
+  expect(card.textContent).toContain('永久有效');
+  expect(card.textContent).toContain('裝備中');
 });
