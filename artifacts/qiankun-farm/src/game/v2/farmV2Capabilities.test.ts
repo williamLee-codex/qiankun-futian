@@ -3,9 +3,6 @@ import {
   CLOSED_FARM_V2_CAPABILITIES, parseFarmV2Capabilities, readFarmV2Capabilities,
 } from "./farmV2Capabilities";
 
-const json = (body: unknown, ok = true) =>
-  ({ ok, json: async () => body }) as unknown as Response;
-
 describe("Farm V2 runtime capabilities", () => {
   it("keeps every surface closed for malformed or missing answers", () => {
     for (const value of [null, undefined, "on", 1, [], {}, { linlang: null }, { linlang: [] }, { linlang: {} }]) {
@@ -30,41 +27,16 @@ describe("Farm V2 runtime capabilities", () => {
     });
   });
 
-  it("asks the authoritative endpoint with the launch token", async () => {
-    const calls: string[] = [];
-    const result = await readFarmV2Capabilities({
-      baseUrl: "https://farm.test/api/",
-      launchToken: "launch",
-      fetchImpl: (async (url: string) => {
-        calls.push(url);
-        return json({ linlang: { commerce: true, display: true, growth: true, sale: true, purchase: false } });
-      }) as unknown as typeof fetch,
-    });
-    expect(calls).toEqual(["https://farm.test/api/farm/v2/capabilities"]);
-    expect(result.linlang).toEqual({ commerce: true, display: true, growth: true, sale: true, purchase: false });
-    expect(result.friends).toEqual({ oneClick: false, batch: false });
-    expect(result.talisman).toBe(false);
+  it("reads and parses flags through the supplied session transport", async () => {
+    const flags = await readFarmV2Capabilities(async () => ({
+      linlang: { commerce: true, display: true, growth: true, sale: true, purchase: false },
+    }));
+    expect(flags.linlang).toEqual({ commerce: true, display: true, growth: true, sale: true, purchase: false });
+    expect(flags.friends).toEqual({ oneClick: false, batch: false });
   });
-
-  it("closes new features when the endpoint fails", async () => {
-    const closed = await readFarmV2Capabilities({
-      baseUrl: "https://farm.test/api", launchToken: "launch",
-      fetchImpl: (async () => json({}, false)) as unknown as typeof fetch,
-    });
-    expect(closed).toEqual(CLOSED_FARM_V2_CAPABILITIES);
-    const thrown = await readFarmV2Capabilities({
-      baseUrl: "https://farm.test/api", launchToken: "launch",
-      fetchImpl: (async () => { throw new Error("offline"); }) as unknown as typeof fetch,
-    });
-    expect(thrown).toEqual(CLOSED_FARM_V2_CAPABILITIES);
-  });
-
-  it("normalises a base url without a trailing slash", async () => {
-    const calls: string[] = [];
-    await readFarmV2Capabilities({
-      baseUrl: "https://farm.test/api", launchToken: "launch",
-      fetchImpl: (async (url: string) => { calls.push(url); return json({ linlang: {} }); }) as unknown as typeof fetch,
-    });
-    expect(calls).toEqual(["https://farm.test/api/farm/v2/capabilities"]);
+  it("closes new features when the session transport is missing, fails or returns malformed data", async () => {
+    expect(await readFarmV2Capabilities()).toBe(CLOSED_FARM_V2_CAPABILITIES);
+    expect(await readFarmV2Capabilities(async () => { throw new Error("offline"); })).toBe(CLOSED_FARM_V2_CAPABILITIES);
+    expect(await readFarmV2Capabilities(async () => ({}))).toBe(CLOSED_FARM_V2_CAPABILITIES);
   });
 });

@@ -6,7 +6,7 @@ import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-a
 
 const core = "https://farm-v2-test-core-20261216-69081b75w-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-neon-browser-proof-20261216";
+const ref = "xiaowei/farm-v2-b10-capabilities-browser-proof-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
@@ -199,7 +199,12 @@ async function prove() {
               sessionAudit.push(response.json().then(body=>{if(body.userId===actor&&/^fvs1\.[A-Za-z0-9_-]{43}$/.test(body.sessionToken))browserSession=body.sessionToken;}).catch(()=>{}));
             });
             const waitState=page.waitForResponse((r)=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==="/api/farm/v2/state"&&r.request().method()==="GET",{timeout:20000});
+            const waitCapabilities=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/farm/v2/capabilities"&&new URL(r.url()).origin===origin,{timeout:20000});
             await page.goto(origin+"/?launchToken="+encodeURIComponent(entry.launchToken),{waitUntil:"domcontentloaded",timeout:20000});
+            const capResponse=await waitCapabilities;
+            stage="browser_capabilities_http_"+capResponse.status()+"_"+viewport.width;
+            assert.equal(capResponse.status(),200);
+            assert.equal(typeof (await capResponse.json()).linlang.commerce,"boolean");
             const stateResponse=await waitState;
             assert.equal(stateResponse.status(),200);
             const browserState=await stateResponse.json();
@@ -247,7 +252,7 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_NEON_BROWSER PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true desktop=pass mobile=pass");
+  console.log("FARM_B10_CAPABILITIES_BROWSER PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true desktop=pass mobile=pass capabilities_http=200");
 }
 await prove().catch(()=>{
   console.error("FARM_B10_NEON_BROWSER FAIL stage="+stage);
