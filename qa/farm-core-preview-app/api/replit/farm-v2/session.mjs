@@ -1,3 +1,4 @@
+import {bindFixtureGate} from "../../../lib/preview-fixture-gate.mjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 const origin="https://jfedyxmfnhghwvszsycg.supabase.co";
 const project="prj_0hL06cdlv0cUn60xaEjjWDinuEw0";
@@ -82,4 +83,4 @@ export function createHandler(env,request=globalThis.fetch,clock=Date.now) {
   }catch {return fail(503,"FARM_SESSION_AUTHORITY_UNAVAILABLE");}
  }
 }
-export default createHandler(process.env);
+export default bindFixtureGate(createHandler);
