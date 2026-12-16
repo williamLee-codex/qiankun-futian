@@ -1,3 +1,4 @@
+import { createFarmTerraceStageHud } from "./farm-v2-terrace-stage-hud";
 import { timingSafeEqual as chaosTimingSafeEqual } from "node:crypto";
 import { createOrdinaryChaosMailbox, createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-chaos-mail-0051";
 import { ordinaryChaosClaim } from "../lib/farm-v2-ordinary-chaos-delivery";
@@ -277,6 +278,7 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
 mountFarmTerraceChest(router, pool);
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/bonuses", async (_req, res) => {
