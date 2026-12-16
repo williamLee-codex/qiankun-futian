@@ -1,12 +1,17 @@
 {
   "framework": null,
-  "installCommand": "echo isolated-no-dependencies",
-  "buildCommand": "node scripts/farm-preview-peer-proof.mjs && mkdir -p public && printf '%s' 'isolated proof only' > public/index.html",
+  "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
+  "buildCommand": "mkdir -p public && printf '%s' 'isolated proof only' > public/index.html",
   "outputDirectory": "public",
   "git": {
     "deploymentEnabled": false
   },
   "regions": [
     "sin1"
-  ]
+  ],
+  "functions": {
+    "api/farm-peer-proof.mjs": {
+      "maxDuration": 15
+    }
+  }
 }
