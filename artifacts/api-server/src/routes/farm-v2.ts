@@ -25,7 +25,6 @@ import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-disp
 import { mountFarmV2Merit } from "./farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { mountFarmV2Mail } from "./farm-v2-mail";
-import { parseMailClaim } from "../lib/farm-v2-mail";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
@@ -300,18 +299,17 @@ mountFarmTerraceTreasureDisplay(router, {
 });
 mountFarmV2Mail(router, {
   enabled: () => process.env.FARM_V2_MAIL_ENABLED !== "0",
-  list: async actor => {
-    const { rows } = await pool.query("select farm_v2_mail_list($1::uuid) as result", [actor]);
-    return (rows[0] as { result?: unknown } | undefined)?.result ?? [];
-  },
-  read: async (actor, letterId) => {
-    const { rows } = await pool.query("select farm_v2_mail_read($1::uuid,$2::uuid) as result", [actor, letterId]);
-    return String((rows[0] as { result?: unknown } | undefined)?.result ?? "missing");
-  },
-  claim: async (actor, letterId, requestId) => {
+  // The mailbox itself belongs to the platform inbox; these wrappers only pass
+  // the verified farm identity through.
+  read: async (actor, view, before, id) => {
     const { rows } = await pool.query(
-      "select farm_v2_mail_claim($1::uuid,$2::uuid,$3::uuid) as result", [actor, letterId, requestId]);
-    return parseMailClaim((rows[0] as { result?: unknown } | undefined)?.result);
+      "select farm_v2_inbox_read($1::uuid,$2::text,$3::uuid,$4::text) as result", [actor, view, id ?? null, before]);
+    return (rows[0] as { result?: unknown } | undefined)?.result ?? { status: "inbox_unavailable" };
+  },
+  action: async (actor, action, messageId) => {
+    const { rows } = await pool.query(
+      "select farm_v2_inbox_action($1::uuid,$2::text,$3::uuid) as result", [actor, action, messageId]);
+    return (rows[0] as { result?: unknown } | undefined)?.result ?? { status: "inbox_unavailable" };
   },
 });
 

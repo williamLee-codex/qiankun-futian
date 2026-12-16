@@ -24,13 +24,16 @@ test('the farm batch migrations are registered with their targets', () => {
     ['0017_farm_v2_merit.sql', 'farm_v2_merit_donations'],
     ['0018_farm_v2_random_pot.sql', 'farm_v2_random_pot_redemptions'],
     ['0020_farm_v2_task_events.sql', 'farm_v2_task_events'],
-    ['0021_farm_v2_mail.sql', 'farm_v2_mail_letters'],
   ];
   for (const [file, target] of batch) {
     const entry = byFile[`lib/db/migrations/${file}`];
     assert.ok(entry, `${file} is registered`);
     assert.ok(entry.targets.includes(target), `${file} declares ${target}`);
   }
+  const inbox = byFile['lib/db/migrations/0022_farm_v2_inbox_adapter.sql'];
+  assert.ok(inbox, 'inbox adapter is registered');
+  assert.deepEqual(inbox.targets, [], 'the inbox adapter creates no table');
+  assert.ok(inbox.functions.includes('public.farm_v2_inbox_read(uuid,text,uuid,text)'));
   const atomic = byFile['lib/db/migrations/0019_farm_v2_random_pot_atomic.sql'];
   assert.ok(atomic.functions.includes('public.farm_v2_random_pot_redeem(uuid,uuid,text,integer)'));
 });

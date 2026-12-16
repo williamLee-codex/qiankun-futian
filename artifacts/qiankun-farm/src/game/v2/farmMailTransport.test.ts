@@ -1,46 +1,54 @@
 import { describe, expect, it, vi } from "vitest";
 import { mailTransport } from "./farmMailTransport";
 
-const letterId = "44444444-4444-4444-8444-444444444444";
-const otherId = "55555555-5555-4555-8555-555555555555";
-const row = {
-  id: letterId, kind: "chaos", title: "混沌種子", body: "本週配送",
-  attachments: [{ item: "chaos-seed", quantity: 3 }],
-  read: false, claimed: false, createdAt: "2026-12-15T00:00:00.000Z",
+const messageId = "44444444-4444-4444-8444-444444444444";
+const attachmentId = "55555555-5555-4555-8555-555555555555";
+
+const message = {
+  id: messageId, type: "cycle_reward", subject: "混沌種子",
+  createdAt: "2026-12-15T00:00:00Z", readAt: null,
+  attachments: [{
+    id: attachmentId, assetKey: "farm_v2.chaos_seed", quantity: 3,
+    name: "混沌種子", iconPath: "/farm-v2/images/farm/items/seeds/seed-6.png", claimedAt: null,
+  }],
 };
 
 describe("mail transport", () => {
-  it("lists letters and validates each row", async () => {
-    const request = vi.fn().mockResolvedValue({ letters: [row] });
-    expect(await mailTransport(request).list()).toEqual([row]);
-    expect(request).toHaveBeenCalledWith("farm/v2/mail", "GET");
+  it("lists the inbox view and validates every row", async () => {
+    const request = vi.fn().mockResolvedValue({ pendingCount: 1, items: [message], nextCursor: null });
+    const page = await mailTransport(request).list("unclaimed");
+    expect(page.items).toHaveLength(1);
+    expect(request).toHaveBeenCalledWith("farm/v2/mail?view=unclaimed", "GET");
 
-    const broken = vi.fn().mockResolvedValue({ letters: [{ ...row, id: "nope" }] });
+    const broken = vi.fn().mockResolvedValue({ pendingCount: 0, items: [{ ...message, id: "nope" }] });
     await expect(mailTransport(broken).list()).rejects.toThrow("FARM_MAIL_RESPONSE_INVALID");
   });
 
-  it("marks a letter read", async () => {
-    const request = vi.fn().mockResolvedValue({ status: "read" });
-    await mailTransport(request).read(letterId);
-    expect(request).toHaveBeenCalledWith(`farm/v2/mail/${letterId}/read`, "POST", {});
-    await expect(mailTransport(request).read("nope")).rejects.toThrow("FARM_MAIL_LETTER_INVALID");
+  it("fetches one message with its body", async () => {
+    const request = vi.fn().mockResolvedValue({ item: { ...message, body: "本週配送三顆。" } });
+    const item = await mailTransport(request).get(messageId);
+    expect(item.body).toBe("本週配送三顆。");
+    expect(request).toHaveBeenCalledWith(`farm/v2/mail?id=${messageId}`, "GET");
+    await expect(mailTransport(request).get("nope")).rejects.toThrow("FARM_MAIL_MESSAGE_INVALID");
   });
 
-  it("claims with a fresh request id and keeps the receipt", async () => {
-    const request = vi.fn().mockResolvedValue({
-      status: "claimed", receipt: { letterId, items: [{ item: "chaos-seed", quantity: 3 }] },
-    });
-    const claim = await mailTransport(request, () => "22222222-2222-4222-8222-222222222222").claim(letterId);
-    expect(claim).toEqual({ status: "claimed", items: [{ item: "chaos-seed", quantity: 3 }] });
-    expect(request).toHaveBeenCalledWith(`farm/v2/mail/${letterId}/claim`, "POST",
-      { requestId: "22222222-2222-4222-8222-222222222222" });
+  it("marks a message read", async () => {
+    const request = vi.fn().mockResolvedValue({ status: "read", pendingCount: 0, claimed: 0, failed: 0 });
+    await mailTransport(request).read(messageId);
+    expect(request).toHaveBeenCalledWith(`farm/v2/mail/${messageId}/read`, "POST", {});
   });
 
-  it("rejects a receipt for another letter or a refused claim", async () => {
-    const wrong = vi.fn().mockResolvedValue({ status: "claimed", receipt: { letterId: otherId, items: [] } });
-    await expect(mailTransport(wrong).claim(letterId)).rejects.toThrow("FARM_MAIL_RESPONSE_INVALID");
+  it("claims once and keeps the inbox counts", async () => {
+    const request = vi.fn().mockResolvedValue({ status: "claimed", pendingCount: 0, claimed: 1, failed: 0 });
+    expect(await mailTransport(request).claim(messageId))
+      .toEqual({ status: "claimed", pendingCount: 0, claimed: 1, failed: 0 });
+    expect(request).toHaveBeenCalledWith(`farm/v2/mail/${messageId}/claim`, "POST", {});
+  });
 
-    const refused = vi.fn().mockResolvedValue({ status: "warehouse_unavailable" });
-    await expect(mailTransport(refused).claim(letterId)).rejects.toThrow("FARM_MAIL_CLAIM_REFUSED");
+  it("does not treat a refused claim as success", async () => {
+    const refused = vi.fn().mockResolvedValue({ status: "attachment_unclaimed" });
+    await expect(mailTransport(refused).claim(messageId)).rejects.toThrow("FARM_MAIL_CLAIM_REFUSED");
+    const failed = vi.fn().mockResolvedValue({ status: "partial_failure", pendingCount: 1, claimed: 0, failed: 1 });
+    expect((await mailTransport(failed).claim(messageId)).status).toBe("partial_failure");
   });
 });

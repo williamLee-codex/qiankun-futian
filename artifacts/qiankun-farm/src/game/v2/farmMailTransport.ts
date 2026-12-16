@@ -1,89 +1,111 @@
-export type FarmMailAttachment = { item: string; quantity: number };
+export type FarmMailAttachment = {
+  id: string; assetKey: string; quantity: number;
+  name: string; iconPath: string; claimedAt: string | null;
+};
 
-export type FarmMailLetter = {
-  id: string;
-  kind: "system" | "chaos" | "rank" | "event";
-  title: string;
-  body: string;
+export type FarmMailMessage = {
+  id: string; type: string; subject: string;
+  createdAt: string; readAt: string | null;
   attachments: readonly FarmMailAttachment[];
-  read: boolean;
-  claimed: boolean;
-  createdAt: string;
 };
 
-export type FarmMailClaim = {
-  status: "claimed" | "already_claimed";
-  items: readonly FarmMailAttachment[];
+export type FarmMailPage = {
+  pendingCount: number;
+  items: readonly FarmMailMessage[];
+  nextCursor: string | null;
 };
+
+export type FarmMailAction = {
+  status: string; pendingCount: number; claimed: number; failed: number;
+};
+
+export type FarmMailView = "all" | "unread" | "unclaimed";
+
+export type FarmMailItem = FarmMailMessage & { body: string };
 
 export type FarmMailTransport = {
-  list(): Promise<FarmMailLetter[]>;
-  read(letterId: string): Promise<void>;
-  claim(letterId: string): Promise<FarmMailClaim>;
+  list(view?: FarmMailView): Promise<FarmMailPage>;
+  get(messageId: string): Promise<FarmMailItem>;
+  read(messageId: string): Promise<void>;
+  claim(messageId: string): Promise<FarmMailAction>;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const kinds = new Set(["system", "chaos", "rank", "event"]);
 
 function attachment(value: unknown): FarmMailAttachment {
   if (!value || typeof value !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  const { item, quantity } = value as Record<string, unknown>;
-  const qty = quantity ?? 1;
-  if (typeof item !== "string" || item.length === 0 || typeof qty !== "number"
-    || !Number.isSafeInteger(qty) || qty < 1) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  return { item, quantity: qty };
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string" || !uuid.test(row.id)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (typeof row.assetKey !== "string" || row.assetKey.length === 0) throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1)
+    throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (typeof row.name !== "string" || typeof row.iconPath !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (row.claimedAt !== null && typeof row.claimedAt !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  return {
+    id: row.id, assetKey: row.assetKey, quantity: row.quantity,
+    name: row.name, iconPath: row.iconPath, claimedAt: row.claimedAt,
+  };
 }
 
-function letter(value: unknown): FarmMailLetter {
+function message(value: unknown): FarmMailMessage {
   if (!value || typeof value !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
   const row = value as Record<string, unknown>;
   if (typeof row.id !== "string" || !uuid.test(row.id)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  if (typeof row.kind !== "string" || !kinds.has(row.kind)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  if (typeof row.title !== "string" || row.title.length === 0) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  if (typeof row.body !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  if (!Array.isArray(row.attachments)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-  if (typeof row.read !== "boolean" || typeof row.claimed !== "boolean") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (typeof row.type !== "string" || typeof row.subject !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
   if (typeof row.createdAt !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (row.readAt !== null && typeof row.readAt !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+  if (!Array.isArray(row.attachments)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
   return {
-    id: row.id, kind: row.kind as FarmMailLetter["kind"],
-    title: row.title, body: row.body,
-    attachments: row.attachments.map(attachment),
-    read: row.read, claimed: row.claimed, createdAt: row.createdAt,
+    id: row.id, type: row.type, subject: row.subject, createdAt: row.createdAt,
+    readAt: row.readAt, attachments: row.attachments.map(attachment),
   };
 }
 
 type Request = (path: string, method: "GET" | "POST", body?: unknown) => Promise<unknown>;
 
-export function mailTransport(request: Request, newRequestId: () => string = () => crypto.randomUUID()): FarmMailTransport {
+export function mailTransport(request: Request): FarmMailTransport {
   return {
-    async list() {
-      const body = await request("farm/v2/mail", "GET");
+    async list(view = "all") {
+      const body = await request(`farm/v2/mail?view=${view}`, "GET");
       if (!body || typeof body !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
-      const rows = (body as { letters?: unknown }).letters;
-      if (!Array.isArray(rows)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-      return rows.map(letter);
+      const row = body as Record<string, unknown>;
+      if (typeof row.pendingCount !== "number" || !Number.isSafeInteger(row.pendingCount))
+        throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      if (!Array.isArray(row.items)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      const nextCursor = row.nextCursor;
+      if (nextCursor !== undefined && nextCursor !== null && typeof nextCursor !== "string")
+        throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      return { pendingCount: row.pendingCount, items: row.items.map(message), nextCursor: nextCursor ?? null };
     },
-    async read(letterId) {
-      if (!uuid.test(letterId)) throw new Error("FARM_MAIL_LETTER_INVALID");
-      const body = await request(`farm/v2/mail/${letterId}/read`, "POST", {});
+    async get(messageId) {
+      if (!uuid.test(messageId)) throw new Error("FARM_MAIL_MESSAGE_INVALID");
+      const body = await request(`farm/v2/mail?id=${messageId}`, "GET");
+      if (!body || typeof body !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      const item = (body as Record<string, unknown>).item;
+      if (!item || typeof item !== "object" || typeof (item as Record<string, unknown>).body !== "string") {
+        throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      }
+      return { ...message(item), body: String((item as Record<string, unknown>).body) };
+    },
+    async read(messageId) {
+      if (!uuid.test(messageId)) throw new Error("FARM_MAIL_MESSAGE_INVALID");
+      const body = await request(`farm/v2/mail/${messageId}/read`, "POST", {});
       if (!body || typeof body !== "object" || (body as { status?: unknown }).status !== "read") {
         throw new Error("FARM_MAIL_RESPONSE_INVALID");
       }
     },
-    async claim(letterId) {
-      if (!uuid.test(letterId)) throw new Error("FARM_MAIL_LETTER_INVALID");
-      const body = await request(`farm/v2/mail/${letterId}/claim`, "POST", { requestId: newRequestId() });
+    async claim(messageId) {
+      if (!uuid.test(messageId)) throw new Error("FARM_MAIL_MESSAGE_INVALID");
+      const body = await request(`farm/v2/mail/${messageId}/claim`, "POST", {});
       if (!body || typeof body !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
       const row = body as Record<string, unknown>;
-      if (row.status !== "claimed" && row.status !== "already_claimed") {
+      if (typeof row.status !== "string") throw new Error("FARM_MAIL_RESPONSE_INVALID");
+      const num = (input: unknown) => (typeof input === "number" && Number.isSafeInteger(input) ? input : 0);
+      // A claim the inbox did not confirm must not look like a success on screen.
+      if (!["claimed", "claim_not_required", "partial_failure"].includes(row.status)) {
         throw new Error("FARM_MAIL_CLAIM_REFUSED");
       }
-      const receipt = row.receipt;
-      if (!receipt || typeof receipt !== "object") throw new Error("FARM_MAIL_RESPONSE_INVALID");
-      const { letterId: confirmed, items } = receipt as Record<string, unknown>;
-      // A receipt for another letter means the ledger and the screen disagree.
-      if (confirmed !== letterId || !Array.isArray(items)) throw new Error("FARM_MAIL_RESPONSE_INVALID");
-      return { status: row.status, items: items.map(attachment) };
+      return { status: row.status, pendingCount: num(row.pendingCount), claimed: num(row.claimed), failed: num(row.failed) };
     },
   };
 }

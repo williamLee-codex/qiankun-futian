@@ -2,22 +2,28 @@ import { describe, expect, it, vi } from "vitest";
 import { mountFarmV2Mail, type MailDeps } from "./farm-v2-mail";
 
 const actor = "11111111-1111-4111-8111-111111111111";
-const letterId = "44444444-4444-4444-8444-444444444444";
-const requestId = "22222222-2222-4222-8222-222222222222";
+const messageId = "44444444-4444-4444-8444-444444444444";
+const attachmentId = "55555555-5555-4555-8555-555555555555";
 
-const stored = {
-  id: letterId, kind: "chaos", title: "混沌種子", body: "本週配送",
-  attachments: [{ item: "chaos-seed", quantity: 3 }],
-  read: false, claimed: false, createdAt: "2026-12-15T00:00:00.000Z",
+const page = {
+  pendingCount: 1,
+  items: [{
+    id: messageId, type: "cycle_reward", subject: "混沌種子",
+    createdAt: "2026-12-15T00:00:00Z", readAt: null,
+    attachments: [{
+      id: attachmentId, assetKey: "farm_v2.chaos_seed", quantity: 3,
+      name: "混沌種子", iconPath: "/farm-v2/images/farm/items/seeds/seed-6.png", claimedAt: null,
+    }],
+  }],
+  nextCursor: null,
 };
 
 function harness(deps: Partial<MailDeps> = {}) {
   const routes: Record<string, (req: unknown, res: unknown) => Promise<void>> = {};
   const full: MailDeps = {
     enabled: () => true,
-    list: async () => [stored],
-    read: async () => "read",
-    claim: async () => ({ status: "claimed", receipt: { letterId, items: [{ item: "chaos-seed", quantity: 3 }] } }),
+    read: async () => page,
+    action: async () => ({ status: "claimed", pendingCount: 0, claimed: 1, failed: 0 }),
     ...deps,
   };
   mountFarmV2Mail({
@@ -39,81 +45,78 @@ function res(locals: Record<string, unknown> = { authenticatedUserId: actor, aut
 }
 
 describe("站內信 routes", () => {
-  it("lists letters for the verified farm identity only", async () => {
+  it("serves the platform inbox to the verified farm identity only", async () => {
     const routes = harness();
     const ok = res();
-    await routes["GET /farm/v2/mail"]!({ method: "GET" }, ok.response);
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: {} }, ok.response);
     expect(ok.out.code).toBe(200);
-    expect((ok.out.body as { letters: unknown[] }).letters).toHaveLength(1);
+    expect((ok.out.body as { pendingCount: number }).pendingCount).toBe(1);
 
     const stranger = res({ authenticatedUserId: actor, authenticatedAppId: "other" });
-    await routes["GET /farm/v2/mail"]!({ method: "GET" }, stranger.response);
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: {} }, stranger.response);
     expect(stranger.out.code).toBe(403);
   });
 
-  it("marks a letter read and reports a missing one", async () => {
-    const routes = harness();
+  it("passes the view and cursor through and rejects a bad view", async () => {
+    const read = vi.fn().mockResolvedValue(page);
+    const routes = harness({ read });
     const ok = res();
-    await routes["POST /farm/v2/mail/:letterId/read"]!({ method: "POST", params: { letterId } }, ok.response);
-    expect(ok.out.body).toEqual({ status: "read" });
-
-    const missing = harness({ read: async () => "missing" });
-    const gone = res();
-    await missing["POST /farm/v2/mail/:letterId/read"]!({ method: "POST", params: { letterId } }, gone.response);
-    expect(gone.out.code).toBe(404);
-
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: { view: "unclaimed", before: "cur" } }, ok.response);
+    expect(read).toHaveBeenCalledWith(actor, "unclaimed", "cur");
     const bad = res();
-    await routes["POST /farm/v2/mail/:letterId/read"]!({ method: "POST", params: { letterId: "nope" } }, bad.response);
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: { view: "everything" } }, bad.response);
     expect(bad.out.code).toBe(400);
   });
 
-  it("claims once and replays the stored receipt", async () => {
-    const claim = vi.fn()
-      .mockResolvedValueOnce({ status: "claimed", receipt: { letterId, items: [{ item: "chaos-seed", quantity: 3 }] } })
-      .mockResolvedValueOnce({ status: "already_claimed", receipt: { letterId, items: [{ item: "chaos-seed", quantity: 3 }] } });
-    const routes = harness({ claim });
-    const first = res();
-    await routes["POST /farm/v2/mail/:letterId/claim"]!({ method: "POST", params: { letterId }, body: { requestId } }, first.response);
-    expect(first.out.code).toBe(200);
-    expect(first.out.body).toMatchObject({ status: "claimed" });
+  it("fetches one message with its body", async () => {
+    const read = vi.fn().mockResolvedValue({ item: { ...page.items[0], body: "本週配送三顆。" } });
+    const routes = harness({ read });
+    const ok = res();
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: { id: messageId } }, ok.response);
+    expect(read).toHaveBeenCalledWith(actor, "all", null, messageId);
+    expect((ok.out.body as { item: { body: string } }).item.body).toBe("本週配送三顆。");
+  });
 
+  it("reads and claims through the inbox action", async () => {
+    const action = vi.fn()
+      .mockResolvedValueOnce({ status: "read", pendingCount: 0, claimed: 0, failed: 0 })
+      .mockResolvedValueOnce({ status: "claimed", pendingCount: 0, claimed: 1, failed: 0 })
+      .mockResolvedValueOnce({ status: "claim_not_required", pendingCount: 0, claimed: 0, failed: 0 });
+    const routes = harness({ action });
+    const read = res();
+    await routes["POST /farm/v2/mail/:messageId/read"]!({ method: "POST", params: { messageId } }, read.response);
+    expect(read.out.body).toMatchObject({ status: "read" });
+    const claim = res();
+    await routes["POST /farm/v2/mail/:messageId/claim"]!({ method: "POST", params: { messageId } }, claim.response);
+    expect(claim.out.body).toMatchObject({ status: "claimed", claimed: 1 });
     const replay = res();
-    await routes["POST /farm/v2/mail/:letterId/claim"]!({ method: "POST", params: { letterId }, body: { requestId } }, replay.response);
-    expect(replay.out.body).toMatchObject({ status: "already_claimed" });
-    expect(claim).toHaveBeenCalledTimes(2);
+    await routes["POST /farm/v2/mail/:messageId/claim"]!({ method: "POST", params: { messageId } }, replay.response);
+    expect(replay.out.code).toBe(200);
+    expect(replay.out.body).toMatchObject({ status: "claim_not_required" });
+    expect(action).toHaveBeenNthCalledWith(1, actor, "read", messageId);
   });
 
-  it("refuses a claim without a request id", async () => {
-    const routes = harness();
-    const res1 = res();
-    await routes["POST /farm/v2/mail/:letterId/claim"]!({ method: "POST", params: { letterId } }, res1.response);
-    expect(res1.out.code).toBe(400);
-    expect(res1.out.body).toEqual({ status: "invalid_request" });
+  it("maps a missing message and an unavailable inbox", async () => {
+    const missing = harness({ action: async () => ({ status: "not_found" }) });
+    const gone = res();
+    await missing["POST /farm/v2/mail/:messageId/claim"]!({ method: "POST", params: { messageId } }, gone.response);
+    expect(gone.out.code).toBe(404);
+
+    const off = harness({ read: async () => ({ status: "inbox_unavailable" }) });
+    const down = res();
+    await off["GET /farm/v2/mail"]!({ method: "GET", query: {} }, down.response);
+    expect(down.out.code).toBe(503);
+    expect(down.out.body).toEqual({ status: "inbox_unavailable" });
+
+    const bad = res();
+    await harness()["POST /farm/v2/mail/:messageId/claim"]!({ method: "POST", params: { messageId: "nope" } }, bad.response);
+    expect(bad.out.code).toBe(400);
   });
 
-  it("turns a missing letter or warehouse refusal into a 404/409", async () => {
-    const missing = harness({ claim: async () => ({ status: "missing" }) });
-    const a = res();
-    await missing["POST /farm/v2/mail/:letterId/claim"]!({ method: "POST", params: { letterId }, body: { requestId } }, a.response);
-    expect(a.out.code).toBe(404);
-
-    const refused = harness({ claim: async () => ({ status: "warehouse_unavailable" }) });
-    const b = res();
-    await refused["POST /farm/v2/mail/:letterId/claim"]!({ method: "POST", params: { letterId }, body: { requestId } }, b.response);
-    expect(b.out.code).toBe(409);
-    expect(b.out.body).toEqual({ status: "warehouse_unavailable" });
-  });
-
-  it("fails closed when the feature is off or the store breaks", async () => {
-    const off = harness({ enabled: () => false });
-    const a = res();
-    await off["GET /farm/v2/mail"]!({ method: "GET" }, a.response);
-    expect(a.out.code).toBe(503);
-
-    const broken = harness({ list: async () => { throw new Error("boom"); } });
-    const b = res();
-    await broken["GET /farm/v2/mail"]!({ method: "GET" }, b.response);
-    expect(b.out.code).toBe(503);
-    expect(b.out.body).toEqual({ status: "unavailable" });
+  it("fails closed when the feature is off", async () => {
+    const routes = harness({ enabled: () => false });
+    const off = res();
+    await routes["GET /farm/v2/mail"]!({ method: "GET", query: {} }, off.response);
+    expect(off.out.code).toBe(503);
   });
 });

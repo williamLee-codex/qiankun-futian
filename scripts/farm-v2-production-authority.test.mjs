@@ -10,18 +10,8 @@ import {
   guard,
 } from "./farm-v2-production-authority.mjs";
 const platform = "../imperial-compass-platform";
-test("offline sources, ordered versions and unauthorized execution", (t) => {
-  let ms;
-  try {
-    ms = loadFarmMigrations(platform);
-  } catch (error) {
-    // The platform map moved to a format without projectRef (and no longer
-    // publishes 0133), so the farm dependency chain cannot be validated here.
-    // Report it instead of pretending the gate ran.
-    assert.match(error.message, /PLATFORM_DEPENDENCY_MISSING/);
-    t.skip(`platform dependency map incompatible: ${error.message}`);
-    return;
-  }
+test("offline sources, ordered versions and unauthorized execution", () => {
+  const ms = loadFarmMigrations(platform);
   assert.deepEqual(
     ms.map((m) => m.version),
     [

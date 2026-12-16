@@ -1,5 +1,13 @@
 {
   "projectRef": "qowjznvinqoxekiyjyvy",
+  "databaseAuthority": "imperial-compass-platform",
+  "platformDependencies": [
+    {
+      "id": "0097",
+      "name": "atomic_farm_market_and_unlock",
+      "why": "farm v1 upgrade chain: wallet, warehouse and reward objects the farm v2 batch builds on"
+    }
+  ],
   "journal": "supabase_migrations.schema_migrations",
   "migrations": [
     {
@@ -142,18 +150,17 @@
     },
     {
       "id": "0011",
-      "name": "farm_v2_mail",
-      "file": "lib/db/migrations/0021_farm_v2_mail.sql",
+      "name": "farm_v2_inbox_adapter",
+      "file": "lib/db/migrations/0022_farm_v2_inbox_adapter.sql",
       "version": "20261215000107",
-      "sha256": "41449a5e4c46f752101ba4b353b311309c7db59507b3c8fc09c9dde25b62f48a",
-      "targets": [
-        "farm_v2_mail_letters"
-      ],
+      "sha256": "bdd387b37be89426fafe82dbb6f6d807034d5629ba544858ae931fbe0499b4d3",
+      "targets": [],
       "functions": [
-        "public.farm_v2_mail_claim(uuid,uuid,uuid)"
+        "public.farm_v2_inbox_read(uuid,text,uuid,text)",
+        "public.farm_v2_inbox_action(uuid,text,uuid)"
       ],
       "executionAuthorized": false,
-      "note": "batch slot 0011 registers migration file 0021; applies after 0014"
+      "note": "batch slot 0011 registers migration file 0022; delegates to the platform-owned inbox, creates no state"
     }
   ]
 }

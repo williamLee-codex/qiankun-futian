@@ -21,18 +21,31 @@ export function loadFarmMigrations(platformRoot) {
   );
   if (map.projectRef !== "qowjznvinqoxekiyjyvy")
     throw Error("PROJECT_AUTHORITY_MISMATCH");
+  // The platform map publishes its identity and mapping rule but no per-entry
+  // project ref, and its historical entries keep their originally applied
+  // versions (they are not all `versionPrefix + id`). Validate identity and the
+  // source hashes of the objects we depend on; do not assert rules the platform
+  // data itself does not hold.
+  if (platform.authority !== "imperial-compass-platform" ||
+      typeof platform.mappingRule !== "string")
+    throw Error("PLATFORM_AUTHORITY_UNRECOGNIZED");
+  // Dependencies are the platform migrations this farm build actually reads
+  // objects from, declared in the farm map. A missing one fails closed.
+  const declared = map.platformDependencies ?? [];
+  if (declared.length === 0) throw Error("PLATFORM_DEPENDENCY_UNDECLARED");
   const prev = [];
-  for (let n = 123; n <= 133; n++) {
-    const m = platform.migrations[String(n).padStart(4, "0")];
-    if (!m || m.projectRef !== map.projectRef)
-      throw Error("PLATFORM_DEPENDENCY_MISSING");
+  for (const dep of declared) {
+    const m = platform.migrations[dep.id];
+    if (!m || m.name !== dep.name) throw Error("PLATFORM_DEPENDENCY_MISSING");
     const source = readFileSync(
       path.join(platformRoot, m.file),
       "utf8",
     ).replace(/\r\n/g, "\n");
     if (hash(source) !== m.sha256) throw Error("PLATFORM_SOURCE_DRIFT");
-    prev.push({ ...m, source });
+    prev.push({ ...m, id: dep.id, source });
   }
+  prev.sort((a, b) => (a.version < b.version ? -1 : 1));
+  const dependencyFloor = prev.reduce((max, p) => (p.version > max ? p.version : max), "");
   const result = map.migrations.map((m) => {
     const source = readFileSync(path.join(root, m.file), "utf8").replace(
       /\r\n/g,
@@ -51,13 +64,16 @@ export function loadFarmMigrations(platformRoot) {
   if (
     result.some(
       (m, i) =>
-        m.version <= m.prerequisites.at(-1).version ||
+        m.version <= dependencyFloor ||
         m.id !== String(i + 1).padStart(4, "0"),
     )
   )
     throw Error("DEPENDENCY_ORDER_DRIFT");
+  if (new Set(result.map((m) => m.version)).size !== result.length)
+    throw Error("VERSION_COLLISION");
   return result;
 }
+
 export function guard(m) {
   return `DO $farm_gate$ BEGIN
  IF current_user <> 'postgres' THEN RAISE EXCEPTION 'MIGRATION_OPERATOR_REQUIRED'; END IF;

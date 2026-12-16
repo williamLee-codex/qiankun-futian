@@ -14,7 +14,7 @@
 | 0018 隨機盆栽 | 套用成功 |
 | 0019 隨機盆栽原子兌換 | 套用成功 |
 | 0020 任務事件帳本 | 套用成功 |
-| 0021 站內信 | 套用成功 |
+| 0022 站內信轉接 | 套用成功（轉接平台 `public.inbox_read`／`inbox_action`，不建任何表） |
 
 契約實測（`scripts/farm-v2-batch-smoke.sql`）：
 
@@ -35,19 +35,49 @@ DATABASE_URL=postgres://… node scripts/farm-v2-batch-dryrun.mjs --apply     # 
 psql "$DATABASE_URL" -c "set farm.batch_smoke=on" -f scripts/farm-v2-batch-smoke.sql
 ```
 
-## 2. 阻擋正式部署的整合缺陷（需平台線處理）
+## 1b. 站內信權威來源（重大更正）
 
-`scripts/farm-v2-production-authority.mjs` 的 `loadFarmMigrations()` 要求平台
-`supabase/production-migration-map.json` 的 0123～0133 每筆都帶 `projectRef`，
-且等於 `qowjznvinqoxekiyjyvy`。現況：
+平台早就有站內信：`supabase/migrations/20261210000100_core_inbox_foundation.sql` 建立
+`core.mail_messages`／`core.mail_attachments`／`core.mail_asset_catalog`／`core.mail_claim_failures`，
+以 `source + source_key` 保證同一事件只發一次，並提供 `public.inbox_read`／`public.inbox_action`
+（`read`／`read_all`／`claim`／`claim_all`／`delete`）。附件入庫走 `farm_v2_rewards.inbox_grant`，
+失敗記入 `core.mail_claim_failures` 並回 `partial_failure`。
+
+因此原本 0021 自建的信箱表**已刪除**，改為 0022 兩個 SECURITY DEFINER 轉接函式：
+`farm_v2_inbox_read(actor, view, id, before)`、`farm_v2_inbox_action(actor, action, id)`。
+它們把農場已驗證的身分寫入 `request.jwt.claims` 後呼叫平台函式，農場端不再擁有任何信箱狀態。
+
+實跑證據（Postgres 16 + 平台函式替身）：轉接後 `inbox_read`／`inbox_action` 收到的
+`request.jwt.claims` 為 `{"sub":"1111…"}`，即身分正確傳遞。
+
+前端一併改接平台資料形狀（`items[].subject`／`type`／`readAt`／`attachments[].assetKey|claimedAt`），
+領取後重讀信箱，不以本地猜測狀態。
+
+## 2. 平台遷移依賴（已修復，含平台端缺陷紀錄）
+
+原本 `loadFarmMigrations()` 假設平台 map 有 0123～0133 且每筆帶 `projectRef`。實際情況：
 
 - 平台 map **已無頂層 `projectRef`**，每筆遷移也**沒有 `projectRef` 欄位**（改成 `versionPrefix`）。
 - **0133 不存在**（平台 map 只到 0123～0145 的部分編號）。
 
-結果：`PLATFORM_DEPENDENCY_MISSING`，正式 runner 產生不出任何帶 gate 的 SQL。
-這是跨 repo 契約漂移，不是本批造成的（HEAD `e563e7d6` 同樣失敗）。
-處置：`scripts/farm-v2-production-authority.test.mjs` 改為明確 skip 並輸出原因，
-不假裝驗證通過；正式套用前必須由平台線補回 `projectRef`／0133 或改為以版本範圍解析依賴。
+- **0133 從來不是平台遷移**：字串 `0133` 只是 `0097_atomic_farm_market_and_unlock` 的版本尾碼
+  （`20260924000133`）。平台 repo 沒有 `0133_*.sql`。
+- 平台 map 的真實契約在 `supabase/MIGRATION-AUTHORITY.md`：權威 = `authority` +
+  `mappingRule` + 每筆 `versionPrefix`／`version`／`sha256`；`projectRef` 只出現在文件中的
+  **dev 專案**（`qowjznvinqoxekiyjyvy`），正式 ref 由 `SUPABASE_PROJECT_REF` 提供。
+
+處置（已提交）：`loadFarmMigrations()` 改為
+1. 驗證平台 map 身分（`authority`／`mappingRule`）；
+2. 依農場 map 新增的 `platformDependencies`（目前 `0097 atomic_farm_market_and_unlock`，
+   即 farm v1 升級鏈，農場 v2 的錢包／倉庫／獎勵物件來源）逐一比對 **名稱與檔案 sha256**；
+3. 農場自身仍驗 sha256、14 位版本、id 連續、版本嚴格大於依賴底線、版本不重複。
+
+未放寬的部分：依賴缺失、來源漂移、版本衝突、id 不連續仍全部 fail closed；
+沒有補寫 `projectRef`、沒有偽造 0133、沒有取消閘門。authority test 已恢復為實際執行並通過。
+
+平台端仍有兩個缺陷需回報（本批不改平台檔）：map 內有重複版本
+（`20260924000130/131/132` 各出現兩次）、且部分歷史條目 `version` 不以自身
+`versionPrefix` 開頭；文件宣稱的「version = prefix + id」只對新條目成立。
 
 ## 3. 遷移註冊（production-migration-map.json）
 
