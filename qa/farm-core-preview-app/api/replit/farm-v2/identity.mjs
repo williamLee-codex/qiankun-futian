@@ -1,3 +1,4 @@
+import {bindFixtureGate} from "../../../lib/preview-fixture-gate.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { validateFarmIdentity } from "../../../lib/identity-validation.mjs";
 
@@ -80,4 +81,4 @@ export function createHandler(env, request = globalThis.fetch) {
     return res.status(result.status).json(result.body);
   };
 }
-export default createHandler(process.env);
+export default bindFixtureGate(createHandler);
