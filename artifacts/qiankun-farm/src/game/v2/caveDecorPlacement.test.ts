@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { createEmptyFarmWarehouse } from "./warehouseRuntime";
 import { workshopState, type WorkshopWarehouse } from "./workshopRuntime";
 import { treasureBagSlots } from "./treasureBagInventory";
-import { caveDecorChoices, caveDecorLabel } from "./caveDecorPlacement";
+import { caveDecorAcquisition, caveDecorChoices, caveDecorLabel } from "./caveDecorPlacement";
 
 function fixture(): WorkshopWarehouse {
   const w: WorkshopWarehouse = createEmptyFarmWarehouse();
@@ -39,4 +39,16 @@ it("fails closed for malformed rewards, duplicate ids and records without a vali
     {id:"bad",name:"未驗證",source:"",acquiredAt:6},
   );
   expect(caveDecorChoices(w,6)).toEqual([]);
+});
+
+it("reads the furnishing origin from the catalogue that owns each slot", () => {
+  const w = fixture();
+  expect(caveDecorAcquisition(w, 2)).toBe("琳琅閣陳設，可從已持有的陳設品中選取。");
+  w.workshop!.decor.push({ id: "placed", catalogId: "DF001", slot: 2, acquiredAt: 9 });
+  expect(caveDecorAcquisition(w, 2)).toBe("琳琅閣陳設，可於琳琅閣更換。");
+  expect(caveDecorAcquisition(w, 6)).toBe("限定陳設位，僅能放置已獲得的限定陳設品（登峰成就或季榜獎勵）。");
+  w.workshop!.limitedDecorDisplayId = "limited-1";
+  expect(caveDecorAcquisition(w, 6)).toBe("登峰成就獎勵。");
+  expect(caveDecorAcquisition(w, 0)).toBeUndefined();
+  expect(caveDecorAcquisition(w, 7)).toBeUndefined();
 });

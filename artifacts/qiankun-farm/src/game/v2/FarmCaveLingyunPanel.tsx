@@ -32,6 +32,7 @@ export function FarmCaveDisplayBrowser(props: {
   onManage: () => void;
   onChooseDecor?: (slot: number, anchor: HTMLButtonElement) => void;
   onRemoveDecor?: () => void;
+  acquisition?: string;
 }) {
   const snapshot = props.snapshot;
   const slot = snapshot?.slots.find((s) => s.slot === props.selection);
@@ -60,7 +61,7 @@ export function FarmCaveDisplayBrowser(props: {
     </div>}
     {styled && snapshot && slot && <p className="farm-cave-dashboard-acquisition">
       {slot.unlocked
-        ? props.decorName ? "已放置陳設品，可更換或收回。" : "可從已持有的陳設品中選取；取得方式依物品而定。"
+        ? props.acquisition ?? "可從已持有的陳設品中選取。"
         : `洞府靈韻達 ${slot.threshold} 後解鎖，解鎖前不可放置。`}
     </p>}
     {snapshot && slot && <>
