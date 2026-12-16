@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
-  "buildCommand": "node artifacts/api-server/qa/build-neon-owner-rollback-proof.mjs && mkdir -p public && printf '%s' 'isolated build proof only' > public/index.html",
+  "buildCommand": "node artifacts/api-server/qa/build-authorized-neon-proof.mjs --compile-only && mkdir -p public && printf '%s' 'isolated build proof only' > public/index.html",
   "outputDirectory": "public",
   "git": {
     "deploymentEnabled": false
