@@ -4,9 +4,9 @@ import { farmV2PlatformFetch } from "../src/lib/farm-v2-platform-fetch";
 import { requestFarmV2PlatformSession } from "../src/lib/farm-v2-platform";
 import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-auth";
 
-const core = "https://farm-v2-test-core-20261216-69081b75w-williamlee-codexs-projects.vercel.app";
+const core = "https://farm-v2-test-core-20261216-60mdmtzyt-williamlee-codexs-projects.vercel.app";
 const host = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
-const ref = "xiaowei/farm-v2-b10-capabilities-browser-proof-20261216";
+const ref = "xiaowei/farm-v2-b10-neon-trades-rollback-20261216";
 const project = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
 const { Client } = createRequire(new URL("../../../lib/db/package.json", import.meta.url))("pg") as typeof import("pg");
 let stage = "guard";
@@ -15,6 +15,9 @@ async function prove() {
   assert.equal(e.VERCEL_ENV, "preview");
   assert.equal(e.NODE_ENV, "production");
   assert(!e.FARM_DB_CA_FILE);
+  assert(e.FARM_V2_MANUAL_HARVEST_0051!=="1");
+  assert(e.FARM_V2_LOCAL_COINS_ENABLED!=="1");
+  assert(e.FARM_V2_LINLANG_DISPLAY_ENABLED!=="1");
   assert.equal(e.VERCEL_GIT_COMMIT_REF, ref);
   assert.equal(e.VERCEL_PROJECT_ID, project);
   assert.equal(e.FARM_V2_ENTRY_ENABLED, "0");
@@ -82,161 +85,76 @@ async function prove() {
     assert.equal(identity.advanced,true);
     assert.equal(identity.actor,actor);
     await client.query("ROLLBACK");
-    inTransaction = false;
-    stage = "native_loopback_app";
-    const {createServer}=await import("node:http");
-    const {default:app}=await import("../src/app");
-    const {pool} = await import("@workspace/db");
-    const {farmAuthorityPool} = await import("../src/lib/farm-v2-authority");
-    const {default:express}=await import("express");
-    const {resolve:resolveStatic}=await import("node:path");
-    const staticApp=express();
-    staticApp.use(express.static(resolveStatic("artifacts/qiankun-farm/dist/public"),{dotfiles:"deny",index:"index.html"}));
-    const server=createServer((req,res)=>{
-      const path=new URL(req.url??"/","http://127.0.0.1").pathname;
-      if(req.socket.remoteAddress!=="127.0.0.1"){res.statusCode=404;return void res.end();}
-      if(!path.startsWith("/api/")) {
-        if(req.method==="GET"||req.method==="HEAD") return staticApp(req,res);
-        res.statusCode=405;return void res.end();
-      }
-      const knownRead=req.method==="GET" && ["/api/farm/v2/state","/api/farm/v2/tasks","/api/farm/v2/capabilities","/api/farm/v2/bonuses"].includes(path);
-      if(!knownRead && !(req.method==="POST" && path==="/api/farm/v2/session")){
-        res.statusCode=404;return void res.end();
-      }
-      app(req,res);
-    });
+    inTransaction=false;
+    stage="native_rollback_trade_prepare";
+    const {db,pool}=await import("@workspace/db");
+    const {drizzle}=await import("drizzle-orm/node-postgres");
+    const {sowFarmV2Land}=await import("../src/lib/farm-v2-sow");
+    const {harvestFarmV2Land}=await import("../src/lib/farm-v2-harvest");
+    const {randomUUID}=await import("node:crypto");
+    const owner=actor!;
+    const sowId="b10-rollback-sow-"+randomUUID(),harvestId="b10-rollback-harvest-"+randomUUID();
+    const read=async()=> (await client.query(
+      "SELECT p.warehouse_state, p.updated_at, l.lifecycle, l.version, l.planted_quantity,"+
+      "(SELECT count(*)::int FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id IN ($2,$3)) AS receipts "+
+      "FROM public.farm_v2_player_state p JOIN public.farm_v2_land l ON l.user_id=p.user_id AND l.land_id=1 "+
+      "WHERE p.user_id=$1",[owner,sowId,harvestId])).rows[0];
+    const original=db.transaction;
+    const rollbackMarker=Error("PROOF_ROLLBACK_REQUESTED");
+    let evidence: {quantity:number;receipts:number}|undefined, baseline: any;
     try {
-      await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
-      const address=server.address();
-      assert(address && typeof address!=="string" && address.address==="127.0.0.1");
-      const origin="http://127.0.0.1:"+address.port;
-      e.FARM_V2_ALLOWED_ORIGIN=origin;
-      const get=(path:string,token?:string)=>fetch(origin+path,{headers:token?{authorization:"Bearer "+token}:{},redirect:"error",signal:AbortSignal.timeout(19000)});
-      stage="loopback_default_closed";
-      const disabled=await get("/api/farm/v2/state",session);
-      assert.equal(disabled.status,503);
-      assert.equal((await disabled.json()).error,"FARM_V2_ENTRY_DISABLED");
-      // Scope the ordinary product flag to this build process. No HTTP artifact
-      // or reachable listener is deployed. Product authentication stays on.
-      e.FARM_V2_ENTRY_ENABLED="1";
-      stage="loopback_reject_anonymous";
-      const anonymous=await get("/api/farm/v2/state");
-      assert.equal(anonymous.status,401);
-      const snapshot=async()=>{
-        const response=await get("/api/farm/v2/state",session);
-        if(!response.ok) {
-          const error=(await response.json().catch(()=>({}))).error;
-          stage+="_http_"+response.status+(/^[A-Z0-9_]{1,80}$/.test(error??"")?"_"+error:"");
-          throw Error("native state failed");
-        }
-        return await response.json();
-      };
-      stage="native_state_http";
-      const first=await snapshot(),second=await snapshot();
-      assert.equal(first.player.userId,actor);
-      assert.equal(first.player.effectivePaidCrystals,0);
-      assert(Number.isFinite(Date.parse(first.player.firstFarmEnteredAt)));
-      assert.equal(first.player.firstFarmEnteredAt,second.player.firstFarmEnteredAt);
-      assert.deepEqual(first.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
-      assert.deepEqual(second.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
-      stage="native_tasks_http";
-      const priorStart=e.FARM_V2_TASKS_START_AT;
-      try {
-        delete e.FARM_V2_TASKS_START_AT;
-        const legacy=await get("/api/farm/v2/tasks",session);
-        assert.equal(legacy.status,200);
-        assert.equal((await legacy.json()).status,"legacy");
-        // An already elapsed Sunday 21:00 UTC, only in this isolated process.
-        e.FARM_V2_TASKS_START_AT="2026-12-13T21:00:00Z";
-        const task=await get("/api/farm/v2/tasks",session);
-        assert.equal(task.status,200);
-        const body=await task.json();
-        assert.equal(body.status,"ready");
-        assert.equal(body.weekly.length,7);
-      } finally {
-        if(priorStart===undefined) delete e.FARM_V2_TASKS_START_AT;
-        else e.FARM_V2_TASKS_START_AT=priorStart;
-      }
-      stage="native_chromium_start";
-      const {resolve}=await import("node:path");
-      const {pathToFileURL}=await import("node:url");
-      const qaRequire=createRequire(pathToFileURL(resolve(".qa-browser-deps/package.json")));
-      stage="native_chromium_module_load";
-      const {chromium}=qaRequire("playwright-core");
-      const imported=qaRequire("@sparticuz/chromium");
-      const pack=imported.default??imported;
-      assert.equal(typeof pack.executablePath,"function");
-      stage="native_chromium_unpack";
-      const executablePath=await pack.executablePath();
-      stage="native_chromium_process";
-      const launchBrowser=()=>chromium.launch({headless:true,args:pack.args,executablePath,timeout:20000}).catch(error=>{
-        const m=String(error?.message??"").match(/lib[A-Za-z0-9_.+-]+\.so(?:\.\d+)*/);
-        if(m) console.error("FARM_B10_BROWSER_MISSING_LIBRARY "+m[0]);
-        else if(/timeout/i.test(String(error?.message??""))) console.error("FARM_B10_BROWSER_PROCESS_TIMEOUT");
-        else console.error("FARM_B10_BROWSER_PROCESS_FAILED");
-        throw error;
-      });
-      for(const viewport of [{width:1366,height:768},{width:393,height:852}]) {
-        const browser=await launchBrowser();
-        try {
-          stage="native_chromium_login_"+viewport.width;
-          const fixture=await farmV2PlatformFetch(new URL("/api/replit/farm-v2/preview-fixture",core),{
-            method:"POST",headers:{"content-type":"application/json","x-farm-v2-shared-secret":e.FARM_V2_BRIDGE_SHARED_SECRET!},
-            body:"{}",signal:AbortSignal.timeout(18000),cache:"no-store"
-          });
-          if(fixture.status!==200) stage+="_http_"+fixture.status;
-          assert.equal(fixture.status,200);
-          const entry=await fixture.json();
-          assert.equal(typeof entry.launchToken,"string");
-          const context=await browser.newContext({viewport,serviceWorkers:"block"});
-          let browserSession: string | undefined;
-          const sessionAudit: Promise<unknown>[]=[];
-          try {
-            await context.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
-            const page=await context.newPage();
-            page.on("response",response=>{
-              if(response.url()!==origin+"/api/farm/v2/session"||response.request().method()!=="POST"||!response.ok())return;
-              sessionAudit.push(response.json().then(body=>{if(body.userId===actor&&/^fvs1\.[A-Za-z0-9_-]{43}$/.test(body.sessionToken))browserSession=body.sessionToken;}).catch(()=>{}));
-            });
-            const waitState=page.waitForResponse((r)=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname==="/api/farm/v2/state"&&r.request().method()==="GET",{timeout:20000});
-            const waitCapabilities=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/farm/v2/capabilities"&&new URL(r.url()).origin===origin,{timeout:20000});
-            await page.goto(origin+"/?launchToken="+encodeURIComponent(entry.launchToken),{waitUntil:"domcontentloaded",timeout:20000});
-            const capResponse=await waitCapabilities;
-            stage="browser_capabilities_http_"+capResponse.status()+"_"+viewport.width;
-            assert.equal(capResponse.status(),200);
-            assert.equal(typeof (await capResponse.json()).linlang.commerce,"boolean");
-            const stateResponse=await waitState;
-            assert.equal(stateResponse.status(),200);
-            const browserState=await stateResponse.json();
-            assert.equal(browserState.player.userId,actor);
-            assert.deepEqual(browserState.lands.map((field:{landId:number})=>field.landId),[1,2,3,4,5,6]);
-            assert.equal(new URL(page.url()).searchParams.has("launchToken"),false);
-            stage="native_chromium_field_dialog_"+viewport.width;
-            const fields=page.locator("button[data-farm-plot]");
-            await fields.last().waitFor({state:"visible",timeout:15000});
-            assert.equal(await fields.count(),6);
-            await page.locator('button[data-farm-plot="2"]').click({timeout:10000});
-            await page.locator(".farm-v2-field-dialog .farm-v2-field-card").waitFor({state:"visible",timeout:10000});
-            await Promise.allSettled(sessionAudit);
-            assert(browserSession);
-          } finally {
-            await Promise.allSettled(sessionAudit);
-            await context.close().catch(()=>{});
-            if(browserSession){
-              const revoked=await requestFarmV2PlatformSession(browserSession,"revoke");
-              assert("revoked" in revoked && revoked.revoked===true);
-            }
-          }
-          console.log("FARM_B10_BROWSER_VIEW_PASS width="+viewport.width);
-        } finally { await browser.close(); }
-      }
-
-      classification="ready";
+      // Outer transaction on one pinned client. Native domain transactions
+      // use savepoints here, not a second connection that could commit.
+      const isolated=drizzle(client);
+      await isolated.transaction(async outer=>{
+        await client.query("SET LOCAL statement_timeout='8s'; SET LOCAL lock_timeout='2s'; SET LOCAL idle_in_transaction_session_timeout='10s'");
+        await client.query("SELECT 1 FROM public.farm_v2_player_state WHERE user_id=$1 FOR UPDATE",[owner]);
+        await client.query("SELECT 1 FROM public.farm_v2_land WHERE user_id=$1 AND land_id=1 FOR UPDATE",[owner]);
+        baseline=await read();
+        assert(baseline?.warehouse_state?.seeds?.["1"]===0 && baseline.warehouse_state.crops?.["1"]===0);
+        assert.equal(baseline.lifecycle,"EMPTY");
+        assert.equal(baseline.planted_quantity,0);
+        assert.equal(baseline.receipts,0);
+        assert.equal(await client.query("UPDATE public.farm_v2_player_state SET warehouse_state=jsonb_set(warehouse_state,'{seeds,1}','20') WHERE user_id=$1",[owner]).then(r=>r.rowCount),1);
+        db.transaction=((fn: (tx:unknown)=>Promise<unknown>)=>outer.transaction(fn)) as typeof db.transaction;
+        stage="native_neon_sow_and_replay";
+        const now=Date.now();
+        const sowInput={userId:owner,landId:1,requestId:sowId,now:new Date(now)};
+        const sown=await sowFarmV2Land(sowInput);
+        assert.equal(sown.warehouse.seeds[1],0);
+        assert.equal((await read()).lifecycle,"GROWING");
+        assert.equal((await read()).planted_quantity,20);
+        assert.deepEqual(JSON.parse(JSON.stringify(await sowFarmV2Land(sowInput))),JSON.parse(JSON.stringify(sown)));
+        assert.equal((await read()).receipts,1);
+        stage="native_neon_harvest_and_replay";
+        // Advance only the supplied test clock, not the database or any live schedule.
+        const harvestInput={userId:owner,landId:1,requestId:harvestId,now:new Date(now+6*3600000)};
+        const harvested=await harvestFarmV2Land(harvestInput);
+        assert(harvested.creditedQuantity>0);
+        assert.equal(harvested.warehouse.crops[1],harvested.creditedQuantity);
+        assert.deepEqual(JSON.parse(JSON.stringify(await harvestFarmV2Land(harvestInput))),JSON.parse(JSON.stringify(harvested)));
+        const after=await read();
+        assert.equal(after.warehouse_state.crops["1"],harvested.creditedQuantity);
+        assert.equal(after.lifecycle,"EMPTY");
+        assert.equal(Number(after.version),Number(baseline.version)+2);
+        const {rows}=await client.query("SELECT transaction_state FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id IN ($2,$3)",[owner,sowId,harvestId]);
+        assert.equal(rows.length,2);
+        assert(rows.every(r=>r.transaction_state==="COMPLETED"));
+        evidence={quantity:harvested.creditedQuantity,receipts:2};
+        throw rollbackMarker;
+      }).catch(err=>{if(err!==rollbackMarker)throw err;});
+      stage="native_neon_verify_rollback";
+      assert(evidence && baseline);
+      await client.query("BEGIN READ ONLY");
+      inTransaction=true;
+      assert.deepEqual(await read(),baseline);
+      await client.query("ROLLBACK");
+      inTransaction=false;
+      classification="trade_rollback_verified";
+      console.log("FARM_B10_NEON_TRADE_RECEIPTS receipts="+evidence.receipts+" credited="+evidence.quantity+" replay_exact=true rollback_exact=true");
     } finally {
-      e.FARM_V2_ENTRY_ENABLED="0";
-      server.closeAllConnections();
-      await new Promise<void>(resolve=>server.close(()=>resolve()));
-      await Promise.allSettled([pool.end(),farmAuthorityPool.end()]);
+      db.transaction=original;
+      await pool.end();
     }
 
     stage = "revoke_and_replay";
@@ -252,7 +170,7 @@ async function prove() {
     else e.PLATFORM_BASE_URL = priorCore;
     await client.end().catch(()=>{});
   }
-  console.log("FARM_B10_CAPABILITIES_BROWSER PASS canonical_task_status="+classification+" revoked=true loopback_state_http=200 task_http=200 native_fields=6 entry_timestamp_stable=true desktop=pass mobile=pass capabilities_http=200");
+  console.log("FARM_B10_NEON_TRADE PASS result="+classification+" revoked=true");
 }
 await prove().catch(()=>{
   console.error("FARM_B10_NEON_BROWSER FAIL stage="+stage);

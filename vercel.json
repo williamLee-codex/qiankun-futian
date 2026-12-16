@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
-  "buildCommand": "bash artifacts/api-server/qa/build-neon-browser-proof.sh",
+  "buildCommand": "NODE_ENV=production node artifacts/api-server/qa/build-b10-preview-login-proof.mjs && mkdir -p public && printf '%s' 'isolated rollback trade verification; no API routes' > public/index.html",
   "outputDirectory": "public",
   "git": {
     "deploymentEnabled": false
