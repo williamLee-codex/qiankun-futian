@@ -20,6 +20,7 @@ import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-tim
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { db, pool } from "@workspace/db";
 import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
+import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
@@ -281,6 +282,10 @@ router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
 mountFarmTerraceChest(router, pool);
+mountFarmTerraceFruitShop(router, {
+  query: (sql, values) => pool.query(sql, values as unknown[]),
+  enabled: () => process.env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED === "1",
+});
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/capabilities", (_req, res) => {
   res.setHeader("Cache-Control", "private, no-store");

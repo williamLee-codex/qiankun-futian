@@ -23,6 +23,7 @@ describe("Farm V2 runtime capabilities", () => {
       linlang: { commerce: true, display: true, growth: false, sale: false, purchase: true },
       friends: { oneClick: true, batch: false },
       talisman: true,
+      terrace: { fruitShop: false },
       harvest: { manual0051: true, quick0051: false },
     });
   });
