@@ -411,13 +411,11 @@ export function FarmWorkshopPanel(props: {
             </section>}
             {formationView === "裝備" && <section className="farm-formation-owned">
               <label className="farm-formation-picker">
-                <span className="sr-only">選擇持有靈陣</span>
                 <select aria-label="選擇持有靈陣" disabled={props.busy || stored.length < 2}
                   value={current?.id ?? ""} onChange={event => setPreviewOwned(event.target.value)}>
                   {!current && <option value="">尚未持有靈陣</option>}
                   {stored.map(f => <option value={f.id} key={f.id}>{getFormationDefinition(f.id)?.name ?? FORMATION_NAMES[f.id] ?? "洞府靈陣"}</option>)}
                 </select>
-                <span aria-hidden="true">更換護陣</span>
               </label>
               <div role="list" aria-label="持有靈陣">
                 <div role="listitem" className="farm-formation-card farm-formation-art-slots">
