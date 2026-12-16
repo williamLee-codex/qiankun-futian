@@ -84,7 +84,10 @@ describe("terrace hub in a browser", () => {
 
   it("redeems on a desktop viewport and shows the new balance", async () => {
     const order = vi.fn().mockResolvedValue(receipt);
-    render(<FarmTerraceHub assetBase="/" fruitShop={{ read: async () => view, order }} />);
+    const read = vi.fn().mockResolvedValueOnce(view).mockResolvedValueOnce({
+      balance: receipt.balance, catalog: [{ ...catalog[0]!, soldInPeriod: 2, remaining: 12 }, ...catalog.slice(1)],
+    });
+    render(<FarmTerraceHub assetBase="/" fruitShop={{ read, order }} />);
     expect(await screen.findByText("本期剩餘 14")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("百味糧 數量"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "兌換 百味糧" }));
@@ -92,6 +95,19 @@ describe("terrace hub in a browser", () => {
     expect(order).toHaveBeenCalledWith("spirit-beast-food", 2);
     expect(screen.getAllByRole("definition").length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByText("本期剩餘 12")).toBeTruthy());
+  });
+
+  it("uses current stock when a recovered receipt was already reflected after reload", async () => {
+    const current = { balance: receipt.balance, catalog: [{ ...catalog[0]!, soldInPeriod: 2, remaining: 12 }, ...catalog.slice(1)] };
+    const read = vi.fn().mockResolvedValue(current);
+    const order = vi.fn().mockResolvedValue(receipt);
+    render(<FarmTerraceHub assetBase="/" fruitShop={{ read, order }} />);
+    await screen.findByText("本期剩餘 12");
+    fireEvent.change(screen.getByLabelText("百味糧 數量"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "兌換 百味糧" }));
+    await screen.findByText("已兌換 百味糧 ×2");
+    expect(screen.getByText("本期剩餘 12")).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("shows the server refusal text instead of a false success", async () => {

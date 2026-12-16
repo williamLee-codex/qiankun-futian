@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
-import { fruitShopTransport } from "./farmTerraceFruitShopTransport";
+import { fruitShopTransport, parseFruitShopReceipt } from "./farmTerraceFruitShopTransport";
 import { treasureTransport } from "./farmTerraceTreasureTransport";
 import { meritTransport } from "./farmV2MeritTransport";
 import { rankTransport } from "./farmV2RankTransport";
@@ -298,10 +298,16 @@ export function createFarmV2Api(input: {
     // pending purchase from the older client must keep its original key.
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
+    const fruitOrder = method === "POST" && path === "farm/v2/terrace/fruit-shop"
+      ? body as { sku: string; quantity: number } : undefined;
+    // Use the existing player-scoped journal for the fruit intent, not the
+    // transport's newly generated body ID. Both header and body carry the
+    // persisted ID so a reconnect can recover the original receipt.
+    const intent = fruitOrder ? { sku: fruitOrder.sku, quantity: fruitOrder.quantity } : body;
     // A previously unacknowledged old Mystic request keeps its original ID.
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), intent]);
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
@@ -311,8 +317,8 @@ export function createFarmV2Api(input: {
     // Keep the ID out of the operation key so retries can find it.
     const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃"
       : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : undefined;
-    const requestBody = voucherGrade && requestId
-      ? { requestId } : body;
+    const requestBody = fruitOrder && requestId ? { sku: fruitOrder.sku, quantity: fruitOrder.quantity, requestId }
+      : voucherGrade && requestId ? { requestId } : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -335,6 +341,13 @@ export function createFarmV2Api(input: {
         const result = await decode<T>(response);
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
+        if (fruitOrder) {
+          const receipt = parseFruitShopReceipt(result);
+          if (receipt.requestId !== requestId || receipt.sku !== fruitOrder.sku ||
+              receipt.quantity !== fruitOrder.quantity) {
+            throw new Error("FARM_FRUIT_RECEIPT_INVALID");
+          }
+        }
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {

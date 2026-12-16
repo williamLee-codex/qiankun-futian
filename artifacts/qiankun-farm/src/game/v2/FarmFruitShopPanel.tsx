@@ -43,14 +43,15 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
     setBusy(sku); setError(""); setNotice("");
     try {
       const receipt = await props.transport.order(sku, quantity);
-      setView(current => current === null ? current : {
-        balance: receipt.balance,
-        catalog: current.catalog.map(row => row.sku === receipt.sku
-          ? { ...row, soldInPeriod: row.soldInPeriod + receipt.quantity,
-              remaining: Math.max(0, row.remaining - receipt.quantity) }
-          : row),
-      });
       setNotice(`已兌換 ${receipt.label} ×${receipt.quantity}`);
+      // A recovered receipt may already be reflected in the displayed stock.
+      // Re-read the current ledger instead of subtracting from a stale view.
+      try {
+        setView(await props.transport.read());
+      } catch {
+        setView(null);
+        setError("兌換已完成，暫時讀不到最新庫存，請重新開啟面板。");
+      }
     } catch (cause) {
       setError(terraceFruitErrorText(terraceErrorCode(cause)));
     } finally {

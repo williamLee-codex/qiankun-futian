@@ -16,6 +16,45 @@ function fetchWithSession(response: object) {
 }
 
 describe("Farm V2 API contract", () => {
+  it("recovers an unacknowledged fruit exchange without charging twice after reload", async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    const orders = new Map<string, object>();
+    const sent: { body: string; header: string }[] = [];
+    let ignoreAcknowledgement = true;
+    let balance = 30;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url.endsWith("/session")) return Response.json(session);
+      expect(url).toBe("https://example.test/api/farm/v2/terrace/fruit-shop");
+      const body = JSON.parse(String(init.body)) as { sku: string; quantity: number; requestId: string };
+      sent.push({ body: body.requestId, header: new Headers(init.headers).get("x-request-id") ?? "" });
+      if (!orders.has(body.requestId)) {
+        balance -= 5 * body.quantity;
+        orders.set(body.requestId, {
+          ...body, status: "ordered", label: "百味糧", grade: "凡藏", piece: null, periodKey: "W2026-12-14",
+          cost: { zhuguo: 5 * body.quantity, putiguo: 0, zaohuaguo: 0 },
+          balance: { zhuguo: balance, putiguo: 0, zaohuaguo: 0 },
+        });
+      }
+      // The first mutation committed, but the server result cannot be matched
+      // to its intent. It is not evidence of rollback.
+      if (ignoreAcknowledgement) return Response.json({ ...orders.get(body.requestId), quantity: 3 });
+      return Response.json(orders.get(body.requestId));
+    });
+    const api = () => createFarmV2Api({ baseUrl: "https://example.test/api", launchToken: "token" });
+    await expect(api().terraceFruitShopTransport.order("spirit-beast-food", 2)).rejects.toThrow("FARM_FRUIT_RECEIPT_INVALID");
+    ignoreAcknowledgement = false;
+    expect((await api().terraceFruitShopTransport.order("spirit-beast-food", 2)).balance.zhuguo).toBe(20);
+    expect(sent[0]?.header).toBe(sent[0]?.body);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(orders.size).toBe(1);
+    expect((await api().terraceFruitShopTransport.order("spirit-beast-food", 2)).balance.zhuguo).toBe(10);
+    expect(orders.size).toBe(2);
+  });
+
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))
