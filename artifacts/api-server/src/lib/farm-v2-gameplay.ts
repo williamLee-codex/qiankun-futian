@@ -22,6 +22,9 @@ import { FARM_V2_LANDS } from "../../../qiankun-farm/src/game/v2/canonicalLandDa
 import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
 import { executeHistoricFarmerLandTransaction0051 } from "../../../qiankun-farm/src/game/v2/historicFarmerLandTransaction0051";
 import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
+import { addLinlangGrowthSpeed, linlangGrowthUnitsForDisplay, linlangYieldUnitsForDisplay } from "./farm-v2-linlang-growth";
+import { applyGrowthSpeed, formationBonuses } from "../../../qiankun-farm/src/game/v2/formationEffects";
+import { totalFieldBonusPercent } from "../../../qiankun-farm/src/game/v2/farmAdditiveFieldBonuses";
 import { readLinlangHarvestBatch, type LinlangYieldWarehouse } from "../../../qiankun-farm/src/game/v2/linlangYieldBonus";
 import { addWholeHarvestToReceipt } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestHistory0051 } from "./farm-v2-harvest-history-0051";
@@ -168,7 +171,30 @@ export function settleFarmV2Farmer(input: Input) {
       let creditedQuantity = 0;
       for (const [index, row] of rows.entries()) {
         const land = lands[index];
-        const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now, onActivity: recordActivity };
+        // The locked warehouse proves what is on display now, not what was on
+        // display at an earlier simulated offline sow. Never backdate this rate.
+        const linlangUnitsNow = linlangYieldUnitsForDisplay(warehouse, process.env.FARM_V2_LINLANG_DISPLAY_ENABLED);
+        const linlangYieldUnitsAt = (_landId: number, plantedAt: number) =>
+          plantedAt === now && linlangUnitsNow > 0 ? linlangUnitsNow : undefined;
+        const linlangGrowthUnitsNow = linlangGrowthUnitsForDisplay(warehouse, process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+          process.env.FARM_V2_LINLANG_GROWTH_BONUS_ENABLED);
+        const linlangGrowthDurationAt = (landId: typeof land.landId, plantedAt: number) => {
+          if (plantedAt !== now || linlangGrowthUnitsNow <= 0) return undefined;
+          const definition = FARM_V2_LANDS[landId - 1];
+          const formation = formationBonuses(warehouse, now);
+          const harvestedSources = stampNewHarvestBatches ? history?.sourceAt(landId, now) : undefined;
+          const growthSpeed = harvestedSources
+            ? { numerator: 100 + totalFieldBonusPercent(harvestedSources).growth, denominator: 100 }
+            : formation.growthSpeed;
+          return applyGrowthSpeed(definition.growthHours * 3600000, {
+            ...formation, growthSpeed: addLinlangGrowthSpeed(growthSpeed, linlangGrowthUnitsNow),
+          });
+        };
+        const canSowWithLinlangNow = (linlangUnitsNow > 0 || linlangGrowthUnitsNow > 0) && farmer.entitled && farmer.enabledByLand[land.landId]
+          && land.accessActive && previousWarehouse.seeds[land.landId] >= FARM_V2_LANDS[land.landId - 1].capacity
+          && (land.lifecycle === "EMPTY" || land.lifecycle === "LOCKED" || land.maturesAt === now);
+        const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now, onActivity: recordActivity,
+          linlangYieldUnitsAt, linlangGrowthDurationAt };
         const result: ReturnType<typeof executeHistoricFarmerLandTransaction0051> = history
           ? executeHistoricFarmerLandTransaction0051({
               ...args, harvestCutoverMs: history.epoch, harvestSourceAt: history.sourceAt,
@@ -178,7 +204,7 @@ export function settleFarmV2Farmer(input: Input) {
                 land.landId, batch.creditedQuantity, batch.newcomerExtraQuantity,
               )) : undefined,
             })
-          : readLinlangHarvestBatch(
+          : canSowWithLinlangNow || readLinlangHarvestBatch(
                 (warehouse as LinlangYieldWarehouse).linlangYieldV1?.batchByLand?.[land.landId], land.plantedAt,
               ) > 0
             ? executeHistoricFarmerLandTransaction0051(args)

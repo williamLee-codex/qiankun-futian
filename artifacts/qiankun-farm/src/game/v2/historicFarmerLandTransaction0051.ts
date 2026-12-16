@@ -6,7 +6,7 @@ import { applyHarvestYield, formationBonuses, type FormationBonuses } from "./fo
 import { applyNewbieHarvestMultiplier, isNewbieHarvestWindow } from "./timeRuntime";
 import { depositHarvest } from "./warehouseRuntime";
 import { addWholeHarvestToReceipt, creditFarmHarvestCarry, forgetFarmHarvestBatch, stampFarmHarvestBatch } from "./farmHarvestCarry";
-import { creditLinlangYield } from "./linlangYieldBonus";
+import { creditLinlangYield, stampLinlangYieldBatch } from "./linlangYieldBonus";
 import type { readFieldBonusSources } from "./farmAdditiveFieldBonuses";
 
 type CarryWarehouse = Parameters<typeof stampFarmHarvestBatch>[0];
@@ -17,6 +17,7 @@ type RankBatch = { occurredAt: number; creditedQuantity: number; newcomerExtraQu
 type CycleInput = {
   farmer: FarmerState; land: FarmLandEntity; now: number; seedsAvailable: number;
   durationAt?: (at: number) => number | undefined; waiveSeedDebit?: (at: number) => boolean;
+  onPlant?: (plantedAt: number) => void;
   onHarvest?: (quantity: number, maturity: number, plantedAt: number) => void;
   onActivity?: (event: Activity) => void;
 };
@@ -25,6 +26,8 @@ type Input = {
   now: number; firstFarmEnteredAt: number;
   harvestCutoverMs?: number; harvestSourceAt?: (land: FarmLandId, at: number) => FieldSources | undefined;
   growthAt?: (land: FarmLandId, at: number) => number | undefined;
+  linlangGrowthDurationAt?: (land: FarmLandId, at: number) => number | undefined;
+  linlangYieldUnitsAt?: (land: FarmLandId, at: number) => number | undefined;
   stampNewHarvestBatches?: boolean;
   fixedSpiritYieldAt?: (land: FarmLandId, at: number) => number | undefined;
   waiveSeedDebit?: (land: FarmLandId, at: number) => boolean;
@@ -72,6 +75,7 @@ function settleFarmerLand(input: CycleInput): FarmerLandSettlement {
     maturesAt = now + durationAt(now);
     lifecycle = "GROWING";
     plantedQuantity = capacity;
+    input.onPlant?.(now);
     input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: now });
     return {
       land: { ...land, lifecycle, plantedQuantity, plantedAt, maturesAt },
@@ -92,6 +96,7 @@ function settleFarmerLand(input: CycleInput): FarmerLandSettlement {
   while (seedsRemaining >= capacity) {
     if (!input.waiveSeedDebit?.(nextPlantAt)) seedsRemaining -= capacity;
     const nextMaturesAt = nextPlantAt + durationAt(nextPlantAt);
+    input.onPlant?.(nextPlantAt);
     input.onActivity?.({ event: "plant", species: land.landId, quantity: capacity, occurredAt: nextPlantAt });
     if (now >= nextMaturesAt) {
       input.onHarvest?.(capacity, nextMaturesAt, nextPlantAt);
@@ -134,6 +139,11 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
   const waiveSeedDebit = input.waiveSeedDebit ? (at: number) => input.waiveSeedDebit!(landId, at) : void 0;
   const { harvestCutoverMs, harvestSourceAt } = input;
   const enroll = input.stampNewHarvestBatches !== false;
+  const stampVerifiedLinlangOnSow = (warehouse: CarryWarehouse, plantedAt: number): CarryWarehouse => {
+    const units = input.linlangYieldUnitsAt?.(landId, plantedAt);
+    // Only an authoritative sow-time display snapshot may establish a new rate.
+    return units === undefined || units === 0 ? warehouse : stampLinlangYieldBatch(warehouse, landId, plantedAt, units);
+  };
   if (harvestCutoverMs !== void 0 && harvestSourceAt) {
     const { land, now, firstFarmEnteredAt } = input;
     const legacyFormation = formationBonuses(input.warehouse, now);
@@ -147,8 +157,9 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
       seedsAvailable: warehouse.seeds[landId],
       now,
       onActivity: input.onActivity,
+      onPlant: plantedAt => { warehouse = stampVerifiedLinlangOnSow(warehouse, plantedAt); },
       waiveSeedDebit,
-      durationAt: enroll && input.growthAt ? (at) => input.growthAt?.(landId, at) : void 0,
+      durationAt: at => input.linlangGrowthDurationAt?.(landId, at) ?? (enroll ? input.growthAt?.(landId, at) : undefined),
       onHarvest: (raw, occurredAt, plantedAt) => {
         const historicSpirit = landId <= 5 ? input.fixedSpiritYieldAt?.(landId, occurredAt) : void 0;
         const stamped = warehouse.harvestSettlementV1?.batchByLand?.[landId]?.plantedAt === plantedAt;
@@ -224,9 +235,10 @@ export function executeHistoricFarmerLandTransaction0051(input: Input): Result {
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
+    durationAt: at => input.linlangGrowthDurationAt?.(landId, at),
     onActivity: input.onActivity,
-    // Only a matching sow-time stamp can pay. Offline generated replacements
-    // have no trusted display provenance and intentionally receive no new stamp.
+    onPlant: plantedAt => { warehouse = stampVerifiedLinlangOnSow(warehouse, plantedAt); },
+    // A batch without a matching authoritative sow-time stamp never gains a rate here.
     onHarvest: (rawQuantity, occurredAt, plantedAt) => {
       const linlang = creditLinlangYield({ warehouse, landId, plantedAt, rawQuantity });
       warehouse = linlang.warehouse;

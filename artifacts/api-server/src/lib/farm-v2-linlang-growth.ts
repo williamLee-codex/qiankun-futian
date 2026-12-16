@@ -26,18 +26,10 @@ export function executeLinlangSowTransaction(input: {
   growth: unknown;
 }): FarmActionState {
   const {state, now} = input;
-  if (input.display === "1" && input.growth === "1") {
-    const workshop = workshopState(state.warehouse);
-    if (workshop.decorMode === "auto" || workshop.decorMode === "manual") {
-      const halfUnits = verifiedLinlangDisplayBonus(workshop, true).speedPct * 2;
-      if (halfUnits > 0) {
-        const formation = formationBonuses(state.warehouse, now);
-        return executeSowTransaction({
-          state, now,
-          growthSpeed: addLinlangGrowthSpeed(formation.growthSpeed, halfUnits),
-        });
-      }
-    }
+  const halfUnits = linlangGrowthUnitsForDisplay(state.warehouse, input.display, input.growth);
+  if (halfUnits > 0) {
+    const formation = formationBonuses(state.warehouse, now);
+    return executeSowTransaction({ state, now, growthSpeed: addLinlangGrowthSpeed(formation.growthSpeed, halfUnits) });
   }
   return executeSowTransaction({state, now});
 }
@@ -51,6 +43,13 @@ export function linlangYieldUnitsForDisplay(warehouse: unknown, display: unknown
   const workshop = workshopState(warehouse as WorkshopWarehouse);
   if (workshop.decorMode !== "auto" && workshop.decorMode !== "manual") return 0;
   return verifiedLinlangDisplayBonus(workshop, true).yieldPct * 2;
+}
+
+export function linlangGrowthUnitsForDisplay(warehouse: WorkshopWarehouse, display: unknown, growth: unknown): number {
+  if (display !== "1" || growth !== "1") return 0;
+  const workshop = workshopState(warehouse);
+  if (workshop.decorMode !== "auto" && workshop.decorMode !== "manual") return 0;
+  return verifiedLinlangDisplayBonus(workshop, true).speedPct * 2;
 }
 
 export function stampSownLinlangYield(input: {
