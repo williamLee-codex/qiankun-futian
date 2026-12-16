@@ -29,3 +29,20 @@ a pinned fake HTTPS origin is redirected in test code to a loopback authority.
 Only loopback sockets are used. The read projection is a stub. Verify the
 existing exact 0026 projections and grants separately in the designated test
 database before calling this end-to-end; keep production flags and DB unchanged.
+
+## Original 0026 native proof
+
+The source SQL is kept outside this repository. Run the isolated proof with
+the verified owner-provided files and already installed dependency directory:
+
+    .\artifacts\api-server\qa\run-native-rank-0026.ps1 -OfficialPreviewDownload <FarmV2_0026_Neon_Preview_only.txt> -VerifiedSchemaArchive <FarmV2-0051-SocialRebase-20261214.zip> -ProofNodeModules <node_modules>
+
+The runner hash-checks both archives, extracts the exact original read-install
+literal and underlying backed-up schema into an isolated temporary directory,
+starts a new SCRAM-protected instance on 127.0.0.1, seeds fictional test rows,
+and stops the instance even on error. No migration is included here.
+The wrapped installer that targets managed Neon is not executed. Test-only
+Core identity is pinned locally; existing real Farm authentication middleware
+still runs. The SQL connection is strictly read-only and the runner verifies
+runtime grants and untouched ranking/reward fingerprints. No dedicated or
+production database, credentials, player rows, publication or AI calls.
