@@ -15,7 +15,8 @@ import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
 import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
-import { pool } from "@workspace/db";
+import { db, pool } from "@workspace/db";
+import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { useFarmV2PlanterUpgrade, useFarmV2MysticPotUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
@@ -145,6 +146,15 @@ router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
     return;
   }
   res.json({ ordinary: result[0], crystal: result[1] });
+});
+router.get("/farm/v2/rank-settlement/sweep", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const result = await runFarmV2RankMailSweep({execute:statement=>db.execute(statement)},req.header("authorization"));
+    res.status(result.status).json(result.body);
+  } catch(error) {
+    next(error);
+  }
 });
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
