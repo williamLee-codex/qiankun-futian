@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  countsFrom, makeTaskCounter, periodBounds, periodCounts, taskEventFor,
+  countsFrom, makeTaskCounter, periodBounds, periodCounts, requestKey, taskEventFor,
   type FarmTaskEvent,
 } from "./farm-v2-task-counter";
 
 const user = "11111111-1111-4111-8111-111111111111";
 const request = "22222222-2222-4222-8222-222222222222";
-// 2026-12-16 00:30 in Asia/Taipei.
-const at = Date.UTC(2026, 11, 15, 16, 30);
+// 2026-12-16 12:00 in Asia/Taipei, inside the farm day that opened 05:00.
+const at = Date.UTC(2026, 11, 16, 4, 0);
 const event = (action: FarmTaskEvent["action"], occurredAt: number, landId = 1): FarmTaskEvent =>
   ({ userId: user, requestId: request, action, landId, occurredAt });
 
@@ -17,28 +17,59 @@ describe("task event", () => {
       .toEqual({ userId: user, requestId: request, action: "sow", landId: 3, occurredAt: at });
     expect(taskEventFor({ userId: user, requestId: request, action: "harvest", at }).landId).toBeNull();
     expect(() => taskEventFor({ userId: "nope", requestId: request, action: "sow", at })).toThrow("TASK_EVENT_IDENTITY");
-    expect(() => taskEventFor({ userId: user, requestId: "nope", action: "sow", at })).toThrow("TASK_EVENT_REQUEST");
+    expect(() => taskEventFor({ userId: user, requestId: "bad request", action: "sow", at })).toThrow("TASK_EVENT_REQUEST");
     expect(() => taskEventFor({ userId: user, requestId: request, action: "autoSow", at })).toThrow("TASK_EVENT_ACTION");
     expect(() => taskEventFor({ userId: user, requestId: request, action: "sow", landId: 0, at })).toThrow("TASK_EVENT_LAND");
   });
 
   it("uses the farm day and week boundaries", () => {
     const bounds = periodBounds(at);
-    expect(new Date(bounds.dayStart).toISOString()).toBe("2026-12-15T16:00:00.000Z");
-    expect(new Date(bounds.dayEnd).toISOString()).toBe("2026-12-16T16:00:00.000Z");
-    // 2026-12-16 is a Wednesday, so the week starts on Monday 2026-12-14.
-    expect(new Date(bounds.weekStart).toISOString()).toBe("2026-12-13T16:00:00.000Z");
+    expect(new Date(bounds.dayStart).toISOString()).toBe("2026-12-15T21:00:00.000Z");
+    expect(new Date(bounds.dayEnd).toISOString()).toBe("2026-12-16T21:00:00.000Z");
+    // 2026-12-16 is a Wednesday, so the week opened Monday 2026-12-14 05:00.
+    expect(new Date(bounds.weekStart).toISOString()).toBe("2026-12-13T21:00:00.000Z");
   });
 
   it("counts the day and the week apart", () => {
     const counts = periodCounts([
-      event("sow", at - 1000), event("harvest", at - 2000),
-      event("sow", at - 2 * 86400000), event("assist", at - 2 * 86400000),
-      event("sow", at - 9 * 86400000),
+      event("sow", at - 3600000), event("harvest", at - 3600000),
+      event("sow", at - 86400000), event("assist", at - 86400000),
+      event("sow", at - 8 * 86400000),
     ], at);
     expect(counts.daily).toMatchObject({ sow: 1, harvest: 1 });
     expect(counts.weekly).toMatchObject({ sow: 2, harvest: 1, assist: 1 });
     expect(countsFrom([])).toMatchObject({ sow: 0, harvest: 0, visit: 0, assist: 0 });
+  });
+});
+
+describe("request keys", () => {
+  it("keeps a uuid and folds an older token into a stable key", () => {
+    expect(requestKey(user)).toBe(user);
+    const folded = requestKey("farm:v2:use:double_harvest:3");
+    expect(folded).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(requestKey("farm:v2:use:double_harvest:3")).toBe(folded);
+    expect(requestKey("farm:v2:use:double_harvest:4")).not.toBe(folded);
+  });
+
+  it("refuses an empty or oversized request token", () => {
+    expect(() => requestKey("")).toThrow("TASK_EVENT_REQUEST");
+    expect(() => requestKey("x".repeat(121))).toThrow("TASK_EVENT_REQUEST");
+    expect(() => requestKey(7)).toThrow("TASK_EVENT_REQUEST");
+  });
+
+  it("gives a token-based operation the same idempotent event", async () => {
+    const rows = new Set<string>();
+    const query = async (_sql: string, values: readonly unknown[]) => {
+      const key = `${values[1]}:${values[2]}:${values[3]}`;
+      if (rows.has(key)) return { rows: [{ result: "duplicate" }] };
+      rows.add(key);
+      return { rows: [{ result: "recorded" }] };
+    };
+    const count = makeTaskCounter(query, () => at);
+    expect(await count(user, "farm:v2:use:double_harvest:3", "talisman", [3]))
+      .toMatchObject({ recorded: 1, status: "counted" });
+    expect(await count(user, "farm:v2:use:double_harvest:3", "talisman", [3]))
+      .toMatchObject({ recorded: 0, duplicate: 1 });
   });
 });
 

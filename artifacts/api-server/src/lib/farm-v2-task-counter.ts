@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Daily and weekly farm tasks count successful operations. The authoritative
  * counters live in `farm_v2_rewards.recurring_tasks`, so this module records one
@@ -20,6 +22,24 @@ export type FarmTaskEvent = Readonly<{
 }>;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const token = /^[A-Za-z0-9._:-]{1,120}$/;
+
+/**
+ * Older farm operations carry a readable request token instead of a UUID. Hash
+ * it so the event keeps a stable identity: the same token always maps to the
+ * same key, so a replay still collides instead of counting twice.
+ */
+export function requestKey(value: unknown): string {
+  if (typeof value !== "string") throw new Error("TASK_EVENT_REQUEST");
+  if (uuid.test(value)) return value.toLowerCase();
+  if (!token.test(value)) throw new Error("TASK_EVENT_REQUEST");
+  const digest = createHash("sha256").update(`farm-v2-task:${value}`).digest();
+  const bytes = Buffer.from(digest.subarray(0, 16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export function isFarmTaskAction(value: unknown): value is FarmTaskAction {
   return typeof value === "string" && (FARM_TASK_ACTIONS as readonly string[]).includes(value);
@@ -29,7 +49,7 @@ export function taskEventFor(input: {
   userId: unknown; requestId: unknown; action: unknown; landId?: unknown; at: number;
 }): FarmTaskEvent {
   if (typeof input.userId !== "string" || !uuid.test(input.userId)) throw new Error("TASK_EVENT_IDENTITY");
-  if (typeof input.requestId !== "string" || !uuid.test(input.requestId)) throw new Error("TASK_EVENT_REQUEST");
+  const requestId = requestKey(input.requestId);
   if (!isFarmTaskAction(input.action)) throw new Error("TASK_EVENT_ACTION");
   const landId = input.landId ?? null;
   if (landId !== null && (typeof landId !== "number" || !Number.isSafeInteger(landId) || landId < 1)) {
@@ -37,7 +57,7 @@ export function taskEventFor(input: {
   }
   if (!Number.isFinite(input.at)) throw new Error("TASK_EVENT_TIME");
   return {
-    userId: input.userId.toLowerCase(), requestId: input.requestId.toLowerCase(),
+    userId: input.userId.toLowerCase(), requestId,
     action: input.action, landId: landId as number | null, occurredAt: input.at,
   };
 }
@@ -98,7 +118,12 @@ export function countsFrom(events: readonly { action: FarmTaskAction }[]): TaskC
   return counts;
 }
 
-/** Day and ISO week boundaries in the farm's own time zone. */
+/**
+ * The farm day and week roll over at 05:00 Asia/Taipei, matching the approved
+ * task board (「MM/DD 05:00－MM/DD 05:00」).
+ */
+export const DAY_ROLLOVER_HOURS = 5;
+
 export function zoneOffsetMs(at: number, zone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: zone, hour12: false,
@@ -111,13 +136,22 @@ export function zoneOffsetMs(at: number, zone: string): number {
   return asUtc - Math.floor(at / 1000) * 1000;
 }
 
-export function periodBounds(at: number, zone = "Asia/Taipei") {
+/** The local calendar date as a UTC midnight, plus the instant of local midnight. */
+function localDate(at: number, zone: string): { dateAsUtc: number; midnightUtc: number } {
   const local = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date(at)).split("-").map(Number);
-  const guess = Date.UTC(local[0]!, local[1]! - 1, local[2]!);
-  const dayStart = guess - zoneOffsetMs(guess, zone);
-  const isoWeekday = new Date(guess).getUTCDay() || 7;
+  const dateAsUtc = Date.UTC(local[0]!, local[1]! - 1, local[2]!);
+  return { dateAsUtc, midnightUtc: dateAsUtc - zoneOffsetMs(dateAsUtc, zone) };
+}
+
+export function periodBounds(at: number, zone = "Asia/Taipei") {
+  const rollover = DAY_ROLLOVER_HOURS * 3600000;
+  // Shift back by the rollover so the local date of the shifted instant names
+  // the farm day the instant belongs to.
+  const { dateAsUtc, midnightUtc } = localDate(at - rollover, zone);
+  const dayStart = midnightUtc + rollover;
+  const isoWeekday = new Date(dateAsUtc).getUTCDay() || 7;
   const weekStart = dayStart - (isoWeekday - 1) * 86400000;
   return { dayStart, weekStart, dayEnd: dayStart + 86400000, weekEnd: weekStart + 7 * 86400000 };
 }

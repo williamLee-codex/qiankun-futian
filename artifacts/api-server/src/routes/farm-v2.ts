@@ -24,6 +24,8 @@ import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
+import { mountFarmV2Mail } from "./farm-v2-mail";
+import { parseMailClaim } from "../lib/farm-v2-mail";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
@@ -296,6 +298,23 @@ mountFarmTerraceTreasureDisplay(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
   enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
 });
+mountFarmV2Mail(router, {
+  enabled: () => process.env.FARM_V2_MAIL_ENABLED !== "0",
+  list: async actor => {
+    const { rows } = await pool.query("select farm_v2_mail_list($1::uuid) as result", [actor]);
+    return (rows[0] as { result?: unknown } | undefined)?.result ?? [];
+  },
+  read: async (actor, letterId) => {
+    const { rows } = await pool.query("select farm_v2_mail_read($1::uuid,$2::uuid) as result", [actor, letterId]);
+    return String((rows[0] as { result?: unknown } | undefined)?.result ?? "missing");
+  },
+  claim: async (actor, letterId, requestId) => {
+    const { rows } = await pool.query(
+      "select farm_v2_mail_claim($1::uuid,$2::uuid,$3::uuid) as result", [actor, letterId, requestId]);
+    return parseMailClaim((rows[0] as { result?: unknown } | undefined)?.result);
+  },
+});
+
 mountFarmV2RandomPot(router, {
   enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",
   redeem: async (actor, grade, requestId, species) => {
@@ -517,7 +536,9 @@ router.get(
           [String(res.locals.authenticatedUserId), String(req.params.targetId), visitId]);
       } catch { console.warn("FARM_RECURRING_TASK_VISIT_RECORD_FAILED"); }
     }
-    res.json({...view, activityRecorded});
+    const taskEvent = await countFarmTask(String(res.locals.authenticatedUserId),
+      String(req.query.taskVisit ?? ""), "visit", [null]);
+    res.json({...view, activityRecorded, taskEvent});
   }),
 );
 router.post(
@@ -535,14 +556,18 @@ router.post(
         return;
       }
     }
-    res.json(
-      await mutateFarmV2Workshop({
-        userId: String(res.locals.authenticatedUserId),
-        requestId: String(req.header("x-request-id")),
-        launchToken: String(res.locals.launchToken),
-        command: req.body,
-      }),
-    );
+    const result = await mutateFarmV2Workshop({
+      userId: String(res.locals.authenticatedUserId),
+      requestId: String(req.header("x-request-id")),
+      launchToken: String(res.locals.launchToken),
+      command: req.body,
+    });
+    const weekly = req.body?.kind === "feedPet" ? "feed"
+      : req.body?.kind === "synthesize" ? "synthesize" : null;
+    const taskEvent = weekly
+      ? await countFarmTask(String(res.locals.authenticatedUserId), String(req.header("x-request-id")), weekly, [null])
+      : undefined;
+    res.json(taskEvent ? { ...(result as Record<string, unknown>), taskEvent } : result);
   }),
 );
 
@@ -600,7 +625,10 @@ router.post("/farm/v2/friends/:targetId/actions", async (req, res, next) => {
     const result = await withFarmFriendAuthority(input, () =>
       mutateFarmV2Friend(input),
     );
-    res.json(result);
+    const land = Number.isSafeInteger(input.landId) && input.landId > 0 ? input.landId : null;
+    const taskEvent = await countFarmTask(input.userId, input.requestId,
+      kind === "BORROW" ? "borrow" : "assist", [land]);
+    res.json({ ...(result as Record<string, unknown>), taskEvent });
   } catch (error) {
     next(error);
   }
@@ -883,7 +911,8 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
       await reconcileFarmV2PaidAccessFromCore({userId,launchToken:String(res.locals.launchToken),requestId:paidRefreshRequestId});
     }
     const result=await useFarmV2Talisman({userId,requestId,item,landId});
-    res.json(result);
+    const taskEvent=await countFarmTask(userId,requestId,"talisman",[landId ?? null]);
+    res.json({...(result as Record<string, unknown>), taskEvent});
   } catch(error) {
     const cause=error as {message?:string; cause?:{message?:string}};
     const reason=cause.cause?.message ?? cause.message;

@@ -39,12 +39,34 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SET search_path = '' AS $$
   ) counted;
 $$;
 
+-- Reliable backfill: a caller replays events it knows succeeded (for example the
+-- farmer worker's own transaction log). Replaying the same rows is a no-op.
+CREATE OR REPLACE FUNCTION public.farm_v2_task_events_backfill(p_events jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  v_event jsonb;
+  v_recorded integer := 0;
+  v_duplicate integer := 0;
+  v_result text;
+BEGIN
+  IF p_events IS NULL OR jsonb_typeof(p_events) <> 'array' THEN RAISE EXCEPTION 'TASK_BACKFILL_INPUT'; END IF;
+  FOR v_event IN SELECT * FROM jsonb_array_elements(p_events) LOOP
+    v_result := public.farm_v2_task_event_record(
+      (v_event->>'userId')::uuid, (v_event->>'requestId')::uuid, v_event->>'action',
+      nullif(v_event->>'landId','')::integer,
+      coalesce((v_event->>'occurredAt')::timestamptz, now()));
+    IF v_result = 'recorded' THEN v_recorded := v_recorded + 1; ELSE v_duplicate := v_duplicate + 1; END IF;
+  END LOOP;
+  RETURN jsonb_build_object('recorded', v_recorded, 'duplicate', v_duplicate);
+END; $$;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'farm_v2_runtime') THEN
     GRANT SELECT, INSERT ON public.farm_v2_task_events TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_task_event_record(uuid,uuid,text,integer,timestamptz) TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_task_event_counts(uuid,timestamptz,timestamptz) TO farm_v2_runtime;
+    GRANT EXECUTE ON FUNCTION public.farm_v2_task_events_backfill(jsonb) TO farm_v2_runtime;
   END IF;
 END $$;
 

@@ -17,6 +17,7 @@ import { caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName }
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
 import { useAndroidBack } from "./farmAndroidBack";
+import { FarmMailPanel } from "./FarmMailPanel";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -126,6 +127,7 @@ export function FarmV2AuthenticatedView(props: {
     inspectDailyActivity,
     readRecurringTasks,
     readCharmInventory,
+    mailTransport,
     upgradePlanterPot,
     redeemRandomYellowPot,
     redeemRandomEarthPot,
@@ -167,6 +169,7 @@ export function FarmV2AuthenticatedView(props: {
       { name: "upgrade", close: () => setUpgradeTalisman(null) },
       { name: "voucher", close: () => setVoucherGrade(null) },
       { name: "charm", close: () => setSelectedCharm(null) },
+      { name: "mail", close: () => setMailOpen(false) },
     ],
     isOpen: name => ({
       panel: panelOpen,
@@ -176,6 +179,7 @@ export function FarmV2AuthenticatedView(props: {
       upgrade: upgradeTalisman !== null,
       voucher: voucherGrade !== null,
       charm: selectedCharm !== null,
+      mail: mailOpen,
     })[name] ?? false,
   });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
@@ -344,6 +348,7 @@ export function FarmV2AuthenticatedView(props: {
   const [upgradeEntry, setUpgradeEntry] = useState<PlanterUpgradeItem | undefined>();
   const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
   const [upgradeTalisman, setUpgradeTalisman] = useState<PlanterUpgradeItem | null>(null);
+  const [mailOpen, setMailOpen] = useState(false);
   const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
   const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
   const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
@@ -986,6 +991,9 @@ export function FarmV2AuthenticatedView(props: {
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
+      {mailOpen && mailTransport && <FarmMailPanel transport={mailTransport}
+        onClose={() => setMailOpen(false)}
+        onWarehouseChanged={async () => { await refresh(); }} />}
       {upgradeTalisman && <FarmMysticPotUpgradeDialog item={upgradeTalisman}
         pots={workshopState(data.warehouse).pots}
         onClose={() => setUpgradeTalisman(null)}
@@ -1152,7 +1160,7 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
         farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
-        openChaosInbox={embeddedFarm ? trigger => {
+        openChaosInbox={mailTransport ? () => setMailOpen(true) : embeddedFarm ? trigger => {
           cultivationInboxButton.current = trigger;
           window.parent.postMessage({type:"qiankun-farm-v2:open-inbox"}, window.location.origin);
         } : undefined}
