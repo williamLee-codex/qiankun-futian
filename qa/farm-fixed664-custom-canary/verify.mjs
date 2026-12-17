@@ -28,7 +28,7 @@ try {
   assert.equal(e.VERCEL_ENV, "preview");
   assert.equal(e.VERCEL_TARGET_ENV, "fixed664-qa");
   assert.equal(e.VERCEL_PROJECT_ID, "prj_yHLoOaazys2QKouxgRwWox4czYRy");
-  assert.equal(e.VERCEL_GIT_COMMIT_REF, "xiaowei/farm-v2-oh-fixed664-custom-canary-v2-20261217");
+  assert.equal(e.VERCEL_GIT_COMMIT_REF, "xiaowei/farm-v2-oh-fixed664-native-read-canary-20261217");
   assert.match(farm, /^https:\/\/farm-v2-integration-release-c6f3778-[a-z0-9]+\.vercel\.app$/);
   assert.match(commit, /^[a-f0-9]{40}$/);
   assert(Date.now() + 90_000 < deadline);
@@ -50,7 +50,23 @@ try {
     assert.equal((await identity.json()).userId, actor);
     step = "state"; const state = await send(farm + "/api/farm/v2/state",{headers:auth}); await check(state,200);
     assert.equal((await state.json()).player.userId,actor);
-    step = "grid_staged"; await check(await send(farm + gridPath,{headers:auth}),503,"FARM_TERRACE_GRID_NOT_READY");
+    step = "grid_native"; const grid = await send(farm + gridPath,{headers:auth}); await check(grid,200);
+    assert.match(grid.headers.get("cache-control") ?? "", /private.*no-store/);
+    const body = await grid.json();
+    step = "grid_shape";
+    assert.equal(body.status,"ok");
+    assert.match(body.teamId,/^[0-9a-f-]{36}$/i);
+    assert.equal(body.layer,1);
+    assert.equal(body.slots.length,16);
+    assert.equal(body.layers.length,12);
+    assert.deepEqual(body.layers.map(x=>x.layer),Array.from({length:12},(_,i)=>i+1));
+    assert.equal(body.layers.reduce((sum,x)=>sum+x.remaining,0),142860);
+    assert.equal(body.slots.reduce((sum,x)=>sum+x.barrier,0),body.layers[0].remaining);
+    assert.equal(new Set(body.slots.map(x=>x.slot)).size,16);
+    assert.equal(new Set(body.slots.map(x=>[x.row,x.col].join(":"))).size,16);
+    assert.deepEqual(Object.keys(body.slots[0]).sort(),["barrier","cleared","col","material","row","slot"]);
+    step = "grid_repeat"; const replay = await send(farm + gridPath,{headers:auth}); await check(replay,200);
+    assert.deepEqual(await replay.json(),body);
     step = "query"; await check(await send(farm + gridPath + "?team=untrusted",{headers:auth}),400,"INVALID_FARM_TERRACE_GRID_REQUEST");
     step = "query_capture"; await check(await send(farm + gridPath + "?path=farm%2Fv2%2Fterrace%2Ffixed-grid",{headers:auth}),400,"INVALID_FARM_TERRACE_GRID_REQUEST");
     step = "get_body";
@@ -72,8 +88,8 @@ try {
       throw new Error("REVOKE_FAILED");
     }
   }
-  console.log("FIXED664_CUSTOM_V2_PASS commit=" + commit + " state=200 staged=503 anonymous=401 query=400 query_capture=400 GET_body=400 writes=404 machine_session_revoked=true");
+  console.log("FIXED664_NATIVE_V1_PASS commit=" + commit + " state=200 grid=200 layer=1 cells=16 summaries=12 total_barrier=142860 repeat_equal=true custom_target_match=true anonymous=401 query=400 query_capture=400 GET_body=400 writes=404 machine_session_revoked=true");
 } catch {
-  console.error("FIXED664_CUSTOM_V2_FAIL " + step);
+  console.error("FIXED664_NATIVE_V1_FAIL " + step);
   process.exitCode = 1;
 }
