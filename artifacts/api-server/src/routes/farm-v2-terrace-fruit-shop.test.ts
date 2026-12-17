@@ -93,6 +93,28 @@ describe("仙果寶閣 route", () => {
     }
   });
 
+  it("binds a chosen planter purchase to the precise ordered choices and delivered pots", async () => {
+    const order = { sku: "select-heaven-planter", quantity: 2, requestId, selectedSpecies: [2, 6] };
+    const pots = [{ id: actor, species: 2, grade: "天" }, { id: requestId, species: 6, grade: "天" }];
+    const receipt = { status: "ordered", ...order, delivery: { pots } };
+    const good = harness({ result: receipt });
+    expect((await good.invoke("POST", order)).status).toBe(200);
+    expect(good.calls[0]?.values).toEqual([actor, requestId, order.sku, 2, [2, 6]]);
+    expect(good.calls[0]?.sql).toMatch(/\$5::int\[\]/);
+    const malformed = harness();
+    for (const input of [
+      { sku: order.sku, quantity: 2, requestId }, { ...order, selectedSpecies: [2] },
+      { ...order, selectedSpecies: [2, 7] }, { ...order, sku: "random-heaven-planter" },
+      { ...order, selectedSpecies: [2, "6"] },
+    ]) expect((await malformed.invoke("POST", input)).status).toBe(400);
+    expect(malformed.calls).toHaveLength(0);
+    for (const result of [{ ...receipt, selectedSpecies: [6, 2] },
+      { ...receipt, delivery: { pots: [...pots].reverse() } },
+      { ...receipt, delivery: { pots: [pots[0], { ...pots[1], id: actor }] } }]) {
+      expect((await harness({ result }).invoke("POST", order)).status).toBe(503);
+    }
+  });
+
   it("maps the database refusals to their own status", async () => {
     const short = harness({ fail: new Error("FARM_FRUIT_BALANCE_INSUFFICIENT") });
     const response = await short.invoke("POST", { sku: "spirit-beast-food", quantity: 1, requestId });

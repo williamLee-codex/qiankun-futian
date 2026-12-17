@@ -148,6 +148,34 @@ const fruitReceipt = {
   cost:{zhu:2,bodhi:0,creation:0}, balance:{zhuguo:98,putiguo:50,zaohuaguo:5},
   piece:null, requestId:originalId,
 };
+it("holds and restores the exact selected planter intent if a receipt answers for another selection", async () => {
+  const intent = { sku: "select-heaven-planter", quantity: 2, requestId: originalId, selectedSpecies: [2, 6] };
+  const chosen = { ...fruitReceipt, ...intent, delivery: { pots: [{species: 2, grade: "天"}, {species: 6, grade: "天"}] } };
+  const wrong = { ...chosen, selectedSpecies: [6, 2], delivery: { pots: [...chosen.delivery.pots].reverse() } };
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(signIn())
+    .mockResolvedValueOnce(Response.json(view))
+    .mockImplementation(async () => Response.json(wrong));
+  vi.stubGlobal("fetch", fetcher);
+  const opts = { baseUrl: "https://farm.example/api", launchToken: "launch" };
+  const before = createFarmV2Api(opts);
+  await before.terraceFruitShopTransport.read();
+  await expect(before.terraceFruitShopTransport.order(intent.sku, 2, originalId, [2, 6])).rejects.toThrow();
+  expect(before.terraceFruitShopTransport.pending!()).toEqual([intent]);
+  const retry = vi.fn()
+    .mockResolvedValueOnce(signIn())
+    .mockResolvedValueOnce(Response.json(view))
+    .mockResolvedValueOnce(Response.json(chosen));
+  vi.stubGlobal("fetch", retry);
+  const after = createFarmV2Api(opts);
+  await after.terraceFruitShopTransport.read();
+  const [kept] = after.terraceFruitShopTransport.pending!();
+  expect(kept).toEqual(intent);
+  await after.terraceFruitShopTransport.order(kept.sku, kept.quantity, kept.requestId, kept.selectedSpecies);
+  expect(JSON.parse(retry.mock.calls.at(-1)![1].body as string)).toEqual(intent);
+  expect(after.terraceFruitShopTransport.pending!()).toEqual([]);
+});
+
 const treasureReceipt = {...snapshot, slots:[null,"01",null]};
 const chestReceipt = {status:"opened",items:[{chest_id:otherId,reward:"T01",amount:1}],totals:{T01:1}};
 type Api = ReturnType<typeof createFarmV2Api>;

@@ -34,10 +34,11 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_cat
    'ordinal',c.ordinal,'sku',c.sku,'grade',c.grade,'label',c.label,
    'zhu',c.zhu,'bodhi',c.bodhi,'creation',c.creation,'stockPeriod',c.stock_period,'stockCap',c.stock_cap,
    'piece',c.piece,'periodKey',public.farm_v2_terrace_fruit_period_key(c.stock_period,statement_timestamp()),
-   'soldInPeriod',coalesce(s.sold,0),'remaining',
+   'soldInPeriod',coalesce(s.sold,0),'choiceSpecies',
+   CASE WHEN c.sku='select-heaven-planter' THEN to_jsonb(ARRAY[1,2,3,4,5,6]) ELSE NULL END,'remaining',
    CASE WHEN c.piece IS NOT NULL OR c.sku IN ('spirit-beast-food','spirit-sand','sky-jade',
           'protection-talisman','double-harvest-talisman','instant-harvest-talisman','yellow-upgrade-talisman','mystic-upgrade-talisman',
-          'random-yellow-planter','random-mystic-planter','random-earth-planter','random-heaven-planter')
+          'random-yellow-planter','random-mystic-planter','random-earth-planter','random-heaven-planter','select-heaven-planter')
       OR (c.sku='earth-upgrade-talisman' AND public.farm_v2_terrace_fruit_earth_ready_v1())
     THEN greatest(0,c.stock_cap-coalesce(s.sold,0)) ELSE 0 END
   ) ORDER BY c.ordinal),'[]'::jsonb)) ELSE NULL END
@@ -65,7 +66,7 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_cat
 $read$;
 
 CREATE OR REPLACE FUNCTION public.farm_v2_terrace_fruit_shop_order(
-  p_user uuid, p_request uuid, p_sku text, p_quantity integer
+  p_user uuid, p_request uuid, p_sku text, p_quantity integer, p_species integer[]
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'pg_catalog' AS $$
 DECLARE
   v_item public.farm_v2_terrace_fruit_catalog;
@@ -86,6 +87,12 @@ BEGIN
   IF session_user<>'farm_v2_runtime' THEN RAISE EXCEPTION 'FARM_FRUIT_RUNTIME_REQUIRED'; END IF;
   IF p_user IS NULL OR p_request IS NULL OR p_quantity IS NULL OR p_quantity < 1 OR p_quantity > 99
   THEN RAISE EXCEPTION 'FARM_FRUIT_QUANTITY'; END IF;
+  IF p_sku='select-heaven-planter' THEN
+    IF p_species IS NULL OR p_quantity>2 OR array_ndims(p_species) IS DISTINCT FROM 1
+    OR array_lower(p_species,1) IS DISTINCT FROM 1 OR cardinality(p_species)<>p_quantity
+    OR EXISTS(SELECT FROM unnest(p_species) x WHERE x IS NULL OR x NOT BETWEEN 1 AND 6)
+    THEN RAISE EXCEPTION 'FARM_FRUIT_SPECIES_SELECTION'; END IF;
+  ELSIF p_species IS NOT NULL THEN RAISE EXCEPTION 'FARM_FRUIT_SPECIES_SELECTION'; END IF;
 
   -- Read Committed is required after the actor lock for a fresh ledger view.
   IF current_setting('transaction_isolation')<>'read committed' THEN
@@ -108,7 +115,7 @@ BEGIN
   END;
   v_planter_grade := CASE p_sku
     WHEN 'random-yellow-planter' THEN '黃' WHEN 'random-mystic-planter' THEN '玄'
-    WHEN 'random-earth-planter' THEN '地' WHEN 'random-heaven-planter' THEN '天'
+    WHEN 'random-earth-planter' THEN '地' WHEN 'random-heaven-planter' THEN '天' WHEN 'select-heaven-planter' THEN '天'
   END;
   IF v_path IS NOT NULL OR v_planter_grade IS NOT NULL THEN
     SELECT warehouse_state INTO v_storage FROM public.farm_v2_player_state WHERE user_id=p_user::text FOR UPDATE;
@@ -118,7 +125,7 @@ BEGIN
   SELECT * INTO v_order FROM public.farm_v2_terrace_fruit_orders
    WHERE user_id = p_user AND request_id = p_request;
   IF FOUND THEN
-    IF (v_order.sku,v_order.quantity) IS DISTINCT FROM (p_sku,p_quantity) THEN
+    IF (v_order.sku,v_order.quantity,v_order.receipt->'selectedSpecies') IS DISTINCT FROM (p_sku,p_quantity,to_jsonb(p_species)) THEN
       RAISE EXCEPTION 'FARM_FRUIT_REQUEST_CONFLICT';
     END IF;
     IF v_order.receipt->>'fulfilled'='true' THEN RETURN v_order.receipt; END IF;
@@ -162,7 +169,7 @@ BEGIN
   THEN RAISE EXCEPTION 'FARM_FRUIT_BALANCE_INSUFFICIENT'; END IF;
 
   v_receipt := jsonb_build_object('status','ordered','sku',v_item.sku,'label',v_item.label,
-    'grade',v_item.grade,'quantity',p_quantity,'periodKey',v_period,
+    'grade',v_item.grade,'quantity',p_quantity,'periodKey',v_period,'remaining',v_item.stock_cap-v_sold-p_quantity,
     'cost',jsonb_build_object('zhu',v_cost_zhu,'bodhi',v_cost_bodhi,'creation',v_cost_creation),
     'balance',jsonb_build_object('zhuguo',(v_balance->>'zhuguo')::int - v_cost_zhu,
       'putiguo',(v_balance->>'putiguo')::int - v_cost_bodhi,
@@ -177,10 +184,11 @@ BEGIN
     THEN RAISE EXCEPTION 'WORKSHOP_RECOVERY_REQUIRED'; END IF;
     -- As in the approved 12/14 periodic delivery, each pot independently
     -- chooses one of the six species and stays the same on receipt replay.
-    SELECT jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'species',1+floor(random()*6)::int,
+    SELECT jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'species',CASE WHEN p_species IS NULL THEN 1+floor(random()*6)::int ELSE p_species[n] END,
      'grade',v_planter_grade,'displayed',false,'acquiredAt',floor(extract(epoch FROM v_at)*1000)::bigint) ORDER BY n)
      INTO v_granted_pots FROM generate_series(1,p_quantity) n;
     v_receipt:=v_receipt||jsonb_build_object('delivery',jsonb_build_object('item',v_planter_grade,'quantity',p_quantity,'pots',v_granted_pots));
+    IF p_species IS NOT NULL THEN v_receipt:=v_receipt||jsonb_build_object('selectedSpecies',p_species); END IF;
   END IF;
 
   INSERT INTO public.farm_v2_terrace_fruit_orders
@@ -219,18 +227,25 @@ BEGIN
   END IF;
   RETURN v_receipt;
 END; $$;
+-- Compatibility for all pre-existing orders. It doesn't invent a choice.
+CREATE OR REPLACE FUNCTION public.farm_v2_terrace_fruit_shop_order(p_user uuid,p_request uuid,p_sku text,p_quantity integer)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $order$
+ SELECT public.farm_v2_terrace_fruit_shop_order(p_user,p_request,p_sku,p_quantity,NULL::integer[]);
+$order$;
 REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer),
+  public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer,integer[]),
   public.farm_v2_terrace_fruit_shop_view(uuid),public.farm_v2_terrace_treasure_snapshot(uuid) FROM PUBLIC;
 DO $acl$
 DECLARE r text;
 BEGIN
   FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
     IF EXISTS(SELECT FROM pg_catalog.pg_roles WHERE rolname=r) THEN
-      EXECUTE format('REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer), public.farm_v2_terrace_fruit_shop_view(uuid), public.farm_v2_terrace_treasure_snapshot(uuid) FROM %I',r);
+      EXECUTE format('REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer), public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer,integer[]), public.farm_v2_terrace_fruit_shop_view(uuid), public.farm_v2_terrace_treasure_snapshot(uuid) FROM %I',r);
     END IF;
   END LOOP;
 END $acl$;
 GRANT EXECUTE ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer),
+ public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer,integer[]),
  public.farm_v2_terrace_fruit_shop_view(uuid),public.farm_v2_terrace_treasure_snapshot(uuid) TO farm_v2_runtime;
 
 COMMIT;

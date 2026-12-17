@@ -1,5 +1,5 @@
 import { TERRACE_FRUIT_CATALOG } from "./terraceFruitCatalog.ts";
-import { parseFruitShopReceipt } from "./farmTerraceFruitShopTransport.ts";
+import { choicePlanterSku, parseFruitShopReceipt, validPlanterSelection } from "./farmTerraceFruitShopTransport.ts";
 import { parseTreasureSnapshot } from "./farmTerraceTreasureTransport.ts";
 
 const fruit = "farm/v2/terrace/fruit-shop";
@@ -30,6 +30,8 @@ export function assertTerraceShopReceipt(path: string, body: unknown, requestId:
     const approved = TERRACE_FRUIT_CATALOG.find(entry => entry.sku === command.sku);
     if ((approved && result.piece !== approved.piece) || !echoes(result.requestId,requestId) || result.sku !== command.sku ||
       result.quantity !== command.quantity || (result.piece !== null && !/^0[1-6]$/.test(result.piece))) throw invalid();
+    if (command.sku === choicePlanterSku && (!validPlanterSelection(command.selectedSpecies, command.quantity) ||
+      !command.selectedSpecies.every((species, i) => result.selectedSpecies?.[i] === species))) throw invalid();
     return;
   }
   if (Object.hasOwn(receipt,"requestId") && !echoes(receipt.requestId,requestId)) throw invalid();

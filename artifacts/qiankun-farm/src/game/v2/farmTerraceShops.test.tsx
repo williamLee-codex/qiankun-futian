@@ -102,6 +102,29 @@ describe("terrace hub in a browser", () => {
     await waitFor(() => expect(screen.getByText("本期剩餘 12")).toBeTruthy());
   });
 
+  it("requires each planter choice explicitly and preserves position on mobile", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const entry = { ...catalog[14]!, sku: "select-heaven-planter", label: "自選天級盆栽",
+      choiceSpecies: [1, 2, 3, 4, 5, 6] };
+    const read = { ...view, catalog: catalog.map((item, index) => index === 14 ? entry : item) };
+    const chosen = { ...receipt, sku: entry.sku, label: entry.label, periodKey: entry.periodKey, remaining: 0,
+      selectedSpecies: [2, 6], delivery: { pots: [{ species: 2, grade: "天" }, { species: 6, grade: "天" }] } };
+    const request = vi.fn().mockImplementation(async (_path: string, method: string) => method === "GET" ? read : chosen);
+    render(<FarmTerraceHub assetBase="/" fruitShop={fruitShopTransport(request, () => receipt.requestId)} />);
+    const button = await screen.findByRole("button", { name: "兌換 自選天級盆栽" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("自選天級盆栽 數量"), { target: { value: "2" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "第 2 盆品種" }), { target: { value: "6" } });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("combobox", { name: "第 1 盆品種" }), { target: { value: "2" } });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByText(/已兌換 月海曇、混沌晶華/)).toBeTruthy();
+    expect(request).toHaveBeenLastCalledWith("farm/v2/terrace/fruit-shop", "POST",
+      { sku: entry.sku, quantity: 2, requestId: receipt.requestId, selectedSpecies: [2, 6] }, receipt.requestId);
+    expect(button.disabled).toBe(true);
+  });
+
   it("shows the server refusal text instead of a false success", async () => {
     const order = vi.fn().mockRejectedValue(new FarmV2ApiError(409, "FARM_FRUIT_STOCK_EXHAUSTED"));
     render(<FarmTerraceHub assetBase="/" fruitShop={{ read: async () => view, order }} />);

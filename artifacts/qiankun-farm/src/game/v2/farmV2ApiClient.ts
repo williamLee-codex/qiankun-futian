@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
-import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
+import { choicePlanterSku, fruitShopTransport, validPlanterSelection } from "./farmTerraceFruitShopTransport.ts";
 import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
 import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
@@ -525,9 +525,14 @@ export function createFarmV2Api(input: {
     terraceFruitShopTransport: fruitShopTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),
       () => crypto.randomUUID(),
-      () => pendingJournal<{ sku?: unknown; quantity?: unknown }>("farm/v2/terrace/fruit-shop").flatMap(([body, requestId]) =>
-        typeof body?.sku === "string" && typeof body.quantity === "number"
-          ? [{ sku: body.sku, quantity: body.quantity, requestId }] : []),
+      () => pendingJournal<{ sku?: unknown; quantity?: unknown; selectedSpecies?: unknown }>("farm/v2/terrace/fruit-shop")
+        .flatMap(([body, requestId]) => {
+          if (typeof body?.sku !== "string" || typeof body.quantity !== "number") return [];
+          const intent = { sku: body.sku, quantity: body.quantity, requestId };
+          if (body.sku !== choicePlanterSku) return body.selectedSpecies === undefined ? [intent] : [];
+          return validPlanterSelection(body.selectedSpecies, body.quantity)
+            ? [{ ...intent, selectedSpecies: body.selectedSpecies }] : [];
+        }),
     ),
     terraceTreasureTransport: treasureTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import "./farmTerracePanels.css";
 import {
-  terraceErrorCode, terraceFruitErrorText, type FarmFruitShopTransport,
+  choicePlanterSku, validPlanterSelection, terraceErrorCode, terraceFruitErrorText, type FarmFruitShopTransport,
   type FruitShopPendingOrder, type FruitShopView,
 } from "./farmTerraceFruitShopTransport";
+import { getFarmV2Land, type FarmLandId } from "./canonicalLandData";
 import { terraceWriteUnconfirmed } from "./farmV2ApiClient";
 
 function fruitCostText(cost: { zhu: number; bodhi: number; creation: number }) {
@@ -34,6 +35,7 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [species, setSpecies] = useState<number[]>([]);
   const [pending, setPending] = useState<FruitShopPendingOrder | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
 
@@ -54,18 +56,31 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
   }, [props.transport]);
 
   const rows = useMemo(() => view?.catalog ?? [], [view]);
-  const order = async (sku: string, quantity: number, requestId?: string) => {
+  const order = async (sku: string, quantity: number, requestId?: string, selectedSpecies?: number[]) => {
     setBusy(sku); setError(""); setNotice("");
     try {
-      const receipt = await props.transport.order(sku, quantity, requestId);
-      setView(current => current === null ? current : {
-        balance: receipt.balance,
-        catalog: current.catalog.map(row => row.sku === receipt.sku
-          ? { ...row, soldInPeriod: row.soldInPeriod + receipt.quantity,
-              remaining: Math.max(0, row.remaining - receipt.quantity) }
-          : row),
-      });
-      setNotice(receipt.piece
+      const receipt = selectedSpecies
+        ? await props.transport.order(sku, quantity, requestId, selectedSpecies)
+        : await props.transport.order(sku, quantity, requestId);
+      // Replay receipts preserve original balances and stock, so refresh rather
+      // than applying a second decrement or replacing a newer displayed balance.
+      if (requestId) {
+        const latest = await props.transport.read().catch(() => null);
+        if (latest) setView(latest);
+        else setError("兌換已確認，但無法更新餘額與庫存。請重新開啟仙果寶閣。");
+      } else {
+        setView(current => current === null ? current : {
+          balance: receipt.balance,
+          catalog: current.catalog.map(row => {
+            if (row.sku !== receipt.sku || row.periodKey !== receipt.periodKey) return row;
+            const remaining = Math.min(row.remaining, receipt.remaining ?? Math.max(0, row.remaining - receipt.quantity));
+            return { ...row, soldInPeriod: row.stockCap - remaining, remaining };
+          }),
+        });
+      }
+      setNotice(receipt.selectedSpecies
+        ? `已兌換 ${receipt.selectedSpecies.map(id => getFarmV2Land(id as FarmLandId).cropName).join("、")}（${fruitCostText(receipt.cost)}）`
+        : receipt.piece
         ? `已兌換 ${receipt.label}，已收入仙緣珍藏`
         : `已兌換 ${receipt.label} ×${receipt.quantity}（${fruitCostText(receipt.cost)}）`);
       setPending(null); setUnconfirmed(false);
@@ -104,15 +119,19 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
       {pending && (
         <p className="terrace-panel__notice" role="status">
           上一筆兌換未取得確認；重試會沿用同一個交易編號，不會重複扣款。
-          <button type="button" disabled={busy !== ""} onClick={() => void order(pending.sku, pending.quantity, pending.requestId || undefined)}>
+          <button type="button" disabled={busy !== ""} onClick={() => void order(pending.sku, pending.quantity, pending.requestId || undefined, pending.selectedSpecies)}>
             重試原兌換
           </button>
         </p>
       )}
       {!view && !error && <p className="terrace-panel__loading">載入中…</p>}
       <ul className="terrace-panel__list">
-        {rows.map(row => (
-          <li key={row.sku} className="terrace-panel__item" data-grade={row.grade}>
+        {rows.map(row => {
+          const quantity = quantities[row.sku] ?? 1;
+          const choice = row.sku === choicePlanterSku;
+          const selected = species.slice(0, quantity);
+          const max = Math.max(1, Math.min(choice ? 2 : 99, row.remaining));
+          return <li key={row.sku} className="terrace-panel__item" data-grade={row.grade}>
             <div className="terrace-panel__label">
               <strong>{row.label}</strong>
               <span className="terrace-panel__grade">{row.grade}</span>
@@ -125,20 +144,34 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
             <div className="terrace-panel__stock">本期剩餘 {row.remaining}</div>
             <div className="terrace-panel__actions">
               <input
-                type="number" min={1} max={Math.max(1, row.remaining)} value={quantities[row.sku] ?? 1}
+                type="number" min={1} max={max} value={quantity}
                 aria-label={`${row.label} 數量`}
                 onChange={event => setQuantities(current => ({
                   ...current,
-                  [row.sku]: Math.min(Math.max(1, Number(event.target.value) || 1), Math.max(1, row.remaining)),
+                  [row.sku]: Math.min(Math.max(1, Math.trunc(Number(event.target.value)) || 1), max),
                 }))}
               />
-              <button type="button" disabled={busy !== "" || pending !== null || unconfirmed || row.remaining === 0}
-                onClick={() => void order(row.sku, quantities[row.sku] ?? 1)}>
+              {choice && row.choiceSpecies && row.remaining > 0 && Array.from({ length: quantity }, (_, i) => (
+                <label key={i}>
+                  第 {i + 1} 盆品種
+                  <select value={species[i] || ""} disabled={busy !== "" || pending !== null || unconfirmed}
+                    onChange={event => {
+                      const id = Number(event.target.value);
+                      setSpecies(old => Array.from({ length: Math.max(old.length, i + 1) }, (_, n) => n === i ? id : (old[n] ?? 0)));
+                    }}>
+                    <option value="">選擇品種</option>
+                    {row.choiceSpecies?.map(id => <option key={id} value={id}>{getFarmV2Land(id as FarmLandId).cropName}</option>)}
+                  </select>
+                </label>
+              ))}
+              <button type="button" disabled={busy !== "" || pending !== null || unconfirmed || quantity > row.remaining ||
+                  (choice && (!row.choiceSpecies || !validPlanterSelection(selected, quantity)))}
+                onClick={() => void order(row.sku, quantity, undefined, choice ? selected : undefined)}>
                 兌換 {row.label}
               </button>
             </div>
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
     </section>
   );
