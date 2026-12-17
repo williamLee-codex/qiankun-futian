@@ -481,8 +481,8 @@ export function createFarmV2Api(input: {
       gonggong: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
     } satisfies TerraceTransport,
     readTerraceCommerce: async () => {
-      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown; grid664LiveRead?:unknown; grid664Writes?:unknown; chestOpen?:unknown}}>("farm/v2/capabilities", "GET");
-      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true, grid664LiveRead: caps?.terrace?.grid664LiveRead === true, grid664Writes: caps?.terrace?.grid664Writes === true, chestOpen: caps?.terrace?.chestOpen === true };
+      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown; grid664LiveRead?:unknown; grid664Writes?:unknown; chestOpen?:unknown; eventLive?:unknown}}>("farm/v2/capabilities", "GET");
+      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true, grid664LiveRead: caps?.terrace?.grid664LiveRead === true, grid664Writes: caps?.terrace?.grid664Writes === true, chestOpen: caps?.terrace?.chestOpen === true, eventLive: caps?.terrace?.eventLive === true };
     },
     terraceFruitShopTransport: fruitShopTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),

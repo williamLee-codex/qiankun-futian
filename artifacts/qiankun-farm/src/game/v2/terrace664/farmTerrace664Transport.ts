@@ -11,11 +11,11 @@ import type { TerraceTransport } from "./terrace664Transport";
 export const TERRACE_664_BASE = "farm/v2/terrace/grid";
 
 type Scope = import("./terrace664Transport").TerraceMutationScope;
-const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot_not_strikeable",
+const terminal = new Set(["ok","none","daily_limit","weekly_closed","wrong_layer","slot_not_strikeable",
   "rock_required","no_obstacles","closed"]);
 
 export function terrace664PostPath(path:string) {
-  return ["tap","talisman","talisman/damage","gonggong"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
+  return ["tap","talisman","talisman/damage","gonggong","event"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
 }
 export function terrace664TerminalReceipt(result:unknown) {
   return Boolean(result && typeof result==="object" && terminal.has(String((result as {status?:unknown}).status)));
@@ -63,6 +63,7 @@ export function terrace664Transport(
     activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
     useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),
     gonggong: ({ requestId,scope }) => post("gonggong",scope,{},requestId),
+    interact: ({ requestId, scope, ambient }) => post("event",scope,{ambient},requestId),
     boards: () => request(`${TERRACE_664_BASE}/boards`, "GET"),
     quests: () => request(`${TERRACE_664_BASE}/quests`, "GET"),
   };

@@ -17,6 +17,7 @@ import {
   eventArtName,
   eventArtPath,
   TERRACE_ART,
+  TERRACE_DAILY_ART,
   type TalismanCode,
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, strikeable } from "./terrace664Grid";
@@ -37,6 +38,7 @@ export type FarmTerrace664Props = {
   preview?: boolean;
   writesEnabled?: boolean;
   layoutOnly?: boolean;
+  eventsEnabled?: boolean;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -52,7 +54,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, writesEnabled = false, layoutOnly = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, writesEnabled = false, layoutOnly = false, eventsEnabled = false }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
@@ -191,6 +193,18 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
     await read();
   });
 
+  const openEvent = (ambient: string) => run(async () => {
+    if (!eventsEnabled || !live || !scope || scope.layer > 12 || terrain !== "verified" || !transport.interact) return;
+    const payload=await transport.interact({requestId:crypto.randomUUID(),scope,ambient});
+    if(!payload || typeof payload!=="object") throw Error("EVENT_UNCONFIRMED");
+    const result=payload as {status?:string;event?:{tier?:number;sprite_code?:string;label?:string}};
+    if(result.status==="none") setMessage("本次未觸發天道事件。");
+    else if(result.status==="ok" && result.event?.label && typeof result.event.tier==="number" &&
+       eventArtName(result.event.tier,"",result.event.sprite_code)===result.event.label){
+      setMessage(result.event.label+(result.event.sprite_code==="descent-06"?"：獲得造化果 ×5。":"：已結算。"));
+    } else throw Error("EVENT_UNCONFIRMED");
+    await read();
+  });
   const openBoards = () => run(async () => {
     setTab("boards");
     setBoards(parseBoards(await transport.boards()));
@@ -320,6 +334,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
 
       <div className="terrace664__events">
         <h4>天道事件</h4>
+        {eventsEnabled && live && transport.interact && snapshot && !snapshot.buzhouOpen &&
+          <div className="terrace664__actions" aria-label="天道互動">
+            {Object.entries(TERRACE_DAILY_ART).map(([id,label])=><button key={id} type="button"
+              disabled={busy || terrain!=="verified"} onClick={()=>void openEvent(id.replace("daily-","ambient-"))}>{label}</button>)}
+          </div>}
         <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => {
           const art = eventArtPath(assetBase, event.tier, event.label, event.code);
           return <li key={`${event.at}-${index}`}>
