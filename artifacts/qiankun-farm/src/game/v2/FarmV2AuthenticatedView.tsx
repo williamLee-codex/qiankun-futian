@@ -152,13 +152,18 @@ export function FarmV2AuthenticatedView(props: {
       interiors.heaven = back => <Suspense fallback={hallLoading(back)}>
         <HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={transport} onClose={back}/></Suspense>;
     }
+    if (firstPurchaseApi?.readMountainState) {
+      const readState = firstPurchaseApi.readMountainState;
+      interiors.mountain = back => <Suspense fallback={hallLoading(back)}>
+        <MountainInterior onClose={back} readState={readState} /></Suspense>;
+    }
     if (capabilities.merit && firstPurchaseApi?.meritTransport) {
       const transport = firstPurchaseApi.meritTransport;
       interiors.merit = back => <Suspense fallback={hallLoading(back)}>
         <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
     }
     return interiors;
-  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport]);
+  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState]);
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
