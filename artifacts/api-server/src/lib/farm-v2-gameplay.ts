@@ -5,6 +5,8 @@ import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { decodeFarmAccessState } from "./farm-v2-json-codecs";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
+import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
+import { farmerMissionState } from "../../../qiankun-farm/src/game/v2/farmerMissionEvents";
 import {
   setFarmerLandEnabled,
   type FarmerSettlementActivity,
@@ -165,6 +167,7 @@ export function settleFarmV2Farmer(input: Input) {
       const harvestCarry: Parameters<typeof addWholeHarvestToReceipt>[0][] = [];
       const captureRank = history !== undefined && farmRankCaptureEnabled();
       let warehouse: typeof previousWarehouse = recordFarmAttendance(previousWarehouse, now);
+      let missions = player.missionState as MissionState;
       let creditedQuantity = 0;
       for (const [index, row] of rows.entries()) {
         const land = lands[index];
@@ -210,9 +213,12 @@ export function settleFarmV2Farmer(input: Input) {
             ),
           );
       }
-      if (JSON.stringify(previousWarehouse) !== JSON.stringify(warehouse)) await tx
+      missions = farmerMissionState(missions, farmerActivity, now);
+      const previousMissions = player.missionState as MissionState;
+      if (JSON.stringify(previousWarehouse) !== JSON.stringify(warehouse)
+        || JSON.stringify(previousMissions) !== JSON.stringify(missions)) await tx
         .update(farmV2PlayerStateTable)
-        .set({ warehouseState: warehouse, updatedAt: new Date(now) })
+        .set({ warehouseState: warehouse, missionState: missions, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
       return history ? attachRankEarnings({
         warehouse, creditedQuantity, farmerActivity, ...harvestCarry.length ? { harvestCarry } : {},

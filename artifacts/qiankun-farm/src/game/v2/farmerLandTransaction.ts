@@ -1,7 +1,9 @@
-import type { FarmerSettlementActivity, FarmerState } from "./farmerRuntime";
+import type { FarmerState } from "./farmerRuntime";
 import { settleFarmerLand } from "./farmerRuntime";
 import type { FarmLandEntity } from "./landRuntime";
 import type { FarmWarehouse } from "./warehouseRuntime";
+import type { MissionState } from "./missionRuntime";
+import { recordMissionEvent } from "./missionRuntime";
 import { depositHarvest } from "./warehouseRuntime";
 import { applyNewbieHarvestMultiplier } from "./timeRuntime";
 import { applyHarvestYield, formationBonuses } from "./formationEffects";
@@ -13,13 +15,14 @@ export function executeFarmerLandTransaction(input: {
   warehouse: FarmWarehouse;
   firstFarmEnteredAt: number;
   now: number;
-  onActivity?: (activity: FarmerSettlementActivity) => void;
+  missions?: MissionState;
 }): {
   land: FarmLandEntity;
   warehouse: FarmWarehouse;
   rawHarvestedQuantity: number;
   creditedHarvestQuantity: number;
   completedCycles: number;
+  missions?: MissionState;
 } {
   const landId = input.land.landId;
   const settlement = settleFarmerLand({
@@ -27,7 +30,6 @@ export function executeFarmerLandTransaction(input: {
     land: input.land,
     seedsAvailable: input.warehouse.seeds[landId],
     now: input.now,
-    onActivity: input.onActivity,
   });
 
   // FORMATION-EFFECT-001: the yield bonus is settled once, on the base batch,
@@ -66,5 +68,22 @@ export function executeFarmerLandTransaction(input: {
     rawHarvestedQuantity: settlement.harvestedQuantity,
     creditedHarvestQuantity,
     completedCycles: settlement.completedCycles,
+    // The farmer replants and harvests exactly like the manual path, so the
+    // daily and weekly task counters must count those cycles too.
+    missions: farmerMissionEvents(input.missions, settlement.completedCycles, input.now),
   };
+}
+
+function farmerMissionEvents(
+  missions: MissionState | undefined,
+  completedCycles: number,
+  now: number,
+): MissionState | undefined {
+  if (!missions) return undefined;
+  let next = missions;
+  for (let cycle = 0; cycle < completedCycles; cycle += 1) {
+    next = recordMissionEvent(next, "SOW", now);
+    next = recordMissionEvent(next, "HARVEST", now);
+  }
+  return next;
 }

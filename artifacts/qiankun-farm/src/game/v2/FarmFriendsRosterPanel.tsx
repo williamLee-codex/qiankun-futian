@@ -7,6 +7,7 @@ import {FarmFriendsRosterRules} from "./FarmFriendsRosterRules";
 import "./farmFriendsRosterPanel.css";
 import rosterDesktop from "./roster-art/desktop.webp";
 import rosterMobile from "./roster-art/mobile.webp";
+import { farmFriendThreshold } from "./farmFriendThresholds";
 
 type Mode = "desktop" | "mobile";
 type Destination = "cave" | "BORROW" | "ASSIST";
@@ -154,7 +155,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
       <button className="farm-friends-hit" type="button" aria-label="上一頁" disabled={page.page<=1} onClick={()=>props.onPage(page.page-1)}/>
       <output aria-live="polite" aria-label="目前與總頁數"><span>{page.page}</span><span className="sr-only">／</span><span>{page.totalPages}</span></output>
       <button className="farm-friends-hit" type="button" aria-label="下一頁" disabled={page.page>=page.totalPages} onClick={()=>props.onPage(page.page+1)}/>
-      <span className="sr-only">有效仙友 {props.statsVerified===false?"未核對":summary.friendCount+" 位"}</span>
+      <span className="sr-only" data-friend-threshold={props.statsVerified===false?"unverified":farmFriendThreshold(summary.friendCount).openMet?"open":"closed"}>有效仙友 {props.statsVerified===false?"未核對":summary.friendCount+" 位，"+farmFriendThreshold(summary.friendCount).label}</span>
     </div>
     <span className={"farm-friend-day-result"+(message?"":" sr-only")} role="status">{message}</span>
     </>}
