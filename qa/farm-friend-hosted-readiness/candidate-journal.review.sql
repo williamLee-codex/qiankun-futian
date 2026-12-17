@@ -29,6 +29,25 @@ ALTER TABLE farm_v2_friend_candidate_journal_v1.batches ENABLE ROW LEVEL SECURIT
 REVOKE ALL ON SCHEMA farm_v2_friend_candidate_journal_v1 FROM PUBLIC;
 REVOKE ALL ON TABLE farm_v2_friend_candidate_journal_v1.batches FROM PUBLIC;
 
+
+-- Identical physical boundary after switching to SECURITY DEFINER. The entry
+-- wrapper below authenticates session_user separately; the owner helper and
+-- data are never granted to that login.
+CREATE FUNCTION farm_v2_friend_candidate_journal_v1.target_is_owner_fixture()
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $catalog$
+ SELECT current_database()='farm_v2_acceptance_20261217' AND current_user='neondb_owner'
+ AND current_setting('server_version_num')::int/10000=18
+ AND EXISTS(SELECT FROM pg_database WHERE datname='neondb' AND datallowconn)
+ AND EXISTS(SELECT FROM pg_database WHERE datname=current_database() AND pg_get_userbyid(datdba)=current_user)
+ AND NOT EXISTS(SELECT FROM pg_database d CROSS JOIN LATERAL
+   aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) a WHERE d.datname=current_database()
+   AND a.grantee=0 AND a.privilege_type IN ('CONNECT','TEMPORARY'))
+ AND (SELECT count(*) FROM pg_settings WHERE context='postmaster' AND source='configuration file'
+   AND ((name='neon.project_id' AND setting='cool-heart-51218275') OR
+        (name='neon.branch_id' AND setting='br-billowing-star-bi0jjh9p')))=2
+$catalog$;
+REVOKE ALL ON FUNCTION farm_v2_friend_candidate_journal_v1.target_is_owner_fixture() FROM PUBLIC;
+
 CREATE FUNCTION farm_v2_friend_candidate_journal_v1.apply(
  p_action text,p_marker uuid,p_farm_deployment text,p_core_deployment text,
  p_farm_source text,p_core_source text,p_farm_host text,p_core_host text,
@@ -39,7 +58,7 @@ DECLARE
  day_ms bigint; success_count int; skip_count int; prev_success int; prev_skip int;
  locked boolean;
 BEGIN
- IF public.farm_v2_friend_batch_candidate_native_target_v1() IS DISTINCT FROM true
+ IF farm_v2_friend_candidate_journal_v1.target_is_owner_fixture() IS DISTINCT FROM true
  OR current_setting('transaction_isolation')<>'read committed'
  OR p_action IS NULL OR p_action NOT IN ('read','put','checkpoint','seal','lock','check-lock')
  OR p_marker IS NULL OR p_actor IS NULL OR p_request IS NULL OR p_kind IS NULL OR p_kind NOT IN ('ASSIST','BORROW')
@@ -119,4 +138,71 @@ BEGIN
  RETURN jsonb_build_object('plan',b.plan,'progress',b.progress,'receipt',b.receipt);
 END $fn$;
 REVOKE ALL ON FUNCTION farm_v2_friend_candidate_journal_v1.apply(text,uuid,text,text,text,text,text,text,uuid,uuid,text,jsonb) FROM PUBLIC;
+
+-- Owner-issued, temporary capability; never feed a Core token/session here.
+-- No role, seed or permission changes are part of this review migration.
+CREATE FUNCTION farm_v2_friend_candidate_journal_v1.scope_fingerprint(
+ p public.farm_v2_friend_batch_candidate_scope_v1
+) RETURNS bytea LANGUAGE sql STABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $pins$
+ SELECT sha256(convert_to(jsonb_build_array('qiankun-futian','fixed664-qa',p.marker,
+  p.farm_project,p.core_project,p.farm_environment,p.core_environment,p.farm_host,p.core_host,
+  p.farm_deployment,p.core_deployment,p.farm_source,p.core_source)::text,'UTF8'))
+$pins$;
+REVOKE ALL ON FUNCTION farm_v2_friend_candidate_journal_v1.scope_fingerprint(
+ public.farm_v2_friend_batch_candidate_scope_v1) FROM PUBLIC;
+
+
+CREATE TABLE farm_v2_friend_candidate_journal_v1.capabilities(
+ digest bytea PRIMARY KEY CHECK(octet_length(digest)=32),
+ marker uuid NOT NULL REFERENCES public.farm_v2_friend_batch_candidate_scope_v1,
+ actor uuid NOT NULL, request_id uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('ASSIST','BORROW')),
+ login_oid oid NOT NULL,
+ scope_digest bytea NOT NULL CHECK(octet_length(scope_digest)=32),
+ issued_at_ms bigint NOT NULL,
+ expires_at_ms bigint NOT NULL CHECK(expires_at_ms>issued_at_ms AND expires_at_ms::numeric-issued_at_ms<=120000),
+ revoked boolean NOT NULL DEFAULT false
+);
+ALTER TABLE farm_v2_friend_candidate_journal_v1.capabilities ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE farm_v2_friend_candidate_journal_v1.capabilities FROM PUBLIC;
+
+CREATE FUNCTION farm_v2_friend_candidate_journal_v1.invoke_capability(
+ opaque text,p_action text,p_payload jsonb
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $cap$
+DECLARE actor_role pg_roles%ROWTYPE; v farm_v2_friend_candidate_journal_v1.capabilities%ROWTYPE;
+ s public.farm_v2_friend_batch_candidate_scope_v1%ROWTYPE; ms bigint;
+BEGIN
+ IF farm_v2_friend_candidate_journal_v1.target_is_owner_fixture() IS DISTINCT FROM true
+ OR current_setting('transaction_isolation')<>'read committed'
+ OR session_user=current_user OR session_user::text !~ '^farm_v2_qa_[a-z0-9_]{2,36}$'
+ OR opaque IS NULL OR opaque !~ '^[A-Za-z0-9_-]{43}$'
+ OR p_action IS NULL OR p_action NOT IN ('read','put','lock','check-lock','checkpoint','seal')
+ OR (p_action IN ('read','lock','check-lock') AND p_payload IS NOT NULL)
+ OR (p_action IN ('put','checkpoint','seal') AND (jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
+     OR octet_length(p_payload::text)>98304))
+ THEN RAISE EXCEPTION 'FARM_FRIEND_JOURNAL_CAPABILITY_DENIED'; END IF;
+ SELECT * INTO actor_role FROM pg_roles WHERE rolname=session_user;
+ IF NOT FOUND OR NOT actor_role.rolcanlogin OR actor_role.rolsuper OR actor_role.rolbypassrls
+ OR actor_role.rolcreaterole OR actor_role.rolcreatedb OR actor_role.rolreplication
+ OR pg_has_role(session_user,current_user,'MEMBER')
+ OR pg_has_role(session_user,'pg_read_all_data','MEMBER')
+ OR pg_has_role(session_user,'pg_write_all_data','MEMBER')
+ OR pg_has_role(session_user,'pg_execute_server_program','MEMBER')
+ THEN RAISE EXCEPTION 'FARM_FRIEND_JOURNAL_CAPABILITY_DENIED'; END IF;
+ SELECT * INTO v FROM farm_v2_friend_candidate_journal_v1.capabilities c
+  WHERE c.digest=sha256(convert_to(opaque,'UTF8')) AND c.login_oid=actor_role.oid AND NOT c.revoked FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FARM_FRIEND_JOURNAL_CAPABILITY_DENIED'; END IF;
+ SELECT * INTO s FROM public.farm_v2_friend_batch_candidate_scope_v1 r WHERE r.marker=v.marker AND r.enabled FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FARM_FRIEND_JOURNAL_CAPABILITY_DENIED'; END IF;
+ ms:=floor(extract(epoch FROM clock_timestamp())*1000)::bigint;
+ IF v.scope_digest IS DISTINCT FROM farm_v2_friend_candidate_journal_v1.scope_fingerprint(s)
+ OR ms<v.issued_at_ms OR ms>=least(s.valid_until_ms,v.expires_at_ms)
+ OR (p_action='put' AND (p_payload->>'actorId',p_payload->>'requestId',coalesce(p_payload->>'kind','BORROW'))
+   IS DISTINCT FROM (v.actor::text,v.request_id::text,v.kind))
+ THEN RAISE EXCEPTION 'FARM_FRIEND_JOURNAL_CAPABILITY_DENIED'; END IF;
+ -- No marker, actor, kind, request, origin or deployment accepted from the app.
+ RETURN farm_v2_friend_candidate_journal_v1.apply(p_action,v.marker,s.farm_deployment,s.core_deployment,
+   s.farm_source,s.core_source,s.farm_host,s.core_host,v.actor,v.request_id,v.kind,p_payload);
+END $cap$;
+REVOKE ALL ON FUNCTION farm_v2_friend_candidate_journal_v1.invoke_capability(text,text,jsonb) FROM PUBLIC;
+
 COMMIT;
