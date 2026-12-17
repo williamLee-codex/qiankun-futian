@@ -25,9 +25,16 @@ describe("Farm V2 runtime capabilities", () => {
       friends: { oneClick: true, batch: false },
       talisman: true,
       merit: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, grid664Writes: false },
       harvest: { manual0051: true, quick0051: false },
     });
+  });
+
+  it("keeps a read-only candidate and older grid responses from enabling writes", () => {
+    for (const given of [{grid664: true}, {grid664: true, grid664Writes: "true"}, {grid664Writes: true}]) {
+      expect(parseFarmV2Capabilities({linlang: {}, terrace: given}).terrace.grid664Writes).toBe(false);
+    }
+    expect(parseFarmV2Capabilities({linlang: {}, terrace: {grid664: true, grid664Writes: true}}).terrace.grid664Writes).toBe(true);
   });
 
   it("asks the authoritative endpoint with the launch token", async () => {

@@ -8,9 +8,19 @@ describe("Farm V2 server capability authority", () => {
       friends: { oneClick: false, batch: false },
       talisman: false,
       merit: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, grid664Writes: false },
       harvest: { manual0051: false, quick0051: false },
     });
+  });
+
+  it("keeps standalone terrain a read-only capability", () => {
+    const read = { FARM_V2_TERRACE_GRID_664_ENABLED: "1" };
+    const write = { FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED: "1" };
+    expect(readFarmV2Capabilities(read).terrace).toMatchObject({grid664: true, grid664Writes: false});
+    expect(readFarmV2Capabilities(write).terrace).toMatchObject({grid664: false, grid664Writes: false});
+    expect(readFarmV2Capabilities({...read, ...write}).terrace).toMatchObject({grid664: true, grid664Writes: false});
+    const pinned = {...read, ...write, VERCEL_ENV: "preview", FARM_V2_TERRACE_GRID_WRITE_AUTHORITY_SHA256: "a".repeat(64)};
+    expect(readFarmV2Capabilities(pinned).terrace).toMatchObject({grid664: true, grid664Writes: true});
   });
 
   it("treats only the literal deployment value as enabled", () => {

@@ -9,7 +9,6 @@ import {
   TALISMANS,
   TAP_QUOTA,
   TERRACE_LAYERS,
-  TERRACE_TOTAL_BARRIER,
   WEEKLY_TAPS,
   dailyTapsForSeat,
   seatAssistBonus,
@@ -36,6 +35,7 @@ export type FarmTerrace664Props = {
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
   preview?: boolean;
+  writesEnabled?: boolean;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -51,7 +51,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, writesEnabled = false }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
@@ -135,10 +135,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const order = geometry && mobile ? mobileTranspose(geometry).order : geometry?.slots.map((cell) => cell.slot) ?? [];
   const columns = geometry ? (mobile ? mobileTranspose(geometry).cols : geometry.cols) : 1;
 
+  const readOnly = (!writesEnabled && !preview) || terrain === "drift";
   const scope=snapshot?.teamId ? {teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer} : undefined;
 
   const strike = (slot: number) => run(async () => {
-    if (!snapshot) return;
+    if (readOnly || !live || !snapshot) return;
     if (armed === "T04") {
       const cell = snapshot.slots.find((entry) => entry.slot === slot);
       const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), scope, id: "T04", slot: cell ? cell.slot : null }));
@@ -154,26 +155,30 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   });
 
   const auto = () => run(async () => {
+    if (readOnly || !live) return;
     const outcome = parseStrikeOutcome(await transport.strike({ requestId: crypto.randomUUID(), scope, slot: null, auto: true }));
     setMessage(outcome.status === "ok" ? `自動開荒：破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "無法自動開荒");
     await read();
   });
 
   const gonggong = () => run(async () => {
+    if (readOnly || !snapshot?.buzhouOpen) return;
     const outcome = parseGonggongOutcome(await transport.gonggong({ requestId: crypto.randomUUID(), scope }));
     setMessage(outcome.status === "ok" ? `共工神石：破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "共工神石未開啟");
     await read();
   });
 
   const activate = (id: TalismanCode) => run(async () => {
+    if (readOnly || !live) return;
     const answer = (await transport.activate({ requestId: crypto.randomUUID(), scope, id })) as { status?: string };
     setMessage(answer?.status === "ok" ? `已啟用${TALISMANS.find((entry) => entry.code === id)?.name ?? id}` : "目前無法啟用這張靈符");
     await read();
   });
 
   const quake = () => run(async () => {
+    if (readOnly || !live) return;
     const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), scope, id: "T06", slot: null }));
-    setMessage(outcome.status === "ok" ? `震山符：${outcome.targets.length} 格各破 1 點` : STATUS_TEXT[outcome.status] ?? "沒有可破的格");
+    setMessage(outcome.status === "ok" ? `震山符：命中 ${outcome.targets.length} 格，共破障 ${outcome.targets.reduce((sum, target) => sum + target.damage, 0)}` : STATUS_TEXT[outcome.status] ?? "沒有可破的格");
     await read();
   });
 
@@ -188,16 +193,15 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   });
 
   const barrier = snapshot ? snapshot.slots.reduce((sum, cell) => sum + Math.max(0, cell.barrier), 0) : 0;
-  const progress = snapshot ? Math.round((1 - barrier / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
   return <section className="terrace664" aria-label="天工仙境 664 格">
     <header className="terrace664__head">
       <h3>天工仙境・仙緣梯田</h3>
       <p role="status" className="terrace664__state">
-        {snapshot ? `${snapshot.layer} / 12 層・本層靈障 ${barrier}・已破 ${snapshot.clearedLayers} 層` : "讀取中"}
+        {snapshot ? (snapshot.buzhouOpen ? "共工神石・已破 12 層" : `${snapshot.layer} / 12 層・本層靈障 ${barrier}・已破 ${snapshot.clearedLayers} 層`) : "讀取中"}
         {preview && <span className="terrace664__preview">隔離預覽</span>}
       </p>
-      <progress max={100} value={snapshot ? Math.max(0, Math.min(100, progress)) : 0} aria-label="靈障進度" />
+      {snapshot && !preview && !writesEnabled && <p className="terrace664__hint">目前僅可查看地形，尚未開放敲擊。</p>}
     </header>
 
     <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
@@ -238,12 +242,12 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="仙緣梯田母圖" draggable={false} />
 
       {geometry && terrain !== "drift" && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid"
-        data-readonly={live ? "no" : "yes"}
-        aria-label={`第 ${geometry.layer} 層${live ? "" : "（唯讀核定地形）"}`}>
+        data-readonly={live && !readOnly ? "no" : "yes"}
+        aria-label={`第 ${geometry.layer} 層${live && !readOnly ? "" : "（唯讀核定地形）"}`}>
         {order.map((slot) => {
           const cell = geometry.slots[slot];
           if (!cell) return null;
-          const open = live && strikeable(geometry, slot) && !cell.cleared;
+          const open = !readOnly && live && strikeable(geometry, slot) && !cell.cleared;
           return <button key={slot} type="button" role="gridcell"
             className="terrace664__cell"
             data-material={cell.material}
@@ -257,10 +261,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       </div>}
 
       <div className="terrace664__actions">
-        <button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>
-        <button type="button" onClick={() => setArmed(armed === "T04" ? null : "T04")} disabled={busy || !snapshot} aria-pressed={armed === "T04"}>破岩符</button>
-        <button type="button" onClick={() => void quake()} disabled={busy || !snapshot}>震山符</button>
-        <button type="button" onClick={() => void gonggong()} disabled={busy || !snapshot?.buzhouOpen}>共工神石</button>
+        <button type="button" onClick={() => void auto()} disabled={readOnly || busy || !live || !geometry}>自動開荒</button>
+        <button type="button" onClick={() => setArmed(armed === "T04" ? null : "T04")} disabled={readOnly || busy || !live || !geometry} aria-pressed={armed === "T04"}>破岩符</button>
+        <button type="button" onClick={() => void quake()} disabled={readOnly || busy || !live || !geometry}>震山符</button>
+        <button type="button" onClick={() => void gonggong()} disabled={readOnly || busy || !snapshot?.buzhouOpen}>共工神石</button>
       </div>
 
       <p className="terrace664__quota">
@@ -279,7 +283,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
               <img className="terrace664__talisman-art" src={TERRACE_ART.talisman(assetBase, entry.code)} alt="" width={40} height={40} draggable={false} />
               <b>{entry.name}</b>・{entry.grade}・{entry.effect}
               <span className="terrace664__talisman-meta">（朱果 {entry.zhu}{entry.bodhi ? `／菩提 ${entry.bodhi}` : ""}・週供 {entry.weeklySupply}・週用 {entry.weeklyUseCap}・順序 {entry.order}）</span>
-              {spendable && !active && <button type="button" disabled={busy || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
+              {spendable && !active && <button type="button" disabled={readOnly || busy || !live || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
               {active && <span>・已啟用</span>}
               {!spendable && <span>・不周山不可用</span>}
             </li>;

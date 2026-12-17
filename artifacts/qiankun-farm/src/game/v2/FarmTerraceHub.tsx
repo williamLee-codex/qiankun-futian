@@ -23,6 +23,7 @@ export function FarmTerraceHub(props: {
   treasure?: FarmTreasureTransport;
   /** 664 grid; only bound while the server reports the capability. */
   grid664?: TerraceTransport;
+  grid664Writes?: boolean;
 }) {
   const tabs: { id: Tab; label: string }[] = [
     ...(props.chests ? [{ id: "chests" as const, label: "寶箱" }] : []),
@@ -30,7 +31,8 @@ export function FarmTerraceHub(props: {
     ...(props.treasure ? [{ id: "treasure" as const, label: "仙緣珍藏" }] : []),
     ...(props.grid664 ? [{ id: "grid" as const, label: "仙緣梯田" }] : []),
   ];
-  const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? "chests");
+  const [selected, setTab] = useState<Tab | null>(null);
+  const tab = tabs.some(x => x.id === selected) ? selected : tabs[0]?.id;
   if (tabs.length === 0) return null;
 
   return (
@@ -50,7 +52,7 @@ export function FarmTerraceHub(props: {
       )}
       {tab === "fruit" && props.fruitShop && <FarmFruitShopPanel transport={props.fruitShop} />}
       {tab === "treasure" && props.treasure && <FarmTreasureDisplayPanel transport={props.treasure} />}
-      {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} />}
+      {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} writesEnabled={props.grid664Writes === true} />}
     </div>
   );
 }

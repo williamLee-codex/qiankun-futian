@@ -26,12 +26,6 @@
   font-size: 0.7rem;
 }
 
-.terrace664 progress {
-  width: 100%;
-  height: 0.4rem;
-  accent-color: #c08b3a;
-}
-
 .terrace664__tabs {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,4 @@
+import {farmTerraceGridWritePin} from "./farm-v2-capabilities";
 import {createHash} from "node:crypto";
 import {SEALED_TERRAIN_SHA256} from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 import {verifyFarmTerraceWriteReply,type TerraceGridWriteCommand} from "../routes/farm-v2-terrace-grid-writes";
@@ -28,9 +29,8 @@ const run=`select farm_v2_terrace.apply_grid_action_v1(
  * choose randomness or consume the shared daily ledger. */
 export function createFarmTerraceGridTransaction(connect:()=>Promise<Connection>,env=()=>process.env){
  return async (command:TerraceGridWriteCommand)=>{
-  const e=env(),claimed=e.FARM_V2_TERRACE_GRID_WRITE_AUTHORITY_SHA256;
-  if(e.FARM_V2_TERRACE_GRID_664_ENABLED!=="1"||e.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED!=="1"||
-     !claimed||!/^[0-9a-f]{64}$/.test(claimed)||!["preview","production"].includes(e.VERCEL_ENV??""))return unknown();
+  const claimed=farmTerraceGridWritePin(env());
+  if(!claimed)return unknown();
   let c:Connection|undefined,active=false,destroy=false,awaitingCommit=false;
   try{
    c=await connect();

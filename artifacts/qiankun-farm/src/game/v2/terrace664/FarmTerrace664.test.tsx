@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmTerrace664 } from "./FarmTerrace664";
 import { createTerracePreviewTransport } from "./terrace664Preview";
@@ -20,6 +20,22 @@ describe("天工仙境 664 地圖", () => {
     expect(screen.getByText(/本層靈障 2440/)).toBeTruthy();
     expect(screen.getByRole("list", { name: "十二層進度" }).children).toHaveLength(12);
     expect(screen.getByText("隔離預覽")).toBeTruthy();
+  });
+
+  it("shows the authoritative grid without allowing any write on an unactivated deployment", async () => {
+    const source = createTerracePreviewTransport({ power: 106, seed: 77 });
+    const strike = vi.fn(source.strike), useDamage = vi.fn(source.useDamage);
+    render(<FarmTerrace664 transport={{ ...source, strike, useDamage }} assetBase="/" />);
+    const cells = await screen.findAllByRole("gridcell") as HTMLButtonElement[];
+    expect(cells).toHaveLength(16);
+    expect(cells.every(button => button.disabled)).toBe(true);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText("目前僅可查看地形，尚未開放敲擊。")).toBeTruthy();
+    fireEvent.click(cells[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "自動開荒" }));
+    fireEvent.click(screen.getByRole("button", { name: "震山符" }));
+    expect(strike).not.toHaveBeenCalled();
+    expect(useDamage).not.toHaveBeenCalled();
   });
 
   it("strikes a water edge cell and locks the inland ones", async () => {
@@ -61,7 +77,7 @@ describe("天工仙境 664 地圖", () => {
     mount();
     await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
     fireEvent.click(screen.getByRole("button", { name: "震山符" }));
-    await waitFor(() => expect(screen.getByText(/震山符：[123] 格各破 1 點/)).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText(/震山符：命中 [123] 格，共破障 [0-9]+/)).toBeTruthy(), { timeout: 3000 });
   });
 
   it("keeps 共工神石 closed until the twelve layers are done", async () => {
@@ -158,7 +174,7 @@ describe("天工仙境 664 地圖", () => {
     const rows = screen.getAllByRole("listitem").filter((item) => item.querySelector(".terrace664__talisman-art"));
     expect(rows).toHaveLength(12);
     const t01 = screen.getByText("天工保底符").closest("li") as HTMLElement;
-    expect(t01.textContent).toContain("三次印記敲擊至少三枚");
+    expect(t01.textContent).toContain("接下來三次印記敲擊，每次不足三枚時補至三枚");
     expect(t01.textContent).toContain("週供 5・週用 5");
     expect(t01.querySelector("img")?.getAttribute("src")).toBe("/images/farm/terrace/talismans/T01.png");
     const t05 = screen.getByText("天工裂地符").closest("li") as HTMLElement;
