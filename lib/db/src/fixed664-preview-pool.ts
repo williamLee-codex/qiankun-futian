@@ -8,7 +8,7 @@ export function fixed664ReadPoolConfig(env: NodeJS.ProcessEnv): pg.PoolConfig | 
   try {
     const u=new URL(env.FARM_V2_FIXED664_READ_DATABASE_URL??"");
     if(!["postgres:","postgresql:"].includes(u.protocol)||u.hostname!==hostname||
-       u.pathname!=="/neondb"||u.username!=="farm_terrace_664_preview"||!u.password||
+       u.pathname!=="/neondb"||u.username!=="farm_terrace_664_preview_20261217"||!u.password||
        (u.port&&u.port!=="5432")||u.hash||u.searchParams.getAll("sslmode").length!==1||
        !["require","verify-full"].includes(u.searchParams.get("sslmode")??"")||
        [...u.searchParams.keys()].some(k=>k!=="sslmode"))return null;
