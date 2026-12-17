@@ -1,0 +1,1 @@
+{"name":"farm-oh-long-proof","type":"module","private":true,"dependencies":{"@vercel/oidc":"4.0.0","@sparticuz/chromium":"143.0.4","playwright-core":"1.57.0"}}
