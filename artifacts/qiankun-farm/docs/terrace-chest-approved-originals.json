@@ -1,0 +1,34 @@
+{
+  "approvedDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+  "archiveSha256": "11fdcf13c046fc23ec1ff9dba4f1f6ca9538322d3df8ede5ec649cba52dca294",
+  "scope": "static assets only; no transaction or feature flag change",
+  "art": [
+    {
+      "tier": "F",
+      "original": "凡藏天工寶箱.png",
+      "file": "images/farm/terrace/chest/chest-common.png",
+      "sha256": "c2eac3c33f875de97a8a70025852a2f479679a11df50875dea615d746adb4683",
+      "width": 1024,
+      "height": 1024,
+      "colorType": "RGBA"
+    },
+    {
+      "tier": "L",
+      "original": "靈藏天工寶箱.png",
+      "file": "images/farm/terrace/chest/chest-spirit.png",
+      "sha256": "40a890f75f5029c16abb9096d5d7b3223484f3b8e796d693a0c7b4b03242dc0a",
+      "width": 1024,
+      "height": 1024,
+      "colorType": "RGBA"
+    },
+    {
+      "tier": "X",
+      "original": "玄藏天工寶箱.png",
+      "file": "images/farm/terrace/chest/chest-mystic.png",
+      "sha256": "d4bf024e4d399a67cedb9f5f493a362d605ef3ddadee4893a4ba1246f9b83975",
+      "width": 1024,
+      "height": 1024,
+      "colorType": "RGBA"
+    }
+  ]
+}
