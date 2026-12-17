@@ -14,7 +14,7 @@ export type FarmV2Capabilities = {
   friends: { oneClick: boolean; batch: boolean };
   talisman: boolean;
   merit: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -40,6 +40,7 @@ export function readFarmV2Capabilities(
     terrace: {
       fruitShop: enabled(env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED),
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
+      grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
     },
     harvest: {
       manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),

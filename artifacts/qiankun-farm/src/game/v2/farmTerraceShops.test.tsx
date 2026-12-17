@@ -7,6 +7,7 @@ import {
 } from "./farmTerraceFruitShopTransport";
 import { parseTreasureSnapshot, terraceTreasureErrorText, treasureTransport } from "./farmTerraceTreasureTransport";
 import { FarmV2ApiError } from "./farmV2ApiClient";
+import { createTerracePreviewTransport } from "./terrace664/terrace664Preview";
 
 const at = "2026-12-16T00:00:00.000Z";
 const catalog = [
@@ -121,5 +122,20 @@ describe("terrace hub in a browser", () => {
     render(<FarmTerraceHub assetBase="/" fruitShop={{ read: async () => view, order: vi.fn() }} />);
     const panel = await screen.findByLabelText("仙果寶閣");
     expect(panel.getAttribute("data-layout")).toBe("mobile");
+  });
+});
+
+describe("terrace 664 grid tab", () => {
+  const chests = { transport: { read: async () => ({ status: "ok", sealed: { F: 1, L: 0, X: 0 } }), open: async () => ({}) } };
+
+  it("stays hidden until the server reports the capability", () => {
+    render(<FarmTerraceHub assetBase="/" chests={chests} />);
+    expect(screen.queryByRole("tab", { name: "仙緣梯田" })).toBeNull();
+  });
+
+  it("opens the 664 map when the transport is bound", async () => {
+    render(<FarmTerraceHub assetBase="/" chests={chests} grid664={createTerracePreviewTransport({ seed: 5 })} />);
+    fireEvent.click(screen.getByRole("tab", { name: "仙緣梯田" }));
+    expect(await screen.findByText(/1 \/ 12 層/)).toBeTruthy();
   });
 });

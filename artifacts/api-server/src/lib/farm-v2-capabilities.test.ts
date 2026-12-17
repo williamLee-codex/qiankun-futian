@@ -8,7 +8,7 @@ describe("Farm V2 server capability authority", () => {
       friends: { oneClick: false, batch: false },
       talisman: false,
       merit: false,
-      terrace: { fruitShop: false, treasureDisplay: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });

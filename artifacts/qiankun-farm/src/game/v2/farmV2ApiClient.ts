@@ -2,6 +2,7 @@
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
+import { terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { meritTransport } from "./farmV2MeritTransport.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
@@ -456,6 +457,10 @@ export function createFarmV2Api(input: {
       () => crypto.randomUUID(),
     ),
     terraceTreasureTransport: treasureTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terrace664Transport: terrace664Transport(
       (path, method, body) => request<unknown>(path, method, body),
       () => crypto.randomUUID(),
     ),

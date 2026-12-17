@@ -10,7 +10,7 @@ export type FarmV2Capabilities = {
   friends: { oneClick: boolean; batch: boolean };
   talisman: boolean;
   merit: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -19,7 +19,7 @@ export const CLOSED_FARM_V2_CAPABILITIES: FarmV2Capabilities = {
   friends: { oneClick: false, batch: false },
   talisman: false,
   merit: false,
-  terrace: { fruitShop: false, treasureDisplay: false },
+  terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
   harvest: { manual0051: false, quick0051: false },
 };
 
@@ -47,6 +47,7 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
     terrace: {
       fruitShop: group((value as { terrace?: unknown }).terrace)("fruitShop"),
       treasureDisplay: group((value as { terrace?: unknown }).terrace)("treasureDisplay"),
+      grid664: group((value as { terrace?: unknown }).terrace)("grid664"),
     },
     harvest: { manual0051: harvest("manual0051"), quick0051: harvest("quick0051") },
   };

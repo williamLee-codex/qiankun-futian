@@ -917,7 +917,8 @@ export function FarmV2AuthenticatedView(props: {
         chestTab={<FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
           chests={terraceChests}
           fruitShop={capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined}
-          treasure={capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined} />}
+          treasure={capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined}
+          grid664={capabilities.terrace.grid664 ? firstPurchaseApi?.terrace664Transport : undefined} />}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"

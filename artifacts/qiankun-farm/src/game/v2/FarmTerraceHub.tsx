@@ -6,8 +6,10 @@ import { FarmTreasureDisplayPanel } from "./FarmTreasureDisplayPanel";
 import type { FarmTerraceChestTransport } from "./farmTerraceChestTransport";
 import type { FarmFruitShopTransport } from "./farmTerraceFruitShopTransport";
 import type { FarmTreasureTransport } from "./farmTerraceTreasureTransport";
+import type { TerraceTransport } from "./terrace664/terrace664Transport";
+import { FarmTerrace664 } from "./terrace664/FarmTerrace664";
 
-type Tab = "chests" | "fruit" | "treasure";
+type Tab = "chests" | "fruit" | "treasure" | "grid";
 
 /**
  * One terrace surface: the released chest bag plus the two shops that are only
@@ -19,11 +21,14 @@ export function FarmTerraceHub(props: {
   chests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
   fruitShop?: FarmFruitShopTransport;
   treasure?: FarmTreasureTransport;
+  /** 664 grid; only bound while the server reports the capability. */
+  grid664?: TerraceTransport;
 }) {
   const tabs: { id: Tab; label: string }[] = [
     ...(props.chests ? [{ id: "chests" as const, label: "寶箱" }] : []),
     ...(props.fruitShop ? [{ id: "fruit" as const, label: "仙果寶閣" }] : []),
     ...(props.treasure ? [{ id: "treasure" as const, label: "仙緣珍藏" }] : []),
+    ...(props.grid664 ? [{ id: "grid" as const, label: "仙緣梯田" }] : []),
   ];
   const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? "chests");
   if (tabs.length === 0) return null;
@@ -45,6 +50,7 @@ export function FarmTerraceHub(props: {
       )}
       {tab === "fruit" && props.fruitShop && <FarmFruitShopPanel transport={props.fruitShop} />}
       {tab === "treasure" && props.treasure && <FarmTreasureDisplayPanel transport={props.treasure} />}
+      {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} />}
     </div>
   );
 }

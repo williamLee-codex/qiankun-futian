@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { FarmTerrace664 } from "./FarmTerrace664";
+import { createTerracePreviewTransport } from "./terrace664Preview";
+import { TERRACE_LAYERS } from "./terrace664Spec";
+
+afterEach(cleanup);
+
+function mount(options: Parameters<typeof createTerracePreviewTransport>[0] = {}) {
+  const transport = createTerracePreviewTransport({ power: 106, seed: 77, ...options });
+  render(<FarmTerrace664 transport={transport} assetBase="/" preview />);
+  return transport;
+}
+
+describe("天工仙境 664 地圖", () => {
+  it("opens on the first layer with the approved 靈障 total", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    expect(screen.getByText(/本層靈障 2440/)).toBeTruthy();
+    expect(screen.getByRole("list", { name: "十二層進度" }).children).toHaveLength(12);
+    expect(screen.getByText("隔離預覽")).toBeTruthy();
+  });
+
+  it("strikes a water edge cell and locks the inland ones", async () => {
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    const cells = screen.getAllByRole("gridcell") as HTMLButtonElement[];
+    expect(cells.slice(12).every((cell) => cell.disabled)).toBe(true);
+    const before = Number(cells[0].textContent);
+    fireEvent.click(cells[0]);
+    await waitFor(() => expect(screen.getByText(/破障 \d+，印記 \+/)).toBeTruthy());
+    await waitFor(() => expect(Number(screen.getAllByRole("gridcell")[0].textContent)).toBeLessThan(before));
+  });
+
+  it("auto 開荒 strikes without picking a cell and reports the quota", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/今日敲擊：印記 3/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "自動開荒" }));
+    await waitFor(() => expect(screen.getByText(/自動開荒：破障/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/印記 2/)).toBeTruthy());
+  });
+
+  it("refuses a 破岩符 on soil and spends nothing", async () => {
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    fireEvent.click(screen.getByRole("button", { name: "破岩符" }));
+    const soil = (screen.getAllByRole("gridcell") as HTMLButtonElement[])
+      .find((cell) => cell.getAttribute("aria-label")?.startsWith("荒土"))!;
+    fireEvent.click(soil);
+    await waitFor(() => expect(screen.getByText("破岩符只能用在岩石格")).toBeTruthy());
+    expect(screen.getByText(/今日敲擊：印記 3/)).toBeTruthy();
+  });
+
+  it("hits at most three cells with a 震山符", async () => {
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    fireEvent.click(screen.getByRole("button", { name: "震山符" }));
+    await waitFor(() => expect(screen.getByText(/震山符：[123] 格各破 1 點/)).toBeTruthy(), { timeout: 3000 });
+  });
+
+  it("keeps 共工神石 closed until the twelve layers are done", async () => {
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    expect((screen.getByRole("button", { name: "共工神石" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows the three boards on demand", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: "三榜" }));
+    await waitFor(() => expect(screen.getByText("同心榜")).toBeTruthy());
+    expect(screen.getByText("天工榜")).toBeTruthy();
+    expect(screen.getByText("破障榜")).toBeTruthy();
+  });
+
+  it("shows the 尋寶 and 勳章 lines on demand", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: "尋寶與勳章" }));
+    await waitFor(() => expect(screen.getByText("天工尋寶")).toBeTruthy());
+    expect(screen.getByText("破障勳章")).toBeTruthy();
+  });
+
+  it("switches to the phone grid and keeps every slot", async () => {
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    fireEvent.click(screen.getByRole("button", { name: "桌機格線" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "手機格線" })).toBeTruthy());
+    expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots);
+  });
+});

@@ -25,7 +25,7 @@ describe("Farm V2 runtime capabilities", () => {
       friends: { oneClick: true, batch: false },
       talisman: true,
       merit: false,
-      terrace: { fruitShop: false, treasureDisplay: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
       harvest: { manual0051: true, quick0051: false },
     });
   });
