@@ -6,6 +6,7 @@ import { decodeFarmAccessState } from "./farm-v2-json-codecs";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
 import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
+import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
 import {
   setFarmerLandEnabled,
   type FarmerState,
@@ -129,7 +130,9 @@ export function settleFarmV2Farmer(input: Input) {
         throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
       const previousWarehouse = player.warehouseState as FarmWarehouse;
       let warehouse = recordFarmAttendance(previousWarehouse, now);
+      let missions = player.missionState as MissionState;
       let creditedQuantity = 0;
+      let completedCycles = 0;
       for (const row of rows) {
         const land = farmV2LandRowToEntity(row);
         const result = executeFarmerLandTransaction({
@@ -138,9 +141,12 @@ export function settleFarmV2Farmer(input: Input) {
           warehouse,
           firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
           now,
+          missions,
         });
         warehouse = result.warehouse;
         creditedQuantity += result.creditedHarvestQuantity;
+        completedCycles += result.completedCycles;
+        if (result.missions) missions = result.missions;
         if (JSON.stringify(land) === JSON.stringify(result.land)) continue;
         await tx
           .update(farmV2LandTable)
@@ -155,11 +161,13 @@ export function settleFarmV2Farmer(input: Input) {
             ),
           );
       }
-      if (JSON.stringify(previousWarehouse) !== JSON.stringify(warehouse)) await tx
+      const previousMissions = player.missionState as MissionState;
+      if (JSON.stringify(previousWarehouse) !== JSON.stringify(warehouse)
+        || JSON.stringify(previousMissions) !== JSON.stringify(missions)) await tx
         .update(farmV2PlayerStateTable)
-        .set({ warehouseState: warehouse, updatedAt: new Date(now) })
+        .set({ warehouseState: warehouse, missionState: missions, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
-      return { warehouse, creditedQuantity };
+      return { warehouse, creditedQuantity, completedCycles };
     },
   });
 }
