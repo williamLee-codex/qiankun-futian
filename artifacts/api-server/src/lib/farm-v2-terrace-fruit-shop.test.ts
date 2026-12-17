@@ -41,6 +41,12 @@ describe("仙果寶閣 order plan", () => {
     expect(planFruitShopOrder({ balance: rich, order: { sku: "dao-wheel", quantity: 1 }, soldInPeriod: 0, at }).piece).toBe("06");
   });
 
+  it("keeps a lifetime piece to a single unit", () => {
+    expect(() => planFruitShopOrder({ balance: rich, order: { sku: "dao-wheel", quantity: 2 }, soldInPeriod: 0, at }))
+      .toThrow("FARM_FRUIT_PIECE_QUANTITY");
+    expect(planFruitShopOrder({ balance: rich, order: { sku: "spirit-beast-food", quantity: 2 }, soldInPeriod: 0, at }).piece).toBeNull();
+  });
+
   it("refuses an unknown sku, a zero quantity and a short balance", () => {
     expect(() => planFruitShopOrder({ balance: rich, order: { sku: "free-lunch", quantity: 1 }, soldInPeriod: 0, at })).toThrow("FARM_FRUIT_SKU_UNKNOWN");
     expect(() => planFruitShopOrder({ balance: rich, order: { sku: "spirit-beast-food", quantity: 0 }, soldInPeriod: 0, at })).toThrow("FARM_FRUIT_QUANTITY");

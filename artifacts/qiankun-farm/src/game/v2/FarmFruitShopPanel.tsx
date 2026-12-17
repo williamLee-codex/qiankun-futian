@@ -65,7 +65,9 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
               remaining: Math.max(0, row.remaining - receipt.quantity) }
           : row),
       });
-      setNotice(`已兌換 ${receipt.label} ×${receipt.quantity}（${fruitCostText(receipt.cost)}）`);
+      setNotice(receipt.piece
+        ? `已兌換 ${receipt.label}，已收入仙緣珍藏`
+        : `已兌換 ${receipt.label} ×${receipt.quantity}（${fruitCostText(receipt.cost)}）`);
       setPending(null); setUnconfirmed(false);
     } catch (cause) {
       setError(terraceFruitErrorText(terraceErrorCode(cause)));

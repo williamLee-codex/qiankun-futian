@@ -135,6 +135,19 @@ describe("terrace hub in a browser", () => {
     await waitFor(() => expect(screen.queryByText(/上一筆兌換未取得確認/)).toBeNull());
   });
 
+  it("says a purchased piece goes straight into 仙緣珍藏", async () => {
+    const order = vi.fn().mockResolvedValue({ ...receipt, sku: "amethyst-tree", label: "紫晶寶樹", grade: "仙藏", piece: "01" });
+    const transport = { read: async () => view, order };
+    render(<FarmTerraceHub assetBase="/" fruitShop={transport} />);
+    fireEvent.click(await screen.findByRole("button", { name: "兌換 百味糧" }));
+    expect((await screen.findByRole("status")).textContent).toContain("已兌換 紫晶寶樹，已收入仙緣珍藏");
+  });
+
+  it("names the refusal codes for an owned or oversized piece", () => {
+    expect(terraceFruitErrorText("FARM_FRUIT_PIECE_OWNED")).toBe("已擁有此珍藏，不需重複兌換");
+    expect(terraceFruitErrorText("FARM_FRUIT_PIECE_QUANTITY")).toBe("珍藏每次只能兌換一件");
+  });
+
   it("holds an order whose id is unknown instead of resending it", async () => {
     const unconfirmed = vi.fn().mockRejectedValue(new TypeError("network down"));
     const first = render(<FarmTerraceHub assetBase="/" fruitShop={{ read: async () => view, order: unconfirmed }} />);

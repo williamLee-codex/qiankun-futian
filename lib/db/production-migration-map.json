@@ -145,6 +145,22 @@
       ],
       "executionAuthorized": false,
       "note": "batch slot 0010 registers migration file 0020; applies after 0014"
+    },
+    {
+      "id": "0011",
+      "name": "farm_v2_terrace_treasure_ownership_on_order",
+      "file": "lib/db/migrations/0021_farm_v2_terrace_treasure_ownership_on_order.sql",
+      "version": "20261215000107",
+      "sha256": "f63b906ac591d27b14aa8ef9ad01c98d95f2c3d5c796b898b17ed4742ae657cd",
+      "targets": [
+        "farm_v2_terrace_treasure_ownership",
+        "farm_v2_terrace_fruit_orders"
+      ],
+      "functions": [
+        "public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0011 registers migration file 0021; applies after 0014; grants the piece a paid order buys, backfills earlier paid pieces, and adds the missing farm_v2_runtime RLS policies for the terrace shop tables"
     }
   ]
 }

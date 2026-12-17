@@ -5,6 +5,7 @@ const sku = /^[a-z]+(?:-[a-z]+)*$/;
 const knownErrors = new Set([
   "FARM_FRUIT_SKU_UNKNOWN", "FARM_FRUIT_QUANTITY", "FARM_FRUIT_STOCK_EXHAUSTED",
   "FARM_FRUIT_BALANCE_INSUFFICIENT", "FARM_FRUIT_AMOUNT_OVERFLOW", "FARM_FRUIT_LEDGER_DRIFT",
+  "FARM_FRUIT_PIECE_OWNED", "FARM_FRUIT_PIECE_QUANTITY",
 ]);
 
 function orderBody(input: unknown) {

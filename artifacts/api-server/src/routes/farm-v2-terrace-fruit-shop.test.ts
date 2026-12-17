@@ -82,6 +82,10 @@ describe("仙果寶閣 route", () => {
     const response = await short.invoke("POST", { sku: "spirit-beast-food", quantity: 1, requestId });
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: "FARM_FRUIT_BALANCE_INSUFFICIENT" });
+    const owned = harness({ fail: new Error("FARM_FRUIT_PIECE_OWNED") });
+    const repeat = await owned.invoke("POST", { sku: "amethyst-tree", quantity: 1, requestId });
+    expect(repeat.status).toBe(409);
+    expect(repeat.body).toEqual({ error: "FARM_FRUIT_PIECE_OWNED" });
     const broken = harness({ fail: new Error("connection reset") });
     expect((await broken.invoke("GET")).status).toBe(503);
     expect((await broken.invoke("GET")).body).toEqual({ error: "FARM_FRUIT_UNAVAILABLE" });

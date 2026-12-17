@@ -85,6 +85,8 @@ const messages: Record<string, string> = {
   FARM_FRUIT_QUANTITY: "數量不正確",
   FARM_FRUIT_LEDGER_DRIFT: "帳目異常，請重新整理",
   FARM_FRUIT_AMOUNT_OVERFLOW: "金額超出上限",
+  FARM_FRUIT_PIECE_OWNED: "已擁有此珍藏，不需重複兌換",
+  FARM_FRUIT_PIECE_QUANTITY: "珍藏每次只能兌換一件",
   FARM_FRUIT_UNAVAILABLE: "仙果寶閣暫時無法使用",
   TERRACE_FRUIT_CLOSED: "仙果寶閣尚未開放",
   TERRACE_FRUIT_FARM_IDENTITY_REQUIRED: "請先由農場入口登入",
