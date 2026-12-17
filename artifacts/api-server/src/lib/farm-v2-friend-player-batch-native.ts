@@ -1,4 +1,5 @@
 import {pool} from "@workspace/db";
+import {farmAuthorityPool} from "./farm-v2-authority";
 import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
 import {withFarmFriendAuthority,type CandidateHeldGrantScope,type CandidateHeldEndScope} from "./farm-v2-friend-authority";
@@ -41,6 +42,50 @@ export function bindNativeCandidateFriendBatchChild(input:{
     action.requestId!==friendBatchChildId(actorId,requestId,targetId,kind))throw refused();
   return "farm-"+kind.toLowerCase()+"-all:"+expectedFarmDayStart+":"+action.requestId;
  }
+  async function recoverEndForReceipt(a:BatchChildAction,key:string){
+    const pending=()=>new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+    const exactArgs=[actorId,a.targetId,requestId,key,kind,a.expectedFarmDayStart];
+    const {rows}=await farmAuthorityPool.query(
+      `SELECT p.operation_id AS "operationId",p.target_operation_id AS "targetOperationId",
+        (x.core_settled_at IS NOT NULL AND y.core_settled_at IS NOT NULL) AS "coreSettled"
+        FROM public.farm_v2_friend_batch_pair_v1 p
+        JOIN public.farm_v2_authorization_attempt x ON x.id=p.operation_id AND x.user_id=p.actor_id::text
+          AND x.request_id=p.request_id AND x.action='FRIEND:'||p.kind
+        JOIN public.farm_v2_authorization_attempt y ON y.id=p.target_operation_id AND y.user_id=p.target_id::text
+          AND y.request_id=p.request_id AND y.action=x.action
+        WHERE p.actor_id=$1 AND p.target_id=$2 AND p.parent_id=$3 AND p.request_id=$4
+          AND p.kind=$5 AND p.day_start=$6 AND x.state IN ('SETTLED','FENCED') AND y.state IN ('SETTLED','FENCED')
+          AND (x.core_settled_at IS NULL)=(y.core_settled_at IS NULL)
+        LIMIT 2`,exactArgs);
+    const [pair]=rows;
+    if(rows.length!==1||!id.test(pair?.operationId??"")||!id.test(pair?.targetOperationId??"")||
+       pair.operationId===pair.targetOperationId||typeof pair.coreSettled!=="boolean")throw pending();
+    if(pair.coreSettled)return;
+    // No second economic action. Pair must already have durable local final state.
+    // If the local result of the original COMMIT is not known, the separate
+    // operator reconciliation path remains required; never release by age.
+    if(typeof input.settleHeldChild!=="function"||!await input.checkPrivateScope())throw pending();
+    const settled=await input.settleHeldChild(Object.freeze({
+       actorId,targetId:a.targetId,kind,parentId:requestId,requestId:key,dayStart:a.expectedFarmDayStart,
+       operationId:pair.operationId,targetOperationId:pair.targetOperationId,launchToken
+    }));
+    if(settled!==true||!await input.checkPrivateScope())throw pending();
+    const saved=await farmAuthorityPool.query(
+      `WITH matched AS MATERIALIZED (
+         SELECT x.id FROM public.farm_v2_authorization_attempt x
+         JOIN public.farm_v2_friend_batch_pair_v1 p ON
+           ((x.id=p.operation_id AND x.user_id=p.actor_id::text) OR (x.id=p.target_operation_id AND x.user_id=p.target_id::text))
+         WHERE p.actor_id=$1 AND p.target_id=$2 AND p.parent_id=$3 AND p.request_id=$4 AND p.kind=$5
+           AND p.day_start=$6 AND p.operation_id=$7 AND p.target_operation_id=$8
+           AND x.request_id=p.request_id AND x.action='FRIEND:'||p.kind AND x.state IN ('SETTLED','FENCED')
+         ORDER BY x.id FOR UPDATE OF x
+       )
+       UPDATE public.farm_v2_authorization_attempt x SET core_settled_at=coalesce(x.core_settled_at,now())
+       WHERE x.id IN (SELECT id FROM matched) AND (SELECT count(*) FROM matched)=2`,
+      [...exactArgs,pair.operationId,pair.targetOperationId]);
+    if(saved.rowCount!==2)throw pending();
+  }
+
  async function readChildReceipt(a:BatchChildAction){
   const key=exact(a);
   if(!await input.checkPrivateScope())throw refused();
@@ -48,7 +93,9 @@ export function bindNativeCandidateFriendBatchChild(input:{
     "SELECT action,response,transaction_state FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id=$2",[actorId,key]);
   if(!r||r.transaction_state!=="COMPLETED")return null;
   if(r.action!==`FRIEND:${kind}:${a.targetId}:AUTO`)throw refused();
-  return result(r.response,kind);
+  const saved=result(r.response,kind);
+  await recoverEndForReceipt(a,key);
+  return saved;
  }
  return {
   readChildReceipt,
