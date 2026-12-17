@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTerracePreviewTransport, terraceBaseDamage, terraceMarkGain } from "./terrace664Preview";
 import { parseStrikeOutcome, parseTerraceSnapshot, parseDamageOutcome } from "./terrace664Transport";
+import terrain from "./terrain-664-v1.json";
 import { TAP_QUOTA, TERRACE_LAYERS } from "./terrace664Spec";
 
 function rng(seed: number) {
@@ -32,6 +33,14 @@ describe("terrace strike math", () => {
 });
 
 describe("terrace preview transport", () => {
+  it("keeps the same sealed initial terrain across launches, weeks, and simulator RNG seeds", async () => {
+    const first = parseTerraceSnapshot(await createTerracePreviewTransport({ seed: 1, week: "2026-12-14" }).read());
+    const second = parseTerraceSnapshot(await createTerracePreviewTransport({ seed: 987, week: "2026-12-21" }).read());
+    expect(first.slots).toEqual(second.slots);
+    expect(first.slots.map(({ slot, row, col, material }) => [slot, row, col, material])).toEqual(
+      terrain.layers[0].tiles.map(({ slot, row, col, kind }) => [slot, row, col, kind]),
+    );
+  });
   it("returns a snapshot the real parser accepts", async () => {
     const transport = createTerracePreviewTransport({ seed: 919 });
     const snapshot = parseTerraceSnapshot(await transport.read());

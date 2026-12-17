@@ -26,12 +26,6 @@
   font-size: 0.7rem;
 }
 
-.terrace664 progress {
-  width: 100%;
-  height: 0.4rem;
-  accent-color: #c08b3a;
-}
-
 .terrace664__tabs {
   display: flex;
   flex-wrap: wrap;
@@ -89,9 +83,31 @@
   opacity: 0.85;
 }
 
+.terrace664__terrain {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #9fd0a8;
+}
+
+.terrace664__terrain[data-terrain="unavailable"] {
+  color: #c8b58c;
+}
+
+.terrace664__terrain[data-terrain="drift"] {
+  color: #e28b7a;
+}
+
 .terrace664__grid {
   display: grid;
   gap: 0.15rem;
+}
+
+.terrace664__grid[data-readonly="yes"] .terrace664__cell {
+  opacity: 0.86;
+}
+
+.terrace664__cell[data-water="yes"] {
+  border-color: #4a7f8c;
 }
 
 .terrace664__cell {

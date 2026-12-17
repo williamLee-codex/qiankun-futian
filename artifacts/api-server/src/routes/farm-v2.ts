@@ -1,4 +1,9 @@
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
+import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
+import { createFarmTerraceGridTransaction } from "../lib/farm-v2-terrace-grid-transaction";
+import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
+import { mountFarmTerraceGridQuests,terraceBreakMedalSource } from "./farm-v2-terrace-grid-quests";
+import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
 import { readCommittedFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
@@ -316,6 +321,13 @@ mountFarmV2MountainRead(router, async owner => {
   return rows.length === 1 ? rows[0].result : null;
 });
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
+router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
+  () => process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1",
+  (sql, params) => pool.query(sql, params),
+));
+mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
+mountFarmTerraceGridQuests(router,terraceBreakMedalSource((sql,params)=>pool.query(sql,params)));
+mountFarmTerraceGridWrites(router,createFarmTerraceGridTransaction(()=>pool.connect()));
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),

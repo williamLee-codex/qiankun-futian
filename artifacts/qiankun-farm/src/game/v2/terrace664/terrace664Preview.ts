@@ -12,17 +12,25 @@ import {
   TERRACE_EVENTS,
   TERRACE_LAYERS,
   TERRACE_SEATS,
+  SEAT_ROLE_LABELS,
+  TERRACE_MECHANICS,
   eventTier,
+  gonggongOpen,
+  resolveMarkTalisman,
+  seatAssistBonus,
+  seatRole,
+  talismanAllowed,
   type TalismanCode,
   type TerraceEvent,
 } from "./terrace664Spec";
 import {
-  buildLayer,
   layerCleared,
+  remainingBarrier,
   strikeable,
   strikeableSlots,
   type LayerGeometry,
 } from "./terrace664Grid";
+import terrain from "./terrain-664-v1.json";
 import type { PlayerTeamRow } from "./terrace664Boards";
 import type {
   TerraceBoardsSnapshot,
@@ -46,17 +54,6 @@ export type TerracePreviewOptions = {
   now?: number;
 };
 
-/** Officer assist allowance by seat, as the approved six officer slots define it. */
-export const SEAT_ASSIST_BONUS: Readonly<Record<number, number>> = { 1: 3, 2: 2, 3: 2, 4: 1, 5: 1, 6: 1 };
-export const SEAT_ROLES: Readonly<Record<number, string>> = {
-  1: "隊長",
-  2: "副隊長",
-  3: "先鋒",
-  4: "護法",
-  5: "協力",
-  6: "協力",
-};
-
 function rng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -72,16 +69,6 @@ function shuffle<T>(items: T[], random: () => number): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
-}
-
-function sealedMaterials(layer: number, random: () => number): { material: "soil" | "root" | "rock"; barrier: number }[] {
-  const spec = TERRACE_LAYERS.find((entry) => entry.layer === layer)!;
-  const bag: ("soil" | "root" | "rock")[] = [
-    ...Array<"soil">(spec.soil).fill("soil"),
-    ...Array<"root">(spec.root).fill("root"),
-    ...Array<"rock">(spec.rock).fill("rock"),
-  ];
-  return shuffle(bag, random).map((material) => ({ material, barrier: MATERIAL_BARRIER[material] }));
 }
 
 export function terraceBaseDamage(power: number, random: () => number): number {
@@ -133,16 +120,13 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
   const random = rng(options.seed ?? 919);
   const power = options.power ?? 48;
   const week = options.week ?? "preview";
-  const layers = TERRACE_LAYERS.map((spec) => {
-    const sealed = sealedMaterials(spec.layer, random);
-    const geometry = buildLayer(spec.layer);
-    geometry.slots = geometry.slots.map((cell, index) => ({
-      ...cell,
-      ...sealed[index],
-      cleared: sealed[index].barrier <= 0,
-    }));
-    return geometry;
-  });
+  const layers: LayerGeometry[] = terrain.layers.map(({ layer, columns, rows, tiles }) => ({
+    layer, cols: columns, rows,
+    slots: tiles.map(({ slot, row, col, kind }) => {
+      if (kind !== "soil" && kind !== "root" && kind !== "rock") throw new Error("UNKNOWN_TERRACE_MATERIAL");
+      return { slot, row, col, material: kind, barrier: MATERIAL_BARRIER[kind], cleared: false };
+    }),
+  }));
   const state: PreviewState = {
     layers,
     layer: 1,
@@ -152,7 +136,7 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
     harmony: 0,
     gonggong: { barrier: 0, marks: 0 },
     stampRemaining: TAP_QUOTA.mark,
-    assistRemaining: SEAT_ASSIST_BONUS[1],
+    assistRemaining: seatAssistBonus(1),
     fruit: [0, 0, 0],
     bag: {},
     active: [],
@@ -236,9 +220,14 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
     return {
       week,
       layer: state.layer,
-      buzhou_open: state.layer > TERRACE_LAYERS.length,
+      buzhou_open: gonggongOpen(state.clearedLayers),
       cleared_layers: state.clearedLayers,
       slots: geometry ? geometry.slots : [],
+      layers: state.layers.map((entry, index) => ({
+        layer: index + 1,
+        cleared: layerCleared(entry),
+        remaining: remainingBarrier(entry),
+      })),
       quota: quotaOf(state),
       marks: state.marks,
       breaks: state.breaks,
@@ -249,7 +238,7 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       seats: Array.from({ length: 6 }, (_, index) => ({
         seat: index + 1,
         occupant: `預覽席次 ${index + 1}`,
-        role: SEAT_ROLES[index + 1],
+        role: SEAT_ROLE_LABELS[seatRole(index + 1)],
         power,
         active: true,
       })),
@@ -260,6 +249,10 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
   return {
     previewOnly: true,
     async read() {
+      return snapshot();
+    },
+    // The isolated preview cuts nothing: it replays the same sealed terrain.
+    async fixedGrid() {
       return snapshot();
     },
     async strike(input): Promise<unknown> {
@@ -276,8 +269,19 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       if (slot === null || !strikeable(geometry, slot)) {
         return { status: "slot_not_strikeable", slot, kind: null, damage: 0, barrierLeft: 0, cleared: false, marks: 0, quota: quotaOf(state), event: null };
       }
-      const base = terraceBaseDamage(power, random);
+      let base = terraceBaseDamage(power, random);
       const twice = options.ding === true && random() < 0.1;
+      const extra = state.active.find((effect) => effect.id === "T02");
+      if (extra) {
+        base *= 2;
+        extra.remaining -= 1;
+      }
+      const landslide = state.active.find((effect) => effect.id === "T05");
+      if (landslide) {
+        if (random() < TERRACE_MECHANICS.landslide.chance) base *= TERRACE_MECHANICS.landslide.multiplier;
+        landslide.remaining -= 1;
+      }
+      state.active = state.active.filter((effect) => effect.remaining > 0);
       const kind = state.stampRemaining > 0 ? "mark" : "assist";
       const cellBarrier = geometry.slots[slot].barrier;
       const damage = Math.min(cellBarrier, twice ? base * 2 : base);
@@ -288,16 +292,13 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       let marks = 0;
       if (kind === "mark") {
         state.stampRemaining -= 1;
-        marks = terraceMarkGain(random);
-        const guarantee = state.active.find((effect) => effect.id === "T01");
-        const exact = state.active.find((effect) => effect.id === "T03");
-        if (exact) marks = 5;
-        else if (guarantee) marks = Math.max(marks, 3);
-        for (const effect of [guarantee, exact]) {
-          if (!effect) continue;
-          effect.remaining -= 1;
+        const resolved = resolveMarkTalisman(state.active.map((effect) => effect.id), terraceMarkGain(random));
+        marks = resolved.marks;
+        if (resolved.source) {
+          const used = state.active.find((effect) => effect.id === resolved.source);
+          if (used) used.remaining -= 1;
+          state.active = state.active.filter((effect) => effect.remaining > 0);
         }
-        state.active = state.active.filter((effect) => effect.remaining > 0);
         state.marks += marks;
       } else {
         state.assistRemaining -= 1;
@@ -317,11 +318,12 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       };
     },
     async activate(input): Promise<unknown> {
-      if (!["T01", "T03", "T11", "T12"].includes(input.id)) return { status: "invalid_input" };
       const spec = TALISMANS.find((t) => t.code === input.id);
       if (!spec) return { status: "invalid_input" };
+      if (!talismanAllowed(input.id, state.layer)) return { status: "closed" };
       if (state.active.some((effect) => effect.id === input.id)) return { status: "active" };
-      const charges = input.id === "T01" ? TAP_QUOTA.mark : 1;
+      const charges = input.id === "T01" ? TAP_QUOTA.mark
+        : input.id === "T05" ? TERRACE_MECHANICS.landslide.strikes : 1;
       state.active = [...state.active, { id: input.id, name: spec.name, remaining: charges }];
       return { status: "ok", id: input.id, remaining: charges, effects_enabled: true };
     },
@@ -338,9 +340,11 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
         return { status: "ok", targets: [{ slot: cell.slot, damage: actual, barrier_left: 0, cleared }], marks: 0 };
       }
       if (!open.length) return { status: "no_obstacles", targets: [], marks: 0 };
-      const picks = shuffle(open.map((cell) => cell.slot), random).slice(0, 3);
+      const picks = shuffle(open.map((cell) => cell.slot), random).slice(0, TERRACE_MECHANICS.quake.cells);
       const targets = picks.map((slot) => {
-        const { actual, cleared } = applyDamage(geometry, slot, 1);
+        const hit = TERRACE_MECHANICS.quake.min
+          + Math.floor(random() * (TERRACE_MECHANICS.quake.max - TERRACE_MECHANICS.quake.min + 1));
+        const { actual, cleared } = applyDamage(geometry, slot, hit);
         state.harmony += actual;
         state.breaks += actual;
         return { slot, damage: actual, barrier_left: Math.max(0, geometry.slots[slot].barrier), cleared };
@@ -349,7 +353,7 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       return { status: "ok", targets, marks: 0 };
     },
     async gonggong(): Promise<unknown> {
-      if (state.layer <= TERRACE_LAYERS.length) return { status: "closed", damage: 0, marks: 0, barrier_left: state.gonggong.barrier };
+      if (!gonggongOpen(state.clearedLayers)) return { status: "closed", damage: 0, marks: 0, barrier_left: state.gonggong.barrier };
       if (state.stampRemaining <= 0 && state.assistRemaining <= 0) return { status: "daily_limit", damage: 0, marks: 0, barrier_left: state.gonggong.barrier };
       const base = terraceBaseDamage(power, random);
       const marks = terraceMarkGain(random);

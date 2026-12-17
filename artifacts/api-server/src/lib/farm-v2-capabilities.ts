@@ -15,11 +15,18 @@ export type FarmV2Capabilities = {
   talisman: boolean;
   merit: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean; grid664Writes: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
 const enabled = (value: unknown) => value === "1";
+
+export function farmTerraceGridWritePin(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const pin = env.FARM_V2_TERRACE_GRID_WRITE_AUTHORITY_SHA256;
+  return enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) &&
+    (env.VERCEL_ENV === "preview" || env.VERCEL_ENV === "production") &&
+    pin && /^[0-9a-f]{64}$/.test(pin) ? pin : undefined;
+}
 
 export function readFarmV2Capabilities(
   env: Readonly<Record<string, string | undefined>>,
@@ -43,6 +50,7 @@ export function readFarmV2Capabilities(
       fruitShop: enabled(env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED),
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
+      grid664Writes: farmTerraceGridWritePin(env) !== undefined,
     },
     harvest: {
       manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),
