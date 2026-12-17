@@ -1,6 +1,7 @@
 import type { IRouter, RequestHandler } from "express";
+import { FarmRankReadNotReady, rankReadProductionAllowed } from "./farm-v2-rank-production-read";
 
-// Reconstructed from the verified 0051 bundle. Do not enable this surface on production.
+// Reconstructed from the verified 0051 bundle. Production reads require separately attested original 0026 SQL.
 const boards: readonly string[] = ["harvest", "income", "spirit_plant", "aura", "social", "merit", "collection", "practice", "total"];
 const achievements: readonly string[] = ["farm_complete", "divine_plants", "aura_complete", "all_beasts", "all_formations", "collection_complete", "heaven_complete"];
 const identity = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -73,7 +74,8 @@ export function runFarmV2PeakRead(viewer: unknown, input: PeakInput, read: RankR
 export function gateFarmV2RankRead(env: () => ReadEnvironment = () => process.env): RequestHandler {
   return (_req, res, next) => {
     res.setHeader("Cache-Control", "private, no-store");
-    if (!rankReadPreviewAllowed(env())) {
+    const settings=env();
+    if (!rankReadPreviewAllowed(settings) && !rankReadProductionAllowed(settings)) {
       res.status(404).json({ error: "FARM_RANK_READ_DISABLED" });
       return;
     }
@@ -87,13 +89,19 @@ export function registerFarmV2RankReadRoutes(router: IRouter, read: RankRead) {
       const input = parseFarmV2PeakRead(req.params.achievement, farmRankUrlQuery(req.originalUrl));
       const outcome = input ? await runFarmV2PeakRead(res.locals.authenticatedUserId, input, read) : notFound();
       res.status(outcome.status).json(outcome.body);
-    } catch (error) { next(error); }
+    } catch (error) {
+      if(error instanceof FarmRankReadNotReady) res.status(503).json({error:"FARM_RANK_READ_UNAVAILABLE"});
+      else next(error);
+    }
   });
   router.get("/farm/v2/rankings/:kind/:board", async (req, res, next) => {
     try {
       const input = parseFarmV2RankRead(req.params.kind, req.params.board, farmRankUrlQuery(req.originalUrl));
       const outcome = input ? await runFarmV2RankRead(res.locals.authenticatedUserId, input, read) : notFound();
       res.status(outcome.status).json(outcome.body);
-    } catch (error) { next(error); }
+    } catch (error) {
+      if(error instanceof FarmRankReadNotReady) res.status(503).json({error:"FARM_RANK_READ_UNAVAILABLE"});
+      else next(error);
+    }
   });
 }
