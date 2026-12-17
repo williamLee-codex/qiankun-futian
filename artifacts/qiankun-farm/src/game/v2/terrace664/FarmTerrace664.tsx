@@ -283,7 +283,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
               <img className="terrace664__talisman-art" src={TERRACE_ART.talisman(assetBase, entry.code)} alt="" width={40} height={40} draggable={false} />
               <b>{entry.name}</b>・{entry.grade}・{entry.effect}
               <span className="terrace664__talisman-meta">（朱果 {entry.zhu}{entry.bodhi ? `／菩提 ${entry.bodhi}` : ""}・週供 {entry.weeklySupply}・週用 {entry.weeklyUseCap}・順序 {entry.order}）</span>
-              {spendable && !active && <button type="button" disabled={readOnly || busy || !live || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
+              {spendable && !active && <button type="button" disabled={readOnly || busy || !live || !snapshot}
+                aria-pressed={entry.code === "T04" ? armed === "T04" : undefined}
+                onClick={() => {
+                  if (entry.code === "T04") setArmed(old => old === "T04" ? null : "T04");
+                  else if (entry.code === "T06") void quake();
+                  else void activate(entry.code);
+                }}>{entry.code === "T04" ? "指定岩石" : entry.code === "T06" ? "使用" : "啟用"}</button>}
               {active && <span>・已啟用</span>}
               {!spendable && <span>・不周山不可用</span>}
             </li>;

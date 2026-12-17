@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FarmTerrace664 } from "./FarmTerrace664";
 import { createTerracePreviewTransport } from "./terrace664Preview";
 import { TERRACE_LAYERS } from "./terrace664Spec";
@@ -78,6 +78,20 @@ describe("天工仙境 664 地圖", () => {
     await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
     fireEvent.click(screen.getByRole("button", { name: "震山符" }));
     await waitFor(() => expect(screen.getByText(/震山符：命中 [123] 格，共破障 [0-9]+/)).toBeTruthy(), { timeout: 3000 });
+  });
+
+  it("routes the two direct damage talismans to target selection and quake, not passive activation", async () => {
+    const source = createTerracePreviewTransport({ power: 106, seed: 77 });
+    const activate = vi.fn(source.activate), damage = vi.fn(source.useDamage);
+    render(<FarmTerrace664 transport={{ ...source, activate, useDamage:damage }} assetBase="/" preview />);
+    const rock = (await screen.findByText("天工破岩符")).closest("li")!;
+    fireEvent.click(within(rock).getByRole("button", {name: "指定岩石"}));
+    expect(within(rock).getByRole("button", {name:"指定岩石"}).getAttribute("aria-pressed")).toBe("true");
+    expect(damage).not.toHaveBeenCalled();
+    const quake = screen.getByText("天工震山符").closest("li")!;
+    fireEvent.click(within(quake).getByRole("button", {name:"使用"}));
+    await waitFor(() => expect(damage).toHaveBeenCalledWith(expect.objectContaining({id:"T06", slot:null})));
+    expect(activate).not.toHaveBeenCalled();
   });
 
   it("keeps 共工神石 closed until the twelve layers are done", async () => {
