@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MERIT_REALMS, furnishingsForRealm, medalsForRealm, meritState, meritTotals,
-  planMeritDonation, planMountainPlant, quoteMeritDonation, realmForMerit,
+  planMeritDonation, planMountainPlant, quoteMeritDonation, realmForMerit, realmsCrossed,
 } from "./farm-v2-merit";
 
 const at = Date.UTC(2026, 11, 16, 3);
@@ -52,6 +52,14 @@ describe("功德殿 donation", () => {
   it("refuses a donation the wallet cannot cover", () => {
     expect(() => planMeritDonation({ amount: 900, wallet: 800, donations: [], requestId: "22222222-2222-4222-8222-222222222222", at }))
       .toThrow("MERIT_WALLET_INSUFFICIENT");
+  });
+
+  it("reports only the realms a paid amount actually crosses", () => {
+    expect(realmsCrossed(0, 99)).toEqual([]);
+    expect(realmsCrossed(0, 100)).toEqual([1]);
+    expect(realmsCrossed(0, 500)).toEqual([1, 2]);
+    expect(realmsCrossed(400, 1200)).toEqual(MERIT_REALMS.filter(r => r.threshold > 400 && r.threshold <= 1200).map(r => r.level));
+    expect(realmsCrossed(1000, 1000)).toEqual([]);
   });
 
   it("counts this month's coins separately from the lifetime merit", () => {

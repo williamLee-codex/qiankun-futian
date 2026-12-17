@@ -26,6 +26,7 @@ import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
+import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
@@ -342,16 +343,18 @@ mountFarmV2Merit(router, {
     const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
     return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
   },
-  debit: async (actor, requestId, coins) => {
-    await pool.query("select farm_v2_bank.post_coin($1::uuid,$2::uuid,$3::int,'debit','merit_donation',$4::text)", [actor, requestId, coins, requestId]);
-  },
-  recordDonation: async (actor, entry) => {
-    await pool.query("select farm_v2_merit_record_donation($1::uuid,$2::uuid,$3::int,$4::int,$5::text,$6::int,$7::timestamptz)",
-      [actor, entry.requestId, entry.coins, entry.merit, entry.month, entry.carry, new Date(entry.occurredAt).toISOString()]);
-  },
-  recordMountain: async (actor, entry) => {
-    await pool.query("select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz)",
-      [actor, entry.species, new Date(entry.plantedAt).toISOString()]);
+  // The debit, the merit entry and the receipt are one SQL statement. Keep the
+  // write path closed until the operator opens it after real-database acceptance.
+  commitMerit: process.env.FARM_V2_MERIT_DONATION_ENABLED !== "1" ? undefined : async (actor, command) => {
+    if (command.kind !== "donateMerit") return null;
+    const { rows } = await pool.query(
+      "select farm_v2_merit_donate($1::uuid,$2::uuid,$3::int,$4::timestamptz) as result",
+      [actor, command.requestId, command.amount, new Date().toISOString()]);
+    const receipt = (rows[0] as { result?: Record<string, unknown> } | undefined)?.result;
+    if (!receipt || receipt.status !== "committed") return receipt as never;
+    const total = Number(receipt.meritTotal);
+    const gain = Number(receipt.merit);
+    return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
   },
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);

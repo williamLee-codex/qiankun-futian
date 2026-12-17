@@ -1,13 +1,13 @@
 import type { IRouter } from "express";
 import {
-  meritState, planMeritDonation, planMountainPlant, quoteMeritDonation,
+  meritState, quoteMeritDonation,
   type MeritDonation, type MeritMountain,
 } from "../lib/farm-v2-merit";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const knownErrors = new Set([
   "MERIT_AMOUNT_INVALID", "MERIT_WALLET_INSUFFICIENT", "MERIT_SPECIES_INVALID",
-  "MERIT_MOUNTAIN_TAKEN", "MERIT_LEDGER_INVALID", "MERIT_TIME_INVALID",
+  "MERIT_MOUNTAIN_TAKEN", "MERIT_REQUEST_CONFLICT", "MERIT_LEDGER_INVALID", "MERIT_TIME_INVALID",
 ]);
 
 type Command =
@@ -43,9 +43,8 @@ export type MeritRouteDeps = {
   wallet(actor: string): Promise<number>;
   donations(actor: string): Promise<readonly MeritDonation[]>;
   mountains(actor: string): Promise<readonly MeritMountain[]>;
-  debit(actor: string, requestId: string, coins: number): Promise<void>;
-  recordDonation(actor: string, entry: MeritDonation): Promise<void>;
-  recordMountain(actor: string, entry: MeritMountain): Promise<void>;
+  /** Bind only an independently verified debit, entitlement and receipt transaction. */
+  commitMerit?(actor: string, command: Extract<Command, { kind: "plantMountain" | "donateMerit" }>): Promise<unknown>;
   enabled(): boolean;
   now(): number;
 };
@@ -68,26 +67,23 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
         return;
       }
       const parsed = command(req.body);
+      if (parsed.kind === "plantMountain" || parsed.kind === "donateMerit") {
+        if (!deps.commitMerit) {
+          res.status(503).json({ error: "MERIT_TRANSACTION_UNAVAILABLE" }); return;
+        }
+        const receipt = await deps.commitMerit(actor, parsed);
+        if (!receipt || typeof receipt !== "object" || Array.isArray(receipt) ||
+            (receipt as Record<string, unknown>).status !== "committed") {
+          res.status(503).json({ error: "MERIT_TRANSACTION_UNAVAILABLE" }); return;
+        }
+        res.json(receipt); return;
+      }
       const donations = await deps.donations(actor);
       if (parsed.kind === "meritState") {
         res.json(meritState({ donations, mountains: await deps.mountains(actor), at })); return;
       }
       const wallet = await deps.wallet(actor);
-      if (parsed.kind === "quoteMeritDonation") {
-        res.json(quoteMeritDonation({ amount: parsed.amount, wallet, donations, at })); return;
-      }
-      if (parsed.kind === "plantMountain") {
-        const entry = planMountainPlant({ species: parsed.species, mountains: await deps.mountains(actor), at });
-        await deps.recordMountain(actor, entry);
-        res.json({ status: "committed", ...entry }); return;
-      }
-      const plan = planMeritDonation({ amount: parsed.amount, wallet, donations, requestId: parsed.requestId, at });
-      await deps.debit(actor, parsed.requestId, plan.debit);
-      await deps.recordDonation(actor, plan.entry);
-      res.json({
-        status: "committed", meritGain: plan.entry.merit, newRealms: plan.rewards.map(entry => entry.level),
-        state: meritState({ donations: [...donations, plan.entry], mountains: await deps.mountains(actor), at }),
-      });
+      res.json(quoteMeritDonation({ amount: parsed.amount, wallet, donations, at }));
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       const code = [...knownErrors].find(candidate => message.includes(candidate));
