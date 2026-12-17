@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 const e = process.env;
 const production = e.VERCEL_ENV === "production" &&
   e.VERCEL_PROJECT_ID === "prj_0QZ4HyWNmMYkb1pgB4QJnTTDjmLL";
@@ -20,6 +21,10 @@ function designatedPreview() {
       && url.searchParams.getAll("channel_binding").length <= 1
       && (!url.searchParams.has("channel_binding") || url.searchParams.get("channel_binding") === "require");
   } catch { return false; }
+}
+// Keep the public CA bytes used by the running production deployment.
+if (production && e.FARM_DB_CA_FILE === "certs/supabase-prod-ca-2021.crt") {
+  e.FARM_DB_CA_FILE = fileURLToPath(new URL("../certs/supabase-prod-ca-2021.crt", import.meta.url));
 }
 const load = production || designatedPreview();
 const app = load ? (await import("../dist/serverless.mjs")).default : undefined;
