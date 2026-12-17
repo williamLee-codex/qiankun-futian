@@ -35,7 +35,6 @@ describe("仙緣珍藏 route", () => {
     expect((await harness({ app: "other" }).invoke("GET")).status).toBe(403);
     expect((await harness({ enabled: false }).invoke("GET")).body).toEqual({ error: "TERRACE_TREASURE_CLOSED" });
     expect((await harness().invoke("PUT")).status).toBe(405);
-    expect((await harness().invoke("GET", undefined, { x: "1" })).status).toBe(400);
     expect((await harness().invoke("POST", { slot: 1, piece: "01" })).status).toBe(400);
     expect((await harness().invoke("POST", { slot: 5, piece: "01", requestId })).status).toBe(400);
     expect((await harness().invoke("POST", { slot: 1, piece: "99", requestId })).status).toBe(400);
@@ -43,10 +42,10 @@ describe("仙緣珍藏 route", () => {
 
   it("reads the snapshot and posts the edit for the authenticated actor", async () => {
     const read = harness({ result: { status: "ok", slots: ["01", null, null] } });
-    expect((await read.invoke("GET")).body).toEqual({ status: "ok", slots: ["01", null, null] });
+    expect((await read.invoke("GET", undefined, { path: "farm/v2/terrace/treasure-display", userId: requestId })).body).toEqual({ status: "ok", slots: ["01", null, null] });
     expect(read.calls[0]).toMatchObject({ values: [actor] });
     const write = harness({ result: { status: "edited" } });
-    expect((await write.invoke("POST", { slot: 2, piece: "03", requestId })).body).toEqual({ status: "edited" });
+    expect((await write.invoke("POST", { slot: 2, piece: "03", requestId }, { path: "farm/v2/terrace/treasure-display", userId: requestId, slot: "4" })).body).toEqual({ status: "edited" });
     expect(write.calls[0]).toMatchObject({ values: [actor, requestId, 2, "03"] });
     const clear = harness({ result: { status: "edited" } });
     await clear.invoke("POST", { slot: 2, piece: null, requestId });

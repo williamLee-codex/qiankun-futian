@@ -54,12 +54,12 @@ export function mountFarmTerraceFruitShop(router: IRouter, deps: {
       res.status(405).json({ error: "TERRACE_FRUIT_METHOD" }); return;
     }
     try {
+      // Vercel rewrites can add routing metadata to req.query. Neither read nor
+      // write takes query parameters; only the verified actor and exact JSON body apply.
       if (req.method === "GET") {
-        if (Object.keys(req.query).length) { res.status(400).json({ error: "TERRACE_FRUIT_INPUT" }); return; }
         const { rows } = await deps.query("select farm_v2_terrace_fruit_shop_view($1::uuid) as result", [actor]);
         res.json((rows[0] as { result?: unknown } | undefined)?.result ?? null); return;
       }
-      if (Object.keys(req.query).length) throw new Error("FARM_FRUIT_INPUT");
       const order = orderBody(req.body);
       const args = [actor, order.requestId, order.sku, order.quantity];
       const { rows } = await deps.query(

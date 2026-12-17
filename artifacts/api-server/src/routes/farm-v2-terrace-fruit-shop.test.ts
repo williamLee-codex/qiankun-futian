@@ -51,7 +51,7 @@ describe("仙果寶閣 route", () => {
 
   it("reads the view from the database for the authenticated actor", async () => {
     const { invoke, calls } = harness({ result: { balance: { zhuguo: 7, putiguo: 0, zaohuaguo: 0 } } });
-    const response = await invoke("GET");
+    const response = await invoke("GET", undefined, { path: "farm/v2/terrace/fruit-shop", userId: requestId });
     expect(response.body).toEqual({ balance: { zhuguo: 7, putiguo: 0, zaohuaguo: 0 } });
     expect(calls[0]).toMatchObject({ values: [actor] });
     expect(calls[0]!.sql).toContain("farm_v2_terrace_fruit_shop_view");
@@ -60,7 +60,7 @@ describe("仙果寶閣 route", () => {
   it("orders through the database function with the client request id", async () => {
     const request = { sku: "double-harvest-talisman", quantity: 2, requestId };
     const { invoke, calls } = harness({ result: { status: "ordered", ...request } });
-    const response = await invoke("POST", request);
+    const response = await invoke("POST", request, { path: "farm/v2/terrace/fruit-shop", userId: requestId, quantity:"99" });
     expect(response.body).toEqual({ status: "ordered", ...request });
     expect(calls[0]).toMatchObject({ values: [actor, requestId, "double-harvest-talisman", 2] });
     expect(calls[0]!.sql).toContain("farm_v2_terrace_fruit_shop_order");
@@ -77,7 +77,7 @@ describe("仙果寶閣 route", () => {
       expect(calls).toHaveLength(1);
     }
     const guarded=harness();
-    expect((await guarded.invoke("POST",request,{actor:"x"})).status).toBe(400);
+    expect((await guarded.invoke("POST",{...request,actor:"x"},{path:"farm/v2/terrace/fruit-shop"})).status).toBe(400);
     expect(guarded.calls).toHaveLength(0);
   });
 
@@ -129,9 +129,9 @@ describe("仙果寶閣 route", () => {
     expect((await broken.invoke("GET")).body).toEqual({ error: "FARM_FRUIT_UNAVAILABLE" });
   });
 
-  it("refuses other methods and stray query parameters", async () => {
+  it("refuses other methods and unauthorized JSON fields", async () => {
     const { invoke } = harness();
     expect((await invoke("PUT")).status).toBe(405);
-    expect((await invoke("GET", undefined, { actor: "x" })).status).toBe(400);
+    expect((await invoke("POST", { sku: "double-harvest-talisman", quantity: 1, requestId, userId: actor })).status).toBe(400);
   });
 });

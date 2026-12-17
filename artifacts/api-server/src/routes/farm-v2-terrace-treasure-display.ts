@@ -38,8 +38,9 @@ export function mountFarmTerraceTreasureDisplay(router: IRouter, deps: {
       res.status(405).json({ error: "TERRACE_TREASURE_METHOD" }); return;
     }
     try {
+      // Vercel rewrites can add routing metadata to req.query. Neither read nor
+      // write takes query parameters; only the verified actor and exact JSON body apply.
       if (req.method === "GET") {
-        if (Object.keys(req.query).length) { res.status(400).json({ error: "FARM_TREASURE_INPUT" }); return; }
         const { rows } = await deps.query("select farm_v2_terrace_treasure_snapshot($1::uuid) as result", [actor]);
         res.json((rows[0] as { result?: unknown } | undefined)?.result ?? null); return;
       }
