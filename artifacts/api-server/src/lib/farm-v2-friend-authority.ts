@@ -1,7 +1,7 @@
-export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string};
+export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string;nonce:string};
 import { friendBatchChildId } from "./farm-v2-borrow-all";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { farmAuthorityPool, farmAuthorityLockKey } from "./farm-v2-authority";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { farmV2OperationBridgeHeaders, farmV2PlatformConnection } from "./farm-v2-platform";
@@ -51,6 +51,7 @@ export async function withFarmFriendAuthority<T>(
       { userId: input.userId, operationId },
       { userId: input.targetId, operationId: targetOperationId },
     ].sort((a, b) => a.userId.localeCompare(b.userId));
+  const heldNonce=candidate?randomBytes(32).toString("base64url"):undefined;
   const client = await farmAuthorityPool.connect();
   client.on("error", () => {});
   let registered = false;
@@ -64,7 +65,7 @@ export async function withFarmFriendAuthority<T>(
        (phase==="begin" && !await candidate.live())))throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
     const stem=candidate?"/api/replit/farm-v2/friends/fixed664-qa":"/api/replit/farm-v2/friends";
     const payload={launchToken:input.launchToken,targetId:input.targetId,requestId:input.requestId,kind:input.kind,
-      operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart}:{phase})};
+      operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart,...(heldNonce?{heldNonce}:{})}:{phase})};
     const response = await farmV2PlatformFetch(
       new URL(stem+(heldBegin?"/batch-authorization":"/authorization"), base),
       {
@@ -118,9 +119,9 @@ export async function withFarmFriendAuthority<T>(
       )
     )
       throw new Error("INVALID_FRIEND_AUTHORIZATION");
-    if(candidate && batch){
+    if(candidate && batch && heldNonce){
       const validUntil=await candidate.verifyHeldGrant({actorId:input.userId,targetId:input.targetId,kind:input.kind,
-        parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,operationId,targetOperationId},data);
+        parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,operationId,targetOperationId,nonce:heldNonce},data);
       if(typeof validUntil!=="number"||!Number.isSafeInteger(validUntil)||validUntil<=Date.now())
         throw new Error("INVALID_FRIEND_AUTHORIZATION");
       return {...data,candidateHoldValidUntil:validUntil};
