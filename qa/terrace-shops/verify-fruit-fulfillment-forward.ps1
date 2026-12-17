@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage,[switch]$NativeChest,[switch]$NativeChestRace,[switch]$NativeChestSource,[switch]$NativeDamageSpells,[switch]$NativeObstacleEvents,[switch]$NativeMarkEffects,[switch]$NativeLayerFruit)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage,[switch]$NativeChest,[switch]$NativeChestRace,[switch]$NativeChestSource,[switch]$NativeDamageSpells,[switch]$NativeObstacleEvents,[switch]$NativeMarkEffects,[switch]$NativeLayerFruit,[switch]$ProductExtension)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -27,7 +27,7 @@ try {
  $slice=Join-Path $dir 'schema.sql'
  [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
  $testargs=@()
- if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage,$NativeChest,$NativeChestRace,$NativeChestSource,$NativeDamageSpells,$NativeObstacleEvents,$NativeMarkEffects,$NativeLayerFruit).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
+ if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage,$NativeChest,$NativeChestRace,$NativeChestSource,$NativeDamageSpells,$NativeObstacleEvents,$NativeMarkEffects,$NativeLayerFruit,$ProductExtension).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
  if($Race){$testargs=@('-v','race_only=1')}
  if($ViewOnly){$testargs=@('-v','view_only=1')}
  if($DisplayOnly){$testargs=@('-v','display_only=1')}
@@ -38,6 +38,7 @@ try {
  if($NativeObstacleEvents){$testargs=@('-v','native_chest=1','-v','native_obstacle_events=1')}
  if($NativeMarkEffects){$testargs=@('-v','native_chest=1','-v','native_mark_effects=1')}
  if($NativeLayerFruit){$testargs=@('-v','native_chest=1','-v','native_layer_fruit=1')}
+ if($ProductExtension){$testargs=@('-v','product_extension=1')}
  if($ForwardPackage){
   $forward=Join-Path $dir 'commerce-forward.sql'
   & node (Join-Path $repo 'deploy/farm-v2-api/migrations/assemble-terrace-commerce-forward.mjs') $forward --isolated-only

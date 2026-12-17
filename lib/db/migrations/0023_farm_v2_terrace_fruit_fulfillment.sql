@@ -11,6 +11,19 @@ BEGIN
   THEN RAISE EXCEPTION 'FARM_FRUIT_FULFILLMENT_PREREQUISITES'; END IF;
 END $prerequisites$;
 
+-- Only the exact already-released 0027 upgrade consumer may receive Earth
+-- vouchers. A ledger allowlist by itself does not mean the item is usable.
+CREATE FUNCTION public.farm_v2_terrace_fruit_earth_ready_v1() RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $earth$
+ SELECT EXISTS(SELECT FROM pg_proc p
+  WHERE p.oid=to_regprocedure('farm_v2_rewards.upgrade_planter_pot(text,text,text,text)')
+   AND encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')=
+      '574657ba0614c881767f899e6ce04ffb23717764bcf67ff444dbcb000b2566f9')
+ AND EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.farm_v2_consumable_balances'::regclass
+  AND convalidated AND contype='c' AND pg_get_constraintdef(oid) LIKE '%''earth_upgrade''%');
+$earth$;
+REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_earth_ready_v1() FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+
 -- The legacy invoker read saw an empty catalogue behind RLS. Use the same
 -- narrow authenticated server role as the order; do not relax table RLS.
 CREATE OR REPLACE FUNCTION public.farm_v2_terrace_fruit_shop_view(p_user uuid)
@@ -23,7 +36,9 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_cat
    'piece',c.piece,'periodKey',public.farm_v2_terrace_fruit_period_key(c.stock_period,statement_timestamp()),
    'soldInPeriod',coalesce(s.sold,0),'remaining',
    CASE WHEN c.piece IS NOT NULL OR c.sku IN ('spirit-beast-food','spirit-sand','sky-jade',
-          'double-harvest-talisman','instant-harvest-talisman','yellow-upgrade-talisman','mystic-upgrade-talisman')
+          'protection-talisman','double-harvest-talisman','instant-harvest-talisman','yellow-upgrade-talisman','mystic-upgrade-talisman',
+          'random-yellow-planter','random-mystic-planter','random-earth-planter','random-heaven-planter')
+      OR (c.sku='earth-upgrade-talisman' AND public.farm_v2_terrace_fruit_earth_ready_v1())
     THEN greatest(0,c.stock_cap-coalesce(s.sold,0)) ELSE 0 END
   ) ORDER BY c.ordinal),'[]'::jsonb)) ELSE NULL END
  FROM public.farm_v2_terrace_fruit_catalog c
@@ -65,6 +80,8 @@ DECLARE
   v_count numeric;
   v_path text[];
   v_consumable text;
+  v_planter_grade text;
+  v_granted_pots jsonb;
 BEGIN
   IF session_user<>'farm_v2_runtime' THEN RAISE EXCEPTION 'FARM_FRUIT_RUNTIME_REQUIRED'; END IF;
   IF p_user IS NULL OR p_request IS NULL OR p_quantity IS NULL OR p_quantity < 1 OR p_quantity > 99
@@ -82,12 +99,18 @@ BEGIN
     WHEN 'sky-jade' THEN ARRAY['workshop','materials','九霄玉髓']
   END;
   v_consumable := CASE p_sku
+    WHEN 'protection-talisman' THEN 'farm_protection_1h'
     WHEN 'double-harvest-talisman' THEN 'double_harvest'
     WHEN 'instant-harvest-talisman' THEN 'instant_harvest'
     WHEN 'yellow-upgrade-talisman' THEN 'yellow_upgrade'
     WHEN 'mystic-upgrade-talisman' THEN 'mystic_upgrade'
+    WHEN 'earth-upgrade-talisman' THEN CASE WHEN public.farm_v2_terrace_fruit_earth_ready_v1() THEN 'earth_upgrade' END
   END;
-  IF v_path IS NOT NULL THEN
+  v_planter_grade := CASE p_sku
+    WHEN 'random-yellow-planter' THEN '黃' WHEN 'random-mystic-planter' THEN '玄'
+    WHEN 'random-earth-planter' THEN '地' WHEN 'random-heaven-planter' THEN '天'
+  END;
+  IF v_path IS NOT NULL OR v_planter_grade IS NOT NULL THEN
     SELECT warehouse_state INTO v_storage FROM public.farm_v2_player_state WHERE user_id=p_user::text FOR UPDATE;
   END IF;
   PERFORM pg_advisory_xact_lock(hashtext('farm_v2_terrace_fruit:' || p_user::text));
@@ -106,7 +129,7 @@ BEGIN
 
   SELECT * INTO v_item FROM public.farm_v2_terrace_fruit_catalog WHERE sku = p_sku;
   IF NOT FOUND THEN RAISE EXCEPTION 'FARM_FRUIT_SKU_UNKNOWN'; END IF;
-  IF v_item.piece IS NULL AND v_path IS NULL AND v_consumable IS NULL
+  IF v_item.piece IS NULL AND v_path IS NULL AND v_consumable IS NULL AND v_planter_grade IS NULL
   THEN RAISE EXCEPTION 'FARM_FRUIT_FULFILLMENT_UNAVAILABLE'; END IF;
 
   IF v_item.piece IS NOT NULL THEN
@@ -145,6 +168,20 @@ BEGIN
       'putiguo',(v_balance->>'putiguo')::int - v_cost_bodhi,
       'zaohuaguo',(v_balance->>'zaohuaguo')::int - v_cost_creation),
     'piece',v_item.piece,'requestId',p_request,'orderedAt',to_jsonb(v_at),'fulfilled',true);
+  IF v_planter_grade IS NOT NULL THEN
+    IF jsonb_typeof(v_storage#>'{workshop,pots}') IS DISTINCT FROM 'array'
+    THEN RAISE EXCEPTION 'FARM_FRUIT_WAREHOUSE_UNAVAILABLE'; END IF;
+    IF EXISTS(SELECT FROM public.farm_v2_mutation m WHERE user_id=p_user::text
+      AND transaction_state IN('PENDING','WALLET_PENDING','WALLET_APPLIED','COMPENSATING')
+      AND wallet_transaction->'assetPlan' IS NOT NULL)
+    THEN RAISE EXCEPTION 'WORKSHOP_RECOVERY_REQUIRED'; END IF;
+    -- As in the approved 12/14 periodic delivery, each pot independently
+    -- chooses one of the six species and stays the same on receipt replay.
+    SELECT jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'species',1+floor(random()*6)::int,
+     'grade',v_planter_grade,'displayed',false,'acquiredAt',floor(extract(epoch FROM v_at)*1000)::bigint) ORDER BY n)
+     INTO v_granted_pots FROM generate_series(1,p_quantity) n;
+    v_receipt:=v_receipt||jsonb_build_object('delivery',jsonb_build_object('item',v_planter_grade,'quantity',p_quantity,'pots',v_granted_pots));
+  END IF;
 
   INSERT INTO public.farm_v2_terrace_fruit_orders
     (user_id,request_id,sku,quantity,zhu,bodhi,creation,period_key,piece,ordered_at,receipt)
@@ -154,6 +191,12 @@ BEGIN
   IF v_item.piece IS NOT NULL THEN
     INSERT INTO public.farm_v2_terrace_treasure_ownership(user_id,piece,acquired_at)
     VALUES(p_user,v_item.piece,v_at);
+  ELSIF v_planter_grade IS NOT NULL THEN
+    UPDATE public.farm_v2_player_state
+      SET warehouse_state=jsonb_set(v_storage,ARRAY['workshop','pots'],(v_storage#>'{workshop,pots}')||v_granted_pots,false),
+        updated_at=now()
+      WHERE user_id=p_user::text;
+    IF NOT FOUND THEN RAISE EXCEPTION 'FARM_FRUIT_WAREHOUSE_UNAVAILABLE'; END IF;
   ELSIF v_path IS NOT NULL THEN
     IF jsonb_typeof(v_storage #> v_path) IS DISTINCT FROM 'number'
     THEN RAISE EXCEPTION 'FARM_FRUIT_WAREHOUSE_UNAVAILABLE'; END IF;

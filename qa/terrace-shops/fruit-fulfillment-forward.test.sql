@@ -75,7 +75,7 @@ BEGIN
    WHERE i->>'sku'='spirit-beast-food' AND i->>'zhu'='5' AND i->>'soldInPeriod'='1'
      AND (i->>'remaining')::int=(i->>'stockCap')::int-1)
  OR NOT EXISTS (SELECT FROM jsonb_array_elements(shop->'catalog') i
-   WHERE i->>'sku'='random-yellow-planter' AND i->>'remaining'='0')
+   WHERE i->>'sku'='random-saint-planter' AND i->>'remaining'='0')
  OR ownership->'owned' IS DISTINCT FROM '["01"]'::jsonb
  OR ownership->'slots' IS DISTINCT FROM '[null,null,null]'::jsonb
  OR public.farm_v2_terrace_treasure_snapshot(other)->'owned' IS DISTINCT FROM '[]'::jsonb
@@ -89,6 +89,10 @@ RESET SESSION AUTHORIZATION;
 \endif
 \if :{?native_chest}
 \ir terrace-native-chest.test.sql
+\quit
+\endif
+\if :{?product_extension}
+\ir terrace-approved-periodic-delivery.test.sql
 \quit
 \endif
 \if :{?display_only}
@@ -135,7 +139,7 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'FARM_FRUIT_FULFILLMENT_RECONCILIATION_REQUIRED' THEN RAISE; END IF;
  END;
  BEGIN
-  PERFORM public.farm_v2_terrace_fruit_shop_order(buyer,disabled,'random-yellow-planter',1);
+  PERFORM public.farm_v2_terrace_fruit_shop_order(buyer,disabled,'random-saint-planter',1);
   RAISE EXCEPTION 'UNAPPROVED_ITEM_FULFILLED';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'FARM_FRUIT_FULFILLMENT_UNAVAILABLE' THEN RAISE; END IF;
  END;
