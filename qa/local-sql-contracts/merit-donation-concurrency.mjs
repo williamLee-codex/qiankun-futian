@@ -32,6 +32,9 @@ await db.exec(`
   grant usage on schema farm_v2_bank to farm_v2_runtime;
   grant execute on function farm_v2_bank.read_balances(uuid) to farm_v2_runtime;
 `);
+const bank = readFileSync(root + '0004_farm_v2_local_coin_bank.sql','utf8');
+await db.exec(bank.slice(bank.indexOf('CREATE OR REPLACE FUNCTION farm_v2_bank.post_coin'),bank.indexOf('CREATE FUNCTION farm_v2_bank.transfer')).replace("'farm_crop_exchange','farm_mission_reward'","'farm_crop_exchange','farm_mission_reward','farm_pot_synthesis'"));
+
 for (const f of ["0017_farm_v2_merit.sql", "0022_farm_v2_merit_wallet_debit.sql"])
   await db.exec(readFileSync(root + f, "utf8"));
 

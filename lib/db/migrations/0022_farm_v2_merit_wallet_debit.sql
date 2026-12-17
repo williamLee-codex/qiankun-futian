@@ -5,7 +5,15 @@
 -- is missing and the transaction that pairs it with the merit row.
 BEGIN;
 
--- Same body as 0004 apart from 'farm_merit_donation' in the debit reasons.
+-- Refuse to replace a different live bank implementation.
+DO $bank_shape$
+BEGIN
+  IF (SELECT encode(sha256(convert_to(btrim(regexp_replace(prosrc,'[[:space:]]+',' ','g')),'UTF8')),'hex')
+        FROM pg_proc WHERE oid=to_regprocedure('farm_v2_bank.post_coin(uuid,text,integer,text,text,text)'))
+    IS DISTINCT FROM '9e0e97b9350052cd06c5eb96aa44b5ed9d71b787b0571bd6a5fd96e71d930e98' THEN RAISE EXCEPTION 'MERIT_BANK_BASELINE_MISMATCH'; END IF;
+END $bank_shape$;
+
+-- Same as the released bank, including pot synthesis credits, plus the merit debit reason.
 -- CREATE OR REPLACE keeps the existing EXECUTE grant to farm_v2_runtime.
 CREATE OR REPLACE FUNCTION farm_v2_bank.post_coin(p_user uuid,p_request text,p_amount integer,p_direction text,p_reason text,p_reference text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -14,7 +22,7 @@ BEGIN
  IF p_user IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_amount IS NULL OR p_amount<=0
  OR p_direction IS NULL OR p_direction NOT IN ('credit','debit') OR p_reference IS NULL OR p_reason IS NULL
  OR NOT ((p_direction='debit' AND p_reason IN ('farm_seed_purchase','farm_pot_synthesis','farm_decor_purchase','farm_pet_food_purchase','farm_pet_purchase','farm_formation_purchase','farm_v2_land_unlock','farm_merit_donation'))
- OR (p_direction='credit' AND p_reason IN ('farm_crop_exchange','farm_mission_reward'))) THEN
+ OR (p_direction='credit' AND p_reason IN ('farm_crop_exchange','farm_mission_reward','farm_pot_synthesis'))) THEN
  RAISE EXCEPTION 'INVALID_FARM_WALLET_OPERATION'; END IF;
  INSERT INTO farm_v2_bank.wallets(user_id) VALUES(p_user) ON CONFLICT DO NOTHING;
  SELECT * INTO w FROM farm_v2_bank.wallets WHERE user_id=p_user FOR UPDATE;
@@ -64,17 +72,6 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = '' A
   FROM public.farm_v2_merit_mountains WHERE user_id = p_user;
 $$;
 
-CREATE OR REPLACE FUNCTION public.farm_v2_merit_record_mountain(p_user uuid, p_species integer, p_at timestamptz)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-BEGIN
-  IF p_user IS NULL OR p_species IS NULL OR p_species < 1 OR p_species > 6 THEN
-    RAISE EXCEPTION 'MERIT_SPECIES_INVALID';
-  END IF;
-  INSERT INTO public.farm_v2_merit_mountains (user_id,species,planted_at)
-  VALUES (p_user,p_species,p_at) ON CONFLICT (user_id,species) DO NOTHING;
-  RETURN jsonb_build_object('status','committed','species',p_species,'plantedAt',to_jsonb(p_at));
-END; $$;
-
 CREATE OR REPLACE FUNCTION public.farm_v2_merit_donate(
   p_user uuid, p_request uuid, p_coins integer, p_at timestamptz
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -86,7 +83,7 @@ DECLARE
   v_total integer;
   v_receipt jsonb;
 BEGIN
-  IF p_user IS NULL OR p_request IS NULL OR p_coins IS NULL OR p_coins < 1 OR p_coins > 2147483647
+  IF p_user IS NULL OR p_request IS NULL OR p_coins IS NULL OR p_coins < 1 OR p_coins > 2147483647 OR p_at IS NULL OR NOT isfinite(p_at)
   THEN RAISE EXCEPTION 'MERIT_AMOUNT_INVALID'; END IF;
 
   -- Read Committed keeps the replay lookup below inside the actor lock's view.
@@ -102,7 +99,8 @@ BEGIN
     -- A stored donation is only honoured while its bank debit exists.
     IF NOT EXISTS (SELECT 1 FROM farm_v2_bank.ledger
                     WHERE user_id = p_user AND request_key = 'op:merit:' || p_request::text
-                      AND direction = 'debit' AND amount = v_prior.coins) THEN
+                      AND direction = 'debit' AND amount = v_prior.coins
+                      AND reason = 'farm_merit_donation' AND reference = 'merit:' || p_request::text) THEN
       RAISE EXCEPTION 'MERIT_LEDGER_INCONSISTENT';
     END IF;
     RETURN v_prior.receipt;
@@ -117,6 +115,9 @@ BEGIN
     RAISE;
   END;
 
+  IF v_debit->'duplicate' IS DISTINCT FROM 'false'::jsonb THEN
+    RAISE EXCEPTION 'MERIT_LEDGER_INCONSISTENT';
+  END IF;
   -- A debit the balance projection cannot see is a drift, not a donation.
   IF (public.farm_v2_merit_wallet(p_user)) <> (v_debit->>'coins')::integer THEN
     RAISE EXCEPTION 'MERIT_WALLET_UNAVAILABLE';
@@ -125,7 +126,7 @@ BEGIN
   SELECT carry INTO v_carry FROM public.farm_v2_merit_donations
    WHERE user_id = p_user ORDER BY occurred_at DESC, request_id DESC LIMIT 1;
   v_carry := coalesce(v_carry, 0);
-  v_month := (to_char(p_at, 'YYYY-MM') || '-01')::date;
+  v_month := (to_char(p_at AT TIME ZONE 'UTC', 'YYYY-MM') || '-01')::date;
 
   SELECT coalesce(sum(merit), 0)::integer + p_coins INTO v_total
    FROM public.farm_v2_merit_donations WHERE user_id = p_user;
@@ -140,6 +141,23 @@ BEGIN
   VALUES (p_user, p_request, p_coins, p_coins, v_month, v_carry, p_at, v_receipt);
   RETURN v_receipt;
 END; $$;
+
+-- Even a direct bank debit cannot commit without the matching merit receipt.
+CREATE FUNCTION farm_v2_bank.require_merit_receipt() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $guard$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.farm_v2_merit_donations d
+    WHERE d.user_id=NEW.user_id AND NEW.request_key='op:merit:'||d.request_id::text
+      AND NEW.reference='merit:'||d.request_id::text AND NEW.direction='debit'
+      AND d.coins=NEW.amount AND d.merit=NEW.amount
+      AND d.receipt->>'walletTransactionId'=NEW.id::text)
+  THEN RAISE EXCEPTION 'MERIT_BANK_DEBIT_REQUIRES_RECEIPT'; END IF;
+  RETURN NULL;
+END $guard$;
+REVOKE ALL ON FUNCTION farm_v2_bank.require_merit_receipt() FROM PUBLIC, anon, authenticated, farm_v2_runtime;
+CREATE CONSTRAINT TRIGGER farm_v2_merit_bank_debit_receipt
+AFTER INSERT ON farm_v2_bank.ledger DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW WHEN (NEW.reason='farm_merit_donation') EXECUTE FUNCTION farm_v2_bank.require_merit_receipt();
 
 -- Postgres grants EXECUTE to PUBLIC by default, and these now run as the
 -- owner, so close the browser roles explicitly before granting the runtime.
@@ -157,7 +175,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.farm_v2_merit_wallet(uuid) TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_merit_donations(uuid) TO farm_v2_runtime;
     GRANT EXECUTE ON FUNCTION public.farm_v2_merit_mountains(uuid) TO farm_v2_runtime;
-    GRANT EXECUTE ON FUNCTION public.farm_v2_merit_record_mountain(uuid,integer,timestamptz) TO farm_v2_runtime;
+    REVOKE EXECUTE ON FUNCTION public.farm_v2_merit_record_mountain(uuid,integer,timestamptz) FROM farm_v2_runtime;
+    REVOKE INSERT, UPDATE, DELETE ON public.farm_v2_merit_donations, public.farm_v2_merit_mountains FROM farm_v2_runtime;
     -- The ledger-only writer can mint merit without a debit; only the
     -- donation transaction above may be reached from the runtime role.
     REVOKE EXECUTE ON FUNCTION public.farm_v2_merit_record_donation(uuid,uuid,integer,integer,text,integer,timestamptz) FROM farm_v2_runtime;

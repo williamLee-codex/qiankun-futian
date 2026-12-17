@@ -30,6 +30,9 @@ await db.exec(`
   grant execute on function farm_v2_bank.read_balances(uuid) to farm_v2_runtime;
 `);
 
+const bank = readFileSync(root + '0004_farm_v2_local_coin_bank.sql','utf8');
+await db.exec(bank.slice(bank.indexOf('CREATE OR REPLACE FUNCTION farm_v2_bank.post_coin'),bank.indexOf('CREATE FUNCTION farm_v2_bank.transfer')).replace("'farm_crop_exchange','farm_mission_reward'","'farm_crop_exchange','farm_mission_reward','farm_pot_synthesis'"));
+
 const files = [
   "0015_farm_v2_terrace_fruit_shop.sql", "0016_farm_v2_terrace_treasure_display.sql",
   "0017_farm_v2_merit.sql", "0020_farm_v2_task_events.sql",
@@ -60,7 +63,7 @@ const meritBody = postCoin("0022_farm_v2_merit_wallet_debit.sql");
 let drift = 0;
 const driftCheck = (name, cond) => { cond ? drift++ : (fail++, console.log("FAIL", name)); };
 driftCheck("the bank debit path only gained the merit reason",
-  meritBody.replace(",'farm_merit_donation'", "") === bankBody);
+  meritBody.replace(",'farm_merit_donation'", "") === bankBody.replace("'farm_crop_exchange','farm_mission_reward'","'farm_crop_exchange','farm_mission_reward','farm_pot_synthesis'"));
 ok("bank debit path is unchanged apart from the merit reason", drift === 1);
 
 // ---- 仙果寶閣 ----
@@ -146,10 +149,9 @@ const d2 = (await one("select farm_v2_merit_donate($1,$2,$3,$4) r", [U, req(26),
 ok("runtime role can donate", d2.status === "committed" && d2.coinBalance === 3500, JSON.stringify(d2));
 const history = (await one("select farm_v2_merit_donations($1) h", [U])).h;
 ok("runtime role can read the donation history", Array.isArray(history) && history.length === 2, `got ${JSON.stringify(history)}`);
-const planted = (await one("select farm_v2_merit_record_mountain($1,$2,$3) r", [U, 3, at])).r;
-ok("runtime role can plant a merit mountain", planted.status === "committed");
+await throws("runtime role cannot plant via donation migration", "select farm_v2_merit_record_mountain($1,$2,$3)", [U, 3, at], "permission denied");
 const mountains = (await one("select farm_v2_merit_mountains($1) m", [U])).m;
-ok("runtime role can read planted mountains", Array.isArray(mountains) && mountains.length === 1);
+ok("runtime role can read the unchanged mountain state", Array.isArray(mountains) && mountains.length === 0);
 await throws("runtime role cannot use the ledger-only writer", "select farm_v2_merit_record_donation($1,$2,$3,$4,$5,$6,$7)", [U, req(27), 10, 10, "2026-12-01", 0, at], "permission denied");
 await throws("runtime role cannot touch the bank ledger", "select count(*) from farm_v2_bank.ledger", [], "permission denied");
 await db.exec("reset role");

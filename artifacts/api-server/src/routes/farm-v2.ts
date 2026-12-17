@@ -361,12 +361,7 @@ mountFarmV2Merit(router, {
   // The debit, the merit entry and the receipt are one SQL statement. Keep the
   // write path closed until the operator opens it after real-database acceptance.
   commitMerit: process.env.FARM_V2_MERIT_DONATION_ENABLED !== "1" ? undefined : async (actor, command) => {
-    if (command.kind === "plantMountain") {
-      const { rows } = await pool.query(
-        "select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz) as result",
-        [actor, command.species, new Date().toISOString()]);
-      return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing" }) as never;
-    }
+    if (command.kind !== "donateMerit") return null;
     const { rows } = await pool.query(
       "select farm_v2_merit_donate($1::uuid,$2::uuid,$3::int,$4::timestamptz) as result",
       [actor, command.requestId, command.amount, new Date().toISOString()]);

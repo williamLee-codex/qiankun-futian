@@ -167,7 +167,7 @@
       "name": "farm_v2_merit_wallet_debit",
       "file": "lib/db/migrations/0022_farm_v2_merit_wallet_debit.sql",
       "version": "20261215000108",
-      "sha256": "55ca038dbf6e396b8c3d35b3b6d3df9a10b9a732937bc7f9befd4abffc9f3cf4",
+      "sha256": "e9f1773b5b786f7d8fb67f40babf5635d26a8133f4feed242b8146d9485f1200",
       "targets": [
         "farm_v2_merit_donations"
       ],
@@ -176,7 +176,7 @@
         "public.farm_v2_merit_wallet(uuid)",
         "public.farm_v2_merit_donations(uuid)",
         "public.farm_v2_merit_mountains(uuid)",
-        "public.farm_v2_merit_record_mountain(uuid,integer,timestamp with time zone)",
+        "farm_v2_bank.require_merit_receipt()",
         "farm_v2_bank.post_coin(uuid,text,integer,text,text,text)"
       ],
       "executionAuthorized": false,
