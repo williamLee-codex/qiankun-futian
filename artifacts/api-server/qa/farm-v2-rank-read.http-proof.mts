@@ -91,4 +91,12 @@ test("loopback HTTP exercises genuine launch guard, both rank routes, preview ga
   assert.deepEqual(await incoming("week/total?cycle=missing",valid),[404,{error:"FARM_RANK_NOT_FOUND"}]);
   assert.deepEqual(calls,[[user,"week","total","2026w50"],[user,"all_beasts","7"],[user,"week","total","missing"]]);
   assert.equal(validations,6);
+  assert.deepEqual(await incoming("week/total?path=farm%2Fv2%2Frankings%2Fweek%2Ftotal",valid),[200,{synthetic:true}]);
+  assert.deepEqual(await incoming("peak/all_beasts?path=farm%2Fv2%2Frankings%2Fpeak%2Fall_beasts&after=7",valid),[200,{synthetic:true}]);
+  assert.equal((await incoming("week/total?path=farm/v2/rankings/week/harvest",valid))[0],404);
+  assert.equal((await incoming("week/total?path=farm/v2/rankings/week/total&path=farm/v2/rankings/week/total",valid))[0],404);
+  assert.equal((await incoming("week/total?path=farm/v2/rankings/week/total&actor=someone-else",valid))[0],404);
+  assert.equal((await incoming("week/total?path=farm/v2/rankings/week/total&cycle=x&cycle=y",valid))[0],404);
+  assert.equal((await incoming("week/total?path=farm/v2/rankings/week/total"))[0],401);
+  assert.deepEqual(calls.slice(3),[[user,"week","total",null],[user,"all_beasts","7"]]);
 });
