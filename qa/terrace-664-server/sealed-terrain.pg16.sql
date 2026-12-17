@@ -12,6 +12,9 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 \if :{?peak_source}
 \ir official-peak-capture-contract.pg16.sql
+\if :{?peak_mailbox}
+\ir official-peak-mail-claim.pg16.sql
+\endif
 \quit
 \endif
 \ir ../../lib/db/migrations/0027_farm_v2_terrace_sealed_geometry.sql

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot,[switch]$RankChestPreparation,[switch]$RankCommonMailbox,[switch]$PeakSource)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot,[switch]$RankChestPreparation,[switch]$RankCommonMailbox,[switch]$PeakSource,[switch]$PeakMailbox)
 $ErrorActionPreference='Stop'
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
 $dir=Join-Path $env:TEMP ('farm-terrace-sealed-'+[guid]::NewGuid().ToString('N'))
@@ -44,10 +44,11 @@ try {
  $argsForProof=@()
  if($BreakSnapshot){$argsForProof=@("-v","break_snapshot=1")}
  if($RankChestPreparation){$argsForProof=@("-v","break_snapshot=1","-v","rank_chest_preparation=1")}
- if($RankCommonMailbox){
+ if($RankCommonMailbox -or $PeakMailbox){
   $existing=Join-Path $PSScriptRoot '../../artifacts/api-server/docs/sql/original-0051-recovery/rank-mail/0025-formal-guarded.sql'
   $source=[IO.File]::ReadAllText($existing).Replace([Environment]::NewLine,[string][char]10)
   $names=@('farm_v2_rank.authorize_reward_mail','core.inbox_enqueue','farm_v2_rewards.rank_inbox_grant','public.inbox_action')
+  if($PeakMailbox){$names+=@('farm_v2_rank.frozen_reward_bundle','farm_v2_rank.queue_frozen_reward_mail')}
   $extract=foreach($name in $names){
    $pattern='(?ms)^CREATE (?:OR REPLACE )?FUNCTION '+[regex]::Escape($name)+'\(.*?\bAS (\$[A-Za-z_]+\$)\s*.*?\1;'
    $found=[regex]::Matches($source,$pattern)
@@ -63,6 +64,21 @@ try {
  if($TeamGrid){$argsForProof=@("-v","team_grid=1")}
  if($PrimaryTap){$argsForProof=@("-v","primary_tap=1")}
  if($PeakSource){$argsForProof=@("-v","peak_source=1")}
+ if($PeakMailbox){
+  $commonFixture=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'break-common-mail.pg16.sql'))
+  $boundary=$commonFixture.IndexOf('CREATE TABLE farm_v2_rank.participants(')
+  if($boundary -lt 0){throw 'Core mail fixture boundary changed'}
+  $commonFixture=$commonFixture.Substring(0,$boundary).Replace("CREATE SCHEMA farm_v2_rank;","")
+  $commonPath=Join-Path $dir 'local-core-inbox-fixture.sql'
+  [IO.File]::WriteAllText($commonPath,$commonFixture,[Text.UTF8Encoding]::new($false))
+  $coinFixture=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../lib/db/migrations/0004_farm_v2_local_coin_bank.sql'))
+  $boundary=$coinFixture.IndexOf('CREATE FUNCTION farm_v2_bank.read_balances')
+  if($boundary -lt 0){throw 'Farm coin fixture boundary changed'}
+  $coinPath=Join-Path $dir 'original-local-coin-tables.sql'
+  [IO.File]::WriteAllText($coinPath,$coinFixture.Substring(0,$boundary),[Text.UTF8Encoding]::new($false))
+  $argsForProof=@("-v","peak_source=1","-v","peak_mailbox=1","-v",('mail_original='+$path.Replace('\','/')),
+   "-v",('common_mail_fixture='+$commonPath.Replace('\','/')),"-v",('coin_tables='+$coinPath.Replace('\','/')))
+ }
  & "$bin/psql.exe" @common -d farm_terrace_sealed_local @argsForProof -f (Join-Path $PSScriptRoot 'sealed-terrain.pg16.sql')
  if($LASTEXITCODE){throw 'Native sealed terrain validation failed'}
 } finally {
