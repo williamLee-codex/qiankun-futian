@@ -29,7 +29,7 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
   const hash=sha(b.ticket), key=e.SUPABASE_SERVICE_ROLE_KEY;
   if(!key||!e.FARM_V2_TEST_ACTOR_ID)return fail(503,"OH_ISSUER_UNAVAILABLE");
   const proof=createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":"+deadline).digest("base64url");
-  if(action==="claim"&&!safe(hash,browserHash)&&!safe(hash,sha(proof)))return fail(401,"OH_INVALID_OR_EXPIRED");
+  if(action==="claim"&&!safe(hash,browserHash)&&!safe(hash,sha(proof))&&!safe(hash,sha(createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":2:"+deadline).digest("base64url"))))return fail(401,"OH_INVALID_OR_EXPIRED");
   try {
    const headers={apikey:key,"content-type":"application/json","content-profile":"public"};
    if(!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
@@ -49,7 +49,7 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
      const q="?token_hash=eq."+grantFor(grant)+"&user_id=eq."+e.FARM_V2_TEST_ACTOR_ID+"&app_id=eq.qiankun-futian&revoked_at=is.null&expires_at=gt."+encodeURIComponent(ts);
      const cool="&or="+encodeURIComponent("(used_at.is.null,used_at.lt."+new Date(now()-15000).toISOString()+")");
      const check=await db("PATCH",q+(action==="renew"?cool:""),action==="renew"?{used_at:ts}:{revoked_at:ts},"return=representation");
-     if(!check.ok)return fail(503,"OH_ISSUER_UNAVAILABLE");
+     if(!check.ok){const d=await check.json().catch(()=>({}));console.warn("OH_GRANT_PATCH_FAIL",check.status,/^[A-Z0-9]{5,10}$/.test(d.code??"")?d.code:"UNKNOWN");return fail(503,"OH_ISSUER_UNAVAILABLE");}
      const rows=await check.json();
      if(!Array.isArray(rows)||rows.length!==1)return fail(401,"OH_INVALID_OR_EXPIRED");
      if(action==="revoke")return res.status(200).json({revoked:true});
