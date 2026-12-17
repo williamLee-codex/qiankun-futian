@@ -7,9 +7,9 @@ const now = Date.parse("2026-12-17T09:00:00Z");
 const activity = (event: FarmerSettlementActivity["event"], quantity: number, at: number): FarmerSettlementActivity =>
   ({ event, species: 1, quantity, occurredAt: at });
 
-function progress(state: MissionState, event: "SOW" | "HARVEST") {
+function progress(state: MissionState, event: "SOW" | "HARVEST", cycles: number) {
   return FARM_V2_MISSIONS.filter((mission) => mission.event === event)
-    .map((mission) => state.progress[mission.id]!.progress);
+    .every((mission) => state.progress[mission.id]!.progress === Math.min(mission.target, cycles));
 }
 
 describe("farmer mission counters", () => {
@@ -20,8 +20,8 @@ describe("farmer mission counters", () => {
       activity("plant", 20, now - 2000),
       activity("harvest", 20, now - 1000),
     ], now);
-    expect(progress(state, "SOW").every((value) => value === 2)).toBe(true);
-    expect(progress(state, "HARVEST").every((value) => value === 2)).toBe(true);
+    expect(progress(state, "SOW", 2)).toBe(true);
+    expect(progress(state, "HARVEST", 2)).toBe(true);
   });
 
   it("leaves the counters alone when the farmer did nothing", () => {

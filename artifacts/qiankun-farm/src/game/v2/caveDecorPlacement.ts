@@ -41,7 +41,7 @@ export function caveDecorAcquisition(w: WorkshopWarehouse, slot: number): string
     return "限定陳設位，僅能放置已獲得的限定陳設品（登峰成就或季榜獎勵）。";
   }
   const current = w.workshop?.decor.find(d => d.slot === slot);
-  if (current && !catalogFor(current.catalogId)) return undefined;
+  if (current && !catalogFor(w, current.catalogId, false)) return undefined;
   return current ? "琳琅閣陳設，可於琳琅閣更換。" : "琳琅閣陳設，可從已持有的陳設品中選取。";
 }
 
