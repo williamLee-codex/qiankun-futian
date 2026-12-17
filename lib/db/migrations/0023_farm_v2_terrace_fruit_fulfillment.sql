@@ -191,6 +191,10 @@ BEGIN
     IF p_species IS NOT NULL THEN v_receipt:=v_receipt||jsonb_build_object('selectedSpecies',p_species); END IF;
   END IF;
 
+  IF v_consumable IS NOT NULL THEN
+    v_receipt:=v_receipt||jsonb_build_object('delivery',jsonb_build_object('item',v_consumable,'quantity',p_quantity));
+  END IF;
+
   INSERT INTO public.farm_v2_terrace_fruit_orders
     (user_id,request_id,sku,quantity,zhu,bodhi,creation,period_key,piece,ordered_at,receipt)
   VALUES (p_user,p_request,v_item.sku,p_quantity,v_cost_zhu,v_cost_bodhi,v_cost_creation,

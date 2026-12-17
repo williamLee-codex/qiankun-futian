@@ -1,0 +1,2 @@
+# Preserve the exact PostgreSQL function digest on Windows.
+/qa/terrace-shops/official-earth-upgrade.fixture.sql text eol=lf

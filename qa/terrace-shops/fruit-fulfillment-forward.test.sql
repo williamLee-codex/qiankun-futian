@@ -91,6 +91,10 @@ RESET SESSION AUTHORIZATION;
 \ir terrace-native-chest.test.sql
 \quit
 \endif
+\if :{?earth_consumer}
+\ir terrace-earth-upgrade.test.sql
+\quit
+\endif
 \if :{?product_extension}
 \ir terrace-approved-periodic-delivery.test.sql
 \quit
