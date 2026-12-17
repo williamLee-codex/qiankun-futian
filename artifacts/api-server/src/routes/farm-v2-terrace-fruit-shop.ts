@@ -3,7 +3,7 @@ import type { IRouter } from "express";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sku = /^[a-z]+(?:-[a-z]+)*$/;
 const knownErrors = new Set([
-  "FARM_FRUIT_SKU_UNKNOWN", "FARM_FRUIT_QUANTITY", "FARM_FRUIT_STOCK_EXHAUSTED",
+  "FARM_FRUIT_SKU_UNKNOWN", "FARM_FRUIT_QUANTITY", "FARM_FRUIT_STOCK_EXHAUSTED", "FARM_FRUIT_REQUEST_CONFLICT",
   "FARM_FRUIT_BALANCE_INSUFFICIENT", "FARM_FRUIT_AMOUNT_OVERFLOW", "FARM_FRUIT_LEDGER_DRIFT",
 ]);
 
