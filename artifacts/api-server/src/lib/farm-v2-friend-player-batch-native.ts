@@ -141,7 +141,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
   database:CandidateFriendDatabase;
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
-    Promise<Pick<FriendBatchInvocation,"journal"|"withBatchLock">|null>;
+    Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>})|null>;
 }){
  function enabled(){
   return isCandidateFriendDatabase(deps.database)&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
@@ -157,18 +157,20 @@ export function composeNativeCandidatePlayerBatch(deps:{
         Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())
        return null;
      const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope});
-     if(!journal)return null;
+     if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function")return null;
+     // Inside an active batch, every child rechecks the native lock connection.
+     const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
-       coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope:scope.checkPrivateScope,
+       coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,
        settleHeldChild:makeFarmCandidateEndTransport({
-          coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope:scope.checkPrivateScope,
+          coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope,
           readAndSignFarmEvidence:(challenge,exact)=>scope.readAndSignFarmEvidence(challenge,exact),
        }),
        async verifyHeldGrant(exact,reply){
         const until=await scope.verifyHeldGrant(exact,reply);
         return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires)?until:null;
        }});
-     return {...scope,...journal,...child,requestId:input.requestId,kind:input.kind,
+     return {...scope,...journal,...child,checkPrivateScope,requestId:input.requestId,kind:input.kind,
        signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
    }
  });

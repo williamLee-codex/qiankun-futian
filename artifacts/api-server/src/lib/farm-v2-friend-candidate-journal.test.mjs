@@ -1,0 +1,65 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {makeCandidateOpenBoundJournal,journalApplySql} from "./farm-v2-friend-candidate-journal.mjs";
+const actorId="55111111-aaaa-4aaa-8111-111111111111",requestId="55444444-aaaa-4aaa-8444-222222222222";
+const marker="55777777-aaaa-4aaa-8777-222222222222", farmDeployment="dpl_0123456789abcdefghijklmnopq",coreDeployment="dpl_abcdefghijklmnopqrstuvwxyzZ";
+const n=Date.UTC(2026,11,17,6);
+const p={profile:"fixed664-qa",marker,farmDeployment,coreDeployment,farmSource:"a".repeat(40),coreSource:"b".repeat(40),
+ farmHost:"farm-new-journal-qa.vercel.app",coreHost:"core-new-journal-qa.vercel.app",expiresAt:n+60000};
+const scope={profile:"fixed664-qa",appId:"qiankun-futian",actorId,qaActors:[actorId],lease:{marker,farmDeployment,coreDeployment,expires:n+60000},
+ sessionExpires:n+60000,signedCoreProofExpires:n+60000,coreOrigin:"https://"+p.coreHost,checkPrivateScope:async()=>true};
+const key="farm-v2-candidate-friend-batch:"+actorId+":"+requestId;
+const fixture=(mode)=>{
+ let saved=null;const calls=[];
+ const statement=async(login,sql,params)=>{
+  calls.push([login,sql===journalApplySql?params[0]:sql]);
+  if(sql!==journalApplySql)return {};
+  assert.match(sql,/\$12::jsonb/);assert.equal(params.length,12);
+  assert.deepEqual(params.slice(1,11),[marker,farmDeployment,coreDeployment,p.farmSource,p.coreSource,p.farmHost,p.coreHost,actorId,requestId,"ASSIST"]);
+  const [action]=params, value=JSON.parse(params[11]);
+  if(action==="put")saved={plan:value,receipt:null,progress:{successful:0,skipped:0}};
+  if(action==="checkpoint"){assert.equal(login,"tx");saved.progress=value;}
+  if(action==="seal"){assert.equal(login,"tx");saved.receipt=value;}
+  if(action==="lock")return {rows:[{out:mode!=="contended"}]};
+  if(action==="check-lock")return {rows:[{out:mode!=="lost-lock"}]};
+  return {rows:[{out:saved}]};
+ };
+ const pool={query:(s,p)=>statement("pool",s,p),async connect(){calls.push(["pool","connect"]);
+  return {query:(s,p)=>statement("tx",s,p),release:bad=>calls.push(["tx","release:"+bad])};}};
+ const open=makeCandidateOpenBoundJournal({pool,ambientPools:mode==="ambient"?[pool,{}]:[{},{}],now:()=>n,
+  loadPinnedScope:async()=>mode==="retired"?{...p,coreHost:"core-r4kvz0i8s.vercel.app"}:p,
+  verifyPoolBinding:async d=>d===pool&&mode!=="wrong-db"});
+ return {open,calls};
+};
+for(const mode of ["ambient","retired","wrong-db","wrong-actor","wrong-profile","wrong-deployment","wrong-kind"])test("closed "+mode,async()=>{
+ const {open,calls}=fixture(mode);
+ const patch=mode==="wrong-actor"?{actorId:requestId}:mode==="wrong-profile"?{scope:{...scope,profile:"preview"}}:
+ mode==="wrong-deployment"?{scope:{...scope,lease:{...scope.lease,coreDeployment:farmDeployment}}}:mode==="wrong-kind"?{kind:"SOCIAL"}:{};
+ assert.equal(await open({actorId,requestId,kind:"ASSIST",scope,...patch}),null);
+ assert.deepEqual(calls,[]);
+});
+for(const mode of ["success","failed-callback","contended","lost-lock"])test(mode,async()=>{
+ const {open,calls}=fixture(mode);
+ const {journal,withBatchLock,checkBatchFence}=await open({actorId,requestId,kind:"ASSIST",scope});
+ const plan={actorId,requestId,kind:"ASSIST",targets:[],dayStart:n};
+ await assert.rejects(journal.read(requestId,requestId));
+ await assert.rejects(journal.putPlan({...plan,kind:"BORROW"}));
+ await assert.rejects(journal.checkpoint(actorId,requestId,{successful:1,skipped:0}));
+ await assert.rejects(withBatchLock(key+":wrong",async()=>true));
+ assert.deepEqual(calls,[]);
+ await journal.putPlan(plan);
+ assert.deepEqual(calls,[["pool","put"]]);
+ let runs=0;
+ const work=withBatchLock(key,async()=>{
+  runs++;
+  if(!await checkBatchFence())throw Error("lost fence");
+  if(mode==="failed-callback")throw Error("detected error");
+  await journal.checkpoint(actorId,requestId,{successful:1,skipped:0});
+  return journal.seal(actorId,requestId,{status:"complete",successful:1,skipped:0,pending:0});
+ });
+ if(mode==="contended"){assert.equal(await work,null);assert.equal(runs,0);}
+ else if(mode==="success"){assert.equal((await work).successful,1);assert.equal(runs,1);}
+ else{await assert.rejects(work);assert.equal(runs,1);}
+ assert.deepEqual(calls.at(-2),["tx",mode==="success"?"COMMIT":"ROLLBACK"]);
+ assert.deepEqual(calls.at(-1),["tx","release:"+(mode==="failed-callback"||mode==="lost-lock")]);
+});
