@@ -3,8 +3,8 @@ import { resolveOhPreviewRuntime } from "../oh-runtime.mjs";
 const e = process.env;
 const runtime = resolveOhPreviewRuntime({
   ...e,
-  FARM_V2_OH_UNTIL: "2026-12-17T00:33:54.622Z",
-  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-7xh5c7xda-williamlee-codexs-projects.vercel.app",
+  FARM_V2_OH_UNTIL: "2026-12-17T00:42:53.418Z",
+  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-8uvdwvqzb-williamlee-codexs-projects.vercel.app",
 });
 let application;
 if (runtime) {
@@ -14,7 +14,9 @@ if (runtime) {
   e.FARM_V2_ALLOWED_ORIGIN = runtime.origin;
   e.PLATFORM_BASE_URL = runtime.core;
   e.FARM_V2_ENTRY_ENABLED = "1";
-  application = (await import("../artifacts/api-server/dist/serverless.mjs")).default;
+  const native = (await import("../artifacts/api-server/dist/serverless.mjs")).default;
+  const { createOhTicketRuntime } = await import("../artifacts/api-server/qa/oh-ticket-runtime.mjs");
+  application = createOhTicketRuntime(runtime,native);
 }
 export default function ohBrowserPreview(req, res) {
   if (application && Date.now() < runtime.deadline) return application(req, res);
