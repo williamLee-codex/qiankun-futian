@@ -1,3 +1,4 @@
+import { planApprovedSpiritSynthesis } from "./farm-v2-qilin-synthesis";
 import { localCoinsEnabled, localCoinTransaction } from "./farm-v2-local-coins";
 import { planExpandedLinlangPurchase } from "./farm-v2-linlang-purchase-wiring";
 import { planExistingLinlangDisplay, reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
@@ -89,6 +90,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
   );
   type Plan = ReturnType<typeof planWorkshopMutation> & {
     currency?: "coin" | "crystal";
+    spiritSynthesisExtraPotId?: string;
     requiredGrossCoins?: number;
     before: WorkshopWarehouse;
     beforeMissions: unknown;
@@ -305,7 +307,16 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
           planExistingLinlangDisplay(before, input.command, assetId, now, displayFlag)
           ?? planExpandedLinlangPurchase(before, input.command, assetId, now,
             process.env.FARM_V2_LINLANG_EXPANDED_PURCHASE_ENABLED, localCoinTransaction.getStore() === tx)
-          ?? planWorkshopMutation(before, input.command, assetId, now);
+          ?? (input.command.kind === "synthesize"
+            ? planApprovedSpiritSynthesis({
+              warehouse: before, command: input.command, primaryPotId: assetId, now,
+              petState: player.petState,
+              effectivePaidCrystals: (() => {
+                const authority = farmAuthorityContext.getStore();
+                return authority?.userId === input.userId ? authority.qualification : player.effectivePaidCrystals;
+              })(),
+            })
+            : planWorkshopMutation(before, input.command, assetId, now));
         plan = { ...reconcileLinlangMutationPlan(workshopPlan, input.command, displayFlag), ...snapshots };
       }
       if (paid) {
@@ -381,6 +392,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
       warehouse: plan.warehouse,
       cost: plan.cost,
       reward: plan.reward,
+      ...(plan.spiritSynthesisExtraPotId ? {spiritSynthesisExtraPotId:plan.spiritSynthesisExtraPotId} : {}),
       ...workshopPublicState(plan.warehouse),
     };
   }
