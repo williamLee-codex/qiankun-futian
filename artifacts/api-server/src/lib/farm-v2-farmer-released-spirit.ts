@@ -24,7 +24,7 @@ async function readFarmerSpiritEffectsAt(reader:Reader,userId:string,start:numbe
   return createFarmerSpiritEffects(verified.rows[0]?.timeline);
 }
 
-function currentDog(input:Options) {
+function currentDog(input:Pick<Options,"petState"|"effectivePaidCrystals"|"now">) {
   const raw=input.petState as {owned?:unknown}|null;
   const state=reconcileMilestonePets({
     state:Array.isArray(raw?.owned) ? decodeFarmPetState(raw) : createFarmPetState(),
@@ -35,11 +35,21 @@ function currentDog(input:Options) {
     Number.isSafeInteger(state.activeUntil) && state.activeUntil!>input.now;
 }
 
-export async function releasedFarmerSpiritOptions(reader:Reader,input:Options,draw=()=>randomInt(10)) {
-  const {now,candidates}=input;
+function readReleasedDogSowCutoff() {
   const rawCutoff=process.env.FARM_V2_DOG_SEED_BATCH_FROM_MS;
   const parsed=rawCutoff && /^[1-9][0-9]{12,15}$/.test(rawCutoff) ? Number(rawCutoff) : NaN;
-  const cutoff=Number.isSafeInteger(parsed) && parsed<=864e13 ? parsed : undefined;
+  return Number.isSafeInteger(parsed) && parsed<=864e13 ? parsed : undefined;
+}
+
+export function releasedCurrentSowWaiver(input:Pick<Options,"petState"|"effectivePaidCrystals"|"now">,draw=()=>randomInt(10)) {
+  const cutoff=readReleasedDogSowCutoff();
+  if(cutoff===undefined || input.now<cutoff || !currentDog(input)) return undefined;
+  return (_land:FarmLandId,at:number)=>Number.isSafeInteger(at) && at===input.now && draw()===0;
+}
+
+export async function releasedFarmerSpiritOptions(reader:Reader,input:Options,draw=()=>randomInt(10)) {
+  const {now,candidates}=input;
+  const cutoff=readReleasedDogSowCutoff();
   const eligible=cutoff!==undefined && now>=cutoff && candidates.length>0;
   const earliestDue=candidates.reduce<number|undefined>((old,land)=>{
     const maturity=land.maturesAt;

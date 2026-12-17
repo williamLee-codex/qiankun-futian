@@ -1,3 +1,4 @@
+import { readFieldBonusSources, totalFieldBonusPercent } from "../../../qiankun-farm/src/game/v2/farmAdditiveFieldBonuses";
 import { executeSowTransaction, type FarmActionState } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
 import { formationBonuses, type FormationBonuses } from "../../../qiankun-farm/src/game/v2/formationEffects";
 import { workshopState, type WorkshopWarehouse } from "../../../qiankun-farm/src/game/v2/workshopRuntime";
@@ -24,14 +25,23 @@ export function executeLinlangSowTransaction(input: {
   now: number;
   display: unknown;
   growth: unknown;
+  additiveHarvest?: boolean;
+  lockLinlangYield?: boolean;
+  waiveSeedDebit?: (landId: FarmLandId, plantedAt:number)=>boolean;
 }): FarmActionState {
   const {state, now} = input;
   const halfUnits = linlangGrowthUnitsForDisplay(state.warehouse, input.display, input.growth);
-  if (halfUnits > 0) {
-    const formation = formationBonuses(state.warehouse, now);
-    return executeSowTransaction({ state, now, growthSpeed: addLinlangGrowthSpeed(formation.growthSpeed, halfUnits) });
-  }
-  return executeSowTransaction({state, now});
+  const formation=formationBonuses(state.warehouse,now);
+  const existing=input.additiveHarvest ? {
+    numerator:100+totalFieldBonusPercent(readFieldBonusSources(state.warehouse,state.land.landId,now,formation)).growth,
+    denominator:100,
+  } : formation.growthSpeed;
+  const result=executeSowTransaction({state,now,growthSpeed:addLinlangGrowthSpeed(existing,halfUnits),
+    additiveHarvest:input.additiveHarvest,waiveSeedDebit:input.waiveSeedDebit});
+  if(!input.lockLinlangYield) return result;
+  return {...result,warehouse:stampSownLinlangYield({
+    warehouse:result.warehouse,land:result.land,display:input.display,
+  }) as FarmActionState["warehouse"]};
 }
 
 /**

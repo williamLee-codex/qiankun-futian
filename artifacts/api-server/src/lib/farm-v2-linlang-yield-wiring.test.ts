@@ -96,3 +96,17 @@ describe("Linlang yield wiring", () => {
       .toEqual({ hundredths: 0, halfHundredth: 0 });
   });
 });
+
+
+it("preserves both exact sow stamps, consumes only without waiver, and never rerolls an illegal re-sow", () => {
+ const input=state();
+ const args={state:input,now,display:"1",growth:"1",additiveHarvest:true,lockLinlangYield:true};
+ let draws=0;
+ const free=executeLinlangSowTransaction({...args,waiveSeedDebit:()=>{draws++;return true;}});
+ expect(free.warehouse.seeds[1]).toBe(40);
+ expect((free.warehouse as LinlangYieldWarehouse).linlangYieldV1?.batchByLand?.[1]).toEqual({plantedAt:now,halfPercentUnits:8});
+ expect(free.warehouse).toMatchObject({harvestSettlementV1:{batchByLand:{1:{plantedAt:now}}}});
+ expect(executeLinlangSowTransaction(args).warehouse.seeds[1]).toBe(20);
+ expect(()=>executeLinlangSowTransaction({...args,state:free,waiveSeedDebit:()=>{draws++;return true;}})).toThrow("LAND_NOT_EMPTY");
+ expect(draws).toBe(1);
+});

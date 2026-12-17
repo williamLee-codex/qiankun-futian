@@ -1,6 +1,8 @@
+import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
+import { releasedCurrentSowWaiver } from "./farm-v2-farmer-released-spirit";
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
-import { executeLinlangSowTransaction, stampSownLinlangYield } from "./farm-v2-linlang-growth";
+import { executeLinlangSowTransaction } from "./farm-v2-linlang-growth";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
 import { farmV2LandEntityToPersistence, farmV2LandRowToEntity } from "./farm-v2-mappers";
@@ -37,13 +39,12 @@ export async function sowFarmV2Land(input: {
           missions: player.missionState as MissionState,
         },
         now: now.getTime(),
+        lockLinlangYield: true,
+        additiveHarvest: await readFarmHarvestEnrollment(tx,now.getTime()) !== undefined,
+        waiveSeedDebit: releasedCurrentSowWaiver({petState:player.petState,effectivePaidCrystals:player.effectivePaidCrystals,now:now.getTime()}),
       });
 
-      const warehouse = stampSownLinlangYield({
-        warehouse: result.warehouse,
-        land: result.land,
-        display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
-      }) as typeof result.warehouse;
+      const warehouse = result.warehouse;
 
       const persistedLand = farmV2LandEntityToPersistence(result.land);
       const updated = await tx.update(farmV2LandTable).set({

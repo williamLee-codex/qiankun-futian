@@ -1,3 +1,4 @@
+import { forgetFarmHarvestBatch, stampFarmHarvestBatch } from './farmHarvestCarry';
 import type { FarmLandEntity } from './landRuntime';
 import { plantFullBatch, settleLandMaturity, harvestMatureLand } from './landRuntime';
 import type { FarmWarehouse } from './warehouseRuntime';
@@ -18,6 +19,8 @@ export function executeSowTransaction(input: {
   now: number;
   /** Server-verified additive rate for a newly sown batch. */
   growthSpeed?: FormationBonuses['growthSpeed'];
+  additiveHarvest?: boolean;
+  waiveSeedDebit?: (landId: FarmLandEntity['landId'], plantedAt:number) => boolean;
 }): FarmActionState {
   const availableSeeds = input.state.warehouse.seeds[input.state.land.landId];
   const planted = plantFullBatch({
@@ -29,13 +32,18 @@ export function executeSowTransaction(input: {
       : formationBonuses(input.state.warehouse, input.now),
   });
 
+  const landId=input.state.land.landId;
+  const seedDebit=input.waiveSeedDebit?.(landId,input.now) ? 0 : planted.consumedSeeds;
+  const warehouse=input.additiveHarvest === true ? stampFarmHarvestBatch(input.state.warehouse,planted.land)
+    : input.additiveHarvest === false ? forgetFarmHarvestBatch(input.state.warehouse,planted.land) : input.state.warehouse;
+
   return {
     land: planted.land,
     warehouse: {
-      ...input.state.warehouse,
+      ...warehouse,
       seeds: {
-        ...input.state.warehouse.seeds,
-        [input.state.land.landId]: availableSeeds - planted.consumedSeeds,
+        ...warehouse.seeds,
+        [landId]: availableSeeds - seedDebit,
       },
     },
     missions: recordMissionEvent(input.state.missions, 'SOW', input.now),

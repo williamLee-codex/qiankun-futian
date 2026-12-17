@@ -1,3 +1,5 @@
+import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
+import { releasedCurrentSowWaiver } from "./farm-v2-farmer-released-spirit";
 import { and, eq } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { executeOwnerHarvestTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
@@ -108,9 +110,14 @@ export async function runFarmV2QuickAction(input: Input): Promise<QuickActionRes
         warehouse = { ...warehouse, seeds };
       }
 
+      const additiveHarvest=sow.length>0 && await readFarmHarvestEnrollment(tx,now)!==undefined;
+      const waiveSeedDebit=sow.length>0 ? releasedCurrentSowWaiver({
+        petState:player.petState,effectivePaidCrystals:player.effectivePaidCrystals,now,
+      }) : undefined;
       for (const landId of sow.sort((a, b) => a - b)) {
         const result = executeLinlangSowTransaction({
           state: {land: lands.get(landId)!, warehouse, missions},
+          lockLinlangYield: true, additiveHarvest, waiveSeedDebit,
           now,
           display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
           growth: process.env.FARM_V2_LINLANG_GROWTH_BONUS_ENABLED,

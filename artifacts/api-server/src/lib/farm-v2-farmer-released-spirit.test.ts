@@ -64,3 +64,29 @@ it("only draws the released one-in-ten seed decision for a proven dog and never 
     else process.env.FARM_V2_DOG_SEED_BATCH_FROM_MS=priorDog;
   }
 });
+
+it("uses a fresh waiver draw for each legal sow and never draws before cutoff or after dog expiry", async () => {
+  const key = "FARM_V2_DOG_SEED_BATCH_FROM_MS";
+  const prior = process.env[key];
+  try {
+    process.env[key] = String(t);
+    const { releasedCurrentSowWaiver } = await import("./farm-v2-farmer-released-spirit");
+    const actor = {
+      effectivePaidCrystals: 999,
+      petState: { owned: [dog.pet], activePetId: dog.pet, activeUntil: t + 50 },
+    };
+    let draws = 0;
+    const draw = () => (++draws === 1 ? 0 : 9);
+    expect(releasedCurrentSowWaiver({ ...actor, now: t - 1 }, draw)).toBeUndefined();
+    expect(releasedCurrentSowWaiver({ ...actor, now: t + 50 }, draw)).toBeUndefined();
+    const waive = releasedCurrentSowWaiver({ ...actor, now: t }, draw)!;
+    expect(waive(1, t - 1)).toBe(false);
+    expect(draws).toBe(0);
+    expect(waive(1, t)).toBe(true);
+    expect(waive(2, t)).toBe(false);
+    expect(draws).toBe(2);
+  } finally {
+    if (prior === undefined) delete process.env[key];
+    else process.env[key] = prior;
+  }
+});
