@@ -3,7 +3,7 @@ import {fixtureRuntime} from "../../../lib/preview-fixture-gate.mjs";
 import fixture from "./preview-fixture.mjs";
 import exchange from "./session.mjs";
 const deadline=Date.parse("2026-12-17T05:16:42.470Z");
-const browserHash="e41ec646271b703b924015f725ab03060eed8f72ac8a469df5ecdc3bb1657147";
+const browserHash="4439b80af99c912af08e27dc0780be4cc7a4e485d73f11a043151565270d0648";
 const browserBranch="xiaowei/farm-v2-oh-core-20261217";
 const label="farm-oh-neon-preview-20261217-v1";
 const issuer="https://jfedyxmfnhghwvszsycg.supabase.co";
