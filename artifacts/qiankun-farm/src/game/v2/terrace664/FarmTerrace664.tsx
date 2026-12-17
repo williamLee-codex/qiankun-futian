@@ -15,7 +15,9 @@ import {
   seatAssistBonus,
   seatRole,
   talismanAllowed,
-  talismanConflict,
+  eventArtName,
+  eventArtPath,
+  TERRACE_ART,
   type TalismanCode,
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, remainingBarrier, strikeable } from "./terrace664Grid";
@@ -239,14 +241,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
           {TALISMANS.map((entry) => {
             const spendable = talismanAllowed(entry.code, snapshot?.layer ?? 1);
             const active = snapshot?.effects.some((effect) => effect.id === entry.code) ?? false;
-            const blocked = talismanConflict(snapshot?.effects.map((effect) => effect.id) ?? [], entry.code);
-            return <li key={entry.code} data-state={entry.state}>
+            return <li key={entry.code} data-order={entry.order}>
+              <img className="terrace664__talisman-art" src={TERRACE_ART.talisman(assetBase, entry.code)} alt="" width={40} height={40} draggable={false} />
               <b>{entry.name}</b>・{entry.grade}・{entry.effect}
-              <span className="terrace664__talisman-meta">（朱果 {entry.zhu}{entry.bodhi ? `／菩提 ${entry.bodhi}` : ""}・週供 {entry.weeklySupply}・週用 {entry.weeklyUseCap}）</span>
-              {spendable && !active && !blocked && <button type="button" disabled={busy || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
+              <span className="terrace664__talisman-meta">（朱果 {entry.zhu}{entry.bodhi ? `／菩提 ${entry.bodhi}` : ""}・週供 {entry.weeklySupply}・週用 {entry.weeklyUseCap}・順序 {entry.order}）</span>
+              {spendable && !active && <button type="button" disabled={busy || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
               {active && <span>・已啟用</span>}
-              {!spendable && entry.state === "closed" && <span>・待核定</span>}
-              {spendable && blocked && <span>・與{blocked}互斥</span>}
+              {!spendable && <span>・不周山不可用</span>}
             </li>;
           })}
         </ul>
@@ -266,11 +267,19 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
 
       <div className="terrace664__events">
         <h4>天道事件</h4>
-        <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => <li key={`${event.at}-${index}`}>第 {event.tier} 階・{event.label}</li>) : <li>尚無事件</li>}</ul>
+        <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => {
+          const art = eventArtPath(assetBase, event.tier, event.label);
+          return <li key={`${event.at}-${index}`}>
+            {art && <img className="terrace664__event-art" src={art} alt="" width={32} height={32} draggable={false} />}
+            第 {event.tier} 階・{eventArtName(event.tier, event.label) ?? event.label}・{event.label}
+          </li>;
+        }) : <li>尚無事件</li>}</ul>
       </div>
     </>}
 
     {tab === "boards" && <div className="terrace664__boards">
+      <img className="terrace664__rankbook" src={TERRACE_ART.rankbook(assetBase, mobile)} alt="仙緣榜冊" draggable={false} />
+      <p className="terrace664__hint">天工榜與破障榜各取個人最高單隊成績，兩榜不必同一隊；同心榜按隊。</p>
       {(["harmony", "craft", "breach"] as const).map((board) => <section key={board}>
         <h4>{board === "harmony" ? "同心榜" : board === "craft" ? "天工榜" : "破障榜"}</h4>
         <ol>{boards?.[board].length ? boards[board].map((row) => <li key={`${board}-${row.rank}-${row.team}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>本週尚無名次</li>}</ol>
@@ -296,7 +305,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         <ul>{quests?.treasureHunt.map((line) => <li key={line.code}>{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
       </section>
       <section><h4>破障勳章</h4>
-        <ul>{quests?.medals.map((line) => <li key={line.code}>{line.earned ? "已取得" : "未取得"}・{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
+        <ul>{quests?.medals.map((line) => {
+          const art = TERRACE_ART.medal(assetBase, line.label);
+          return <li key={line.code}>
+            {art && <img className="terrace664__medal-art" src={art} alt="" width={36} height={36} draggable={false} />}
+            {line.earned ? "已取得" : "未取得"}・{line.label}：{line.progress} / {line.target}
+          </li>;
+        }) ?? <li>讀取中</li>}</ul>
       </section>
     </div>}
   </section>;

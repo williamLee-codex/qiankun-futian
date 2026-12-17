@@ -114,15 +114,17 @@ describe("天工仙境 664 地圖", () => {
     expect(await screen.findByRole("grid")).toBeTruthy();
   });
 
-  it("keeps the six unreleased talismans display-only", async () => {
-    mount();
+  it("renders all twelve approved talismans with their original art", async () => {
+    mount({ assetBase: "/" } as never);
     await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
     await screen.findByText(/天工靈符/);
-    expect(screen.getAllByText("・待核定")).toHaveLength(6);
+    const rows = screen.getAllByRole("listitem").filter((item) => item.querySelector(".terrace664__talisman-art"));
+    expect(rows).toHaveLength(12);
     const t01 = screen.getByText("天工保底符").closest("li") as HTMLElement;
     expect(t01.textContent).toContain("三次印記敲擊至少三枚");
     expect(t01.textContent).toContain("週供 5・週用 5");
-    const t03 = screen.getByText("天工滿印符").closest("li") as HTMLElement;
-    expect(t03.textContent).toContain("週供 1・週用 1");
+    expect(t01.querySelector("img")?.getAttribute("src")).toBe("/images/farm/terrace/talismans/T01.png");
+    const t05 = screen.getByText("天工裂地符").closest("li") as HTMLElement;
+    expect(t05.textContent).toContain("接下來三擊各三成機會加倍");
   });
 });

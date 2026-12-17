@@ -16,9 +16,14 @@ import {
   FULL_TEAM_DAILY_TAPS,
   WEEKLY_TAPS,
   TIAN_POWER,
-  AUTO_HUNT_LIMIT,
-  BOARD_SCORE_MODE,
-  autoHuntExhausted,
+  BOARD_SCORE_BASIS,
+  gonggongOpen,
+  resolveMarkTalisman,
+  TERRACE_MECHANICS,
+  TERRACE_EVENT_ART,
+  eventArtPath,
+  eventArtName,
+  TERRACE_ART,
   dailyTapsForSeat,
   eventTier,
   rollTianPower,
@@ -98,13 +103,12 @@ describe("approved 664 terrace spec", () => {
     expect(smallest.land).toBe(1);
     expect(smallest.reference).toBe(31);
 
-    const bare = tianPower({ lands: { 4: true }, crystals: 50 });
-    expect(bare.land).toBe(0);
+    const bare = tianPower({ lands: { 4: true } });
+    expect(bare.land).toBe(5);
 
     const full = tianPower({
       lands: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true },
-      crystals: 999,
-      pets: ["尋星犬", "辟邪狻猊"],
+      petGrades: ["fan", "ling", "xian", "shen"],
       friends: 80,
       farmerEntitled: true,
     });
@@ -117,26 +121,28 @@ describe("approved 664 terrace spec", () => {
 
     const capped = tianPower({
       lands: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true },
-      crystals: 999, pets: ["尋星犬", "辟邪狻猊"], friends: 80, farmerEntitled: true,
+      petGrades: ["fan", "ling", "xian", "shen"], friends: 80, farmerEntitled: true,
     });
     expect(capped.extra).toBe(106);
 
     expect(rollTianPower(0, 0)).toBe(30);
-    // The roll spans 0.8..1.2 of the extra, so wave 0.5 lands on the reference power.
-    expect(rollTianPower(TIAN_POWER.cap, 0)).toBe(Math.round(30 + 106 * 0.8));
+    // Only the extra fluctuates: 30 + round(106 × 0.8..1.2).
+    expect(rollTianPower(TIAN_POWER.cap, 0)).toBe(30 + Math.round(106 * 0.8));
     expect(rollTianPower(TIAN_POWER.cap, 0.5)).toBe(full.reference);
-    expect(rollTianPower(TIAN_POWER.cap, 1)).toBe(Math.round(30 + 106 * 1.2));
+    expect(rollTianPower(TIAN_POWER.cap, 1)).toBe(30 + Math.round(106 * 1.2));
+    // The base never fluctuates, so an empty extra rolls a flat 30.
+    expect([0, 0.25, 0.5, 1].map((wave) => rollTianPower(0, wave))).toEqual([30, 30, 30, 30]);
   });
 
-  it("pins the board aggregation to the approved reading", () => {
-    expect(BOARD_SCORE_MODE).toBe("best-team");
+  it("keeps both personal boards on a single team", () => {
+    expect(BOARD_SCORE_BASIS).toBe("best-single-team");
   });
 
-  it("hands 自動開荒 over to 共工神石 after 120 runs", () => {
-    expect(AUTO_HUNT_LIMIT).toBe(120);
-    expect(autoHuntExhausted(0)).toBe(false);
-    expect(autoHuntExhausted(119)).toBe(false);
-    expect(autoHuntExhausted(120)).toBe(true);
+  it("opens 共工神石 only after the twelve layers are cleared", () => {
+    expect(gonggongOpen(0)).toBe(false);
+    expect(gonggongOpen(11)).toBe(false);
+    expect(gonggongOpen(12)).toBe(true);
+    expect(gonggongOpen(13)).toBe(true);
   });
 
   it("keeps the approved talisman limits", () => {
@@ -146,19 +152,31 @@ describe("approved 664 terrace spec", () => {
     expect(byCode.get("T12")!.zhu).toBe(15);
     expect(byCode.get("T12")!.bodhi).toBe(5);
 
+    const buzhou = TALISMANS.filter((entry) => entry.buzhou).map((entry) => entry.code);
+    expect(buzhou).toEqual(["T01", "T02", "T03", "T11", "T12"]);
+    expect(TALISMANS.filter((entry) => !entry.buzhou).map((entry) => entry.code))
+      .toEqual(["T04", "T05", "T06", "T07", "T08", "T09", "T10"]);
     expect(talismanAllowed("T04", 1)).toBe(true);
     expect(talismanAllowed("T04", 13)).toBe(false);
     expect(talismanAllowed("T06", 13)).toBe(false);
     expect(talismanAllowed("T05", 13)).toBe(false);
+    expect(talismanAllowed("T02", 13)).toBe(true);
     expect(talismanAllowed("T01", 13)).toBe(true);
     expect(talismanAllowed("T03", 13)).toBe(true);
-    expect(talismanAllowed("T02", 6)).toBe(false);
-    expect(talismanAllowed("T07", 6)).toBe(false);
+    expect(talismanAllowed("T02", 6)).toBe(true);
+    expect(talismanAllowed("T07", 6)).toBe(true);
     expect(talismanAllowed("T11", 6)).toBe(true);
 
-    expect(talismanConflict(["T01"], "T03")).toBe("T01");
-    expect(talismanConflict(["T03"], "T01")).toBe("T03");
-    expect(talismanConflict(["T01"], "T11")).toBeNull();
+    // T01 floors a strike at three marks, T03 overrides it to five.
+    expect(resolveMarkTalisman(["T01"], 1)).toEqual({ marks: 3, source: "T01" });
+    expect(resolveMarkTalisman(["T03"], 1)).toEqual({ marks: 5, source: "T03" });
+    expect(resolveMarkTalisman(["T01", "T03"], 2)).toEqual({ marks: 5, source: "T03" });
+    expect(resolveMarkTalisman(["T01", "T03"], 5)).toEqual({ marks: 5, source: "T03" });
+    expect(resolveMarkTalisman([], 4)).toEqual({ marks: 4, source: null });
+
+    expect(TERRACE_MECHANICS.landslide).toEqual({ strikes: 3, chance: 0.3, multiplier: 2 });
+    expect(TERRACE_MECHANICS.quake).toEqual({ cells: 3, min: 80, max: 120 });
+    expect(TERRACE_MECHANICS.hunt.tiers).toEqual([0.02, 0.008, 0.002]);
   });
 
   it("keeps one threshold row per approved rank band", () => {
@@ -167,12 +185,29 @@ describe("approved 664 terrace spec", () => {
     expect(BOARD_THRESHOLDS[6]).toEqual({ harmony: 0, craft: 95, breach: 2600 });
   });
 
-  it("marks every 天工靈符 as open or closed", () => {
-    expect(TALISMANS).toHaveLength(12);
-    expect(TALISMANS.filter((t) => t.state === "open").map((t) => t.code))
-      .toEqual(["T01", "T03", "T04", "T06", "T11", "T12"]);
-    expect(TALISMANS.filter((t) => t.state === "closed").map((t) => t.code))
-      .toEqual(["T02", "T05", "T07", "T08", "T09", "T10"]);
+  it("carries all twelve approved talisman effects in order", () => {
+    expect(TALISMANS.map((t) => t.code))
+      .toEqual(["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12"]);
+    expect(TALISMANS.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(TALISMANS.every((t) => t.effect.length > 6)).toBe(true);
     expect(TALISMANS[0].name).toBe("天工保底符");
+    expect(TALISMANS[4].effect).toContain("三擊各三成機會加倍");
+    expect(TALISMANS[5].effect).toContain("八十至一百二十");
+  });
+
+  it("maps the 30 approved event originals to their tiers", () => {
+    expect(Object.values(TERRACE_EVENT_ART).flat()).toHaveLength(24);
+    const paths = [1, 2, 3, 4].flatMap((tier) =>
+      (TERRACE_EVENT_ART[tier as 1 | 2 | 3 | 4]).map((entry) =>
+        eventArtPath("/", tier, entry.label)));
+    expect(new Set(paths).size).toBe(24);
+    expect(eventArtPath("/", 1, "靈障衝擊 1 格")).toBe("/images/farm/terrace/events/initial-04.png");
+    expect(eventArtPath("/", 4, "破障 3 格")).toBe("/images/farm/terrace/events/descent-01.png");
+    expect(eventArtName(3, "破障 1 格")).toBe("天雷破障");
+    expect(eventArtPath("/", 0, "x")).toBeNull();
+    expect(TERRACE_ART.talisman("/", "T12")).toBe("/images/farm/terrace/talismans/T12.png");
+    expect(TERRACE_ART.rankbook("/", true)).toBe("/images/farm/terrace/rankbook/rank-book-mobile.png");
+    expect(TERRACE_ART.medal("/", "破障勳章")).toBe("/images/farm/terrace/medals/medal-open-mountain.png");
+    expect(TERRACE_ART.medal("/", "其他")).toBeNull();
   });
 });
