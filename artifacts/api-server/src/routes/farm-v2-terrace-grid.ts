@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
-import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
+import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseTerraceSnapshot } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -37,9 +37,15 @@ function safeSnapshot(value: unknown, actor: string) {
     (raw.layers !== undefined && !safeList(raw.layers, ["layer","cleared","remaining"])) ||
     !safeList(raw.seats, ["seat","occupant","role","power","active"]) ||
     !safeList(raw.effects, ["id","name","remaining"]) ||
-    !safeList(raw.events, ["at","tier","label"]) ||
+    !safeList(raw.events, ["at","tier","label","sprite_code","code","event_code","event_id"]) ||
     !fields(raw.quota, ["stamp_remaining","assist_remaining","remaining"]) ||
     !fields(raw.gonggong, ["barrier","marks"])) return false;
+  for(const event of raw.events as Record<string,unknown>[]) {
+    const codes=[event.sprite_code,event.code,event.event_code].filter(c=>c!==undefined);
+    if((event.event_id!==undefined && (typeof event.event_id!=="string" || !uuid.test(event.event_id))) ||
+       (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
+          typeof event.tier!=="number" || !eventArtName(event.tier,"",codes[0])))) return false;
+  }
   const v = parseTerraceSnapshot(raw);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.week) || v.layer < 1 || v.layer > 13 ||
     typeof raw.buzhou_open !== "boolean" || v.clearedLayers !== v.layer-1 ||

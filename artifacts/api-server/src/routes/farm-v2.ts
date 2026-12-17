@@ -1,3 +1,4 @@
+import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -318,6 +319,8 @@ router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.F
 mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
 // No attested final championship provider is present yet; do not project from live boards.
 mountFarmTerraceGridQuests(router);
+// Installed routes are closed until the attested atomic authority is wired.
+mountFarmTerraceGridWrites(router);
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),

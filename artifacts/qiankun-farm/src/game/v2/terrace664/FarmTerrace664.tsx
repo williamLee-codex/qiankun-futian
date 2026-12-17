@@ -268,10 +268,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       <div className="terrace664__events">
         <h4>天道事件</h4>
         <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => {
-          const art = eventArtPath(assetBase, event.tier, event.label);
+          const art = eventArtPath(assetBase, event.tier, event.label, event.code);
           return <li key={`${event.at}-${index}`}>
             {art && <img className="terrace664__event-art" src={art} alt="" width={32} height={32} draggable={false} />}
-            第 {event.tier} 階・{eventArtName(event.tier, event.label) ?? event.label}・{event.label}
+            第 {event.tier} 階・{eventArtName(event.tier, event.label, event.code) ?? event.label}・{event.label}
           </li>;
         }) : <li>尚無事件</li>}</ul>
       </div>

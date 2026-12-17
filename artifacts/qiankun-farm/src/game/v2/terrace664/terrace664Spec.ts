@@ -390,7 +390,7 @@ export function talismanAllowed(code: TalismanCode, layer: number): boolean {
   return layer === 13 ? spec.buzhou : true;
 }
 
-/** The 30 approved event originals: six per tier, in the index order. */
+/** The 24 approved event results: six per tier in Drive original order. */
 export const TERRACE_EVENT_ART: Readonly<Record<1 | 2 | 3 | 4, readonly { index: number; name: string; label: string }[]>> = {
   1: [
     { index: 1, name: "靈泉洗心", label: "天道降臨" },
@@ -428,18 +428,36 @@ export const TERRACE_EVENT_ART: Readonly<Record<1 | 2 | 3 | 4, readonly { index:
 
 const EVENT_FOLDERS = ["initial", "resonance", "manifest", "descent"] as const;
 
-/** Icon for a logged event; `null` while the tier is still neutral. */
-export function eventArtPath(assetBase: string, tier: number, label: string): string | null {
-  if (tier < 1 || tier > 4) return null;
-  const row = TERRACE_EVENT_ART[tier as 1 | 2 | 3 | 4];
-  const match = row.find((entry) => entry.label === label) ?? row[0];
-  return `${assetBase}images/farm/terrace/events/${EVENT_FOLDERS[tier - 1]}-0${match.index}.png`;
+const EVENT_SPRITES = new Map(EVENT_FOLDERS.flatMap((folder, index) =>
+  TERRACE_EVENT_ART[(index + 1) as 1 | 2 | 3 | 4].map((entry) => {
+    const code = `${folder}-0${entry.index}`;
+    return [code, { ...entry, tier: index + 1, code }] as const;
+  })));
+
+export const TERRACE_DAILY_ART = {
+  "daily-01": "飲用靈泉", "daily-02": "沐浴淨身", "daily-03": "拔除雜草",
+  "daily-04": "疏通水道", "daily-05": "靜坐悟道", "daily-06": "照料仙樹",
+} as const;
+
+function eventArt(tier: number, label: string, code?: string) {
+  if (!Number.isInteger(tier) || tier < 1 || tier > 4) return null;
+  if (code !== undefined) {
+    const exact = EVENT_SPRITES.get(code);
+    return exact?.tier === tier ? exact : null;
+  }
+  // Compatibility for older snapshots only; an unmatched label is not an event ID.
+  const candidates = [...EVENT_SPRITES.values()].filter((entry) =>
+    entry.tier === tier && (entry.name === label || entry.label === label));
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function eventArtName(tier: number, label: string): string | null {
-  if (tier < 1 || tier > 4) return null;
-  const row = TERRACE_EVENT_ART[tier as 1 | 2 | 3 | 4];
-  return (row.find((entry) => entry.label === label) ?? row[0]).name;
+export function eventArtPath(assetBase: string, tier: number, label: string, code?: string): string | null {
+  const entry = eventArt(tier, label, code);
+  return entry ? `${assetBase}images/farm/terrace/events/${entry.code}.png` : null;
+}
+
+export function eventArtName(tier: number, label: string, code?: string): string | null {
+  return eventArt(tier, label, code)?.name ?? null;
 }
 
 export const TERRACE_ART = {
