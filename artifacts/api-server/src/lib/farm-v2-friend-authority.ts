@@ -1,5 +1,7 @@
 export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string;nonce:string};
 export type CandidateHeldEndScope=Omit<CandidateHeldGrantScope,"nonce">&{launchToken:string};
+export type CandidateAssetScope=Omit<CandidateHeldEndScope,"launchToken">;
+export type CandidateRegisterChild=(client:{query(sql:string,params:unknown[]):Promise<{rows:unknown[]}>},claim:Readonly<CandidateAssetScope>)=>Promise<boolean>;
 import { friendBatchChildId } from "./farm-v2-borrow-all";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -16,7 +18,7 @@ export async function withFarmFriendAuthority<T>(
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
     // Trusted server constructor only; never an HTTP/request field.
-    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
+    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; registerHeldChild?:CandidateRegisterChild; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
   },
   run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
@@ -34,6 +36,8 @@ export async function withFarmFriendAuthority<T>(
       process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
       process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="0" || !await candidate.live()))
     throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  const scopedRegister=candidate?.registerHeldChild;
+  if(scopedRegister!==undefined&&typeof scopedRegister!=="function")throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
   if(batch && ((!candidate && process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1") ||
       !process.env.FARM_V2_BRIDGE_SHARED_SECRET ||
       !/^fvs1\.[A-Za-z0-9_-]{43}$/.test(input.launchToken) ||
@@ -136,12 +140,17 @@ export async function withFarmFriendAuthority<T>(
       await client.query("select pg_advisory_lock(hashtextextended($1,0))", [
         farmAuthorityLockKey(p.userId),
       ]);
-    if(batch){
+    if(batch&&!scopedRegister){
       const pending=await client.query(
         "SELECT 1 FROM farm_v2_authorization_attempt WHERE user_id=$1 AND request_id=$2 AND action=$3 AND core_settled_at IS NULL LIMIT 1",
         [input.userId,input.requestId,"FRIEND:"+input.kind]);
       if(pending.rowCount) throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
     }
+    if(scopedRegister&&batch){
+      if(!await scopedRegister(client,{actorId:input.userId,targetId:input.targetId,kind:input.kind,parentId:batch.parentId,
+         requestId:input.requestId,dayStart:batch.dayStart,operationId,targetOperationId}))
+        throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+    }else{
     if(batch) await client.query("BEGIN");
     try {
     await client.query(
@@ -166,6 +175,7 @@ export async function withFarmFriendAuthority<T>(
       if(batch) await client.query("ROLLBACK").catch(()=>{});
       throw error;
     }
+    }
     registered = true;
     const grant = await call("begin");
     const result = await farmAuthorityContext.run(
@@ -185,7 +195,7 @@ export async function withFarmFriendAuthority<T>(
   } finally {
     try {
       if (registered && (!batch || batchMaySettle)) {
-        await client.query(
+        if(!scopedRegister)await client.query(
           "UPDATE farm_v2_authorization_attempt SET state='SETTLED',settled_at=now() WHERE id=ANY($1::uuid[]) AND state='OPEN'",
           [participants.map((p) => p.operationId)],
         );
@@ -199,7 +209,7 @@ export async function withFarmFriendAuthority<T>(
         }else{
           await call("end");
         }
-        await client.query(
+        if(!scopedRegister)await client.query(
           "UPDATE farm_v2_authorization_attempt SET core_settled_at=now() WHERE id=ANY($1::uuid[])",
           [participants.map((p) => p.operationId)],
         );

@@ -124,6 +124,38 @@ export function makeCandidateOpenBoundJournal({
    if(q.rows?.length!==1||typeof q.rows[0].out!=="boolean")deny();
    return q.rows[0].out;
   }
+  async function runAssetTransaction(claim,compute){
+   needLock();
+   if(typeof compute!=="function"||claim?.actorId!==actorId||claim.parentId!==requestId||claim.kind!==kind||
+      !id.test(claim.targetId??"")||claim.targetId===actorId||!scope.qaActors.includes(claim.targetId)||
+      !id.test(claim.operationId??"")||!id.test(claim.targetOperationId??"")||
+      claim.operationId===claim.targetOperationId||!Number.isSafeInteger(claim.dayStart)||claim.dayStart<0||
+      !await checkBatchFence())deny();
+   const client=await pool.connect();
+   const args=[opaque,claim.targetId,claim.dayStart,claim.operationId,claim.targetOperationId];
+   const statement="select farm_v2_friend_candidate_journal_v1.asset_tx($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::jsonb) as out";
+   let reusable=false,commitAttempted=false;
+   try{
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    const open=await client.query(statement,[...args,null]);
+    const snap=open.rows?.length===1&&open.rows[0].out;
+    if(!snap||!snap.actor||!snap.target||!Array.isArray(snap.lands)||snap.lands.length>5)deny();
+    const patch=await compute(snap);
+    if(!patch||!Array.isArray(patch.lands)||!patch.interaction||!await checkBatchFence())deny();
+    const expected=patch.lands.map(l=>l.id).sort((a,b)=>a-b);
+    const saved=await client.query(statement,[...args,JSON.stringify(patch)]);
+    const receipt=saved.rows?.length===1&&saved.rows[0].out;
+    if(!receipt||receipt.oneClick!==true||receipt.successful!==(expected.length>0)||
+       !Array.isArray(receipt.landIds)||JSON.stringify(receipt.landIds)!==JSON.stringify(expected))deny();
+    commitAttempted=true;
+    await client.query("COMMIT");
+    reusable=true;
+    return receipt;
+   }catch(error){
+    try{await client.query("ROLLBACK");reusable=!commitAttempted;}catch{/* drop uncertain client */}
+    throw error;
+   }finally{client.release(!reusable);}
+  }
   const authority=typeof resolveEndAuthority==="function"?await resolveEndAuthority(Object.freeze(p)):null;
   const endPins={farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment};
   const checkEndScope=async()=>await live()&&await checkBatchFence();
@@ -143,6 +175,6 @@ export function makeCandidateOpenBoundJournal({
   // Do not pass the launch token into the signed pair or database verifier.
   const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
   const readAndSignFarmEvidence=signer?(challenge,{launchToken:_,...pair})=>signer(challenge,pair):undefined;
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,recordCommittedEnd,readAndSignFarmEvidence});
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,runAssetTransaction,recordCommittedEnd,readAndSignFarmEvidence});
  }
 }

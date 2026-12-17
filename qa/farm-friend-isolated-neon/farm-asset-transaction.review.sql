@@ -76,7 +76,11 @@ BEGIN
        VALUES(p_left,v.actor,p_target,p.request_id,v.kind,p_day,until_ms);
      SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.land_id),'[]'::jsonb) INTO lands
        FROM (SELECT * FROM public.farm_v2_land WHERE user_id=p_target::text AND land_id BETWEEN 1 AND 5 ORDER BY land_id FOR UPDATE) g;
-     RETURN jsonb_build_object('lands',lands,'actor',(SELECT jsonb_build_object('warehouse',warehouse_state,'pets',pet_state)
+     RETURN jsonb_build_object('lands',lands,'farmers',(
+       SELECT coalesce(jsonb_object_agg(f.user_id,jsonb_build_object('enabledByLand',f.farmer_state->'enabledByLand')),'{}'::jsonb)
+       FROM public.farm_v2_player_state f JOIN public.farm_v2_friend_batch_candidate_member_v1 m
+       ON f.user_id=m.target_id::text WHERE m.marker=v.marker AND m.actor_id=v.actor AND m.enabled
+     ),'actor',(SELECT jsonb_build_object('warehouse',warehouse_state,'pets',pet_state)
        FROM public.farm_v2_player_state WHERE user_id=v.actor::text),
        'target',(SELECT jsonb_build_object('warehouse',warehouse_state,'pets',pet_state,'farmer',farmer_state,'entered',first_farm_entered_at)
        FROM public.farm_v2_player_state WHERE user_id=p_target::text));

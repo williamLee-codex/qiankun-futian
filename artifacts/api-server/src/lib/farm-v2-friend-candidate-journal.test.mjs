@@ -110,3 +110,34 @@ test("candidate registration uses its own capability and a dedicated authority c
  });
  assert.deepEqual(calls,[[opaque,targetId,day,operationId,targetOperationId]]);
 });
+
+test("bound asset transaction rolls back on a failed calculation and returns a receipt only after COMMIT",async()=>{
+ const targetId="55222222-aaaa-4aaa-8222-111111111111";
+ const operationId="55777777-aaaa-4aaa-8777-111111111111",targetOperationId="55888888-aaaa-4aaa-8888-111111111111";
+ const day=Date.UTC(2026,11,16,21),calls=[];
+ const claim={actorId,targetId,kind:"ASSIST",parentId:requestId,dayStart:day,operationId,targetOperationId};
+ const snapshot={actor:{warehouse:{}},target:{warehouse:{}},lands:[{land_id:1}]};
+ const sqlCommit={oneClick:true,successful:true,landIds:[1]};
+ const patch={lands:[{id:1,version:0,remaining:0,credit:1,ownerCredit:10}],interaction:{}};
+ const asset={async query(sql,args){
+  if(!args){calls.push(sql);return {};}
+  assert.match(sql,/\.asset_tx\(/);
+  assert.deepEqual(args.slice(0,5),[opaque,targetId,day,operationId,targetOperationId]);
+  if(args[5]===null){calls.push("prepare");return {rows:[{out:snapshot}]};}
+  assert.deepEqual(JSON.parse(args[5]),patch);calls.push("persist");return {rows:[{out:sqlCommit}]};
+ },release(destroy){calls.push("release:"+destroy);}};
+ const batch={async query(){return {rows:[{out:true}]};},release(){}};
+ let opens=0;
+ const pool={async connect(){return opens++===0?batch:asset;},async query(){throw Error("must use a pinned client");}};
+ const open=makeCandidateOpenBoundJournal({pool,ambientPools:[{},{}],now:()=>n,
+  loadPinnedScope:async()=>p,verifyPoolBinding:async()=>true,
+  issueJournalCapability:async()=>({opaque,actorId,requestId,kind:"ASSIST",marker,expiresAt:n+12000})});
+ const j=await open({actorId,requestId,kind:"ASSIST",scope:{...scope,qaActors:[actorId,targetId]}});
+ await assert.rejects(()=>j.runAssetTransaction(claim,()=>patch));
+ await j.withBatchLock(key,async()=>{
+  await assert.rejects(()=>j.runAssetTransaction(claim,()=>{throw Error("calculation failed");}),/calculation failed/);
+  assert.deepEqual(await j.runAssetTransaction(claim,(received)=>{assert.deepEqual(received,snapshot); return patch;}),sqlCommit);
+ });
+ assert.deepEqual(calls,["BEGIN ISOLATION LEVEL READ COMMITTED","prepare","ROLLBACK","release:false",
+   "BEGIN ISOLATION LEVEL READ COMMITTED","prepare","persist","COMMIT","release:false"]);
+});
