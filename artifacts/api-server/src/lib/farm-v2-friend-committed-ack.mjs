@@ -38,3 +38,37 @@ export function verifyCommittedEnd(token,{expected,key,fingerprint,now,scopeExpi
     v.expires<=Math.min(v.issued+12000,scopeExpires));
  }catch{return false;}
 }
+
+export function hashCommittedFriendReceipt(r,kind){
+ if(r?.oneClick!==true||typeof r.successful!=="boolean"||!Array.isArray(r.landIds)||
+  !["ASSIST","BORROW"].includes(kind)||r.landIds.length>(kind==="ASSIST"?5:2)||
+  r.successful!==(r.landIds.length>0)||new Set(r.landIds).size!==r.landIds.length||
+  r.landIds.some(v=>!Number.isInteger(v)||v<(kind==="ASSIST"?1:2)||v>5))return null;
+ return createHash("sha256").update(JSON.stringify([true,r.successful,r.landIds])).digest("hex");
+}
+
+/** Inputs are bound by private server composition. The existing verifier's
+ * attested connection is the only permitted writer; no browser-supplied SQL. */
+export function makeCommittedEndRecorder({
+ cap,pins,key,fingerprint,readCommittedChild,attestedVerifierQuery,checkPrivateScope,now=Date.now,
+}){
+ return async (pair,proof)=>{
+  try{
+   if(!/^[A-Za-z0-9_-]{43}$/.test(cap?.opaque??"")||pair?.actorId!==cap.actorId||
+     pair.parentId!==cap.requestId||pair.kind!==cap.kind||cap.expiresAt<=now()||
+     !await checkPrivateScope())return false;
+   const saved=await readCommittedChild(pair.targetId,pair.dayStart);
+   if(!saved||saved.operationId!==pair.operationId||saved.targetOperationId!==pair.targetOperationId)return false;
+   const receiptSha256=hashCommittedFriendReceipt(saved.receipt,pair.kind);
+   if(!receiptSha256||!await checkPrivateScope()||!verifyCommittedEnd(proof,{
+    expected:{...pins,pair,marker:cap.marker,receiptSha256},key,fingerprint,now:now(),scopeExpires:cap.expiresAt,
+   }))return false;
+   const deadline=JSON.parse(Buffer.from(proof.split(".")[0],"base64url").toString("utf8")).expires;
+   const q=await attestedVerifierQuery(
+    "select farm_v2_friend_candidate_journal_v1.mark_committed_child($1::text,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::text,$7::bigint) as out",
+    [createHash("sha256").update(cap.opaque).digest("hex"),pair.targetId,pair.dayStart,pair.operationId,pair.targetOperationId,receiptSha256,deadline],
+   );
+   return q.rows?.length===1&&q.rows[0].out===true;
+  }catch{return false;}
+ };
+}

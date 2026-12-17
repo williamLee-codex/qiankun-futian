@@ -32,6 +32,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
   coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   checkPrivateScope:()=>Promise<boolean>;
   readCommittedChild?:ReadCommittedChild;
+  recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>;
   settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
 }):Pick<FriendBatchInvocation,"mutateHeldChild"|"readChildReceipt">{
@@ -103,8 +104,19 @@ export function bindNativeCandidateFriendBatchChild(input:{
    if(!await input.checkPrivateScope())throw refused();
    if(saved===null)return null;
    if(!id.test(saved.operationId)||!id.test(saved.targetOperationId)||
-      saved.operationId===saved.targetOperationId||saved.coreSettled!==true)
+      saved.operationId===saved.targetOperationId||typeof saved.coreSettled!=="boolean")
     throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+   if(!saved.coreSettled){
+    const pending=()=>new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+    if(!input.recordCommittedEnd||!await input.settleHeldChild(Object.freeze({
+      actorId,targetId:a.targetId,kind,parentId:requestId,requestId:key,dayStart:a.expectedFarmDayStart,
+      operationId:saved.operationId,targetOperationId:saved.targetOperationId,launchToken,
+    }))||!await input.checkPrivateScope())throw pending();
+    const after=await input.readCommittedChild(a.targetId,a.expectedFarmDayStart);
+    if(!after||after.coreSettled!==true||after.operationId!==saved.operationId||
+      after.targetOperationId!==saved.targetOperationId||!await input.checkPrivateScope())throw pending();
+    return result(after.receipt,kind);
+   }
    return result(saved.receipt,kind);
   }
   const {rows:[r]}=await pool.query(
@@ -160,7 +172,8 @@ export function composeNativeCandidatePlayerBatch(deps:{
   readAttestedIdentityPin:Parameters<typeof makeCandidateFriendLaunchVerifier>[0]["readAttestedIdentityPin"];
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
-    Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild})|null>;
+    Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
+      recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>})|null>;
 }){
  function enabled(){
   return isCandidateFriendDatabase(deps.database)&&typeof deps.readAttestedIdentityPin==="function"&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
@@ -189,8 +202,10 @@ export function composeNativeCandidatePlayerBatch(deps:{
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,readCommittedChild:journal.readCommittedChild,
+       recordCommittedEnd:journal.recordCommittedEnd,
        settleHeldChild:makeFarmCandidateEndTransport({
           coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope,
+          recordCommittedEnd:journal.recordCommittedEnd,
           readAndSignFarmEvidence:(challenge,exact)=>scope.readAndSignFarmEvidence(challenge,exact),
        }),
        async verifyHeldGrant(exact,reply){

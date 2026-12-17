@@ -19,6 +19,7 @@ export function makeFarmCandidateEndTransport(deps:{
   farmDeployment:string;
   checkPrivateScope():Promise<boolean>;
   readAndSignFarmEvidence(challenge:string, expected:Readonly<CandidateHeldEndScope>):Promise<string>;
+  recordCommittedEnd?(scope:Readonly<CandidateHeldEndScope>,proof:string):Promise<boolean>;
 }) {
   const enabled=()=>process.env.VERCEL_ENV==="preview" &&
     process.env.VERCEL_TARGET_ENV==="fixed664-qa" &&
@@ -48,20 +49,26 @@ export function makeFarmCandidateEndTransport(deps:{
         const bridge=farmV2OperationBridgeHeaders(launchToken,platform.secret);
         if(!bridge["x-farm-v2-shared-secret"])return null;
         const reply=await farmV2PlatformFetch(new URL(route,platform.base),{
-          method:"POST",headers:{"Content-Type":"application/json",...bridge},
+          method:"POST",headers:{"Content-Type":"application/json",...bridge,
+            ...(deps.recordCommittedEnd?{Accept:"application/vnd.qiankun.farm-friend-committed-ack+json"}:{})},
           body:JSON.stringify({...outbound,phase,...(phase==="end-confirm"?{farmProof}:{})}),
           cache:"no-store",redirect:"error",signal:AbortSignal.timeout(4500)
         });
         if(!reply.ok || !/^application\/json(?:;|$)/i.test(reply.headers.get("Content-Type")??""))return null;
         return reply.json();
       }
+      async function accepted(output:unknown){
+        if(!deps.recordCommittedEnd)return exact(output,"settled")&&output.settled===true;
+        return exact(output,"settled,settlementProof")&&output.settled===true&&token(output.settlementProof)&&
+          enabled()&&await deps.checkPrivateScope()&&await deps.recordCommittedEnd(input,output.settlementProof)===true;
+      }
       const start=await call("end-start");
-      if(exact(start,"settled") && start.settled===true)return true;
+      if(exact(start,"settled")||exact(start,"settled,settlementProof"))return await accepted(start);
       if(!exact(start,"challenge")||!token(start.challenge)||!enabled()||!await deps.checkPrivateScope())return false;
       const proof=await deps.readAndSignFarmEvidence(start.challenge,input);
       if(!token(proof))return false;
       const ack=await call("end-confirm",proof);
-      return exact(ack,"settled") && ack.settled===true;
+      return await accepted(ack);
     }catch{return false;}
   };
 }

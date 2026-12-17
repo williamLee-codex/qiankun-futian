@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { makeCommittedEndRecorder } from "./farm-v2-friend-committed-ack.mjs";
 const app="qiankun-futian",profile="fixed664-qa";
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dep=/^dpl_[a-zA-Z0-9]{20,40}$/,sha=/^[a-f0-9]{40}$/;
@@ -9,7 +10,9 @@ const forbidden=new Set(["27c600af-0d47-402f-bcb8-ad34679a2acc","8d4355a2-dd91-4
 
 /** Unmounted candidate-only native journal provider. The dedicated pool/catalog
  * attestation must come from the private composition, never an HTTP body. */
-export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBinding,loadPinnedScope,issueJournalCapability,now=Date.now}){
+export function makeCandidateOpenBoundJournal({
+ pool,ambientPools,verifyPoolBinding,loadPinnedScope,issueJournalCapability,resolveEndAuthority,now=Date.now,
+}){
  const validPool=()=>pool&&Array.isArray(ambientPools)&&ambientPools.length>=2&&
    ambientPools.every(p=>p&&p!==pool)&&typeof pool.connect==="function"&&typeof pool.query==="function";
  return async function openBoundJournal({actorId,requestId,kind,scope}){
@@ -105,6 +108,15 @@ export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBindi
    return Object.freeze({operationId:x.operationId,targetOperationId:x.targetOperationId,coreSettled:x.coreSettled,
       receipt:Object.freeze({oneClick:true,successful:r.successful,landIds:Object.freeze([...r.landIds])})});
   }
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild});
+  const authority=typeof resolveEndAuthority==="function"?await resolveEndAuthority(Object.freeze(p)):null;
+  const recorder=authority&&typeof authority.attestedVerifierQuery==="function"?
+   makeCommittedEndRecorder({
+    cap,pins:{farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment},
+    key:authority.key,fingerprint:authority.fingerprint,attestedVerifierQuery:authority.attestedVerifierQuery,
+    readCommittedChild,now,checkPrivateScope:async()=>await live()&&await checkBatchFence(),
+   }):null;
+  // Do not pass the launch token into the signed pair or database verifier.
+  const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,recordCommittedEnd});
  }
 }
