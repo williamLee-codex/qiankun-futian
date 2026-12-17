@@ -79,6 +79,10 @@ RESET SESSION AUTHORIZATION;
 \echo FRUIT_TREASURE_READ_PG16_PASS
 \quit
 \endif
+\if :{?display_only}
+\ir treasure-display-window.test.sql
+\quit
+\endif
 \if :{?race_only}
 INSERT INTO public.farm_v2_player_state(user_id,access_state,warehouse_state,mission_state,pet_state,farmer_state)
 VALUES ('b1000000-0000-4000-8000-000000000100','{}','{"workshop":{"petFood":3}}','{}','{}','{}');
