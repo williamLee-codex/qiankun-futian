@@ -17,6 +17,8 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-write-authority-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-grid-seat-authority-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-read-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-grid-boards-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-boards-v1-up.sql
 DO $proof$
 DECLARE a uuid:='b1000000-0000-4000-8000-000000000001'; b uuid:='b1000000-0000-4000-8000-000000000002';
  unknown uuid:='d6300000-0000-4000-8000-000000000008';
@@ -201,3 +203,47 @@ BEGIN
 END $read$;
 RESET SESSION AUTHORIZATION;
 SELECT 'TERRACE_NATIVE_GRID_ACTUAL_STATE_READ_PG16_PASS';
+
+INSERT INTO farm_v2_terrace.board_source_epochs_v1 VALUES(current_setting('farm_qa.grid_week')::date,'existing-read');
+INSERT INTO farm_v2_terrace.board_team_scores_v1
+ SELECT current_setting('farm_qa.grid_week')::date,id::uuid,name,100 FROM (
+ VALUES('d6300000-0000-4000-8000-000000000001','alpha'),('d6300000-0000-4000-8000-000000000002','beta')) x(id,name);
+INSERT INTO farm_v2_terrace.board_player_team_scores_v1
+ SELECT week,team_id,:'other'::uuid,'player-b',50,50 FROM farm_v2_terrace.board_team_scores_v1;
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $old$
+BEGIN
+ IF farm_v2_terrace.read_grid_boards_v1('b1000000-0000-4000-8000-000000000002') #>> '{craft,0,value}' IS DISTINCT FROM '50'
+ THEN RAISE EXCEPTION 'GRID_NATIVE_BOARD_LEGACY_CHANGED'; END IF;
+END $old$;
+RESET SESSION AUTHORIZATION;
+UPDATE farm_v2_terrace.board_source_epochs_v1 SET canonical_source_version='native-terrace-counters-v1';
+INSERT INTO farm_v2_terrace.live_actor_team_scores_v1
+ SELECT week,team_id,:'other'::uuid,CASE WHEN team_name='alpha' THEN 100 ELSE 80 END,
+  CASE WHEN team_name='alpha' THEN 1700 ELSE 2900 END FROM farm_v2_terrace.board_team_scores_v1;
+INSERT INTO farm_v2_terrace.live_actor_team_scores_v1
+ SELECT week,team_id,:'buyer'::uuid,90,2800 FROM farm_v2_terrace.board_team_scores_v1 WHERE team_name='alpha';
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $deny$
+BEGIN
+ IF farm_v2_terrace.read_grid_boards_v1('b1000000-0000-4000-8000-000000000002') IS NOT NULL
+ THEN RAISE EXCEPTION 'GRID_NATIVE_BOARD_PUBLISHED_MISSING_ALIAS'; END IF;
+END $deny$;
+RESET SESSION AUTHORIZATION;
+INSERT INTO farm_v2_terrace.board_player_team_scores_v1
+ SELECT week,team_id,:'buyer'::uuid,'player-a',7777,7777 FROM farm_v2_terrace.board_team_scores_v1 WHERE team_name='alpha';
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $boards$
+DECLARE d jsonb:=farm_v2_terrace.read_grid_boards_v1('b1000000-0000-4000-8000-000000000002');
+BEGIN
+ IF d #>> '{harmony,0,value}' IS DISTINCT FROM '1'
+ OR d #>> '{craft,0,team}' IS DISTINCT FROM 'alpha'
+ OR d #>> '{craft,0,value}' IS DISTINCT FROM '100'
+ OR d #>> '{breach,0,team}' IS DISTINCT FROM 'beta'
+ OR d #>> '{breach,0,value}' IS DISTINCT FROM '2900'
+ OR jsonb_array_length(d->'harmony')<>2 OR jsonb_array_length(d->'craft')<>2 OR jsonb_array_length(d->'breach')<>2
+ OR has_function_privilege('service_role','farm_v2_terrace.read_grid_boards_v1(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'GRID_NATIVE_BOARD_SCORE_OR_ISOLATION: %',d; END IF;
+END $boards$;
+RESET SESSION AUTHORIZATION;
+SELECT 'TERRACE_NATIVE_THREE_GRID_BOARDS_ACTUAL_LEDGER_PG16_PASS';
