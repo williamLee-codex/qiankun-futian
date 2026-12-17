@@ -570,8 +570,16 @@
 }
 .farm-four-cultivation-footer .farm-four-recover-seeds {
   position: static;
-  min-height: 24px;
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
   transform: none;
+  padding: .34em .95em;
+  font: 700 clamp(11px, 1.15cqw, 15px)/1.15 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  border: 1px solid #b99357;
+  border-radius: 6px;
+  background: #2b241de6;
+  overflow: visible;
 }
 .farm-four-dialog.farm-four-farmer-receipt { width: min(92vw, 470px); }
 .farm-four-farmer-receipt-card {
