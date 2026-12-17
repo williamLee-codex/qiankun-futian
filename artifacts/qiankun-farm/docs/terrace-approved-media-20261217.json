@@ -1,0 +1,580 @@
+{
+  "note": "原圖無修改，不加合圖。不更動既有寶箱、介面、設定。",
+  "sources": [
+    {
+      "driveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "modifiedAtTaipei": "2026-12-14T05:06:07+08:00",
+      "sha256": "3a14cc1a5d747acadb386aa335c408b0b14f9314173c6b88e3fbb666b4c610b2"
+    },
+    {
+      "driveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "modifiedAtTaipei": "2026-12-14T08:46:41+08:00",
+      "sha256": "6dd96e2f955cacbc746ed0d586c00c04bbdcff2765ed91469d89faa85cbaa7b0"
+    },
+    {
+      "driveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "modifiedAtTaipei": "2026-12-15T09:14:17+08:00",
+      "sha256": "11fdcf13c046fc23ec1ff9dba4f1f6ca9538322d3df8ede5ec649cba52dca294"
+    }
+  ],
+  "assets": [
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/01_飲用靈泉.png",
+      "runtimePath": "events/daily-01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "41018d7b0e6c0f28511cd5b8a6880947546893b45604424c4522babd3bc07e7e",
+      "bytes": 398024
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/02_沐浴淨身.png",
+      "runtimePath": "events/daily-02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "b687bc2ade307ce6978205679585d2b7a46f8c45d3bcf6932cad56040be555ab",
+      "bytes": 459054
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/03_拔除雜草.png",
+      "runtimePath": "events/daily-03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "9b14bc1c6cb984d3547b1eb073b03f63fd676f05a47aa86917a80f42e83e8445",
+      "bytes": 390022
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/04_疏通水道.png",
+      "runtimePath": "events/daily-04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "ef9ecccb31b2a1d2bda05c74459ff5d281e54347fe143d8d0fed77e89a7ca6a1",
+      "bytes": 483602
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/05_靜坐悟道.png",
+      "runtimePath": "events/daily-05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "8575ee81658e58b80b86236220581ad69f45ef9774bcef30ca9e947220d7720c",
+      "bytes": 456377
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/00_日常互動/06_照料仙樹.png",
+      "runtimePath": "events/daily-06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "3f113e30c2bf01127e96a2350e8d6a12f95e7946bac0fc68e86ef19f5de8d644",
+      "bytes": 484316
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/01_靈泉洗心.png",
+      "runtimePath": "events/initial-01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "58df14ae2e151cc6b5a4a40ff01f8f7e945758cb3b16f5f3204c0465497aa330",
+      "bytes": 450112
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/02_清風拂塵.png",
+      "runtimePath": "events/initial-02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "823ad8744909e745dba1f6d80921bba17939b671b0eda99cee8d3759c9f09fc1",
+      "bytes": 429768
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/03_草木感恩.png",
+      "runtimePath": "events/initial-03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "9bf54dbc51b5aaed2b4cc061fa2610a582f77b8b4e7e005c751e2a159788d1e1",
+      "bytes": 424541
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/04_水脈初通.png",
+      "runtimePath": "events/initial-04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "9b2251937ba6e9e0b4118ee50fffd20342e7a1b7f5022b3f4aef3c167592a629",
+      "bytes": 521922
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/05_天降甘霖.png",
+      "runtimePath": "events/initial-05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "68a39c88d36165cb4587d8dc7904805c3716a8c14b015f0334a1ba028b49b115",
+      "bytes": 445339
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/01_天道初感/06_靈氣入體.png",
+      "runtimePath": "events/initial-06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "0ef8056a9daf1ba031474c66f3a80db797cdcc85381af7469ad5934537c9fbf4",
+      "bytes": 447959
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/01_地脈共鳴.png",
+      "runtimePath": "events/resonance-01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "cb79b2d3880a38a2142ceda033ec777533b6a15b095a923fec3e934a7fb2a0c3",
+      "bytes": 424496
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/02_仙泉賜福.png",
+      "runtimePath": "events/resonance-02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "075ef19150b825f29f0d5ed8a6acd0a38da43b2cd6a26c8c053af426b2c90110",
+      "bytes": 446166
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/03_天地同心.png",
+      "runtimePath": "events/resonance-03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "93c11b20e2d37534ad15d6dc32d522e4ed8b82a59e300bb0ef3fdd29a0447dca",
+      "bytes": 420576
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/04_菩提結緣.png",
+      "runtimePath": "events/resonance-04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "d3b20cf16177b3649c178faf387d1e6efd70411e689a654087691c232636903b",
+      "bytes": 429688
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/05_福澤靈田.png",
+      "runtimePath": "events/resonance-05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "34cb0124047384f92a6a0ef1ec679ef1452d77fb79368c0ab2b02c6da5678ee9",
+      "bytes": 475868
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/02_天道共鳴/06_靈光照身.png",
+      "runtimePath": "events/resonance-06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "0d2b40bae267aa23307ceed0d8b68ce3bf4548de7eec3716d53941d07d7a725d",
+      "bytes": 419628
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/01_天雷破障.png",
+      "runtimePath": "events/manifest-01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "daae5c2d90960c6a8e76328845eb7803a07eefd6eb0827c9c22f2abaf4f02848",
+      "bytes": 478330
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/02_紫氣東來.png",
+      "runtimePath": "events/manifest-02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "9505ebef8baa9b4ebeca007e8354199b1b2d6e858d71787698d241c89cdadf5e",
+      "bytes": 468808
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/03_菩提賜福.png",
+      "runtimePath": "events/manifest-03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "1f6bbad4202285bdea5030221d77ce73c32c659d36f2594a4a544dbea8a28e5d",
+      "bytes": 497842
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/04_地湧金蓮.png",
+      "runtimePath": "events/manifest-04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "575a8526f01ba8c9c31cabba042276ca223a9d6cf241a648e47ff8c4a9b9b9c6",
+      "bytes": 504115
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/05_造化初現.png",
+      "runtimePath": "events/manifest-05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "ee4a3ba0f6961fd02cc5b7a1ad7b58d28a047b3ff685956f63ce706fa5f3e674",
+      "bytes": 469499
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/03_天道顯化/06_天道垂青.png",
+      "runtimePath": "events/manifest-06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "b9c55695ae14b5c83e4ecea96b78aeda3895aeb3c2b35b7c33b0cec84024b756",
+      "bytes": 513771
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/01_九霄雷動.png",
+      "runtimePath": "events/descent-01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "b39eed2d8cffe430bcbc3c8bda3f3a910526538629b146c027278e3cfc258794",
+      "bytes": 504335
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/02_天恩普降.png",
+      "runtimePath": "events/descent-02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "d647263ca2df83308dd6aeb01e30d818642b46a68ccab556ce5467a35bab36d3",
+      "bytes": 482660
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/03_造化賜福.png",
+      "runtimePath": "events/descent-03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "052f8a6623ccfa0539c87a62a342d062d7acc4a9af65db3f5346703d5e8fe02c",
+      "bytes": 457334
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/04_萬物豐盈.png",
+      "runtimePath": "events/descent-04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "5a23a89a268a2edcfcda76e47e971ad913b5d995fe564bac699ff19f12ee7ddb",
+      "bytes": 491912
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/05_天人合一.png",
+      "runtimePath": "events/descent-05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "ff15e5c7b19dff60b3868b0e1783165b285c48f65bc985ce4fdc92ade2cb2200",
+      "bytes": 504235
+    },
+    {
+      "sourceDriveId": "1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0",
+      "sourcePath": "獨立圖示/04_天道降臨/06_天道賜恩.png",
+      "runtimePath": "events/descent-06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "62fc227ef1786f9e70fed820197db2129ccd77941b4cc63ab83d8d93037099b8",
+      "bytes": 509939
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T01.png",
+      "runtimePath": "talismans/T01.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "fea4881f416b67dae8e12917ba67ad4004d9cc1957c58a2ffa6f9ead14d6e4e3",
+      "bytes": 251071
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T02.png",
+      "runtimePath": "talismans/T02.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "42c5c5f2a7e130b3d9a157ea75eaa551ab9b0369c62dd667fb0db568ff5c0f88",
+      "bytes": 256960
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T03.png",
+      "runtimePath": "talismans/T03.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "45b03ba18453c6003d2348f71d51958abe3f0e8a9359b449ed59cd0230ed39c4",
+      "bytes": 253535
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T04.png",
+      "runtimePath": "talismans/T04.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "72a3b7dd1ae8281e1e805eda76bb301408177eaeb32e3bf1f629c6d8cbf22d5f",
+      "bytes": 260056
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T05.png",
+      "runtimePath": "talismans/T05.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "2aa599ee8e120a247166e772ee13b263fd8c44628d80a60d6af5f7b2e12c92a0",
+      "bytes": 264697
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T06.png",
+      "runtimePath": "talismans/T06.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "20480177272040d6159db0c66a4a3bbfd2ac22c4e341946b6f0c8e7de56a37c5",
+      "bytes": 262864
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T07.png",
+      "runtimePath": "talismans/T07.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "918553259b84d248e9bb4893b3bfbc9afc6e1d276b170128c718a5d48484b689",
+      "bytes": 265048
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T08.png",
+      "runtimePath": "talismans/T08.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "5455003bdafbdcccab363dcb8809972e1be5ab7917c77f15220a16ab5757347a",
+      "bytes": 259189
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T09.png",
+      "runtimePath": "talismans/T09.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "7a012dc3392d769ab3bcad440ea4a72d22d6bd7af5028253a64763a6f3c3f942",
+      "bytes": 261315
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T10.png",
+      "runtimePath": "talismans/T10.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "8e79de0589e27e9a1a2fc2084042b290a9c57e35d433a6109027560d7600c436",
+      "bytes": 267502
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T11.png",
+      "runtimePath": "talismans/T11.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "a7e26508736cf4582c7f508903dd47f5b1ee12fdb83308b6d3f77d993ce61dff",
+      "bytes": 262043
+    },
+    {
+      "sourceDriveId": "1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB",
+      "sourcePath": "icons/T12.png",
+      "runtimePath": "talismans/T12.png",
+      "width": 512,
+      "height": 512,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "0e2bc3973af3bf9c0f407d8a7ae47239d6fff30062d0352fdbbb403cd750f25e",
+      "bytes": 265896
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "仙緣榜冊_手機.png",
+      "runtimePath": "rankbook/rank-board-mobile.png",
+      "width": 941,
+      "height": 1672,
+      "pngBitDepth": 8,
+      "pngColorType": 2,
+      "sourceSha256": "9dce4105a37754c6e86fdf9977c5205bf5ede1347da38769aee8b1d88cbd27f4",
+      "bytes": 1740386
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "仙緣榜冊_桌機.png",
+      "runtimePath": "rankbook/rank-board-desktop.png",
+      "width": 1672,
+      "height": 941,
+      "pngBitDepth": 8,
+      "pngColorType": 2,
+      "sourceSha256": "7daa5aea1d5f5901ed00a85febf0d4aa56ad32deb3369ada456015ab9c5727d3",
+      "bytes": 1834199
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "天工無極.png",
+      "runtimePath": "medals/medal-limitless.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "0f64f29d1223ab1d0f84e2717bd396dcc3ece2aea0b7badd336672d398d88234",
+      "bytes": 1005095
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "移山撼岳.png",
+      "runtimePath": "medals/medal-move-mountain.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "97448d4292e5015604e6418c3ddd544eb57a20878f0fc0a4cfded067cf161170",
+      "bytes": 908462
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "開山破障.png",
+      "runtimePath": "medals/medal-open-mountain.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "702a63b7f677c9c07ea1df6b5564324d6ab41a40c712fb6d5de4c041de16d554",
+      "bytes": 868119
+    }
+  ],
+  "existingChestAudit": [
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "凡藏天工寶箱.png",
+      "runtimePath": "chest/chest-common.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "c2eac3c33f875de97a8a70025852a2f479679a11df50875dea615d746adb4683",
+      "bytes": 790931,
+      "gitBaseSha256": "c2eac3c33f875de97a8a70025852a2f479679a11df50875dea615d746adb4683",
+      "byteIdentical": true
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "玄藏天工寶箱.png",
+      "runtimePath": "chest/chest-mystic.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "d4bf024e4d399a67cedb9f5f493a362d605ef3ddadee4893a4ba1246f9b83975",
+      "bytes": 939798,
+      "gitBaseSha256": "d4bf024e4d399a67cedb9f5f493a362d605ef3ddadee4893a4ba1246f9b83975",
+      "byteIdentical": true
+    },
+    {
+      "sourceDriveId": "1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b",
+      "sourcePath": "靈藏天工寶箱.png",
+      "runtimePath": "chest/chest-spirit.png",
+      "width": 1024,
+      "height": 1024,
+      "pngBitDepth": 8,
+      "pngColorType": 6,
+      "sourceSha256": "40a890f75f5029c16abb9096d5d7b3223484f3b8e796d693a0c7b4b03242dc0a",
+      "bytes": 908673,
+      "gitBaseSha256": "40a890f75f5029c16abb9096d5d7b3223484f3b8e796d693a0c7b4b03242dc0a",
+      "byteIdentical": true
+    }
+  ]
+}
