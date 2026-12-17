@@ -68,9 +68,12 @@ describe("天工仙境 664 地圖", () => {
   it("shows the three boards on demand", async () => {
     mount();
     fireEvent.click(screen.getByRole("tab", { name: "三榜" }));
-    await waitFor(() => expect(screen.getByText("同心榜")).toBeTruthy());
-    expect(screen.getByText("天工榜")).toBeTruthy();
-    expect(screen.getByText("破障榜")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText("同心榜").length).toBeGreaterThan(0));
+    expect(screen.getAllByText("天工榜").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("破障榜").length).toBeGreaterThan(0);
+    expect(screen.getByText("核定門檻（僅顯示）")).toBeTruthy();
+    expect(screen.getAllByText("2750").length).toBe(2);
+    expect(screen.getAllByText("不新增")).toHaveLength(3);
   });
 
   it("shows the 尋寶 and 勳章 lines on demand", async () => {

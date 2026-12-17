@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./farmTerrace664.css";
 import {
+  BOARD_THRESHOLDS,
   MATERIAL_LABELS,
+  RANK_BANDS,
   TALISMANS,
   TERRACE_LAYERS,
   TERRACE_TOTAL_BARRIER,
@@ -232,6 +234,20 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         <h4>{board === "harmony" ? "同心榜" : board === "craft" ? "天工榜" : "破障榜"}</h4>
         <ol>{boards?.[board].length ? boards[board].map((row) => <li key={`${board}-${row.rank}-${row.team}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>本週尚無名次</li>}</ol>
       </section>)}
+      <section>
+        <h4>核定門檻（僅顯示）</h4>
+        <table className="terrace664__thresholds">
+          <thead><tr><th>名次</th><th>同心榜</th><th>天工榜</th><th>破障榜</th></tr></thead>
+          <tbody>
+            {RANK_BANDS.map((band, index) => <tr key={`${band.from}-${band.to}`}>
+              <td>{band.from === band.to ? band.from : `${band.from}–${band.to}`}</td>
+              <td>{BOARD_THRESHOLDS[index].harmony ? BOARD_THRESHOLDS[index].harmony : "不新增"}</td>
+              <td>{BOARD_THRESHOLDS[index].craft}</td>
+              <td>{BOARD_THRESHOLDS[index].breach}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </section>
     </div>}
 
     {tab === "quests" && <div className="terrace664__quests">
