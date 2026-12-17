@@ -30,6 +30,7 @@ import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
+import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
@@ -311,6 +312,7 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+mountFarmV2MountainRead(router);
 router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
   () => process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1",
   (sql, params) => pool.query(sql, params),

@@ -10,13 +10,6 @@ const clientSource = readFileSync(join(root, "qiankun-farm/src/game/v2/farmV2Api
 /** Endpoints the client calls but the server must not expose. */
 const proofOnly = new Set(["farm/v2/friends/one-click-proof"]);
 
-/**
- * Read-only endpoints whose route is owned by the backend track. The client
- * degrades to its "尚未接線" message until the route ships, so they must not be
- * counted as a client/server mismatch.
- */
-const pendingServerRoutes = new Set(["farm/v2/mountain/state"]);
-
 function clientPaths(): string[] {
   const found = new Set<string>();
   for (const match of clientSource.matchAll(/"farm\/v2\/[a-z0-9/:_-]*"/g)) {
@@ -62,7 +55,6 @@ describe("Farm V2 client and server endpoints", () => {
     expect(patterns.length).toBeGreaterThan(20);
     const missing = clientPaths()
       .filter(path => !proofOnly.has(path))
-      .filter(path => !pendingServerRoutes.has(path))
       .filter(path => !patterns.some(pattern => pattern.test(path)));
     expect(missing).toEqual([]);
   });
