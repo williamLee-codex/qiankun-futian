@@ -1,0 +1,118 @@
+import {pool} from "@workspace/db";
+import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
+import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
+import {withFarmFriendAuthority,type CandidateHeldGrantScope} from "./farm-v2-friend-authority";
+import {mutateFarmV2FriendBatchCandidate,type FriendBatchCandidateLease} from "./farm-v2-friend-actions";
+import {makeFriendBatchPlayerService,type FriendBatchInvocation} from "./farm-v2-friend-player-batch";
+
+const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const t=/^fvs1\.[A-Za-z0-9_-]{43}$/;
+const refused=()=>new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+const result=(x:unknown,kind:FriendBatchKind)=>{
+ const r=x as {oneClick?:boolean;successful?:boolean;landIds?:number[]}|null;
+ if(r?.oneClick!==true||typeof r.successful!=="boolean"||!Array.isArray(r.landIds)||
+     r.successful!==(r.landIds.length>0)||r.landIds.length>(kind==="ASSIST"?5:2)||
+     new Set(r.landIds).size!==r.landIds.length||
+     r.landIds.some(n=>!Number.isInteger(n)||n<(kind==="ASSIST"?1:2)||n>5))throw refused();
+ return {successful:r.successful,landIds:[...r.landIds]};
+};
+/** Existing native authority and debit / reward engine, bound to one verified
+ * candidate invocation. The caller must have already checked its immutable
+ * pair, signed lease, pristine scope and complete authorized QA actor list. */
+export function bindNativeCandidateFriendBatchChild(input:{
+  actorId:string; launchToken:string; requestId:string; kind:FriendBatchKind;
+  qaActors:ReadonlySet<string>;
+  coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
+  checkPrivateScope:()=>Promise<boolean>;
+  verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
+}):Pick<FriendBatchInvocation,"mutateHeldChild"|"readChildReceipt">{
+ const {actorId,launchToken,requestId,kind,qaActors}=input;
+ if(!id.test(actorId)||!id.test(requestId)||!t.test(launchToken)||
+    !qaActors.has(actorId)||!["ASSIST","BORROW"].includes(kind))throw refused();
+ const origin=new URL(input.coreOrigin);
+ if(origin.origin!==input.coreOrigin||origin.protocol!=="https:"||!origin.hostname.endsWith(".vercel.app")||
+   origin.hostname.includes("r4kvz0i8s")||origin.hostname.includes("gwim8ol3j"))throw refused();
+ function exact(action:BatchChildAction){
+  const {targetId,expectedFarmDayStart}=action;
+  if(action.actorId!==actorId||targetId===actorId||!id.test(targetId)||!qaActors.has(targetId)||
+    !Number.isSafeInteger(expectedFarmDayStart)||expectedFarmDayStart<0||
+    startOfFarmDay(expectedFarmDayStart)!==expectedFarmDayStart||
+    action.requestId!==friendBatchChildId(actorId,requestId,targetId,kind))throw refused();
+  return "farm-"+kind.toLowerCase()+"-all:"+expectedFarmDayStart+":"+action.requestId;
+ }
+ async function readChildReceipt(a:BatchChildAction){
+  const key=exact(a);
+  if(!await input.checkPrivateScope())throw refused();
+  const {rows:[r]}=await pool.query(
+    "SELECT action,response,transaction_state FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id=$2",[actorId,key]);
+  if(!r||r.transaction_state!=="COMPLETED")return null;
+  if(r.action!==`FRIEND:${kind}:${a.targetId}:AUTO`)throw refused();
+  return result(r.response,kind);
+ }
+ return {
+  readChildReceipt,
+  async mutateHeldChild(a,loadRoster){
+   const key=exact(a);
+   const prior=await readChildReceipt(a);
+   if(prior)return prior;
+   if(startOfFarmDay(Date.now())!==a.expectedFarmDayStart)throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
+   const op={userId:actorId,targetId:a.targetId,kind,launchToken,requestId:key,
+    expectedFarmDayStart:a.expectedFarmDayStart,
+    batch:{parentId:requestId,dayStart:a.expectedFarmDayStart},
+    candidate:{coreOrigin:input.coreOrigin,live:input.checkPrivateScope,verifyHeldGrant:input.verifyHeldGrant}};
+   try{
+    return result(await withFarmFriendAuthority(op,validUntil=>{
+      if(!validUntil||validUntil<=Date.now())throw refused();
+      return mutateFarmV2FriendBatchCandidate(op,loadRoster,
+        {...input.lease,parentId:requestId,dayStart:a.expectedFarmDayStart,expires:Math.min(input.lease.expires,validUntil)});
+    }),kind);
+   }catch(error){
+    const receipt=await readChildReceipt(a);
+    if(receipt)return receipt;
+    throw error;
+   }
+  }
+ };
+}
+
+type TrustedCandidateCall=Pick<FriendBatchInvocation,
+  "actorId"|"appId"|"sessionExpires"|"signedCoreProofExpires"|"qaActors"|"roster"|"profile"|"checkPrivateScope"> & {
+  coreOrigin:string;
+  lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
+  verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
+};
+/** Composition root for an exact candidate only. The issuer and persistent
+ * RLS journal/lock are mandatory server adapters, not options supplied by the
+ * player. Missing provider, pins, candidate DB function or Core routes stop
+ * execution. The existing ordinary single-friend endpoint never calls this. */
+export function composeNativeCandidatePlayerBatch(deps:{
+  verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
+  openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
+    Promise<Pick<FriendBatchInvocation,"journal"|"withBatchLock">|null>;
+}){
+ function enabled(){
+  return process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
+    process.env.VERCEL_TARGET_ENV==="fixed664-qa"&&process.env.VERCEL_PROJECT_ID==="prj_yHLoOaazys2QKouxgRwWox4czYRy"&&
+    process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1==="0"&&process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1==="0"&&
+    process.env.FARM_V2_FRIEND_HOSTED_PREVIEW==="0";
+ }
+ return makeFriendBatchPlayerService({
+   enabled,now:Date.now,
+   async open(request,input){
+     const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken);
+     if(!scope||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
+        Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())
+       return null;
+     const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope});
+     if(!journal)return null;
+     const child=bindNativeCandidateFriendBatchChild({...input,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
+       coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope:scope.checkPrivateScope,
+       async verifyHeldGrant(exact,reply){
+        const until=await scope.verifyHeldGrant(exact,reply);
+        return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires)?until:null;
+       }});
+     return {...scope,...journal,...child,requestId:input.requestId,kind:input.kind,
+       signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
+   }
+ });
+}

@@ -49,7 +49,26 @@ export function mutateFarmV2FriendHostedPreview(input:FriendMutation, roster:Rea
     throw new Error("FARM_FRIEND_PREVIEW_LEASE_EXPIRED");
   return mutateWithPolicy(input,roster,lease);
 }
-function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease) {
+export type FriendBatchCandidateLease = {
+  marker:string; farmDeployment:string; coreDeployment:string; expires:number;
+  parentId:string; dayStart:number;
+};
+/** Unmounted candidate child only. Core-held Begin and the new native Farm
+ * pair gate must both exist; never substitutes the old proof/preview gate. */
+export function mutateFarmV2FriendBatchCandidate(input:BatchBorrowMutation, roster:ReadOneClickCoreRoster, lease:FriendBatchCandidateLease) {
+  if(process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="fixed664-qa" ||
+     process.env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy" ||
+     process.env.VERCEL_DEPLOYMENT_ID!==lease.farmDeployment ||
+     process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
+     process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="0" ||
+     process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
+     process.env.FARM_V2_FRIEND_HOSTED_PREVIEW!=="0" ||
+     input.expectedFarmDayStart!==lease.dayStart || !Number.isSafeInteger(lease.expires) ||
+     Date.now()>=lease.expires)
+    throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  return mutateWithPolicy(input,roster,undefined,lease);
+}
+function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease, batchLease?:FriendBatchCandidateLease) {
   const oneClick=readVerifiedCoreRoster!==undefined;
   const landId=input.landId ?? 0;
   if (
@@ -71,7 +90,20 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
     participantUserIds: [input.targetId],
     action: `FRIEND:${input.kind}:${input.targetId}:${oneClick ? "AUTO" : landId}`,
     execute: async (tx) => {
-      if(hosted) {
+      if(batchLease) {
+        const p2=authority.participants?.find(p=>p.userId===input.targetId)?.operationId;
+        if(!p2 || Date.now()>=batchLease.expires || startOfFarmDay(Date.now())!==batchLease.dayStart)
+          throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+        // This reviewed candidate SQL ABI must prove the exact local durable
+        // pair, QA actor/target and deployment binding under the original tx.
+        const guard=await tx.execute(sql`select public.farm_v2_friend_batch_lock_pair_candidate_v1(
+          ${batchLease.marker}::uuid,${batchLease.farmDeployment},${batchLease.coreDeployment},
+          ${input.userId}::uuid,${input.targetId}::uuid,${batchLease.parentId}::uuid,
+          ${input.requestId},${input.kind},${batchLease.dayStart}::bigint,
+          ${authority.operationId}::uuid,${p2}::uuid,${batchLease.expires}::bigint
+        ) as locked`);
+        if(guard.rows[0]?.locked!==true)throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+      }else if(hosted) {
         // Recheck the database-owned scope and both synthetic members while
         // this real transaction holds the existing Core permits. A missing
         // installed function fails before reading or writing game assets.
