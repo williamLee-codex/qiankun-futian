@@ -9,6 +9,7 @@ import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./f
 import {withFarmFriendAuthority,type CandidateHeldGrantScope,type CandidateHeldEndScope,type CandidateAssetScope,type CandidateRegisterChild} from "./farm-v2-friend-authority";
 import {mutateFarmV2FriendBatchCandidate,type FriendBatchCandidateLease} from "./farm-v2-friend-actions";
 import {makeFriendBatchPlayerService,type FriendBatchInvocation} from "./farm-v2-friend-player-batch";
+import type {farmV2PlatformFetch} from "./farm-v2-platform-fetch";
 
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const t=/^fvs1\.[A-Za-z0-9_-]{43}$/;
@@ -35,6 +36,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
   qaActors:ReadonlySet<string>;
   coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   checkPrivateScope:()=>Promise<boolean>;
+  scopedTransport?:typeof farmV2PlatformFetch;
   readCommittedChild?:ReadCommittedChild;
   registerHeldChild?:CandidateRegisterChild;
   runAssetTransaction?:RunRestrictedAssetTransaction;
@@ -148,7 +150,8 @@ export function bindNativeCandidateFriendBatchChild(input:{
    const op={userId:actorId,targetId:a.targetId,kind,launchToken,requestId:key,
     expectedFarmDayStart:a.expectedFarmDayStart,
     batch:{parentId:requestId,dayStart:a.expectedFarmDayStart},
-    candidate:{database,coreOrigin:input.coreOrigin,live:input.checkPrivateScope,registerHeldChild:register,verifyHeldGrant:input.verifyHeldGrant,settleHeldChild:input.settleHeldChild}};
+    candidate:{database,coreOrigin:input.coreOrigin,live:input.checkPrivateScope,scopedTransport:input.scopedTransport,
+      registerHeldChild:register,verifyHeldGrant:input.verifyHeldGrant,settleHeldChild:input.settleHeldChild}};
    try{
     return result(await withFarmFriendAuthority(op,validUntil=>{
       if(!validUntil||validUntil<=Date.now())throw refused();
@@ -181,6 +184,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
 type TrustedCandidateCall=Pick<FriendBatchInvocation,
   "actorId"|"appId"|"sessionExpires"|"signedCoreProofExpires"|"qaActors"|"roster"|"profile"|"checkPrivateScope"> & {
   coreOrigin:string;farmOrigin:string;farmSource:string;coreSource:string;
+  scopedTransport?:typeof farmV2PlatformFetch;
   lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
   readAndSignFarmEvidence:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string>;
@@ -192,7 +196,7 @@ type TrustedCandidateCall=Pick<FriendBatchInvocation,
 export function composeNativeCandidatePlayerBatch(deps:{
   database:CandidateFriendDatabase;
   readAttestedIdentityPin:Parameters<typeof makeCandidateFriendLaunchVerifier>[0]["readAttestedIdentityPin"];
-  verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
+  verifySignedCandidateInvocation(request:Request, launchToken:string,input:{requestId:string;kind:FriendBatchKind}):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{request:Request;launchToken:string;actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
       registerHeldChild?:CandidateRegisterChild; runAssetTransaction?:RunRestrictedAssetTransaction;
@@ -210,12 +214,13 @@ export function composeNativeCandidatePlayerBatch(deps:{
    enabled,now:Date.now,
    async open(request,input){
      if(!await verifyScopedFarmFriendRuntime(deps.database.pool))return null;
-     const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken);
+     const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken,{requestId:input.requestId,kind:input.kind});
      if(!scope||typeof scope.readAndSignFarmEvidence!=="function"||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
         Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())
        return null;
      const who=await makeCandidateFriendLaunchVerifier({
        readAttestedIdentityPin:deps.readAttestedIdentityPin,
+       scopedTransport:scope.scopedTransport,
        scope:{farmOrigin:scope.farmOrigin,coreOrigin:scope.coreOrigin,farmSource:scope.farmSource,coreSource:scope.coreSource,
          farmDeployment:scope.lease.farmDeployment,coreDeployment:scope.lease.coreDeployment,
          qaActors:scope.qaActors,expiresAt:Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)},
@@ -229,9 +234,11 @@ export function composeNativeCandidatePlayerBatch(deps:{
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,readCommittedChild:journal.readCommittedChild,
+       scopedTransport:scope.scopedTransport,
        recordCommittedEnd:journal.recordCommittedEnd,registerHeldChild:journal.registerHeldChild,runAssetTransaction:journal.runAssetTransaction,
        settleHeldChild:makeFarmCandidateEndTransport({
           coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope,
+          scopedTransport:scope.scopedTransport,
           recordCommittedEnd:journal.recordCommittedEnd,
           async readAndSignFarmEvidence(challenge,exact){
            if(journal.recordCommittedEnd)return (await journal.readAndSignFarmEvidence?.(challenge,exact))??"";

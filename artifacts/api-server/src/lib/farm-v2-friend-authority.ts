@@ -18,7 +18,7 @@ export async function withFarmFriendAuthority<T>(
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
     // Trusted server constructor only; never an HTTP/request field.
-    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; registerHeldChild?:CandidateRegisterChild; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
+    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; scopedTransport?:typeof farmV2PlatformFetch; registerHeldChild?:CandidateRegisterChild; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
   },
   run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
@@ -39,13 +39,13 @@ export async function withFarmFriendAuthority<T>(
   const scopedRegister=candidate?.registerHeldChild;
   if(scopedRegister!==undefined&&typeof scopedRegister!=="function")throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
   if(batch && ((!candidate && process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1") ||
-      !process.env.FARM_V2_BRIDGE_SHARED_SECRET ||
+      (!candidate?.scopedTransport&&!process.env.FARM_V2_BRIDGE_SHARED_SECRET) ||
       !/^fvs1\.[A-Za-z0-9_-]{43}$/.test(input.launchToken) ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(batch.parentId) ||
       !Number.isSafeInteger(batch.dayStart) || batch.dayStart<0 ||
       input.requestId!==`farm-${input.kind.toLowerCase()}-all:${batch.dayStart}:${friendBatchChildId(input.userId,batch.parentId,input.targetId,input.kind)}`))
     throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
-  if(candidate){
+  if(candidate&&!candidate.scopedTransport){
     const bridge=farmV2PlatformConnection();
     if(bridge.base.protocol!=="https:"||candidate.coreOrigin!==bridge.base.origin||
        bridge.sessionSecretHeader!=="x-farm-v2-shared-secret"||!bridge.sessionSecret)
@@ -63,9 +63,11 @@ export async function withFarmFriendAuthority<T>(
   let registered = false;
   let batchMaySettle = false;
   async function call(phase: "begin" | "end") {
-    const { base, secret } = farmV2PlatformConnection();
-    const headers=farmV2OperationBridgeHeaders(input.launchToken,secret);
-    if(batch && !headers["x-farm-v2-shared-secret"]) throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
+    const scoped=candidate?.scopedTransport;
+    const platform=scoped?null:farmV2PlatformConnection();
+    const base=platform?.base??new URL(candidate!.coreOrigin);
+    const headers=platform?farmV2OperationBridgeHeaders(input.launchToken,platform.secret):{};
+    if(batch && !scoped&&!headers["x-farm-v2-shared-secret"]) throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
     if(candidate && phase==="end")throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
     const heldBegin=batch && phase==="begin";
     if(candidate && (candidate.coreOrigin!==base.origin || base.protocol!=="https:" ||
@@ -73,7 +75,7 @@ export async function withFarmFriendAuthority<T>(
     const stem=candidate?"/api/replit/farm-v2/friends/fixed664-qa":"/api/replit/farm-v2/friends";
     const payload={launchToken:input.launchToken,targetId:input.targetId,requestId:input.requestId,kind:input.kind,
       operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart,...(heldNonce?{heldNonce}:{})}:{phase})};
-    const response = await farmV2PlatformFetch(
+    const response = await (scoped??farmV2PlatformFetch)(
       new URL(stem+(heldBegin?"/batch-authorization":"/authorization"), base),
       {
         method: "POST",

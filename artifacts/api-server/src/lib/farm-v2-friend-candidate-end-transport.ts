@@ -20,6 +20,7 @@ export function makeFarmCandidateEndTransport(deps:{
   checkPrivateScope():Promise<boolean>;
   readAndSignFarmEvidence(challenge:string, expected:Readonly<CandidateHeldEndScope>):Promise<string>;
   recordCommittedEnd?(scope:Readonly<CandidateHeldEndScope>,proof:string):Promise<boolean>;
+  scopedTransport?:typeof farmV2PlatformFetch;
 }) {
   const enabled=()=>process.env.VERCEL_ENV==="preview" &&
     process.env.VERCEL_TARGET_ENV==="fixed664-qa" &&
@@ -43,12 +44,15 @@ export function makeFarmCandidateEndTransport(deps:{
       const outbound={kind,launchToken,operationId,requestId,targetId,targetOperationId};
       async function call(phase:"end-start"|"end-confirm",farmProof?:string):Promise<unknown>{
         if(!enabled()||!await deps.checkPrivateScope())return null;
-        const platform=farmV2PlatformConnection();
-        if(platform.base.origin!==deps.coreOrigin||platform.base.protocol!=="https:" ||
-           platform.sessionSecretHeader!=="x-farm-v2-shared-secret"||!platform.sessionSecret)return null;
-        const bridge=farmV2OperationBridgeHeaders(launchToken,platform.secret);
-        if(!bridge["x-farm-v2-shared-secret"])return null;
-        const reply=await farmV2PlatformFetch(new URL(route,platform.base),{
+        let bridge:Record<string,string>={};
+        if(!deps.scopedTransport){
+          const platform=farmV2PlatformConnection();
+          if(platform.base.origin!==deps.coreOrigin||platform.base.protocol!=="https:" ||
+             platform.sessionSecretHeader!=="x-farm-v2-shared-secret"||!platform.sessionSecret)return null;
+          bridge=farmV2OperationBridgeHeaders(launchToken,platform.secret);
+          if(!bridge["x-farm-v2-shared-secret"])return null;
+        }
+        const reply=await (deps.scopedTransport??farmV2PlatformFetch)(new URL(route,deps.coreOrigin),{
           method:"POST",headers:{"Content-Type":"application/json",...bridge,
             ...(deps.recordCommittedEnd?{Accept:"application/vnd.qiankun.farm-friend-committed-ack+json"}:{})},
           body:JSON.stringify({...outbound,phase,...(phase==="end-confirm"?{farmProof}:{})}),

@@ -13,6 +13,8 @@ type Dependencies = {
   /** Server-verified immutable candidate origin, not inferred from request forwarding headers. */
   origin(): string;
   batch(request: Request, input: PlayerRequest): Promise<Response>;
+  /** Hosted candidate authenticates the original Bearer with its private Core. */
+  isolatedLaunch?: true;
 };
 
 function isEmptyRecord(value: unknown) {
@@ -33,8 +35,9 @@ export function mountFarmFriendBatchCandidate(router: IRouter, deps: Dependencie
       if (!mode) { res.status(405).json({ error: "FRIEND_BATCH_METHOD" }); return; }
 
       const actor = res.locals.authenticatedUserId;
-      const launch = res.locals.launchToken;
-      if (res.locals.authenticatedAppId !== "qiankun-futian" || typeof actor !== "string" || !uuid.test(actor) ||
+      const launch = deps.isolatedLaunch ? /^Bearer (fvs1\.[A-Za-z0-9_-]{43})$/.exec(req.get("authorization")??"")?.[1] : res.locals.launchToken;
+      if ((deps.isolatedLaunch ? req.get("x-launch-token")!==undefined :
+          res.locals.authenticatedAppId !== "qiankun-futian" || typeof actor !== "string" || !uuid.test(actor)) ||
           typeof launch !== "string" || !sessionToken.test(launch)) {
         res.status(401).json({ error: "INVALID_LAUNCH_IDENTITY" }); return;
       }

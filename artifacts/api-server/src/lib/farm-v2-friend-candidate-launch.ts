@@ -26,10 +26,11 @@ export function makeCandidateFriendLaunchVerifier(deps:{
   env?:()=>Readonly<Record<string,string|undefined>>;
   now?:()=>number;
   fetchPlatform?:typeof farmV2PlatformFetch;
+  scopedTransport?:typeof farmV2PlatformFetch;
 }){
  const now=deps.now??Date.now;
  const env=deps.env??(()=>process.env);
- const fetchPlatform=deps.fetchPlatform??farmV2PlatformFetch;
+ const fetchPlatform=deps.scopedTransport??deps.fetchPlatform??farmV2PlatformFetch;
  const scope=Object.freeze({...deps.scope,qaActors:Object.freeze([...deps.scope.qaActors])});
  return async function verifyActiveLaunch(request:Request,launchToken:string){
   try{
@@ -37,8 +38,9 @@ export function makeCandidateFriendLaunchVerifier(deps:{
    if(local.VERCEL_ENV!=="preview"||local.VERCEL_TARGET_ENV!=="fixed664-qa"||
       local.VERCEL_PROJECT_ID!==farmProject||local.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1"||
       local.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0"||local.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="0"||
-      local.FARM_V2_FRIEND_HOSTED_PREVIEW!=="0"||local.FARM_V2_PLATFORM_AUTOMATION_SECRET||
-      !local.FARM_V2_BRIDGE_SHARED_SECRET?.trim()||local.PLATFORM_BASE_URL!==scope.coreOrigin||
+      local.FARM_V2_FRIEND_HOSTED_PREVIEW!=="0"||
+      (!deps.scopedTransport&&(local.FARM_V2_PLATFORM_AUTOMATION_SECRET||
+       !local.FARM_V2_BRIDGE_SHARED_SECRET?.trim()||local.PLATFORM_BASE_URL!==scope.coreOrigin))||
       "https://"+local.VERCEL_URL!==scope.farmOrigin||local.VERCEL_DEPLOYMENT_ID!==scope.farmDeployment||
       local.VERCEL_GIT_COMMIT_SHA!==scope.farmSource||!approved(scope.farmOrigin)||!approved(scope.coreOrigin)||
       scope.farmOrigin===scope.coreOrigin||scope.farmDeployment===scope.coreDeployment||
@@ -57,9 +59,9 @@ export function makeCandidateFriendLaunchVerifier(deps:{
       !Number.isSafeInteger(pin.expiresAt)||Math.min(pin.expiresAt,scope.expiresAt)<=now()||signal.aborted)return null;
    // Default transport restricts credentials to PLATFORM_BASE_URL and adds
    // this runtime's Vercel OIDC proof for the already-approved one-way pair.
-   const res=await fetchPlatform(new URL("/api/replit/farm-v2/identity",pin.origin),{
+   const res=await fetchPlatform(new URL(deps.scopedTransport?"/api/replit/farm-v2/friends/fixed664-qa/identity":"/api/replit/farm-v2/identity",pin.origin),{
     method:"POST",redirect:"error",cache:"no-store",signal,
-    headers:{"content-type":"application/json","x-farm-v2-shared-secret":local.FARM_V2_BRIDGE_SHARED_SECRET},
+    headers:{"content-type":"application/json",...(!deps.scopedTransport?{"x-farm-v2-shared-secret":local.FARM_V2_BRIDGE_SHARED_SECRET!}:{})},
     body:JSON.stringify({launchToken,farmV2:true}),
    });
    if(!res.ok||!/^application\/json(?:;|$)/i.test(res.headers.get("content-type")??""))return null;
