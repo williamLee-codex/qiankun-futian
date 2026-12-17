@@ -26,6 +26,12 @@ function designatedPreview() {
 if (production && e.FARM_DB_CA_FILE === "certs/supabase-prod-ca-2021.crt") {
   e.FARM_DB_CA_FILE = fileURLToPath(new URL("../certs/supabase-prod-ca-2021.crt", import.meta.url));
 }
+// Both restored owner harvest paths were already live in 0051. Preserve that
+// behavior only for this exact production release project, not ordinary previews.
+if (production) {
+  e.FARM_V2_MANUAL_HARVEST_0051 ??= "1";
+  e.FARM_V2_QUICK_HARVEST_0051 ??= "1";
+}
 const load = production || designatedPreview();
 const app = load ? (await import("../dist/serverless.mjs")).default : undefined;
 export default function farmRelease(req, res) {

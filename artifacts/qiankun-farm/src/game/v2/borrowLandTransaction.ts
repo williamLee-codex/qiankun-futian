@@ -21,6 +21,7 @@ export function executeLockedBorrowLandTransaction(input: {
   lands: FarmLandEntity[];
   borrowerWarehouse: FarmWarehouse;
   successful: boolean;
+  spiritBorrowDoubled?: true;
 } {
   const targets = input.lands.map((land) => ({
     landId: land.landId,
@@ -61,5 +62,6 @@ export function executeLockedBorrowLandTransaction(input: {
     lands,
     borrowerWarehouse: result.borrowerWarehouse,
     successful: true,
+    ...(result.spiritBorrowDoubled ? { spiritBorrowDoubled: true } as const : {}),
   };
 }

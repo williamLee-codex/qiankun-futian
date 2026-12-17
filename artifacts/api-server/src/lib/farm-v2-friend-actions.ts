@@ -184,6 +184,7 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
         nextInteractions,
         changedLands,
         successful: boolean;
+      let spiritBorrowDoubled: true | undefined;
       if (input.kind === "BORROW") {
         const emptyPet = {
           owned: new Set<never>(),
@@ -217,6 +218,9 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
             tingActive: a.tingSecondField,
             qilinActive: t.qilinBlock,
             suanniActive: t.suanniProtection,
+            ...(process.env.FARM_V2_VERIFIED_SPIRIT_CHANCES === "1"
+              ? { rules: "revised" as const, tingDoubleEligible: a.tingSecondField }
+              : {}),
           },
           rng: { next: () => randomInt(0, 0x100000000) / 0x100000000 },
           borrowerWarehouse: actorWarehouse,
@@ -224,6 +228,7 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
         const result = oneClick ? executeOneClickBorrowTransaction({...borrow,authoritativeDailyLimit:dailyLimit!})
           : executeLockedBorrowLandTransaction({...borrow,lands:[main!,...lands.filter(l=>l.landId!==main!.landId)]});
         actorNext = result.borrowerWarehouse;
+        spiritBorrowDoubled = result.spiritBorrowDoubled;
         nextInteractions = result.interactionState;
         changedLands = oneClick ? result.lands.filter(l=>lands.find(p=>p.landId===l.landId)?.plantedQuantity!==l.plantedQuantity) : result.lands;
         successful = result.successful;
@@ -307,7 +312,7 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
         }
       }
       return oneClick ? {successful,interactionState:nextInteractions,oneClick:true,landIds:successful?changedLands.map(l=>l.landId):[],...friendScore&&{friendScore}}
-        : { successful, interactionState: nextInteractions };
+        : { successful, interactionState: nextInteractions, ...(spiritBorrowDoubled ? { spiritBorrowDoubled } : {}) };
     },
   });
 }

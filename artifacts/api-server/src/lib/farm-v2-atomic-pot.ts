@@ -1,3 +1,4 @@
+import { planApprovedSpiritSynthesis } from "./farm-v2-qilin-synthesis";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2MutationTable } from "@workspace/db";
@@ -6,7 +7,6 @@ import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { assertSynthesisMaterials } from "./farm-v2-precheck";
 import { reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
 import {
-  planWorkshopMutation,
   workshopPublicState,
   type WorkshopWarehouse,
   type WorkshopCommand,
@@ -39,12 +39,11 @@ export async function mutateFarmV2AtomicPot(input: {
         grade: input.command.grade,
       });
       const plan = reconcileLinlangMutationPlan(
-        planWorkshopMutation(
-          player.warehouseState as WorkshopWarehouse,
-          input.command,
-          randomUUID(),
-          Date.now(),
-        ),
+        planApprovedSpiritSynthesis({
+          warehouse: player.warehouseState as WorkshopWarehouse,
+          command: input.command, primaryPotId: randomUUID(), now: Date.now(),
+          petState: player.petState, effectivePaidCrystals: authority.qualification,
+        }),
         input.command,
         process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
       );
@@ -100,6 +99,7 @@ export async function mutateFarmV2AtomicPot(input: {
         warehouse: plan.warehouse,
         cost: plan.cost,
         reward: plan.reward,
+        ...("spiritSynthesisExtraPotId" in plan ? {spiritSynthesisExtraPotId: plan.spiritSynthesisExtraPotId} : {}),
         ...workshopPublicState(plan.warehouse),
       };
     },

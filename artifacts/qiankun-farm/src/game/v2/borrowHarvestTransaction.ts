@@ -36,6 +36,7 @@ export function executeBorrowHarvestTransaction(input: {
   borrowerWarehouse: FarmWarehouse;
   remainingByLand: Partial<Record<FarmLandId, number>>;
   successful: boolean;
+  spiritBorrowDoubled?: true;
 } {
   const action = executeBorrowAction({
     interactionState: input.interactionState,
@@ -59,10 +60,11 @@ export function executeBorrowHarvestTransaction(input: {
   }
 
   const borrowed: Partial<Record<FarmLandId, number>> = {};
+  const multiplier = action.settlement.recipientMultiplier ?? 1;
   const remainingByLand: Partial<Record<FarmLandId, number>> = {};
   for (const field of action.settlement.fields) {
     remainingByLand[field.landId] = field.remainingQuantity;
-    if (field.borrowedQuantity > 0) borrowed[field.landId] = field.borrowedQuantity;
+    if (field.borrowedQuantity > 0) borrowed[field.landId] = field.borrowedQuantity * multiplier;
   }
 
   return {
@@ -70,5 +72,6 @@ export function executeBorrowHarvestTransaction(input: {
     borrowerWarehouse: addBorrowedCrops(input.borrowerWarehouse, borrowed),
     remainingByLand,
     successful: true,
+    ...(multiplier === 2 ? { spiritBorrowDoubled: true } as const : {}),
   };
 }

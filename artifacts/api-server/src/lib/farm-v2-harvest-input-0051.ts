@@ -21,6 +21,11 @@ export async function readCurrentFarmSpiritYield(reader: Reader, input: SpiritIn
   if (!activePetId || !state.owned.has(activePetId) || !Number.isSafeInteger(activeUntil) || activeUntil! <= input.now) return 0;
   const expected = activePetId === "尋星犬" ? 10 : activePetId === "乾坤麒麟" ? 15 : 0;
   if (!expected || !Number.isSafeInteger(input.now) || input.now <= 0) return 0;
+  return await readCommittedSpiritRate(reader,input) === expected ? expected : 0;
+}
+
+export async function readCommittedSpiritRate(reader:Reader,input:Pick<SpiritInput,"userId"|"now">) {
+  if(!Number.isSafeInteger(input.now) || input.now<=0) return undefined;
   const capability = await reader.execute(sql`
     SELECT EXISTS (
       SELECT 1 FROM pg_catalog.pg_proc p
@@ -30,12 +35,12 @@ export async function readCurrentFarmSpiritYield(reader: Reader, input: SpiritIn
         AND pg_catalog.has_schema_privilege(current_user, n.oid, 'USAGE')
         AND pg_catalog.has_function_privilege(current_user, p.oid, 'EXECUTE')
     ) AS available`);
-  if (capability.rows[0]?.available !== true) return 0;
+  if (capability.rows[0]?.available !== true) return undefined;
   const verified = await reader.execute(sql`
     SELECT farm_v2_rewards.read_farmer_spirit_history(
       ${input.userId}, ${input.now}::bigint, ${input.now}::bigint) AS timeline`);
   const timeline = createFarmerSpiritSchedule(verified.rows[0]?.timeline);
-  return timeline?.(1, input.now) === expected ? expected : 0;
+  return timeline?.(1, input.now);
 }
 
 type StampedWarehouse = {harvestSettlementV1?: {batchByLand?: Partial<Record<number,{plantedAt: unknown} | null>>}};

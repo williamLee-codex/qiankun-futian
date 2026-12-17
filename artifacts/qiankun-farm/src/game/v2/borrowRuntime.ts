@@ -3,6 +3,7 @@ import type { FarmLandId } from "./canonicalLandData";
 export const BORROW_MATURE_PROTECTION_MS = 60 * 60 * 1000;
 export const QILIN_BLOCK_RATE = 0.5;
 export const TING_SECOND_FIELD_RATE = 0.3;
+const TING_DOUBLE_RATE = 0.5;
 
 export interface BorrowTarget {
   landId: FarmLandId;
@@ -14,6 +15,8 @@ export interface BorrowPetEffects {
   suanniActive: boolean;
   tingActive: boolean;
   qilinActive: boolean;
+  rules?: 'revised';
+  tingDoubleEligible?: boolean;
 }
 
 export interface BorrowRandomSource {
@@ -33,6 +36,7 @@ export interface BorrowSettlementResult {
   successful: boolean;
   fields: BorrowFieldResult[];
   totalBorrowed: number;
+  recipientMultiplier?: 2;
 }
 
 export function isBorrowableTarget(target: BorrowTarget, now: number): boolean {
@@ -69,7 +73,7 @@ function settleOneField(input: {
   rng: BorrowRandomSource;
 }): BorrowFieldResult {
   const beforeQuantity = input.target.currentQuantity;
-  if (input.pets.qilinActive && input.rng.next() < QILIN_BLOCK_RATE) {
+  if (input.pets.rules !== 'revised' && input.pets.qilinActive && input.rng.next() < QILIN_BLOCK_RATE) {
     return {
       landId: input.target.landId,
       beforeQuantity,
@@ -104,7 +108,8 @@ export function settleBorrow(input: {
   pets: BorrowPetEffects;
   rng: BorrowRandomSource;
 }): BorrowSettlementResult {
-  const eligible = input.targets
+  const revised = input.pets.rules === 'revised';
+  const eligible = (revised ? input.targets.slice(0, 1) : input.targets)
     .filter((target) => isBorrowableTarget(target, input.now))
     .filter(
       (target, index, arr) =>
@@ -120,7 +125,7 @@ export function settleBorrow(input: {
     settleOneField({ target: eligible[0], pets: input.pets, rng: input.rng }),
   ];
   if (
-    input.pets.tingActive &&
+    !revised && input.pets.tingActive &&
     eligible.length > 1 &&
     input.rng.next() < TING_SECOND_FIELD_RATE
   ) {
@@ -137,5 +142,7 @@ export function settleBorrow(input: {
     successful: totalBorrowed > 0,
     fields,
     totalBorrowed,
+    ...(revised && totalBorrowed > 0 && input.pets.tingDoubleEligible === true &&
+      input.rng.next() < TING_DOUBLE_RATE ? { recipientMultiplier: 2 } as const : {}),
   };
 }
