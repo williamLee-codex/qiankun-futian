@@ -22,7 +22,7 @@ export function createCandidateFriendDatabase(
       typeof engine.transaction !== "function" || typeof candidate?.query !== "function" ||
       typeof candidate.connect !== "function" ||
       !opts || !Number.isInteger(opts.max) || opts.max! < 4 || opts.max! > 8 ||
-      opts.database !== "farm_v2_acceptance_20261217" ||
+      opts.database !== "farm_friend_trade_qa" ||
       typeof opts.user !== "string" || !/^farm_v2_qa_[a-z0-9_]{2,36}$/.test(opts.user)) throw closed();
   const value = Object.freeze({ pool: candidate, db: engine });
   issued.add(value);

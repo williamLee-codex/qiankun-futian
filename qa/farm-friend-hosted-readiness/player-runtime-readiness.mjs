@@ -2,7 +2,7 @@
  * Candidate-only wiring contract for the player-facing lane; not a mounted route,
  * DB owner provider, or source of actor identity. No fallback to a global pool.
  */
-const profile="fixed664-qa",app="qiankun-futian",farmDb="farm_v2_acceptance_20261217",
+const profile="fixed664-qa",app="qiankun-futian",farmDb="farm_friend_trade_qa",
  farmProject="prj_yHLoOaazys2QKouxgRwWox4czYRy", coreProject="prj_0hL06cdlv0cUn60xaEjjWDinuEw0",
  authRef="jfedyxmfnhghwvszsycg";
 const rejected=new Set(["27c600af-0d47-402f-bcb8-ad34679a2acc","8d4355a2-dd91-4392-b1f8-12b9ec52d4fc"]);
@@ -13,12 +13,12 @@ const same=x=>["marker","farmOrigin","coreOrigin","farmProject","coreProject","f
 const clear=(x,now)=>Number.isSafeInteger(x?.expiresAt)&&now<x.expiresAt&&x.expiresAt-now<=7200000;
 const failure=reason=>Object.freeze({ready:false,reason});
 export const scopedFarmRuntimeCatalogSql=`
- select pg_catalog.current_database()='farm_v2_acceptance_20261217'
+ select pg_catalog.current_database()='farm_friend_trade_qa'
  and current_user=session_user and current_user::text=$1 and current_user<>'neondb_owner'
  and pg_catalog.current_setting('server_version_num')::int/10000=18
  and (select count(*) from pg_catalog.pg_settings where context='postmaster' and source='configuration file'
-     and ((name='neon.project_id' and setting='cool-heart-51218275') or
-          (name='neon.branch_id' and setting='br-billowing-star-bi0jjh9p')))=2
+     and ((name='neon.project_id' and setting='sweet-rain-50764830') or
+          (name='neon.branch_id' and setting='br-red-pond-bidf0s14')))=2
  and not (select rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls
           from pg_catalog.pg_roles where rolname=current_user)
  and exists (select from pg_catalog.pg_database d where datname=pg_catalog.current_database()

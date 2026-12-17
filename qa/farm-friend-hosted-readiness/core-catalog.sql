@@ -1,13 +1,13 @@
 -- One read-only SELECT; no authentication, token, player data, or writes.
 WITH target AS MATERIALIZED (
  SELECT dat.oid,dat.datdba,dat.datacl,
-    current_database()='farm_v2_core_batch_qa_20261217'
+    current_database()='core_friend_trade_qa'
     AND current_user='neondb_owner' AND session_user=current_user
     AND pg_catalog.pg_get_userbyid(dat.datdba)=current_user
     AND pg_catalog.current_setting('server_version_num')::int/10000=18
     AND (SELECT count(*) FROM pg_catalog.pg_settings WHERE context='postmaster' AND source='configuration file'
-         AND ((name='neon.project_id' AND setting='cool-heart-51218275') OR
-              (name='neon.branch_id' AND setting='br-billowing-star-bi0jjh9p')))=2 AS exact_target
+         AND ((name='neon.project_id' AND setting='sweet-rain-50764830') OR
+              (name='neon.branch_id' AND setting='br-red-pond-bidf0s14')))=2 AS exact_target
  FROM pg_catalog.pg_database dat WHERE dat.datname=pg_catalog.current_database()
 ), scoped AS MATERIALIZED (
  SELECT *,NOT EXISTS(
