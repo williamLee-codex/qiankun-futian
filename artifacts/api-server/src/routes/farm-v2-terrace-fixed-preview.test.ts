@@ -3,11 +3,12 @@ import { once } from "node:events";
 import { get } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { createFarmTerraceFixedPreviewRead } from "./farm-v2-terrace-fixed-preview";
+import { fixed664ReadPoolConfig } from "../../../../lib/db/src/fixed664-preview-pool";
 
 const actor = "27c600af-0d47-402f-bcb8-ad34679a2acc";
 const binding = { host: "farm-v2-integration-release-fixed-example.vercel.app", buildSha: "1".repeat(40), branch: "qa/farm-fixed-terrain-preview" };
 const env = {
-  VERCEL_ENV: "preview", VERCEL_URL: binding.host, VERCEL_GIT_COMMIT_SHA: binding.buildSha,
+  VERCEL_ENV: "preview", VERCEL_TARGET_ENV: "fixed664-qa", VERCEL_URL: binding.host, VERCEL_GIT_COMMIT_SHA: binding.buildSha,
   VERCEL_GIT_COMMIT_REF: binding.branch, FARM_V2_TERRACE_FIXED_PREVIEW_ENABLED: "1",
 };
 const snapshot = {
@@ -52,6 +53,8 @@ describe("fixed 664 separate read-only Preview HTTP boundary", () => {
   it("rejects foreign environment, branch, host, old OH actor and caller team input", async () => {
     const db = vi.fn<Query>();
     expect((await call(db, { env: { VERCEL_ENV: "production" } })).status).toBe(404);
+    expect((await call(db, { env: { VERCEL_TARGET_ENV: "preview" } })).status).toBe(404);
+    expect((await call(db, { env: { VERCEL_TARGET_ENV: undefined } })).status).toBe(404);
     expect((await call(db, { env: { VERCEL_GIT_COMMIT_REF: "other" } })).status).toBe(404);
     expect((await call(db, { env: { VERCEL_GIT_COMMIT_SHA: "2".repeat(40) } })).status).toBe(404);
     expect((await call(db, { host: "other.vercel.app" })).status).toBe(404);
@@ -71,4 +74,14 @@ describe("fixed 664 separate read-only Preview HTTP boundary", () => {
     expect((await call(db)).status).toBe(503);
     expect((await call(db)).status).toBe(503);
   });
+});
+
+
+it("allows only the isolated custom environment with an exact least-privilege pool", () => {
+  const custom = { ...env, VERCEL_PROJECT_ID: "prj_yHLoOaazys2QKouxgRwWox4czYRy",
+    VERCEL_GIT_COMMIT_REF: "xiaowei/farm-v2-oh-fixed664-native-read-preview-20261217",
+    FARM_V2_FIXED664_READ_DATABASE_URL: "postgresql://farm_terrace_664_preview_20261217:synthetic-only@ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require" };
+  expect(fixed664ReadPoolConfig(custom)).toMatchObject({max:1,ssl:{rejectUnauthorized:true},options:expect.stringContaining("default_transaction_read_only=on")});
+  for(const target of [undefined, "preview", "production", "unrelated-qa"])
+    expect(fixed664ReadPoolConfig({...custom,VERCEL_TARGET_ENV:target})).toBeNull();
 });

@@ -15,7 +15,7 @@ export function createFarmTerraceFixedPreviewRead(binding: Binding, query: Query
   return async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     const unavailable = () => res.status(503).json({ error: "FARM_TERRACE_GRID_NOT_READY" });
-    if (env.VERCEL_ENV !== "preview" ||
+    if (env.VERCEL_ENV !== "preview" || env.VERCEL_TARGET_ENV !== "fixed664-qa" ||
       env.FARM_V2_TERRACE_FIXED_PREVIEW_ENABLED !== "1" ||
       env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED === "1" ||
       !hostPattern.test(binding.host) || !shaPattern.test(binding.buildSha) ||

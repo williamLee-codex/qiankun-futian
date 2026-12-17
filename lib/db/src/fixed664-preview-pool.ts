@@ -2,7 +2,7 @@ import pg from "pg";
 const branch="xiaowei/farm-v2-oh-fixed664-native-read-preview-20261217";
 const hostname="ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
 export function fixed664ReadPoolConfig(env: NodeJS.ProcessEnv): pg.PoolConfig | null {
-  if(env.VERCEL_ENV!=="preview"||env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy"||
+  if(env.VERCEL_ENV!=="preview"||env.VERCEL_TARGET_ENV!=="fixed664-qa"||env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy"||
      env.VERCEL_GIT_COMMIT_REF!==branch||env.FARM_V2_TERRACE_FIXED_PREVIEW_ENABLED!=="1"||
      env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED==="1")return null;
   try {
