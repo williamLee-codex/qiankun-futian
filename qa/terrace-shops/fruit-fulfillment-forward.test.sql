@@ -91,6 +91,10 @@ RESET SESSION AUTHORIZATION;
 \ir terrace-native-chest.test.sql
 \quit
 \endif
+\if :{?event_fruit}
+\ir terrace-approved-event-fruit.test.sql
+\quit
+\endif
 \if :{?earth_consumer}
 \ir terrace-earth-upgrade.test.sql
 \quit
