@@ -5,8 +5,8 @@ Runs migrations 0015–0017, 0020 and 0021 on a real PostgreSQL engine
 without Neon credentials or a Docker daemon:
 
     mkdir -p /tmp/pgqa && cd /tmp/pgqa && npm init -y && npm i @electric-sql/pglite
-    cp /workspace/farm-final/qa/local-sql-contracts/terrace-merit-contracts.mjs .
-    node terrace-merit-contracts.mjs
+    cp <repo>/qa/local-sql-contracts/terrace-merit-contracts.mjs .
+    FARM_MIGRATIONS=<repo>/lib/db/migrations node terrace-merit-contracts.mjs
 
 Covered: 仙果寶閣 order dedupe by request id, weekly stock caps, piece
 ownership on order, 仙緣珍藏 slot edits, 功德殿 ledger replay, 任務事件

@@ -1,7 +1,9 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
-const root = new URL("../../lib/db/migrations/", import.meta.url).pathname;
+const root = process.env.FARM_MIGRATIONS
+  ? process.env.FARM_MIGRATIONS.replace(/\/?$/, "/")
+  : new URL("../../lib/db/migrations/", import.meta.url).pathname;
 const db = await PGlite.create();
 await db.exec(`
   create role farm_v2_runtime nologin;
