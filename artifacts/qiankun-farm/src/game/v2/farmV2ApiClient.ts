@@ -474,6 +474,7 @@ export function createFarmV2Api(input: {
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
     meritTransport: meritTransport(
       (path, method, body) => request<unknown>(path, method, body),
       () => crypto.randomUUID(),
