@@ -23,6 +23,7 @@ import {
   farmV2LandEntityToPersistence,
 } from "./farm-v2-mappers";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
+import { captureApprovedPeakSource } from "./farm-v2-peak-capture";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export async function purchaseFarmV2CoinLand(input: {
@@ -64,7 +65,7 @@ export async function purchaseFarmV2CoinLand(input: {
     })
     .onConflictDoNothing()
     .returning({ requestId: farmV2MutationTable.requestId });
-  const applyProjection = async (tx: Tx) => {
+  const applyProjection = async (tx: Tx, captureCurrent = false) => {
     const [player] = await tx
       .select()
       .from(farmV2PlayerStateTable)
@@ -107,6 +108,7 @@ export async function purchaseFarmV2CoinLand(input: {
             eq(farmV2LandTable.landId, land.landId),
           ),
         );
+    if(captureCurrent)await captureApprovedPeakSource(tx,input);
     return {
       landId,
       accessActive: next.access.accessActive.has(landId),
@@ -157,7 +159,7 @@ export async function purchaseFarmV2CoinLand(input: {
             updatedAt: new Date(),
           })
           .where(where);
-        return applyProjection(tx);
+        return applyProjection(tx,true);
       },
     });
   } catch (error) {

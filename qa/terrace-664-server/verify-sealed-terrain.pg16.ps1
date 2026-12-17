@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot,[switch]$RankChestPreparation,[switch]$RankCommonMailbox)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot,[switch]$RankChestPreparation,[switch]$RankCommonMailbox,[switch]$PeakSource)
 $ErrorActionPreference='Stop'
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
 $dir=Join-Path $env:TEMP ('farm-terrace-sealed-'+[guid]::NewGuid().ToString('N'))
@@ -62,6 +62,7 @@ try {
 
  if($TeamGrid){$argsForProof=@("-v","team_grid=1")}
  if($PrimaryTap){$argsForProof=@("-v","primary_tap=1")}
+ if($PeakSource){$argsForProof=@("-v","peak_source=1")}
  & "$bin/psql.exe" @common -d farm_terrace_sealed_local @argsForProof -f (Join-Path $PSScriptRoot 'sealed-terrain.pg16.sql')
  if($LASTEXITCODE){throw 'Native sealed terrain validation failed'}
 } finally {

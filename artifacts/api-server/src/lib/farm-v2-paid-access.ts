@@ -8,6 +8,7 @@ import { reconcileEffectivePaidBenefits } from "../../../qiankun-farm/src/game/v
 import { farmV2LandRowToEntity, farmV2LandEntityToPersistence } from "./farm-v2-mappers";
 import { decodeFarmAccessState, encodeFarmAccessState, decodeFarmPetState, encodeFarmPetState } from "./farm-v2-json-codecs";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
+import { captureApprovedPeakSource } from "./farm-v2-peak-capture";
 
 export async function reconcileFarmV2PaidAccess(input: {
   userId: string;
@@ -115,6 +116,7 @@ export async function reconcileFarmV2PaidAccessFromCore(input: {
         await tx.update(farmV2LandTable).set(farmV2LandEntityToPersistence(land))
           .where(and(eq(farmV2LandTable.userId, input.userId), eq(farmV2LandTable.landId, land.landId)));
       }
+      await captureApprovedPeakSource(tx,input);
       return {
         effectivePaidCrystals,
         access: encodeFarmAccessState(result.access),
