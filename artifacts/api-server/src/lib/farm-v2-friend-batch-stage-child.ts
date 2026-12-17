@@ -25,7 +25,7 @@ function receipt(value: unknown, kind: FriendBatchKind) {
  * The caller uses the staged batch journal/lock and passes only a saved plan child.
  */
 export async function bindStagedFriendBatchChild(input: {
-  actorId: string; launchToken: string; requestId: string; kind: FriendBatchKind;
+  actorId: string; launchToken: string; requestId: string; kind: FriendBatchKind; batchAuthority?: "held-v1";
 }) {
   const {actorId,launchToken,requestId,kind} = input;
   async function assertLocal() {
@@ -75,7 +75,7 @@ export async function bindStagedFriendBatchChild(input: {
       if (saved) return saved;
       if (startOfFarmDay(Date.now()) !== action.expectedFarmDayStart) throw clockRolled();
       const op = {userId:actorId,targetId:action.targetId,requestId:childKey,
-        kind,launchToken,expectedFarmDayStart:action.expectedFarmDayStart};
+        kind,launchToken,expectedFarmDayStart:action.expectedFarmDayStart, ...(input.batchAuthority==="held-v1"?{batch:{parentId:requestId,dayStart:action.expectedFarmDayStart}}:{})};
       try {
         return receipt(await withFarmFriendAuthority(op, async () => {
           // Recheck after both permits were issued; original native mutation
