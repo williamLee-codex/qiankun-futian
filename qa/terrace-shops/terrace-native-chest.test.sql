@@ -17,6 +17,14 @@ BEGIN;
 COMMIT;
 \ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-delivery-v1-up.sql
 
+\if :{?native_obstacle_events}
+\ir terrace-native-obstacle-events.test.sql
+\quit
+\endif
+\if :{?native_damage_spells}
+\ir terrace-native-damage-spells.test.sql
+\quit
+\endif
 \if :{?native_chest_source}
 \ir terrace-native-chest-source.test.sql
 \quit
