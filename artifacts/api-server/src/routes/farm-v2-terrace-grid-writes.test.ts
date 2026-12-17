@@ -54,18 +54,18 @@ it("disabled or missing provider never writes; unknown positive receipts are not
  for(let i=0;i<3;i++) expect(await call(handler)).toEqual({status:503,data:{error:"FARM_TERRACE_WRITE_UNAVAILABLE"}});
 });
 it("only returns an actual tier-matching sprite code and separately validates the event occurrence ID",async()=>{
-  const event={tier:1,at:123,label:"tile event",sprite_code:"initial-01",event_id:"00000000-0000-4000-8000-000000000301"};
+  const event={tier:1,at:123,label:"水脈初通",sprite_code:"initial-04",event_id:"00000000-0000-4000-8000-000000000301"};
   const ok={status:"ok",slot:119,kind:"mark",damage:100,barrier_left:100,cleared:false,marks:2,
     quota:{stamp_remaining:2,assist_remaining:0,remaining:2},event};
   const run=vi.fn<()=>Promise<unknown>>().mockResolvedValueOnce(ok)
     .mockResolvedValueOnce({...ok,event:{...event,sprite_code:"resonance-01"}})
     .mockResolvedValueOnce({...ok,event:{...event,code:"initial-02"}})
-    .mockResolvedValueOnce({...ok,event:{...event,event_id:undefined}});
+    .mockResolvedValueOnce({...ok,event:{...event,event_id:undefined}})
+    .mockResolvedValueOnce({...ok,event:{...event,label:"清風拂塵"}})
+    .mockResolvedValueOnce({...ok,event:{...event,sprite_code:"initial-02",label:"清風拂塵"}});
   const handler=createFarmTerraceGridWrite("tap",()=>true,run);
   expect(await call(handler)).toMatchObject({status:200,data:{event}});
-  expect((await call(handler)).status).toBe(503);
-  expect((await call(handler)).status).toBe(503);
-  expect((await call(handler)).status).toBe(503);
+  for(let i=0;i<5;i++)expect((await call(handler)).status).toBe(503);
 });
 
 it("does not display settled damage on a different or nonexistent cell",async()=>{

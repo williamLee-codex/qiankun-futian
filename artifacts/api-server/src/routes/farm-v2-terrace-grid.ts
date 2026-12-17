@@ -1,6 +1,7 @@
+import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import type { RequestHandler } from "express";
 import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
-import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
+import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseTerraceSnapshot } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 import { terrainDrift } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 
@@ -43,13 +44,12 @@ export function safeSnapshot(value: unknown, actor: string) {
     !fields(raw.gonggong, ["barrier","marks"])) return false;
   const eventIds=new Set<string>();
   for(const event of raw.events as Record<string,unknown>[]) {
-    const codes=[event.sprite_code,event.code,event.event_code].filter(c=>c!==undefined);
-    if((event.event_id!==undefined||codes.length>0) && (typeof event.event_id!=="string" ||
-       !uuid.test(event.event_id)||eventIds.has(event.event_id.toLowerCase())))return false;
-    if(typeof event.event_id==="string")eventIds.add(event.event_id.toLowerCase());
-    if(
-       (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
-          typeof event.tier!=="number" || !eventArtName(event.tier,"",codes[0])))) return false;
+    if (!verifiedTerraceEventIdentity(event)) return false;
+    const id = typeof event.event_id === "string" ? event.event_id.toLowerCase() : null;
+    if (id) {
+      if (eventIds.has(id)) return false;
+      eventIds.add(id);
+    }
   }
   const v = parseTerraceSnapshot(raw);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.week) || v.layer < 1 || v.layer > 13 ||

@@ -1,6 +1,7 @@
+import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import type { IRouter, RequestHandler } from "express";
 import { sealedLayer } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
-import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
+import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseDamageOutcome, parseGonggongOutcome, parseStrikeOutcome } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -78,12 +79,7 @@ export function verifyFarmTerraceWriteReply(value:unknown, command:Command) {
         (!parameters.auto&&value.slot!==parameters.slot)))return;
     if(operation==="tap" && (!obj(value.quota) || !only(value.quota,["stamp_remaining","assist_remaining","remaining"]) ||
         (value.event!=null && (!obj(value.event) || !only(value.event,["tier","at","label","sprite_code","code","event_code","event_id"]))))) return;
-    if(operation==="tap" && obj(value.event)) {
-      const codes=[value.event.sprite_code,value.event.code,value.event.event_code].filter(c=>c!==undefined);
-      if(((value.event.event_id!==undefined||codes.length>0) && (typeof value.event.event_id!=="string" || !uuid.test(value.event.event_id))) ||
-         (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
-           typeof value.event.tier!=="number" || !eventArtName(value.event.tier,"",codes[0])))) return;
-    }
+    if (operation === "tap" && obj(value.event) && !verifiedTerraceEventIdentity(value.event)) return;
     if(operation==="damage"){
       if(!("id" in parameters)||!Array.isArray(value.targets)||value.targets.length<1||
          value.targets.length>(parameters.id==="T04"?1:3)||

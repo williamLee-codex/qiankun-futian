@@ -69,8 +69,8 @@ describe("Farm 664 live grid reader boundary", () => {
     expect((await read(pg)).status).toBe(503);
   });
   it("does not repeat an event occurrence or display artwork with no occurrence identifier",async()=>{
-    const event={tier:1,at:123,label:"event",sprite_code:"initial-01",event_id:"00000000-0000-4000-8000-000000000301"};
-    for(const events of [[event,{...event,at:124}],[{...event,event_id:undefined}]]){
+    const event={tier:1,at:123,label:"水脈初通",sprite_code:"initial-04",event_id:"00000000-0000-4000-8000-000000000301"};
+    for(const events of [[event,{...event,at:124}],[{...event,event_id:undefined}],[{...event,label:"清風拂塵"}]]){
       const pg=vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>()
         .mockResolvedValueOnce({rows:[{ready:true}]})
         .mockResolvedValueOnce({rows:[{result:{...snapshot,events}}]});
