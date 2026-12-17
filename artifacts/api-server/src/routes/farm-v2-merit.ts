@@ -62,7 +62,8 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
     try {
       const at = deps.now();
       if (req.method === "GET") {
-        if (Object.keys(req.query).length) { res.status(400).json({ error: "MERIT_INPUT" }); return; }
+        // The hosting rewrite can add route metadata to query. This read accepts no
+        // parameters: the session alone determines whose data is returned.
         res.json(meritState({ donations: await deps.donations(actor), mountains: await deps.mountains(actor), at }));
         return;
       }

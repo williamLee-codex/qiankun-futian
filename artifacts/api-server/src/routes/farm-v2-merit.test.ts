@@ -38,7 +38,7 @@ describe("功德殿 route", () => {
     expect((await harness().invoke("GET", undefined, undefined, actor, "other")).status).toBe(403);
     expect((await harness({ enabled: () => false }).invoke("GET")).body).toEqual({ error: "MERIT_CLOSED" });
     expect((await harness().invoke("PUT")).status).toBe(405);
-    expect((await harness().invoke("GET", undefined, { x: "1" })).status).toBe(400);
+    expect((await harness().invoke("GET", undefined, { path: "farm/v2/merit", userId: requestId })).status).toBe(200);
   });
 
   it("returns the ledger state and a donation quote", async () => {
