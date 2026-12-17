@@ -2,10 +2,10 @@ import {createHash,createHmac,timingSafeEqual,randomBytes} from "node:crypto";
 import {fixtureRuntime} from "../../../lib/preview-fixture-gate.mjs";
 import fixture from "./preview-fixture.mjs";
 import exchange from "./session.mjs";
-const deadline=Date.parse("2026-12-17T05:16:42.470Z");
+const deadline=Date.parse("2026-12-17T05:45:18.354Z");
 const browserHash="4439b80af99c912af08e27dc0780be4cc7a4e485d73f11a043151565270d0648";
-const browserBranch="xiaowei/farm-v2-oh-roster-core-preview-20261217";
-const label="farm-oh-neon-preview-20261217-v1";
+const browserBranch="xiaowei/farm-v2-oh-fixed664-core-20261217";
+const label="farm-oh-fixed664-preview-20261217-v1";
 const issuer="https://jfedyxmfnhghwvszsycg.supabase.co";
 const appId="qiankun-futian";
 const sha=v=>createHash("sha256").update(v).digest("hex");
@@ -33,22 +33,22 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
   try {
    const headers={apikey:key,"content-type":"application/json","content-profile":"public"};
    if(!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
-   const grantFor=v=>sha("oh-preview-resume:"+deadline+":"+v);
+   const grantFor=v=>sha("oh-fixed664-resume:"+deadline+":"+v);
    const db=(method,path,body,prefer)=>insert(issuer+"/rest/v1/launch_tokens"+path,{method,headers:{...headers,prefer},
      redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),body:JSON.stringify(body)});
    const record=(token_hash,used_at)=>({token_hash,user_id:e.FARM_V2_TEST_ACTOR_ID,app_id:appId,expires_at:new Date(deadline).toISOString(),used_at});
    const ts=new Date(now()).toISOString();
    const resume=async(act,g)=>{
-    const q=await insert(issuer+"/rest/v1/rpc/farm_oh_preview_resume_grant",{
+    const q=await insert(issuer+"/rest/v1/rpc/farm_oh_fixed664_resume_grant",{
      method:"POST",headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),
-     body:JSON.stringify({p_action:act,p_audience:"farm-oh-preview-v1",p_digest:grantFor(g),p_actor:e.FARM_V2_TEST_ACTOR_ID,p_expires:new Date(deadline).toISOString()})
+     body:JSON.stringify({p_action:act,p_audience:"oh-fixed664-acceptance-20261217",p_digest:grantFor(g),p_actor:e.FARM_V2_TEST_ACTOR_ID,p_expires:new Date(deadline).toISOString()})
     });
     if(!q.ok){const detail=await q.json().catch(()=>({}));console.warn("OH_RPC_FAIL",q.status,/^[A-Z0-9]{5,10}$/.test(detail.code??"")?detail.code:"UNKNOWN");throw Error("OH scoped grant RPC unavailable");}
     return (await q.json())===true;
    };
    let grant=b.ticket;
    if(action==="claim"){
-     const used=await db("POST","",record(sha("oh-preview-spent:"+hash),ts),"return=minimal");
+     const used=await db("POST","",record(sha("oh-fixed664-spent:"+hash),ts),"return=minimal");
      if(used.status===409)return fail(409,"OH_ALREADY_USED");
      if(used.status!==201)return fail(503,"OH_RECEIPT_NOT_COMMITTED");
      grant=randomBytes(32).toString("base64url");

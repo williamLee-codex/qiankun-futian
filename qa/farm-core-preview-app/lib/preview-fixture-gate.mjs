@@ -2,8 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 
 const PROJECT="prj_0hL06cdlv0cUn60xaEjjWDinuEw0";
 const BRANCH="xiaowei/farm-v2-core-paid-authority-20261216";
-const OH_BRANCH="xiaowei/farm-v2-oh-roster-core-preview-20261217";
-const OH_DEADLINE="2026-12-17T05:16:42.470Z";
+const OH_BRANCH="xiaowei/farm-v2-oh-fixed664-core-20261217";
+const OH_DEADLINE="2026-12-17T05:45:18.354Z";
 const ORIGIN="https://jfedyxmfnhghwvszsycg.supabase.co";
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const HEX=/^[a-f0-9]{64}$/;
@@ -21,7 +21,7 @@ export function fixtureRuntime(req,env,now=Date.now()) {
    req.headers?.["x-replit-shared-secret"]!==undefined||
    !timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(expected,"hex"))) return null;
  // This copy lives only for the authenticated QA request. Process-wide entry stays closed.
- return {...env,FARM_V2_ENTRY_ENABLED:"1",FARM_V2_OH_RUNTIME_BOUND:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"1":"0"};
+ return {...env,FARM_V2_ENTRY_ENABLED:"1",FARM_V2_TEST_ACTOR_ID:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"27c600af-0d47-402f-bcb8-ad34679a2acc":env.FARM_V2_TEST_ACTOR_ID,FARM_V2_OH_RUNTIME_BOUND:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"1":"0"};
 }
 export function bindFixtureGate(factory) {
  const fallback=factory(process.env);

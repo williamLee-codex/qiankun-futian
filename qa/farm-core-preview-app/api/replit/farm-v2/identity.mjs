@@ -61,11 +61,14 @@ export function createHandler(env, request = globalThis.fetch) {
     const result = await validateFarmIdentity({json:async()=>parseBody(req.body)}, {
       configured:true, sharedSecretValid:()=>hasBridge(req,bridge), entryEnabled:()=>true,
       async validateSession(token) {
+        const digest=createHash("sha256").update(token).digest("hex");
+        const scoped=await query("/rest/v1/rpc/farm_oh_fixed664_session_scope",{method:"POST",body:JSON.stringify({p_digest:digest})});
+        if(scoped!==true)throw Error("FARM_SESSION_NOT_ACTIVE");
         const identity = await query("/rest/v1/rpc/farm_v2_use_session",{method:"POST",body:JSON.stringify({
           p_token_hash:createHash("sha256").update(token).digest("hex"),p_revoke:false,
         })});
         if (!identity || typeof identity !== "object" || Array.isArray(identity) ||
-            Object.hasOwn(identity,"error") || !uuid.test(identity.userId??"") || identity.appId !== farm ||
+            Object.hasOwn(identity,"error") || !uuid.test(identity.userId??"") || identity.userId!==env.FARM_V2_TEST_ACTOR_ID || identity.appId !== farm ||
             typeof identity.expiresAt !== "string" || !(Date.parse(identity.expiresAt) > Date.now()))
           throw Error("FARM_SESSION_NOT_ACTIVE");
         return {userId:identity.userId,appId:farm,expiresAt:identity.expiresAt};
