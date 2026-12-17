@@ -4,6 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const knownErrors = new Set([
   "FARM_TREASURE_SLOT_INVALID", "FARM_TREASURE_PIECE_UNKNOWN",
   "FARM_TREASURE_NOT_OWNED", "FARM_TREASURE_PIECE_IN_USE",
+  "FARM_TREASURE_LOCKED", "FARM_TREASURE_REQUEST_CONFLICT", "FARM_TREASURE_UNCHANGED",
 ]);
 
 function editBody(input: unknown) {

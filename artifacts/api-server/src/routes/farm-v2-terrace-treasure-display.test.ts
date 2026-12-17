@@ -53,6 +53,15 @@ describe("仙緣珍藏 route", () => {
     expect(clear.calls[0]).toMatchObject({ values: [actor, requestId, 2, null] });
   });
 
+  it("maps a display window refusal and replay conflict without treating either as success", async () => {
+    for (const code of ["FARM_TREASURE_LOCKED", "FARM_TREASURE_REQUEST_CONFLICT", "FARM_TREASURE_UNCHANGED"]) {
+      const route = harness({ fail: new Error(code) });
+      const out = await route.invoke("POST", { slot: 1, piece: "01", requestId });
+      expect(out.status).toBe(409);
+      expect(out.body).toEqual({ error: code });
+    }
+  });
+
   it("maps refusals to 409 and unknown failures to 503", async () => {
     const refused = harness({ fail: new Error("FARM_TREASURE_NOT_OWNED") });
     const response = await refused.invoke("POST", { slot: 1, piece: "02", requestId });

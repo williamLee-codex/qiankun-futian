@@ -74,6 +74,7 @@ export function planFruitShopOrder(input: {
   if (!item) throw new Error("FARM_FRUIT_SKU_UNKNOWN");
   const quantity = amount(order.quantity, "FARM_FRUIT_QUANTITY");
   if (quantity === 0) throw new Error("FARM_FRUIT_QUANTITY");
+  if (item.piece && quantity !== 1) throw new Error("FARM_FRUIT_PIECE_QUANTITY");
   const sold = amount(input.soldInPeriod, "FARM_FRUIT_STOCK_FORMAT");
   if (sold + quantity > item.stockCap) throw new Error("FARM_FRUIT_STOCK_EXHAUSTED");
   const cost = {
