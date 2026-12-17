@@ -58,6 +58,7 @@ export function terrace664Transport(
   }
   return {
     read: () => request(TERRACE_664_BASE, "GET"),
+    fixedGrid: () => request(`${TERRACE_664_BASE}/fixed-grid`, "GET"),
     strike: ({ requestId, slot, auto,scope }) => post("tap",scope,{slot,auto},requestId),
     activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
     useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),

@@ -20,7 +20,8 @@ import {
   TERRACE_ART,
   type TalismanCode,
 } from "./terrace664Spec";
-import { layerColumns, mobileTranspose, remainingBarrier, strikeable } from "./terrace664Grid";
+import { layerColumns, mobileTranspose, strikeable } from "./terrace664Grid";
+import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
   TerraceBoardsSnapshot,
   TerraceQuests,
@@ -60,14 +61,35 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const [armed, setArmed] = useState<"T04" | null>(null);
   const [mobile, setMobile] = useState(false);
   const [viewLayer, setViewLayer] = useState(1);
+  const [terrain, setTerrain] = useState<"checking" | "verified" | "drift" | "unavailable">("checking");
+  const [drift, setDrift] = useState<readonly string[]>([]);
   const locked = useRef(false);
+  /** A deployment without the fixed-grid route must not be probed on every read. */
+  const fixedGridOff = useRef(false);
 
   const read = useCallback(async () => {
+    let next: TerraceSnapshot | null = null;
     try {
-      setSnapshot(parseTerraceSnapshot(await transport.read()));
+      next = parseTerraceSnapshot(await transport.read());
+      setSnapshot(next);
     } catch {
       setSnapshot(null);
       setMessage("暫時無法讀取梯田，請重試。");
+    }
+    if (!next || !transport.fixedGrid || fixedGridOff.current) {
+      setTerrain("unavailable");
+      setDrift([]);
+      return;
+    }
+    try {
+      const fixed = parseTerraceSnapshot(await transport.fixedGrid());
+      const mismatch = fixed.layer === next.layer ? terrainDrift(fixed.layer, fixed.slots) : [`固定地形層級 ${fixed.layer} ≠ 目前層 ${next.layer}`];
+      setDrift(mismatch);
+      setTerrain(mismatch.length ? "drift" : "verified");
+    } catch {
+      fixedGridOff.current = true;
+      setTerrain("unavailable");
+      setDrift([]);
     }
   }, [transport]);
 
@@ -95,8 +117,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   }, []);
 
   const layers = useMemo(() => TERRACE_LAYERS, []);
+  const live = snapshot !== null && viewLayer === snapshot.layer;
   const geometry = useMemo(() => {
     if (!snapshot) return null;
+    if (viewLayer !== snapshot.layer) return sealedLayer(viewLayer);
     const spec = layers.find((entry) => entry.layer === snapshot.layer);
     if (!spec) return null;
     return {
@@ -105,7 +129,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       rows: Math.ceil(spec.slots / layerColumns(spec.slots)),
       slots: snapshot.slots,
     };
-  }, [snapshot, layers]);
+  }, [snapshot, layers, viewLayer]);
 
   const order = geometry && mobile ? mobileTranspose(geometry).order : geometry?.slots.map((cell) => cell.slot) ?? [];
   const columns = geometry ? (mobile ? mobileTranspose(geometry).cols : geometry.cols) : 1;
@@ -162,7 +186,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
     setQuests(parseQuests(await transport.quests()));
   });
 
-  const barrier = snapshot && geometry ? remainingBarrier(geometry) : 0;
+  const barrier = snapshot ? snapshot.slots.reduce((sum, cell) => sum + Math.max(0, cell.barrier), 0) : 0;
   const progress = snapshot ? Math.round((1 - barrier / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
   return <section className="terrace664" aria-label="天工仙境 664 格">
@@ -195,6 +219,12 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
           </li>;
         })}
       </ol>
+      {terrain !== "checking" && <p className="terrace664__terrain" data-terrain={terrain} role="status">
+        {terrain === "verified" && "權威地形已核對（固定 664 格）"}
+        {terrain === "unavailable" && "權威地形核對暫不可用"}
+        {terrain === "drift" && `地形與核定版本不一致：${drift.slice(0, 3).join("；")}`}
+      </p>}
+
       {viewLayer !== snapshot?.layer && <p className="terrace664__layer-note">
         第 {viewLayer} 層・{(() => {
           const summary = snapshot?.layers.find((entry) => entry.layer === viewLayer);
@@ -206,15 +236,18 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
 
       <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="仙緣梯田母圖" draggable={false} />
 
-      {viewLayer === snapshot?.layer && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid" aria-label={`第 ${snapshot?.layer ?? 1} 層`}>
+      {geometry && terrain !== "drift" && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid"
+        data-readonly={live ? "no" : "yes"}
+        aria-label={`第 ${geometry.layer} 層${live ? "" : "（唯讀核定地形）"}`}>
         {order.map((slot) => {
-          const cell = geometry?.slots[slot];
+          const cell = geometry.slots[slot];
           if (!cell) return null;
-          const open = geometry ? strikeable(geometry, slot) && !cell.cleared : false;
+          const open = live && strikeable(geometry, slot) && !cell.cleared;
           return <button key={slot} type="button" role="gridcell"
             className="terrace664__cell"
             data-material={cell.material}
             data-cleared={cell.cleared ? "yes" : "no"}
+            data-water={cell.row === 0 ? "yes" : "no"}
             aria-label={`${MATERIAL_LABELS[cell.material]} ${cell.barrier} 靈障`}
             aria-disabled={!open || busy}
             disabled={!open || busy}

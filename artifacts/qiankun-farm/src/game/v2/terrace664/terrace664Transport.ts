@@ -107,6 +107,11 @@ export type TerraceQuests = {
 
 export type TerraceTransport = {
   read(): Promise<unknown>;
+  /**
+   * Read-only authoritative terrain for the team's current layer. Absent when
+   * the deployment has not mounted `GET farm/v2/terrace/fixed-grid`.
+   */
+  fixedGrid?(): Promise<unknown>;
   strike(input: { requestId: string; scope?: TerraceMutationScope; slot: number | null; auto: boolean }): Promise<unknown>;
   activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
   useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;

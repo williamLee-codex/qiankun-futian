@@ -251,6 +251,10 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
     async read() {
       return snapshot();
     },
+    // The isolated preview cuts nothing: it replays the same sealed terrain.
+    async fixedGrid() {
+      return snapshot();
+    },
     async strike(input): Promise<unknown> {
       const geometry = currentLayer(state);
       if (!geometry) return { status: "weekly_closed", slot: null, kind: null, damage: 0, barrierLeft: 0, cleared: false, marks: 0, quota: quotaOf(state), event: null };

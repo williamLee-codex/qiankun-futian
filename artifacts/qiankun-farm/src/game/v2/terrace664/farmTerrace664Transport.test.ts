@@ -57,3 +57,10 @@ it("keeps the Gonggong receipt scope separate from the last terrace", async () =
   await expect(api.strike({requestId:"strike",scope,slot:1,auto:false})).rejects.toThrow("FARM_TERRACE_SCOPE_REQUIRED");
   await expect(api.gonggong({requestId:"wrong-layer",scope:{...scope,layer:12}})).rejects.toThrow("FARM_TERRACE_SCOPE_REQUIRED");
 });
+
+it("reads the authoritative fixed grid with a plain GET and no scope", async () => {
+  const request = vi.fn().mockResolvedValue({status:"ok"});
+  const api = terrace664Transport(request, () => "generated");
+  await api.fixedGrid!();
+  expect(request.mock.calls).toEqual([["farm/v2/terrace/grid/fixed-grid","GET"]]);
+});

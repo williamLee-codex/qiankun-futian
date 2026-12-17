@@ -106,17 +106,49 @@ describe("天工仙境 664 地圖", () => {
     expect(screen.getByText(/滿編每日 160 次、每週 1120 次/)).toBeTruthy();
   });
 
-  it("browses a completed layer without re-cutting the current grid", async () => {
+  it("browses another layer on the sealed terrain, read-only", async () => {
     mount();
     await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
     const rail = screen.getByRole("list", { name: "十二層進度" });
-    const second = rail.querySelectorAll("button")[1] as HTMLButtonElement;
-    fireEvent.click(second);
+    fireEvent.click(rail.querySelectorAll("button")[1] as HTMLButtonElement);
     expect(await screen.findByText(/第 2 層・/)).toBeTruthy();
     expect(screen.getByText(/尚未開放/)).toBeTruthy();
-    expect(screen.queryByRole("grid")).toBeNull();
+    const browsed = screen.getByRole("grid", { name: /第 2 層（唯讀核定地形）/ });
+    expect(browsed.getAttribute("data-readonly")).toBe("yes");
+    const cells = browsed.querySelectorAll('[role="gridcell"]');
+    expect(cells).toHaveLength(TERRACE_LAYERS[1].slots);
+    expect([...cells].every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true);
     fireEvent.click(rail.querySelectorAll("button")[0] as HTMLButtonElement);
-    expect(await screen.findByRole("grid")).toBeTruthy();
+    const live = await screen.findByRole("grid", { name: "第 1 層" });
+    expect(live.getAttribute("data-readonly")).toBe("no");
+  });
+
+  it("keeps the live grid when the deployment has no fixed-grid route", async () => {
+    const transport = createTerracePreviewTransport({ power: 106, seed: 77 });
+    delete (transport as { fixedGrid?: unknown }).fixedGrid;
+    render(<FarmTerrace664 transport={transport} assetBase="/" preview />);
+    await waitFor(() => expect(screen.getByText(/權威地形核對暫不可用/)).toBeTruthy());
+    expect(screen.getByRole("grid", { name: "第 1 層" })).toBeTruthy();
+  });
+
+  it("confirms the sealed terrain against the authoritative fixed grid", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/權威地形已核對（固定 664 格）/)).toBeTruthy());
+    expect(screen.getByRole("grid", { name: "第 1 層" })).toBeTruthy();
+  });
+
+  it("stops drawing the live grid when the fixed grid disagrees with the sealed terrain", async () => {
+    const transport = createTerracePreviewTransport({ power: 106, seed: 77 });
+    const read = transport.read.bind(transport);
+    transport.fixedGrid = async () => {
+      const payload = (await read()) as { slots: { slot: number; material: string }[] };
+      payload.slots = payload.slots.map((cell) => (cell.slot === 0 ? { ...cell, material: "rock" } : cell));
+      return payload;
+    };
+    render(<FarmTerrace664 transport={transport} assetBase="/" preview />);
+    await waitFor(() => expect(screen.getByText(/地形與核定版本不一致/)).toBeTruthy());
+    expect(screen.getByText(/第 0 格材質/)).toBeTruthy();
+    expect(screen.queryByRole("grid")).toBeNull();
   });
 
   it("renders all twelve approved talismans with their original art", async () => {
