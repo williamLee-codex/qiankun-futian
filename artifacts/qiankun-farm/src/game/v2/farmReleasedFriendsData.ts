@@ -3,13 +3,22 @@ import type {FarmFriendsRosterData,FarmFriendsRosterRow} from "./friendsRosterMo
 const DAY=86_400_000, TAIPEI_SHIFT=3*3_600_000; // UTC+8 with the farm's 05:00 day cutover.
 const idPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function record(value:unknown) {return value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:null;}
+/** The roster arrives either bare or wrapped by the platform envelope; only a missing collection is a failure. */
+function friendList(value:unknown):unknown[]|null {
+ if(Array.isArray(value))return value;
+ const holder=record(value);
+ if(!holder)return null;
+ if(Array.isArray(holder.friends))return holder.friends;
+ for(const key of ["data","result"] as const) if(key in holder){const nested=friendList(holder[key]);if(nested)return nested;}
+ return null;
+}
 export const emptyReleasedFriends:FarmFriendsRosterData={friends:[],farmDates:[],capacity:null,points:null,pointLimit:null,invited:null,
  visited:null,borrowed:null,assisted:null,operationDailyLimit:null,invitationEnabled:false};
 export function readReleasedFriendsData(raw:unknown,now=Date.now()):FarmFriendsRosterData {
- const roster=record(raw);
- if(!roster||!Array.isArray(roster.friends)||roster.friends.length>512)throw new Error("FARM_ROSTER_UNAVAILABLE");
+ const list=friendList(raw);
+ if(!list||list.length>512)throw new Error("FARM_ROSTER_UNAVAILABLE");
  const ids=new Set<string>();
- const friends=roster.friends.map((value):FarmFriendsRosterRow=>{
+ const friends=list.map((value):FarmFriendsRosterRow=>{
   const row=record(value);
   if(typeof row?.id!=="string"||!idPattern.test(row.id))throw new Error("FARM_ROSTER_UNAVAILABLE");
   const id=row.id.toLowerCase();
