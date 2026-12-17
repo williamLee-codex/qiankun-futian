@@ -75,7 +75,7 @@ RETURNS jsonb LANGUAGE sql STABLE STRICT SET search_path=pg_catalog AS $effects$
   'zhuguo_bonus_bps',CASE WHEN '01'=ANY(shown) THEN 500 ELSE 0 END,
   'putiguo_bonus_bps',CASE WHEN '02'=ANY(shown) THEN 500 ELSE 0 END,
   'zaohuaguo_bonus_bps',CASE WHEN '03'=ANY(shown) THEN 500 ELSE 0 END,
-  'mark_bonus_bps',CASE WHEN '04'=ANY(shown) THEN 1000 ELSE 0 END,
+  'mark_bonus_bps',CASE WHEN '04'=ANY(shown) THEN 500 ELSE 0 END,
   'double_damage_chance_bps',CASE WHEN '05'=ANY(shown) THEN 1000 ELSE 0 END,
   'dao_wheel','06'=ANY(shown)) ELSE NULL END
  FROM pieces;

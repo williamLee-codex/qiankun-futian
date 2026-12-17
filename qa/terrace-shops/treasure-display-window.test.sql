@@ -55,6 +55,18 @@ BEGIN
  OR has_function_privilege('authenticated','public.farm_v2_terrace_treasure_display_edit(uuid,uuid,integer,text)','EXECUTE')
  THEN RAISE EXCEPTION 'TREASURE_PORTAL_PERMISSION_MISMATCH'; END IF;
 END $display$;
+DO $mark_rate$
+DECLARE a constant uuid:='b1000000-0000-4000-8000-000000000201';
+BEGIN
+ INSERT INTO public.farm_v2_terrace_treasure_ownership(user_id,piece,acquired_at) VALUES
+ (a,'04','2026-12-13 04:59+08'),(a,'05','2026-12-13 04:59+08');
+ PERFORM public.farm_v2_terrace_treasure_edit_at(a,'b1000000-0000-4000-8000-000000000141',1,'04','2026-12-14 05:01+08');
+ PERFORM public.farm_v2_terrace_treasure_edit_at(a,'b1000000-0000-4000-8000-000000000142',2,'05','2026-12-14 05:02+08');
+ IF public.farm_v2_terrace_treasure_effects_at(a,'2026-12-14 05:00+08')->>'mark_bonus_bps' IS DISTINCT FROM '0'
+ OR public.farm_v2_terrace_treasure_effects_at(a,'2026-12-14 05:02+08')->>'mark_bonus_bps' IS DISTINCT FROM '500'
+ OR public.farm_v2_terrace_treasure_effects_at(a,'2026-12-14 05:02+08')->>'double_damage_chance_bps' IS DISTINCT FROM '1000'
+ THEN RAISE EXCEPTION 'TREASURE_MARK_RATE_OR_DISTINCT_DAMAGE_RATE_WRONG'; END IF;
+END $mark_rate$;
 SET SESSION AUTHORIZATION farm_v2_runtime;
 BEGIN;
 DO $real$
