@@ -29,7 +29,9 @@ export function terrace664Transport(
   // ambiguous command separate from every other team/week/layer/target.
   const pending = new Map<string,{id:string; flight?:Promise<unknown>}>();
   function post(suffix:string,scope:Scope|undefined,body:object,offeredId:string) {
-    if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) || scope.layer<1 || scope.layer>12)
+    const maxLayer = suffix === "gonggong" || suffix === "talisman" ? 13 : 12;
+    if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) ||
+       scope.layer<1 || scope.layer>maxLayer || (suffix==="gonggong" && scope.layer!==13))
       return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
     const context={teamId:scope.teamId,week:scope.week,layer:scope.layer};
     const key=JSON.stringify([suffix,context,body]);

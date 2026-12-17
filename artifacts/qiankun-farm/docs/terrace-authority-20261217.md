@@ -25,3 +25,5 @@
 路徑前綴 /api/farm/v2/terrace/grid，依序為 GET 根路徑、POST /tap、POST /talisman、POST /talisman/damage、POST /gonggong、GET /boards、GET /quests。GET 根路徑只能查自己目前已選或唯一隊伍的權威快照。POST 標頭和本文同一 requestId；相同操作逾時先查既有收據，再處理新隊／週／層驗證。前端 scope 是預期值，不是權限。排行榜和尋寶查詢不改分、不發獎、不揭露封箱內容。
 
 正式庫沒有 664 權威資料層時必須關閉。OH 的 664 格前端基準為 5d1a16c、1952ca86；隔離 SQL、預覽模擬及未核定門檻不能替代正式保護。
+
+格位傳輸沿 OH 的零起算：第 120 格是 slot=119；共工是獨立的 layer=13，不共用第 12 層的請求範圍。

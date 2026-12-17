@@ -8,7 +8,7 @@ const teamId = "00000000-0000-4000-8000-000000000201";
 const snapshot = {
   status: "ok", teamId, week: "2026-12-14", layer: 12, cleared_layers: 11, buzhou_open: false,
   slots: Array.from({length: 120}, (_, slot) => ({
-    slot: slot + 1, row: Math.floor(slot / 12), col: slot % 12,
+    slot, row: Math.floor(slot / 19), col: slot % 19,
     material: "rock", barrier: 400, cleared: false,
   })),
   layers: [{layer:1,cleared:true,remaining:0},{layer:12,cleared:false,remaining:400}],
@@ -53,7 +53,7 @@ describe("Farm 664 live grid reader boundary", () => {
     expect(result.status).toBe(200);
     expect((result.body as typeof snapshot).teamId).toBe(teamId);
     expect((result.body as typeof snapshot).slots).toHaveLength(120);
-    expect((result.body as typeof snapshot).slots[119].slot).toBe(120);
+    expect((result.body as typeof snapshot).slots[119].slot).toBe(119);
     expect(pg).toHaveBeenNthCalledWith(2, expect.stringMatching(/read_grid_v1\(\$1::uuid\)/), [actor]);
   });
   it("rejects partial layouts, wrong hit-point data, and identities leaked by bad projections", async () => {

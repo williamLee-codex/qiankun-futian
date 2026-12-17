@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
 import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseTerraceSnapshot } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
@@ -51,9 +52,10 @@ function safeSnapshot(value: unknown, actor: string) {
     v.layers.some(s=>s.layer<1 || s.layer>12 || s.remaining>TERRACE_LAYERS[s.layer-1]!.barrier ||
       s.cleared!==(s.layer<v.layer) || (s.cleared && s.remaining!==0))) return false;
   const layerSize = TERRACE_LAYERS[v.layer-1]?.slots ?? 0;
+  const cols=layerColumns(layerSize);
   if (v.slots.length !== layerSize ||
     new Set(v.slots.map(s=>s.row+":"+s.col)).size !== layerSize ||
-    v.slots.some(s=>s.slot < 1 || s.slot > layerSize || s.barrier > HP[s.material] || s.cleared !== (s.barrier===0))) return false;
+    v.slots.some(s=>s.slot < 0 || s.slot >= layerSize || s.row!==Math.floor(s.slot/cols) || s.col!==s.slot%cols || s.barrier > HP[s.material] || s.cleared !== (s.barrier===0))) return false;
   return (raw.slots as {cleared?:unknown}[]).every(cell=>typeof cell.cleared==="boolean");
 }
 

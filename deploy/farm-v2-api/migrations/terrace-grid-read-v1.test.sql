@@ -15,7 +15,7 @@ BEGIN
   ASSERT NOT has_function_privilege('authenticated','farm_v2_terrace.read_grid_v1(uuid)','EXECUTE');
   ASSERT NOT has_table_privilege('farm_v2_runtime','farm_v2_terrace.grid_read_model_v1','INSERT');
   ASSERT NOT has_table_privilege('farm_v2_runtime','farm_v2_terrace.grid_read_model_v1','SELECT');
-  SELECT jsonb_build_object('slots',jsonb_agg(jsonb_build_object('slot',n))) INTO fixture FROM generate_series(1,120) s(n);
+  SELECT jsonb_build_object('slots',jsonb_agg(jsonb_build_object('slot',n))) INTO fixture FROM generate_series(0,119) s(n);
   INSERT INTO farm_v2_terrace.grid_read_model_v1
   SELECT '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000201', week, 12, false,true,fixture
   FROM farm_v2_terrace.week_clock_v1(current_timestamp) WHERE NOT weekly_closed;
@@ -30,7 +30,7 @@ DECLARE r jsonb;
 BEGIN
   r:=farm_v2_terrace.read_grid_v1('00000000-0000-4000-8000-000000000101');
   ASSERT r->>'teamId'='00000000-0000-4000-8000-000000000201';
-  ASSERT r->>'layer'='12' AND r->'slots'->119->>'slot'='120';
+  ASSERT r->>'layer'='12' AND r->'slots'->119->>'slot'='119';
   ASSERT farm_v2_terrace.read_grid_v1('00000000-0000-4000-8000-000000000102')->>'status'='not_member';
 END
 $test$;

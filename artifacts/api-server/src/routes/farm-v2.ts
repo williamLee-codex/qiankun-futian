@@ -1,3 +1,5 @@
+import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
+import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
@@ -313,6 +315,9 @@ router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
   (sql, params) => pool.query(sql, params),
 ));
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
+mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
+// No attested final championship provider is present yet; do not project from live boards.
+mountFarmTerraceGridQuests(router);
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
