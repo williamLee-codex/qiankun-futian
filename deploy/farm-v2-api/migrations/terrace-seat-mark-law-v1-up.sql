@@ -7,11 +7,17 @@ CREATE TABLE farm_v2_terrace.native_seat_mark_entries_v1 (
  seat_no smallint NOT NULL CHECK(seat_no BETWEEN 1 AND 50), day date NOT NULL CHECK(day>=week AND day<week+7),
  marks integer NOT NULL CHECK(marks>0 AND marks<=1000),
  earned_at timestamptz NOT NULL CHECK(isfinite(earned_at)),
- PRIMARY KEY(actor_id,request_key),
+ beneficiary_at_award uuid NOT NULL,
+ source_kind text NOT NULL CHECK(source_kind IN ('tap','personal_event','team_event')),
+ PRIMARY KEY(actor_id,request_key,seat_no),
  FOREIGN KEY(actor_id,request_key) REFERENCES farm_v2_terrace.mutation_receipts_v1,
  FOREIGN KEY(week,team_id) REFERENCES farm_v2_terrace.team_weeks_v1
 );
 CREATE INDEX native_seat_mark_day_entries_v1 ON farm_v2_terrace.native_seat_mark_entries_v1 (week,team_id,day,seat_no);
+CREATE UNIQUE INDEX native_seat_mark_single_personal_receipt_v1 ON farm_v2_terrace.native_seat_mark_entries_v1 (actor_id,request_key)
+ WHERE source_kind<>'team_event';
+CREATE UNIQUE INDEX native_event_mark_team_daily_recipient_v1 ON farm_v2_terrace.native_seat_mark_entries_v1 (week,team_id,day,beneficiary_at_award)
+ WHERE source_kind='team_event';
 CREATE TABLE farm_v2_terrace.native_seat_mark_closures_v1 (
  week date NOT NULL, team_id uuid NOT NULL, day date NOT NULL CHECK(day>=week AND day<week+7),
  seat_no smallint NOT NULL CHECK(seat_no BETWEEN 1 AND 50),
@@ -40,7 +46,7 @@ BEGIN
  OR current_setting('transaction_isolation')<>'read committed'
  THEN RAISE EXCEPTION 'TERRACE_SEAT_MARK_SCOPE_INVALID'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-terrace-receipt-v1:'||p_actor::text||':'||p_key,0));
- SELECT * INTO e FROM farm_v2_terrace.native_seat_mark_entries_v1 WHERE (actor_id,request_key)=(p_actor,p_key);
+ SELECT * INTO e FROM farm_v2_terrace.native_seat_mark_entries_v1 WHERE (actor_id,request_key)=(p_actor,p_key) AND source_kind='tap';
  IF FOUND THEN
   IF e.earned_at IS DISTINCT FROM p_at THEN RAISE EXCEPTION 'TERRACE_SEAT_MARK_REPLAY_MISMATCH'; END IF;
   RETURN e.marks;
@@ -62,7 +68,7 @@ BEGIN
  IF NOT FOUND OR EXISTS(SELECT FROM farm_v2_terrace.native_seat_mark_closures_v1 z
    WHERE (z.week,z.team_id,z.day,z.seat_no)=(m.week,m.team_id,c.day,s))
  THEN RAISE EXCEPTION 'TERRACE_SEAT_MARK_SEAT_OR_CUTOFF_INVALID'; END IF;
- INSERT INTO farm_v2_terrace.native_seat_mark_entries_v1 VALUES(p_actor,p_key,m.week,m.team_id,s,c.day,amount,p_at);
+ INSERT INTO farm_v2_terrace.native_seat_mark_entries_v1 VALUES(p_actor,p_key,m.week,m.team_id,s,c.day,amount,p_at,p_actor,'tap');
  RETURN amount;
 END $marks$;
 

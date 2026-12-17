@@ -9,6 +9,11 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-native-interaction-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-event-fruit-v1-up.sql
 
+\if :{?event_marks}
+\ir terrace-approved-event-marks.test.sql
+\quit
+\endif
+
 -- The local fixture supplies the completed outcome to exercise only its
 -- native payout. It does not model production ambient mapping or RNG.
 INSERT INTO farm_v2_terrace.weeks_v1 VALUES ('2026-12-14');

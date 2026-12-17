@@ -61,7 +61,7 @@ BEGIN
  THEN RAISE EXCEPTION 'PAST_MARK_FIXTURE_NOT_ADMITTED'; END IF;
  -- Synthetic already-vacant historical seat, no test bypass of a live guard.
  PERFORM farm_v2_terrace.complete_mutation_receipt_v1(b,'vacated',t,w,1,'tap','{}','{"status":"ok","marks":5}');
- INSERT INTO farm_v2_terrace.native_seat_mark_entries_v1 VALUES(b,'vacated',w,t,2,d,5,atime);
+ INSERT INTO farm_v2_terrace.native_seat_mark_entries_v1 VALUES(b,'vacated',w,t,2,d,5,atime,b,'tap');
  IF farm_v2_terrace.read_native_seat_marks_at_v1(a,w,t,boundary)->>'status' IS DISTINCT FROM 'unconfirmed'
  THEN RAISE EXCEPTION 'PAST_UNCLOSED_MARKS_WRONGLY_PUBLISHED'; END IF;
  BEGIN
