@@ -5,8 +5,9 @@ const migration="deploy/farm-v2-api/migrations/";
 const dao="lib/db/migrations/";
 const [,,out,mode]=process.argv;
 const live = mode==="--closed-production-base";
-if(!out||(!live&&mode!=="--isolated-only")||process.argv.length!==4) {
-  throw Error("Specify an output path and --isolated-only or --closed-production-base");
+const guarded = mode==="--isolated-guarded-operations";
+if(!out||(!live&&!guarded&&mode!=="--isolated-only")||process.argv.length!==4) {
+  throw Error("Specify an output path and --isolated-only --isolated-guarded-operations or --closed-production-base");
 }
 
 const parts=[
@@ -26,6 +27,7 @@ const parts=[
   "private-event-fruit","private-event-marks","private-primary-tap","grid-native-write-authority",
   "grid-seat-authority","grid-native-read","grid-boards","grid-native-boards","grid-seat-mark-boards",
  ].map(x=>migration+"terrace-"+x+"-v1-up.sql"),
+ ...(guarded ? ["team-direct-admission", "team-create-ordinary", "event-authorized-boundary"].map(x=>migration+"terrace-"+x+"-v1-up.sql") : []),
 ];
 const digest=v=>createHash("sha256").update(v).digest("hex");
 const contents=parts.map(p=>{
