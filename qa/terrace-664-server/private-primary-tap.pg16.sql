@@ -21,6 +21,7 @@ $fixture$;
 REVOKE ALL ON FUNCTION public.farm_v2_resolve_verified_wallet_owner(text) FROM PUBLIC;
 \ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-tap-source-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-break-week-snapshot-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-seat-mark-law-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-gonggong-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-layer-fruit-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-primary-tap-v1-up.sql
@@ -126,3 +127,20 @@ BEGIN
  THEN RAISE EXCEPTION 'PRIMARY_ASSIST_OR_BOUNDARY'; END IF;
 END $proof$;
 \echo TERRACE_NATIVE_PRIMARY_TAP_WITH_TEST_RESOLVER_PASS
+
+DO $law$
+DECLARE a constant uuid:='d3000000-0000-4000-8000-000000000010';
+ t constant uuid:='d3000000-0000-4000-8000-000000000001';
+ w date; expected int; applied int; marks int;
+BEGIN
+ SELECT week INTO w FROM farm_v2_terrace.live_clock_v1(clock_timestamp());
+ SELECT coalesce(sum((r.receipt->>'marks')::integer),0) INTO expected FROM farm_v2_terrace.mutation_receipts_v1 r
+   WHERE (r.week,r.team_id,r.actor_id)=(w,t,a) AND r.operation='tap' AND r.receipt->>'status'='ok';
+ SELECT coalesce(sum(e.marks),0) INTO applied FROM farm_v2_terrace.native_seat_mark_entries_v1 e
+   WHERE (e.week,e.team_id,e.actor_id)=(w,t,a);
+ SELECT s.marks INTO marks FROM farm_v2_terrace.live_actor_team_scores_v1 s
+   WHERE (s.week,s.team_id,s.actor_id)=(w,t,a);
+ IF expected<=0 OR expected<>applied OR marks IS DISTINCT FROM 0
+ THEN RAISE EXCEPTION 'PRIMARY_MARKS_NOT_ROUTED_EXACTLY_ONCE_TO_SEAT'; END IF;
+END $law$;
+SELECT 'FARM_TERRACE_PRIMARY_TO_SEAT_MARK_LEDGER_PG16_PASS';

@@ -3,7 +3,7 @@ BEGIN;
 CREATE FUNCTION farm_v2_terrace.read_native_grid_at_v1(p_actor uuid,p_at timestamptz)
 RETURNS jsonb LANGUAGE plpgsql STABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $snapshot$
 DECLARE c record; s farm_v2_terrace.team_seats_v1%ROWTYPE; phase smallint; tiles jsonb; progress jsonb;
- panel_bag jsonb; effects jsonb; events jsonb; marks_ bigint; breaks_ bigint; harmony_ bigint;
+ panel_bag jsonb; effects jsonb; events jsonb; mark_state jsonb; marks_ bigint; breaks_ bigint; harmony_ bigint;
  stone_marks bigint; stamps integer; assists integer;
 BEGIN
  IF NOT isfinite(p_at) THEN RETURN '{"status":"not_published"}'::jsonb; END IF;
@@ -62,6 +62,11 @@ BEGIN
    ('T11','天工感應符'),('T12','天工問道符')) label(id,name) ON label.id=sp.id;
  SELECT marks,effective_base_breaks INTO marks_,breaks_ FROM farm_v2_terrace.live_actor_team_scores_v1
  WHERE (week,team_id,actor_id)=(s.week,s.team_id,p_actor);
+ IF to_regprocedure('farm_v2_terrace.read_native_seat_marks_at_v1(uuid,date,uuid,timestamp with time zone)') IS NOT NULL THEN
+  SELECT farm_v2_terrace.read_native_seat_marks_at_v1(p_actor,s.week,s.team_id,p_at) INTO mark_state;
+  IF mark_state->>'status' IS DISTINCT FROM 'ok' THEN RETURN '{"status":"not_published"}'::jsonb; END IF;
+  marks_:=(mark_state->>'total')::bigint;
+ END IF;
  SELECT harmony INTO harmony_ FROM farm_v2_terrace.live_team_scores_v1 WHERE (week,team_id)=(s.week,s.team_id);
  SELECT coalesce(sum((receipt->>'marks')::int),0) INTO stone_marks FROM farm_v2_terrace.mutation_receipts_v1
   WHERE (week,team_id,actor_id)=(s.week,s.team_id,p_actor) AND operation='gonggong' AND receipt->>'status'='ok';

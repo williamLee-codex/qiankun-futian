@@ -23,6 +23,9 @@ BEGIN
  THEN RETURN '{"status":"unconfirmed"}'::jsonb; END IF;
  PERFORM FROM farm_v2_terrace.grid_write_control_v1 WHERE singleton AND enabled FOR SHARE;
  IF NOT FOUND THEN RETURN '{"status":"unconfirmed"}'::jsonb; END IF;
+ IF p_operation IN ('tap','gonggong') AND
+    to_regprocedure('farm_v2_terrace.record_native_seat_marks_v1(uuid,text,timestamp with time zone)') IS NULL
+ THEN RETURN '{"status":"unconfirmed"}'::jsonb; END IF;
  cap:=(ARRAY[16,19,22,25,36,44,54,64,76,88,100,120])[p_layer];
  IF p_parameters?'slot' AND p_parameters->'slot'<>'null'::jsonb THEN
   IF jsonb_typeof(p_parameters->'slot') IS DISTINCT FROM 'number'

@@ -91,6 +91,10 @@ RESET SESSION AUTHORIZATION;
 \ir terrace-native-chest.test.sql
 \quit
 \endif
+\if :{?seat_marks}
+\ir terrace-seat-mark-law.test.sql
+\quit
+\endif
 \if :{?event_fruit}
 \ir terrace-approved-event-fruit.test.sql
 \quit

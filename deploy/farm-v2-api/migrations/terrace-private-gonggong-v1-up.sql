@@ -13,6 +13,7 @@ CREATE FUNCTION farm_v2_terrace.commit_private_gonggong_v1(
  p_actor uuid,p_key text,p_team uuid,p_week date
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $hit$
 DECLARE
+ use_seat_marks boolean;
  c record; s farm_v2_terrace.team_seats_v1%ROWTYPE;
  atime timestamptz; stone_open boolean; strikes_before bigint; used_marks integer; base integer; marks integer; points integer;
  proof jsonb; receipt jsonb; o oid; resolver regprocedure;
@@ -90,12 +91,17 @@ BEGIN
  ON CONFLICT(week,team_id,seat_no,day) DO UPDATE SET mark_taps=q.mark_taps+1
  WHERE q.mark_taps=used_marks;
  IF NOT FOUND THEN RAISE EXCEPTION 'GONGGONG_QUOTA_CHANGED'; END IF;
+ use_seat_marks:=to_regprocedure('farm_v2_terrace.record_native_seat_marks_v1(uuid,text,timestamp with time zone)') IS NOT NULL;
  INSERT INTO farm_v2_terrace.live_actor_team_scores_v1 AS a (week,team_id,actor_id,marks,effective_base_breaks)
- VALUES(p_week,p_team,p_actor,marks,points)
+ VALUES(p_week,p_team,p_actor,CASE WHEN use_seat_marks THEN 0 ELSE marks END,points)
  ON CONFLICT(week,team_id,actor_id) DO UPDATE
  SET marks=a.marks+excluded.marks,effective_base_breaks=a.effective_base_breaks+excluded.effective_base_breaks;
  receipt:=jsonb_build_object('status','ok','damage',base,'marks',marks);
- RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,13,'gonggong','{}',receipt);
+ receipt:=farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,13,'gonggong','{}',receipt);
+ IF use_seat_marks AND marks>0 THEN
+  PERFORM farm_v2_terrace.record_native_seat_marks_v1(p_actor,p_key,atime);
+ END IF;
+ RETURN receipt;
 END $hit$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.commit_private_gonggong_v1(uuid,text,uuid,date)
  FROM PUBLIC,anon,authenticated,farm_v2_runtime;

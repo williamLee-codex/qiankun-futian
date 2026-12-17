@@ -11,7 +11,7 @@ DECLARE
  atime timestamptz; day_key date; locked_slot smallint; seat_id smallint;
  barrier_before integer; barrier_after integer; base integer; rolled integer; hit integer;
  gain integer; score integer; marks_used integer; assist_used integer; assist_limit integer;
- primary_kind text; last_tile boolean; payout_ok boolean; stamps_left integer; assists_left integer;
+ use_seat_marks boolean; primary_kind text; last_tile boolean; payout_ok boolean; stamps_left integer; assists_left integer;
 BEGIN
  locked:=farm_v2_terrace.begin_clock_safe_tap_v1(p_actor,p_key,p_team,p_week,p_layer,p_slot,p_auto);
  IF locked->>'status'='replay' THEN RETURN locked->'receipt'; END IF;
@@ -98,14 +98,19 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'TERRACE_PRIMARY_QUOTA_CHANGED'; END IF;
  INSERT INTO farm_v2_terrace.live_team_scores_v1 AS q(week,team_id,harmony) VALUES(p_week,p_team,hit)
  ON CONFLICT(week,team_id) DO UPDATE SET harmony=q.harmony+excluded.harmony;
+ use_seat_marks:=to_regprocedure('farm_v2_terrace.record_native_seat_marks_v1(uuid,text,timestamp with time zone)') IS NOT NULL;
  INSERT INTO farm_v2_terrace.live_actor_team_scores_v1 AS q(week,team_id,actor_id,marks,effective_base_breaks)
- VALUES(p_week,p_team,p_actor,gain,score)
+ VALUES(p_week,p_team,p_actor,CASE WHEN use_seat_marks THEN 0 ELSE gain END,score)
  ON CONFLICT(week,team_id,actor_id) DO UPDATE SET marks=q.marks+excluded.marks,
     effective_base_breaks=q.effective_base_breaks+excluded.effective_base_breaks;
  r:=jsonb_build_object('status','ok','slot',locked_slot,'kind',primary_kind,'damage',hit,
    'barrier_left',barrier_after,'cleared',barrier_after=0,'marks',gain,'event',effect->'event',
    'quota',jsonb_build_object('stamp_remaining',stamps_left,'assist_remaining',assists_left,'remaining',stamps_left+assists_left));
- RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'tap',locked->'receiptParameters',r);
+ r:=farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'tap',locked->'receiptParameters',r);
+ IF use_seat_marks AND gain>0 THEN
+  PERFORM farm_v2_terrace.record_native_seat_marks_v1(p_actor,p_key,atime);
+ END IF;
+ RETURN r;
 END $tap$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.commit_private_primary_tap_v1(uuid,text,uuid,date,smallint,smallint,boolean)
  FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;

@@ -16,7 +16,7 @@ assert.equal(run("select host(inet_server_addr())||':'||current_database()||':'|
 const file=(path)=>readFileSync(fileURLToPath(new URL(path,import.meta.url)),"utf8");
 run("create role anon NOLOGIN; create role authenticated NOLOGIN; create role service_role NOLOGIN; create role farm_v2_runtime NOLOGIN;");
 for(const migration of ["terrace-grid-read-v1","terrace-team-seats-v1","terrace-live-counters-v1","terrace-private-tap-lock-v1",
- "terrace-mutation-receipts-v1","terrace-personal-score-receipts-v1","terrace-break-week-snapshot-v1","terrace-private-gonggong-v1"])
+ "terrace-mutation-receipts-v1","terrace-personal-score-receipts-v1","terrace-break-week-snapshot-v1","terrace-seat-mark-law-v1","terrace-private-gonggong-v1"])
  run(file("../../deploy/farm-v2-api/migrations/"+migration+"-up.sql"));
 run(file("../../lib/db/migrations/0002_farm_v2_game_baseline.sql"));
 run("CREATE TABLE public.core_wallets(owner_id uuid PRIMARY KEY);");
@@ -66,7 +66,7 @@ const state=()=>run(`select
  (select is_open::text||':'||committed_strikes from farm_v2_terrace.live_gonggong_v1)||':'||
  coalesce((select mark_taps from farm_v2_terrace.live_seat_day_v1),0)||':'||
  coalesce((select assist_taps from farm_v2_terrace.live_seat_day_v1),0)||':'||
- coalesce((select marks from farm_v2_terrace.live_actor_team_scores_v1),0)||':'||
+ coalesce((select sum(marks) from farm_v2_terrace.native_seat_mark_entries_v1),0)||':'||
  coalesce((select effective_base_breaks from farm_v2_terrace.live_actor_team_scores_v1),0)||':'||
  (select count(*) from farm_v2_terrace.live_team_scores_v1)||':'||
  (select count(*) from farm_v2_terrace.personal_score_receipts_v1)||':'||
@@ -125,6 +125,8 @@ try{
  assert.deepEqual(JSON.parse(await distinct),{status:"ok",damage:136,marks:2});
  assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
  assert.equal(run("select count(*) from terrace_chest.native_tap_links_v1"),"3");
+ assert.equal(run("select marks from farm_v2_terrace.live_actor_team_scores_v1"),"0");
+ assert.equal(run("select count(*) from farm_v2_terrace.native_seat_mark_entries_v1"),"3");
  assert.deepEqual(JSON.parse(run(hit("no-assist-conversion"))),{status:"daily_limit"});
  assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
  assert.equal(run("select count(*) from information_schema.columns where table_schema='farm_v2_terrace' and table_name='live_gonggong_v1' and column_name ~ 'barrier|hit_points|health'"),"0");
