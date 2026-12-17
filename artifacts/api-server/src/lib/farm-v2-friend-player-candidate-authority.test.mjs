@@ -9,13 +9,15 @@ for(const mode of ["valid","verification-denied","verification-expired","wrong-o
  let connects=0,run=0,settles=0,seen=[],verifications=0,seq=4;
  Object.assign(process.env,{FARM_V2_FRIEND_PLAYER_CANDIDATE_V1:"1",FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1:mode==="release-conflict"?"1":"0",FARM_V2_FRIEND_BATCH_OPERATOR_V1:"0",FARM_V2_BRIDGE_SHARED_SECRET:"fixture",
   VERCEL_ENV:"preview",VERCEL_TARGET_ENV:"fixed664-qa",VERCEL_PROJECT_ID:"prj_yHLoOaazys2QKouxgRwWox4czYRy"});
- const fn=new Function("d","const {farmV2PlatformFetch,randomBytes,randomUUID,farmAuthorityPool,farmAuthorityLockKey,farmAuthorityContext,farmV2OperationBridgeHeaders,farmV2PlatformConnection,friendBatchChildId}=d;"+wire+";return withFarmFriendAuthority")({
+ const database={pool:{async connect(){connects++;return {on(){},release(){},async query(q){if(q.includes("SET state='SETTLED'"))settles++;return {rowCount:0}}}}}};
+ const fn=new Function("d","const {farmV2PlatformFetch,randomBytes,randomUUID,isCandidateFriendDatabase,farmAuthorityPool,farmAuthorityLockKey,farmAuthorityContext,farmV2OperationBridgeHeaders,farmV2PlatformConnection,friendBatchChildId}=d;"+wire+";return withFarmFriendAuthority")({
   randomBytes:()=>Buffer.alloc(32,1),
   friendBatchChildId:()=>id(3),farmAuthorityLockKey:x=>x,randomUUID:()=>id(++seq),
   farmV2OperationBridgeHeaders:()=>({"x-farm-v2-shared-secret":"fixture"}),
   farmV2PlatformConnection:()=>({base:new URL("https://fixture-core.vercel.app"),secret:"",sessionSecretHeader:"x-farm-v2-shared-secret",sessionSecret:"fixture"}),
   farmAuthorityContext:{run:(_,cb)=>cb()},
-  farmAuthorityPool:{async connect(){connects++;return {on(){},release(){},async query(q){if(q.includes("SET state='SETTLED'"))settles++;return {rowCount:0}}}}},
+  isCandidateFriendDatabase:x=>x===database,
+  farmAuthorityPool:{async connect(){throw Error("ambient pool used");}},
   async farmV2PlatformFetch(url,init){
     seen.push(url.pathname);
     const b=JSON.parse(init.body);
@@ -27,7 +29,7 @@ for(const mode of ["valid","verification-denied","verification-expired","wrong-o
  });
  const validUntil=Date.now()+10000;
  const op={userId:id(1),targetId:id(2),requestId:"farm-assist-all:1:"+id(3),launchToken:"fvs1."+"a".repeat(43),kind:"ASSIST",
-  batch:{parentId:id(8),dayStart:1},candidate:{coreOrigin:mode==="wrong-origin"?"https://foreign.example":"https://fixture-core.vercel.app",
+  batch:{parentId:id(8),dayStart:1},candidate:{database,settleHeldChild:async()=>true,coreOrigin:mode==="wrong-origin"?"https://foreign.example":"https://fixture-core.vercel.app",
     live:async()=>mode!=="proof-sandbox",
     async verifyHeldGrant(frame,reply){verifications++;assert.deepEqual(frame,{actorId:id(1),targetId:id(2),kind:"ASSIST",parentId:id(8),
       requestId:op.requestId,dayStart:1,operationId:id(5),targetOperationId:id(6),nonce:Buffer.alloc(32,1).toString("base64url")});assert.equal(reply.signedCore,"synthetic");
@@ -39,5 +41,5 @@ for(const mode of ["valid","verification-denied","verification-expired","wrong-o
  assert.equal(settles,mode==="valid"?1:0);
  const called=["valid","verification-denied","verification-expired"].includes(mode);
  assert.equal(connects,called?1:0);assert.equal(verifications,called?1:0);
- assert.deepEqual(seen,called?[...["/api/replit/farm-v2/friends/fixed664-qa/batch-authorization"],...(mode==="valid"?["/api/replit/farm-v2/friends/fixed664-qa/authorization"]:[])]:[]);
+ assert.deepEqual(seen,called?["/api/replit/farm-v2/friends/fixed664-qa/batch-authorization"]:[]);
 });

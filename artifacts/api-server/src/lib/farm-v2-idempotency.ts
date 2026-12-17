@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, farmV2MutationTable, farmV2PlayerStateTable } from "@workspace/db";
 import { journalDb } from "./farm-v2-wallet-saga";
 import { planBlocksAction } from "./farm-v2-asset-scope";
+import {isCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
 
 export type FarmV2MutationReceiptProtocol<T> = Readonly<{
   encode: (value: T, acquireOrderingFence: () => Promise<unknown>) => Promise<unknown>;
@@ -28,7 +29,12 @@ export async function runFarmV2IdempotentMutation<T>(input: {
   durableWallet?: boolean;
   /** Optional trusted completion/replay codec. Never inferred from environment or requests. */
   receiptProtocol?: FarmV2MutationReceiptProtocol<T>;
-}): Promise<T> {
+}, scoped?: CandidateFriendDatabase): Promise<T> {
+  if (scoped !== undefined && (!isCandidateFriendDatabase(scoped) ||
+      !/^FRIEND:(BORROW|ASSIST):[0-9a-f-]{36}:AUTO$/.test(input.action) ||
+      input.durableWallet || input.recover || input.refreshCompleted || input.receiptProtocol))
+    throw new Error("FARM_FRIEND_ISOLATED_DATABASE_REQUIRED");
+  const mutationDb = scoped === undefined ? db : scoped.db;
   if (!/^[A-Za-z0-9._:-]{1,120}$/.test(input.requestId))
     throw new Error("REQUEST_ID_REQUIRED");
   if (!input.userId.trim()) throw new Error("ACTOR_UID_REQUIRED");
@@ -48,7 +54,7 @@ export async function runFarmV2IdempotentMutation<T>(input: {
   const ownerIds = [
     ...new Set([input.userId, ...(input.participantUserIds ?? [])]),
   ].sort();
-  return db.transaction(async (tx) => {
+  return mutationDb.transaction(async (tx) => {
     await assertFarmAuthorityFence(tx);
     const acquireReceiptOrderingFence = () =>
       tx.execute(sql`select pg_advisory_xact_lock_shared(1712211002,17408)`);

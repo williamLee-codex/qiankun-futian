@@ -1,5 +1,4 @@
-import {pool} from "@workspace/db";
-import {farmAuthorityPool} from "./farm-v2-authority";
+import {isCandidateFriendDatabase,tryRunCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
 import {makeFarmCandidateEndTransport} from "./farm-v2-friend-candidate-end-transport";
 import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
@@ -22,6 +21,7 @@ const result=(x:unknown,kind:FriendBatchKind)=>{
  * candidate invocation. The caller must have already checked its immutable
  * pair, signed lease, pristine scope and complete authorized QA actor list. */
 export function bindNativeCandidateFriendBatchChild(input:{
+  database:CandidateFriendDatabase;
   actorId:string; launchToken:string; requestId:string; kind:FriendBatchKind;
   qaActors:ReadonlySet<string>;
   coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
@@ -29,7 +29,9 @@ export function bindNativeCandidateFriendBatchChild(input:{
   settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
 }):Pick<FriendBatchInvocation,"mutateHeldChild"|"readChildReceipt">{
- const {actorId,launchToken,requestId,kind,qaActors}=input;
+ const {actorId,launchToken,requestId,kind,qaActors,database}=input;
+ if(!isCandidateFriendDatabase(database))throw refused();
+ const {pool}=database;
  if(!id.test(actorId)||!id.test(requestId)||!t.test(launchToken)||
     !qaActors.has(actorId)||!["ASSIST","BORROW"].includes(kind))throw refused();
  const origin=new URL(input.coreOrigin);
@@ -46,7 +48,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
   async function recoverEndForReceipt(a:BatchChildAction,key:string){
     const pending=()=>new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
     const exactArgs=[actorId,a.targetId,requestId,key,kind,a.expectedFarmDayStart];
-    const {rows}=await farmAuthorityPool.query(
+    const {rows}=await pool.query(
       `SELECT p.operation_id AS "operationId",p.target_operation_id AS "targetOperationId",
         (x.core_settled_at IS NOT NULL AND y.core_settled_at IS NOT NULL) AS "coreSettled"
         FROM public.farm_v2_friend_batch_pair_v1 p
@@ -71,7 +73,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
        operationId:pair.operationId,targetOperationId:pair.targetOperationId,launchToken
     }));
     if(settled!==true||!await input.checkPrivateScope())throw pending();
-    const saved=await farmAuthorityPool.query(
+    const saved=await pool.query(
       `WITH matched AS MATERIALIZED (
          SELECT x.id FROM public.farm_v2_authorization_attempt x
          JOIN public.farm_v2_friend_batch_pair_v1 p ON
@@ -108,12 +110,12 @@ export function bindNativeCandidateFriendBatchChild(input:{
    const op={userId:actorId,targetId:a.targetId,kind,launchToken,requestId:key,
     expectedFarmDayStart:a.expectedFarmDayStart,
     batch:{parentId:requestId,dayStart:a.expectedFarmDayStart},
-    candidate:{coreOrigin:input.coreOrigin,live:input.checkPrivateScope,verifyHeldGrant:input.verifyHeldGrant,settleHeldChild:input.settleHeldChild}};
+    candidate:{database,coreOrigin:input.coreOrigin,live:input.checkPrivateScope,verifyHeldGrant:input.verifyHeldGrant,settleHeldChild:input.settleHeldChild}};
    try{
     return result(await withFarmFriendAuthority(op,validUntil=>{
       if(!validUntil||validUntil<=Date.now())throw refused();
       return mutateFarmV2FriendBatchCandidate(op,loadRoster,
-        {...input.lease,parentId:requestId,dayStart:a.expectedFarmDayStart,expires:Math.min(input.lease.expires,validUntil)});
+        {...input.lease,parentId:requestId,dayStart:a.expectedFarmDayStart,expires:Math.min(input.lease.expires,validUntil)},database);
     }),kind);
    }catch(error){
     const receipt=await readChildReceipt(a);
@@ -136,17 +138,18 @@ type TrustedCandidateCall=Pick<FriendBatchInvocation,
  * player. Missing provider, pins, candidate DB function or Core routes stop
  * execution. The existing ordinary single-friend endpoint never calls this. */
 export function composeNativeCandidatePlayerBatch(deps:{
+  database:CandidateFriendDatabase;
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<Pick<FriendBatchInvocation,"journal"|"withBatchLock">|null>;
 }){
  function enabled(){
-  return process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
+  return isCandidateFriendDatabase(deps.database)&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
     process.env.VERCEL_TARGET_ENV==="fixed664-qa"&&process.env.VERCEL_PROJECT_ID==="prj_yHLoOaazys2QKouxgRwWox4czYRy"&&
     process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1==="0"&&process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1==="0"&&
     process.env.FARM_V2_FRIEND_HOSTED_PREVIEW==="0";
  }
- return makeFriendBatchPlayerService({
+ const run=makeFriendBatchPlayerService({
    enabled,now:Date.now,
    async open(request,input){
      const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken);
@@ -155,7 +158,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
        return null;
      const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope});
      if(!journal)return null;
-     const child=bindNativeCandidateFriendBatchChild({...input,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
+     const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope:scope.checkPrivateScope,
        settleHeldChild:makeFarmCandidateEndTransport({
           coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope:scope.checkPrivateScope,
@@ -169,4 +172,9 @@ export function composeNativeCandidatePlayerBatch(deps:{
        signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
    }
  });
+ return async (...args: Parameters<typeof run>)=>{
+   if(!enabled())return run(...args);
+   return await tryRunCandidateFriendDatabase(deps.database,()=>run(...args)) ??
+     Response.json({error:"FRIEND_BATCH_ATTEMPT_UNCONFIRMED"},{status:503,headers:{"Cache-Control":"private, no-store"}});
+ };
 }

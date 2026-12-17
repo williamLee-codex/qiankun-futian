@@ -5,6 +5,7 @@ import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
 import { randomBytes, randomUUID } from "node:crypto";
 import { farmAuthorityPool, farmAuthorityLockKey } from "./farm-v2-authority";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
+import {isCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
 import { farmV2OperationBridgeHeaders, farmV2PlatformConnection } from "./farm-v2-platform";
 export async function withFarmFriendAuthority<T>(
   input: {
@@ -15,7 +16,7 @@ export async function withFarmFriendAuthority<T>(
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
     // Trusted server constructor only; never an HTTP/request field.
-    candidate?:{ coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
+    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
   },
   run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
@@ -27,7 +28,7 @@ export async function withFarmFriendAuthority<T>(
     throw new Error("INVALID_FRIEND_REQUEST");
   const batch=input.batch;
   const candidate=input.candidate;
-  if(candidate && (!batch || typeof candidate.settleHeldChild!=="function" || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
+  if(candidate && (!isCandidateFriendDatabase(candidate.database) || !batch || typeof candidate.settleHeldChild!=="function" || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
       process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="fixed664-qa" ||
       process.env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy" ||
       process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
@@ -53,7 +54,7 @@ export async function withFarmFriendAuthority<T>(
       { userId: input.targetId, operationId: targetOperationId },
     ].sort((a, b) => a.userId.localeCompare(b.userId));
   const heldNonce=candidate?randomBytes(32).toString("base64url"):undefined;
-  const client = await farmAuthorityPool.connect();
+  const client = await (candidate ? candidate.database.pool : farmAuthorityPool).connect();
   client.on("error", () => {});
   let registered = false;
   let batchMaySettle = false;
