@@ -1,4 +1,5 @@
 import {isCandidateFriendDatabase,tryRunCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
+import {makeCandidateFriendLaunchVerifier} from "./farm-v2-friend-candidate-launch";
 import {makeFarmCandidateEndTransport} from "./farm-v2-friend-candidate-end-transport";
 import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
@@ -128,7 +129,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
 
 type TrustedCandidateCall=Pick<FriendBatchInvocation,
   "actorId"|"appId"|"sessionExpires"|"signedCoreProofExpires"|"qaActors"|"roster"|"profile"|"checkPrivateScope"> & {
-  coreOrigin:string;
+  coreOrigin:string;farmOrigin:string;farmSource:string;coreSource:string;
   lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
   readAndSignFarmEvidence:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string>;
@@ -139,12 +140,13 @@ type TrustedCandidateCall=Pick<FriendBatchInvocation,
  * execution. The existing ordinary single-friend endpoint never calls this. */
 export function composeNativeCandidatePlayerBatch(deps:{
   database:CandidateFriendDatabase;
+  readAttestedIdentityPin:Parameters<typeof makeCandidateFriendLaunchVerifier>[0]["readAttestedIdentityPin"];
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>})|null>;
 }){
  function enabled(){
-  return isCandidateFriendDatabase(deps.database)&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
+  return isCandidateFriendDatabase(deps.database)&&typeof deps.readAttestedIdentityPin==="function"&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
     process.env.VERCEL_TARGET_ENV==="fixed664-qa"&&process.env.VERCEL_PROJECT_ID==="prj_yHLoOaazys2QKouxgRwWox4czYRy"&&
     process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1==="0"&&process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1==="0"&&
     process.env.FARM_V2_FRIEND_HOSTED_PREVIEW==="0";
@@ -156,7 +158,14 @@ export function composeNativeCandidatePlayerBatch(deps:{
      if(!scope||typeof scope.readAndSignFarmEvidence!=="function"||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
         Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())
        return null;
-     const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope});
+     const who=await makeCandidateFriendLaunchVerifier({
+       readAttestedIdentityPin:deps.readAttestedIdentityPin,
+       scope:{farmOrigin:scope.farmOrigin,coreOrigin:scope.coreOrigin,farmSource:scope.farmSource,coreSource:scope.coreSource,
+         farmDeployment:scope.lease.farmDeployment,coreDeployment:scope.lease.coreDeployment,
+         qaActors:scope.qaActors,expiresAt:Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)},
+     })(request,input.launchToken);
+     if(!who||who.actorId!==scope.actorId||who.appId!==scope.appId)return null;
+     const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope:Object.freeze({...scope,sessionExpires:who.expiresAt})});
      if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function")return null;
      // Inside an active batch, every child rechecks the native lock connection.
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
@@ -168,9 +177,9 @@ export function composeNativeCandidatePlayerBatch(deps:{
        }),
        async verifyHeldGrant(exact,reply){
         const until=await scope.verifyHeldGrant(exact,reply);
-        return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires)?until:null;
+        return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires,who.expiresAt)?until:null;
        }});
-     return {...scope,...journal,...child,checkPrivateScope,requestId:input.requestId,kind:input.kind,
+     return {...scope,...journal,...child,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
        signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
    }
  });

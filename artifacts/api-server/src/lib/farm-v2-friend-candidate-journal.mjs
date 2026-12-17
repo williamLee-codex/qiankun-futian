@@ -4,16 +4,16 @@ const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dep=/^dpl_[a-zA-Z0-9]{20,40}$/,sha=/^[a-f0-9]{40}$/;
 const host=x=>typeof x==="string"&&/^[a-z0-9-]+\.vercel\.app$/.test(x)&&!/(gwim8ol3j|r4kvz0i8s)/.test(x);
 const deny=()=>{throw Error("FARM_FRIEND_CANDIDATE_JOURNAL_CLOSED")};
-export const journalApplySql="select farm_v2_friend_candidate_journal_v1.apply($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) as out";
+export const journalApplySql="select farm_v2_friend_candidate_journal_v1.invoke_capability($1,$2,$3::jsonb) as out";
 const forbidden=new Set(["27c600af-0d47-402f-bcb8-ad34679a2acc","8d4355a2-dd91-4392-b1f8-12b9ec52d4fc"]);
 
 /** Unmounted candidate-only native journal provider. The dedicated pool/catalog
  * attestation must come from the private composition, never an HTTP body. */
-export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBinding,loadPinnedScope,now=Date.now}){
+export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBinding,loadPinnedScope,issueJournalCapability,now=Date.now}){
  const validPool=()=>pool&&Array.isArray(ambientPools)&&ambientPools.length>=2&&
    ambientPools.every(p=>p&&p!==pool)&&typeof pool.connect==="function"&&typeof pool.query==="function";
  return async function openBoundJournal({actorId,requestId,kind,scope}){
-  if(!validPool()||typeof verifyPoolBinding!=="function"||typeof loadPinnedScope!=="function"||
+  if(!validPool()||typeof verifyPoolBinding!=="function"||typeof loadPinnedScope!=="function"||typeof issueJournalCapability!=="function"||
      scope?.appId!==app||scope.profile!==profile||scope.actorId!==actorId||!id.test(actorId??"")||forbidden.has(actorId)||
      !id.test(requestId??"")||!["ASSIST","BORROW"].includes(kind)||!Array.isArray(scope.qaActors)||
      !scope.qaActors.includes(actorId)||typeof scope.checkPrivateScope!=="function")return null;
@@ -24,14 +24,20 @@ export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBindi
      !l||l.marker!==p.marker||l.farmDeployment!==p.farmDeployment||l.coreDeployment!==p.coreDeployment)return null;
   const until=Math.min(p.expiresAt,l.expires,scope.sessionExpires,scope.signedCoreProofExpires);
   if(!Number.isSafeInteger(until)||until<=now()||!await scope.checkPrivateScope()||!await verifyPoolBinding(pool,p))return null;
+  // The independently trusted issuer registers only a digest under this exact
+  // login/pin. Never use the Farm login token as a journal capability.
+  const cap=await issueJournalCapability(Object.freeze({...p,actorId,requestId,kind,expiresAt:until}));
+  if(!cap||typeof cap.opaque!=="string"||!/^[-_A-Za-z0-9]{43}$/.test(cap.opaque)||
+     cap.actorId!==actorId||cap.requestId!==requestId||cap.kind!==kind||cap.marker!==p.marker||
+     !Number.isSafeInteger(cap.expiresAt)||cap.expiresAt>until||cap.expiresAt<=now()||cap.expiresAt-now()>120000||
+     !await scope.checkPrivateScope())return null;
+  const opaque=cap.opaque,expiresAt=cap.expiresAt;
   const tx=new AsyncLocalStorage();
-  const live=async()=>until>now()&&await scope.checkPrivateScope();
-  const args=[p.marker,p.farmDeployment,p.coreDeployment,p.farmSource,p.coreSource,p.farmHost,p.coreHost,actorId,requestId,kind];
-  // Action + 10 exact scope bindings + payload. Never accept identifier SQL
-  // or identifiers/extra principals passed by the caller.
+  const live=async()=>expiresAt>now()&&await scope.checkPrivateScope();
+  // SQL trusts its stored digest-bound identity, not caller scope parameters.
   const call=async(action,payload=null,client=tx.getStore()?.client??pool)=>{
    if(tx.getStore()?.active===false||!await live())deny();
-   const q=await client.query(journalApplySql,[action,...args,payload===null?null:JSON.stringify(payload)]);
+   const q=await client.query(journalApplySql,[opaque,action,payload===null?null:JSON.stringify(payload)]);
    if(q.rows.length!==1)deny();
    return q.rows[0].out;
   };

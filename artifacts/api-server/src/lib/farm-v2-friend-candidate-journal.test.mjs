@@ -9,14 +9,15 @@ const p={profile:"fixed664-qa",marker,farmDeployment,coreDeployment,farmSource:"
 const scope={profile:"fixed664-qa",appId:"qiankun-futian",actorId,qaActors:[actorId],lease:{marker,farmDeployment,coreDeployment,expires:n+60000},
  sessionExpires:n+60000,signedCoreProofExpires:n+60000,coreOrigin:"https://"+p.coreHost,checkPrivateScope:async()=>true};
 const key="farm-v2-candidate-friend-batch:"+actorId+":"+requestId;
+const opaque="z".repeat(43);
 const fixture=(mode)=>{
  let saved=null;const calls=[];
  const statement=async(login,sql,params)=>{
-  calls.push([login,sql===journalApplySql?params[0]:sql]);
+  calls.push([login,sql===journalApplySql?params[1]:sql]);
   if(sql!==journalApplySql)return {};
-  assert.match(sql,/\$12::jsonb/);assert.equal(params.length,12);
-  assert.deepEqual(params.slice(1,11),[marker,farmDeployment,coreDeployment,p.farmSource,p.coreSource,p.farmHost,p.coreHost,actorId,requestId,"ASSIST"]);
-  const [action]=params, value=JSON.parse(params[11]);
+  assert.match(sql,/\.invoke_capability\(\$1,\$2,\$3::jsonb\)/);assert.equal(params.length,3);
+  assert.equal(params[0],opaque);
+  const [,action,payload]=params,value=JSON.parse(payload);
   if(action==="put")saved={plan:value,receipt:null,progress:{successful:0,skipped:0}};
   if(action==="checkpoint"){assert.equal(login,"tx");saved.progress=value;}
   if(action==="seal"){assert.equal(login,"tx");saved.receipt=value;}
@@ -28,10 +29,12 @@ const fixture=(mode)=>{
   return {query:(s,p)=>statement("tx",s,p),release:bad=>calls.push(["tx","release:"+bad])};}};
  const open=makeCandidateOpenBoundJournal({pool,ambientPools:mode==="ambient"?[pool,{}]:[{},{}],now:()=>n,
   loadPinnedScope:async()=>mode==="retired"?{...p,coreHost:"core-r4kvz0i8s.vercel.app"}:p,
-  verifyPoolBinding:async d=>d===pool&&mode!=="wrong-db"});
+  verifyPoolBinding:async d=>d===pool&&mode!=="wrong-db",
+  issueJournalCapability:async who=>mode==="no-capability"?null:{opaque,expiresAt:mode==="expired-capability"?n:n+30000,
+    actorId:who.actorId,requestId:mode==="wrong-capability"?actorId:who.requestId,kind:who.kind,marker:who.marker}});
  return {open,calls};
 };
-for(const mode of ["ambient","retired","wrong-db","wrong-actor","wrong-profile","wrong-deployment","wrong-kind"])test("closed "+mode,async()=>{
+for(const mode of ["ambient","retired","wrong-db","wrong-actor","wrong-profile","wrong-deployment","wrong-kind","no-capability","expired-capability","wrong-capability"])test("closed "+mode,async()=>{
  const {open,calls}=fixture(mode);
  const patch=mode==="wrong-actor"?{actorId:requestId}:mode==="wrong-profile"?{scope:{...scope,profile:"preview"}}:
  mode==="wrong-deployment"?{scope:{...scope,lease:{...scope.lease,coreDeployment:farmDeployment}}}:mode==="wrong-kind"?{kind:"SOCIAL"}:{};
