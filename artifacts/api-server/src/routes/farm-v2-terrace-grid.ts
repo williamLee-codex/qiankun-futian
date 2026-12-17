@@ -28,7 +28,7 @@ function fields(value: unknown, allowed: readonly string[]) {
 const safeList = (value: unknown, allowed: readonly string[]) =>
   Array.isArray(value) && value.every((item) => fields(item, allowed));
 
-function safeSnapshot(value: unknown, actor: string) {
+export function safeSnapshot(value: unknown, actor: string) {
   if (!fields(value, ["status","teamId","week","layer","cleared_layers","buzhou_open","slots","layers","quota","marks",
     "breaks","harmony","gonggong","effects","bag","seats","events"])) return false;
   const raw = value as Record<string, unknown>;
