@@ -108,6 +108,22 @@ export function makeCandidateOpenBoundJournal({
    return Object.freeze({operationId:x.operationId,targetOperationId:x.targetOperationId,coreSettled:x.coreSettled,
       receipt:Object.freeze({oneClick:true,successful:r.successful,landIds:Object.freeze([...r.landIds])})});
   }
+  // Register only the durable OPEN pair. The authority connection holds the
+  // owner ordering locks; the journal lock must remain on its own connection.
+  async function registerHeldChild(client,claim){
+   needLock();
+   if(!client||client===pool||client===tx.getStore().client||typeof client.query!=="function"||
+      claim?.actorId!==actorId||claim.parentId!==requestId||claim.kind!==kind||
+      !id.test(claim.targetId??"")||claim.targetId===actorId||!scope.qaActors.includes(claim.targetId)||
+      !id.test(claim.operationId??"")||!id.test(claim.targetOperationId??"")||
+      claim.operationId===claim.targetOperationId||!Number.isSafeInteger(claim.dayStart)||claim.dayStart<0||
+      !await checkBatchFence())deny();
+   const q=await client.query(
+     "select farm_v2_friend_candidate_journal_v1.register_child($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid) as out",
+     [opaque,claim.targetId,claim.dayStart,claim.operationId,claim.targetOperationId]);
+   if(q.rows?.length!==1||typeof q.rows[0].out!=="boolean")deny();
+   return q.rows[0].out;
+  }
   const authority=typeof resolveEndAuthority==="function"?await resolveEndAuthority(Object.freeze(p)):null;
   const endPins={farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment};
   const checkEndScope=async()=>await live()&&await checkBatchFence();
@@ -127,6 +143,6 @@ export function makeCandidateOpenBoundJournal({
   // Do not pass the launch token into the signed pair or database verifier.
   const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
   const readAndSignFarmEvidence=signer?(challenge,{launchToken:_,...pair})=>signer(challenge,pair):undefined;
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,recordCommittedEnd,readAndSignFarmEvidence});
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,recordCommittedEnd,readAndSignFarmEvidence});
  }
 }

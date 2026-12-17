@@ -86,3 +86,27 @@ test("bound receipt read sends only issued credential, target and day, and rejec
   {operationId,targetOperationId,coreSettled:true,receipt:{oneClick:true,successful:true,landIds:[1]}});
  assert.deepEqual(calls,[[opaque,targetId,day]]);
 });
+
+test("candidate registration uses its own capability and a dedicated authority connection inside the active batch",async()=>{
+ const targetId="55222222-aaaa-4aaa-8222-111111111111";
+ const operationId="55777777-aaaa-4aaa-8777-111111111111",targetOperationId="55888888-aaaa-4aaa-8888-111111111111";
+ const day=Date.UTC(2026,11,16,21), calls=[];
+ const claim={actorId,targetId,kind:"ASSIST",parentId:requestId,dayStart:day,operationId,targetOperationId};
+ const authority={async query(sql,args){
+  assert.match(sql,/register_child\(\$1,\$2::uuid,\$3::bigint,\$4::uuid,\$5::uuid\)/);
+  calls.push(args);return {rows:[{out:true}]};
+ }};
+ const batchClient={async query(){return {rows:[{out:true}]};},release(){}};
+ const pool={async connect(){return batchClient;},async query(){throw Error("wrong connection");}};
+ const open=makeCandidateOpenBoundJournal({pool,ambientPools:[{},{}],now:()=>n,
+   loadPinnedScope:async()=>p,verifyPoolBinding:async()=>true,
+   issueJournalCapability:async()=>({opaque,actorId,requestId,kind:"ASSIST",marker,expiresAt:n+12000})});
+ const j=await open({actorId,requestId,kind:"ASSIST",scope:{...scope,qaActors:[actorId,targetId]}});
+ await assert.rejects(()=>j.registerHeldChild(authority,claim));
+ await j.withBatchLock(key,async()=>{
+  await assert.rejects(()=>j.registerHeldChild(authority,{...claim,targetId:actorId}));
+  await assert.rejects(()=>j.registerHeldChild(batchClient,claim));
+  assert.equal(await j.registerHeldChild(authority,claim),true);
+ });
+ assert.deepEqual(calls,[[opaque,targetId,day,operationId,targetOperationId]]);
+});
