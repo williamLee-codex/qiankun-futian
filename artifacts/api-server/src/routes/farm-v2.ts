@@ -30,6 +30,7 @@ import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
+import { createFarmV2RankProductionRead } from "../lib/farm-v2-rank-production-read";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { readFarmV2Consumables } from "./farm-v2-consumables-read";
@@ -357,7 +358,9 @@ mountFarmV2Merit(router, {
     return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
   },
 });
-registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
+registerFarmV2RankReadRoutes(router, createFarmV2RankProductionRead(
+  () => pool.connect(), async (query, values) => (await pool.query(query, [...values])).rows[0]?.result,
+));
 router.get("/farm/v2/capabilities", (_req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   res.json(readFarmV2Capabilities(process.env));
