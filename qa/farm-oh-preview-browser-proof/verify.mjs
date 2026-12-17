@@ -3,8 +3,8 @@ import {getVercelOidcToken} from "@vercel/oidc";
 import pack from "@sparticuz/chromium";
 import {chromium} from "playwright-core";
 
-const farm = "https://farm-v2-integration-release-c6f3778-lpwzr4db4.vercel.app";
-const core = "https://farm-v2-test-core-20261216-487z5fkc9-williamlee-codexs-projects.vercel.app";
+const farm = "https://farm-v2-integration-release-c6f3778-bjiogz6ur.vercel.app";
+const core = "https://farm-v2-test-core-20261216-7xh5c7xda-williamlee-codexs-projects.vercel.app";
 const expires = Date.parse("2026-12-17T00:33:54.622Z");
 const env=process.env;
 const actor=env.FARM_V2_TEST_ACTOR_ID;
@@ -30,6 +30,14 @@ async function run() {
   const identityHeader={"x-vercel-trusted-oidc-idp-token":oidc};
   const corePost=(path,body)=>fetch(core+path,{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(18000),headers:{...identityHeader,"content-type":"application/json","x-farm-v2-shared-secret":bridge},body:JSON.stringify(body)});
   const nativeRead=(bearer)=>fetch(farm+"/api/farm/v2/state",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000),headers:{...identityHeader,...(bearer?{authorization:"Bearer "+bearer}:{})}});
+  stage="wait_for_exact_farm_preview";
+  let ready=false;
+  for(let i=0;i<30&&!ready;i++) {
+    const r=await fetch(farm+"/api/healthz/ready",{headers:identityHeader,redirect:"error",signal:AbortSignal.timeout(8000)}).catch(()=>null);
+    ready=r?.status===200;
+    if(!ready) await new Promise(resolve=>setTimeout(resolve,4000));
+  }
+  assert(ready);
   stage="anonymous_state";
   const anon=await nativeRead();
   stage+=":"+String(anon.status);
@@ -77,6 +85,7 @@ async function run() {
         stage="browser_actor_state"+suffix;
         const state=await stateResponse;
         stage+=":"+String(state.status());
+        if(state.status()!==200) { const err=(await state.json().catch(()=>({}))).error; if(typeof err==="string"&&/^[A-Z0-9_]{1,80}$/.test(err)) stage+=":"+err; }
         assert.equal(state.status(),200);
         const game=await state.json();
         assert.equal(game.player.userId,actor);
