@@ -108,6 +108,7 @@ export function FarmSceneInteractionLayer(props: {
         return false; // The cave remains under the closed display.
       }
       setInterior(false);
+      return undefined;
     } });
     return () => publish(null);
   }, [props.onCaveBackChange, interior, visitingCave, closeCaveDisplay]);
