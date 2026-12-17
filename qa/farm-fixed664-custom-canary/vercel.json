@@ -1,0 +1,1 @@
+{"framework":null,"installCommand":"npm install --no-audit --no-fund --ignore-scripts","buildCommand":"node verify.mjs","outputDirectory":"public","git":{"deploymentEnabled":false}}
