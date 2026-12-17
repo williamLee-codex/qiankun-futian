@@ -4,7 +4,7 @@ import fixture from "./preview-fixture.mjs";
 import exchange from "./session.mjs";
 const deadline=Date.parse("2026-12-17T05:16:42.470Z");
 const browserHash="4439b80af99c912af08e27dc0780be4cc7a4e485d73f11a043151565270d0648";
-const browserBranch="xiaowei/farm-v2-oh-core-20261217";
+const browserBranch="xiaowei/farm-v2-oh-roster-core-preview-20261217";
 const label="farm-oh-neon-preview-20261217-v1";
 const issuer="https://jfedyxmfnhghwvszsycg.supabase.co";
 const appId="qiankun-futian";
@@ -29,7 +29,7 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
   const hash=sha(b.ticket), key=e.SUPABASE_SERVICE_ROLE_KEY;
   if(!key||!e.FARM_V2_TEST_ACTOR_ID)return fail(503,"OH_ISSUER_UNAVAILABLE");
   const proof=createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":"+deadline).digest("base64url");
-  if(action==="claim"&&!safe(hash,browserHash)&&!safe(hash,sha(proof))&&!safe(hash,sha(createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":3:"+deadline).digest("base64url"))))return fail(401,"OH_INVALID_OR_EXPIRED");
+  if(action==="claim"&&!safe(hash,sha(proof))&&!safe(hash,sha(createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":4:"+deadline).digest("base64url"))))return fail(401,"OH_INVALID_OR_EXPIRED");
   try {
    const headers={apikey:key,"content-type":"application/json","content-profile":"public"};
    if(!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;

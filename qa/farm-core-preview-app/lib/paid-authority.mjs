@@ -2,7 +2,7 @@ import {createHandler as makeIdentity} from "../api/replit/farm-v2/identity.mjs"
 const origin="https://jfedyxmfnhghwvszsycg.supabase.co";
 const project="prj_0hL06cdlv0cUn60xaEjjWDinuEw0";
 const branch="xiaowei/farm-v2-core-paid-authority-20261216";
-const ohBranch="xiaowei/farm-v2-oh-core-20261217";
+const ohBranch="xiaowei/farm-v2-oh-roster-core-preview-20261217";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const opaque=/^fvs1\.[A-Za-z0-9_-]{43}$/;
 const uint=v=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0&&v<=2147483647;
