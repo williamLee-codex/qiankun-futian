@@ -6,6 +6,7 @@ import { farmV2PlatformConnection } from "./farm-v2-platform";
 const scope="farm.friend.batch.recover", appId="qiankun-futian";
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const assertion=/^Bearer [A-Za-z0-9._~-]{16,4096}$/;
+const callerGrant=/^frg1\.[A-Za-z0-9_-]{43}$/;
 const prefix="/api/replit/farm-v2/friends/operator-recovery/";
 const reply=(status:number,body:object)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 const invalid=()=>new Error("FARM_FRIEND_RECOVERY_AUTHORITY_UNAVAILABLE");
@@ -45,10 +46,11 @@ export function farmFriendRecoveryOperatorEndpoint(deps={
    const {base,sessionSecret,sessionSecretHeader}=deps.connection();
    if(base.protocol!=="https:" || sessionSecretHeader!=="x-farm-v2-shared-secret"||!sessionSecret)
       throw invalid();
-   const call=async(stage:"authorize"|"end-half",payload:object):Promise<Record<string,unknown>|null>=>{
+   const call=async(stage:"authorize"|"end-half",payload:object,grant?:string):Promise<Record<string,unknown>|null>=>{
      const op=await deps.fetch(new URL(prefix+stage,base),{
       method:"POST",redirect:"error",cache:"no-store",
-      headers:{authorization:auth,[sessionSecretHeader]:sessionSecret,"content-type":"application/json"},
+      headers:{authorization:auth,[sessionSecretHeader]:sessionSecret,"content-type":"application/json",
+        ...(grant?{"x-farm-friend-recovery-grant":grant}:{})},
       body:JSON.stringify(payload),
       signal:AbortSignal.any([request.signal,AbortSignal.timeout(5000)]),
      });
@@ -65,8 +67,10 @@ export function farmFriendRecoveryOperatorEndpoint(deps={
    const claim=await call("authorize",{operationId,permits:saved});
    const permits=claim?.permits as PairPermit[]|undefined;
    const operatorId=claim?.operatorId;
+   const grant=claim?.recoveryGrant;
    if(claim?.operationId!==operationId || claim.appId!==appId || claim.scope!==scope ||
      typeof operatorId!=="string" || !uuid.test(operatorId) ||
+     typeof grant!=="string" || !callerGrant.test(grant) ||
      !Array.isArray(permits)||permits.length!==2 ||
      !permits.every(x=>typeof x?.userId==="string"&&uuid.test(x.userId)&&typeof x.operationId==="string"&&uuid.test(x.operationId)) ||
      permits[0].userId===permits[1].userId || permits[0].operationId===permits[1].operationId ||
@@ -82,7 +86,7 @@ export function farmFriendRecoveryOperatorEndpoint(deps={
        if(name!=="farm_v2_end_paid_operation" ||
           !permits.some(x=>x.userId===args.p_user_id&&x.operationId===args.p_operation_id))
          throw invalid();
-       const result=await call("end-half",{operationId,userId:args.p_user_id,permitId:args.p_operation_id});
+       const result=await call("end-half",{operationId,userId:args.p_user_id,permitId:args.p_operation_id},grant);
        if(result?.settled!==true || result.operationId!==operationId ||
           result.userId!==args.p_user_id || result.permitId!==args.p_operation_id)throw invalid();
        return result;
