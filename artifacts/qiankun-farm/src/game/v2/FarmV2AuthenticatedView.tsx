@@ -17,6 +17,7 @@ import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabe
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
 import { useAndroidBack } from "./farmAndroidBack";
+import { farmBackLayers } from "./farmViewBackLayers";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -158,27 +159,6 @@ export function FarmV2AuthenticatedView(props: {
     }
     return interiors;
   }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport]);
-  useAndroidBack({
-    enabled: true,
-    layers: [
-      { name: "panel", close: () => setPanelOpen(false) },
-      { name: "hallVisit", close: () => setHallVisit(null) },
-      { name: "linlang", close: () => setLinlangOpen(false) },
-      { name: "caveBag", close: () => closeCaveBag() },
-      { name: "upgrade", close: () => setUpgradeTalisman(null) },
-      { name: "voucher", close: () => setVoucherGrade(null) },
-      { name: "charm", close: () => setSelectedCharm(null) },
-    ],
-    isOpen: name => ({
-      panel: panelOpen,
-      hallVisit: hallVisit !== null,
-      linlang: linlangOpen,
-      caveBag: caveBag !== null,
-      upgrade: upgradeTalisman !== null,
-      voucher: voucherGrade !== null,
-      charm: selectedCharm !== null,
-    })[name] ?? false,
-  });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
@@ -429,6 +409,22 @@ export function FarmV2AuthenticatedView(props: {
     style: CSSProperties;
   }[]>([]);
   const [quickQuote, setQuickQuote] = useState<NonNullable<NonNullable<Awaited<ReturnType<typeof quickAction>>>["confirmation"]> | null>(null);
+  const backSurface = farmBackLayers([
+    { name: "panel", open: panelOpen, close: () => setPanelOpen(false) },
+    { name: "hallVisit", open: hallVisit !== null, close: () => setHallVisit(null) },
+    { name: "linlang", open: linlangOpen, close: () => setLinlangOpen(false) },
+    { name: "caveBag", open: caveBag !== null, close: () => closeCaveBag() },
+    { name: "cultivation", open: cultivationOpen, close: () => setCultivationOpen(false) },
+    { name: "seedRecovery", open: seedRecoveryOpen, close: () => setSeedRecoveryOpen(false) },
+    { name: "upgrade", open: upgradeTalisman !== null, close: () => setUpgradeTalisman(null) },
+    { name: "voucher", open: voucherGrade !== null, close: () => setVoucherGrade(null) },
+    { name: "charm", open: selectedCharm !== null, close: () => setSelectedCharm(null) },
+    { name: "wallet", open: walletOpen, close: () => setWalletOpen(false) },
+    { name: "land", open: selectedLand !== null, close: () => setSelectedLand(null) },
+    { name: "friendSelection", open: friendSelection !== null, close: () => setFriendSelection(null) },
+    { name: "quickQuote", open: quickQuote !== null, close: () => setQuickQuote(null) },
+  ]);
+  useAndroidBack({ enabled: true, layers: backSurface.layers, isOpen: backSurface.isOpen });
 
   function playLandFlight(kind: "sow" | "harvest", landId: number, target?: { x: number; y: number }, confirmed = false) {
     const field = sceneRoot.current?.querySelector(
