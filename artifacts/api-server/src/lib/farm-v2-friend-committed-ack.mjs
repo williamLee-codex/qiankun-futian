@@ -1,4 +1,4 @@
-import {createHash,verify} from "node:crypto";
+import {createHash,createPublicKey,sign,verify} from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
 const hex=/^[a-f0-9]{64}$/;
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -6,18 +6,21 @@ const deployment=/^dpl_[a-zA-Z0-9]{8,64}$/;
 const fday=t=>Math.floor((t+10800000)/86400000)*86400000-10800000;
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join()===keys;
 const pairKeys="actorId,dayStart,kind,operationId,parentId,requestId,targetId,targetOperationId";
+const fingerprintOf=key=>createHash("sha256").update(key.export({type:"spki",format:"der"})).digest("hex");
+function openSigned(token,key,fingerprint){
+ if(typeof token!=="string"||token.length>3500||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/.test(token)||
+  key?.type!=="public"||key.asymmetricKeyType!=="ed25519"||!hex.test(fingerprint)||fingerprintOf(key)!==fingerprint)return null;
+ const [data,sig]=token.split(".");
+ const bytes=Buffer.from(sig,"base64url");
+ if(bytes.toString("base64url")!==sig||!verify(null,Buffer.from(data),key,bytes))return null;
+ return JSON.parse(Buffer.from(data,"base64url").toString("utf8"));
+}
 
 // Server-only: expected is derived from an independently read local receipt,
 // not the remote response. No proof grants direct database access.
 export function verifyCommittedEnd(token,{expected,key,fingerprint,now,scopeExpires}){
  try{
-  if(typeof token!=="string"||token.length>3500||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/.test(token)||
-    key?.type!=="public"||key.asymmetricKeyType!=="ed25519"||!hex.test(fingerprint)||
-    createHash("sha256").update(key.export({type:"spki",format:"der"})).digest("hex")!==fingerprint)return false;
-  const [data,sig]=token.split(".");
-  const bytes=Buffer.from(sig,"base64url");
-  if(bytes.toString("base64url")!==sig||!verify(null,Buffer.from(data),key,bytes))return false;
-  const v=JSON.parse(Buffer.from(data,"base64url").toString("utf8"));
+  const v=openSigned(token,key,fingerprint);
   const p=expected.pair;
   if(!exact(p,pairKeys)||![p.actorId,p.targetId,p.parentId,p.operationId,p.targetOperationId].every(v=>id.test(v??""))||
     p.actorId===p.targetId||p.operationId===p.targetOperationId||!["ASSIST","BORROW"].includes(p.kind)||
@@ -37,6 +40,38 @@ export function verifyCommittedEnd(token,{expected,key,fingerprint,now,scopeExpi
     p.dayStart===fday(v.issued)&&v.issued<=now&&now<v.expires&&
     v.expires<=Math.min(v.issued+12000,scopeExpires));
  }catch{return false;}
+}
+
+/** No browser/runtime can choose the evidence. Sign only the committed
+ * receipt held by the independently verified scope and exact child pair. */
+export function makeCommittedEndEvidenceSigner({
+ pins,cap,coreVerify,coreFingerprint,farmSign,farmFingerprint,readCommittedChild,checkPrivateScope,now=Date.now,
+}){
+ return async (challenge,pair)=>{
+  try{
+   const c=openSigned(challenge,coreVerify,coreFingerprint);
+   const t=now();
+   if(!exact(c,"app,aud,coreDeployment,expires,farmDeployment,issued,marker,nonce,pair,scope")||
+    c.app!=="qiankun-futian"||c.scope!=="farm.friend.batch.end.v1"||
+    c.aud!==pins.farmDeployment||c.farmDeployment!==pins.farmDeployment||
+    c.coreDeployment!==pins.coreDeployment||pins.farmDeployment===pins.coreDeployment||
+    c.marker!==cap.marker||!id.test(c.marker??"")||!/^[A-Za-z0-9_-]{32}$/.test(c.nonce??"")||
+    ![pins.farmDeployment,pins.coreDeployment].every(v=>deployment.test(v??""))||
+    !exact(pair,pairKeys)||!isDeepStrictEqual(c.pair,pair)||pair.actorId!==cap.actorId||
+    pair.parentId!==cap.requestId||pair.kind!==cap.kind||!Number.isSafeInteger(t)||pair.dayStart!==fday(t)||
+    !Number.isSafeInteger(c.issued)||!Number.isSafeInteger(c.expires)||!Number.isSafeInteger(cap.expiresAt)||
+    c.expires-c.issued!==12000||c.issued>t||t>=c.expires||c.expires>cap.expiresAt||
+    farmSign?.type!=="private"||farmSign.asymmetricKeyType!=="ed25519"||farmFingerprint===coreFingerprint||
+    !hex.test(farmFingerprint)||fingerprintOf(createPublicKey(farmSign))!==farmFingerprint||
+    !await checkPrivateScope())return null;
+   const r=await readCommittedChild(pair.targetId,pair.dayStart);
+   if(r?.operationId!==pair.operationId||r.targetOperationId!==pair.targetOperationId)return null;
+   const receiptSha256=hashCommittedFriendReceipt(r.receipt,pair.kind);
+   if(!receiptSha256||!await checkPrivateScope()||now()>=c.expires)return null;
+   const data=Buffer.from(JSON.stringify({...c,aud:pins.coreDeployment,evidence:{outcome:"COMMITTED",receiptSha256}})).toString("base64url");
+   return data+"."+sign(null,Buffer.from(data),farmSign).toString("base64url");
+  }catch{return null;}
+ };
 }
 
 export function hashCommittedFriendReceipt(r,kind){

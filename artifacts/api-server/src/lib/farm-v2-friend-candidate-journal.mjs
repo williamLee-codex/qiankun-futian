@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { makeCommittedEndRecorder } from "./farm-v2-friend-committed-ack.mjs";
+import { makeCommittedEndEvidenceSigner, makeCommittedEndRecorder } from "./farm-v2-friend-committed-ack.mjs";
 const app="qiankun-futian",profile="fixed664-qa";
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const dep=/^dpl_[a-zA-Z0-9]{20,40}$/,sha=/^[a-f0-9]{40}$/;
@@ -109,14 +109,24 @@ export function makeCandidateOpenBoundJournal({
       receipt:Object.freeze({oneClick:true,successful:r.successful,landIds:Object.freeze([...r.landIds])})});
   }
   const authority=typeof resolveEndAuthority==="function"?await resolveEndAuthority(Object.freeze(p)):null;
-  const recorder=authority&&typeof authority.attestedVerifierQuery==="function"?
+  const endPins={farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment};
+  const checkEndScope=async()=>await live()&&await checkBatchFence();
+  const canConfirm=authority?.farmSign?.type==="private"&&authority.key?.type==="public"&&
+   typeof authority.attestedVerifierQuery==="function";
+  const recorder=canConfirm?
    makeCommittedEndRecorder({
-    cap,pins:{farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment},
+    cap,pins:endPins,
     key:authority.key,fingerprint:authority.fingerprint,attestedVerifierQuery:authority.attestedVerifierQuery,
-    readCommittedChild,now,checkPrivateScope:async()=>await live()&&await checkBatchFence(),
+    readCommittedChild,now,checkPrivateScope:checkEndScope,
    }):null;
+  const signer=canConfirm?makeCommittedEndEvidenceSigner({
+   pins:endPins,cap,coreVerify:authority.key,coreFingerprint:authority.fingerprint,
+   farmSign:authority.farmSign,farmFingerprint:authority.farmFingerprint,
+   readCommittedChild,now,checkPrivateScope:checkEndScope,
+  }):null;
   // Do not pass the launch token into the signed pair or database verifier.
   const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,recordCommittedEnd});
+  const readAndSignFarmEvidence=signer?(challenge,{launchToken:_,...pair})=>signer(challenge,pair):undefined;
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,recordCommittedEnd,readAndSignFarmEvidence});
  }
 }

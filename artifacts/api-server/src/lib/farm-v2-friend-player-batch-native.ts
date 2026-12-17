@@ -173,7 +173,8 @@ export function composeNativeCandidatePlayerBatch(deps:{
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
-      recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>})|null>;
+      recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>;
+      readAndSignFarmEvidence?:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string|null>})|null>;
 }){
  function enabled(){
   return isCandidateFriendDatabase(deps.database)&&typeof deps.readAttestedIdentityPin==="function"&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
@@ -197,7 +198,8 @@ export function composeNativeCandidatePlayerBatch(deps:{
      if(!who||who.actorId!==scope.actorId||who.appId!==scope.appId)return null;
      const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope:Object.freeze({...scope,sessionExpires:who.expiresAt})});
      if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function"||
-       typeof journal.readCommittedChild!=="function")return null;
+       typeof journal.readCommittedChild!=="function"||
+       (typeof journal.recordCommittedEnd==="function"&&typeof journal.readAndSignFarmEvidence!=="function"))return null;
      // Inside an active batch, every child rechecks the native lock connection.
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
@@ -206,7 +208,10 @@ export function composeNativeCandidatePlayerBatch(deps:{
        settleHeldChild:makeFarmCandidateEndTransport({
           coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope,
           recordCommittedEnd:journal.recordCommittedEnd,
-          readAndSignFarmEvidence:(challenge,exact)=>scope.readAndSignFarmEvidence(challenge,exact),
+          async readAndSignFarmEvidence(challenge,exact){
+           if(journal.recordCommittedEnd)return (await journal.readAndSignFarmEvidence?.(challenge,exact))??"";
+           return scope.readAndSignFarmEvidence(challenge,exact);
+          },
        }),
        async verifyHeldGrant(exact,reply){
         const until=await scope.verifyHeldGrant(exact,reply);
