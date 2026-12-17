@@ -101,5 +101,43 @@ try{
   IF SQLERRM<>'TERRACE_MUTATION_REQUEST_MISMATCH' THEN RAISE; END IF;
  END; END $fixture$;`);
  assert.equal(state(),"2:2:0:2:2");
+ // Derive dates from the isolated database's clock, not the desktop locale.
+ const clockTeam="20000000-0000-4000-8000-000000000003";
+ const live=run("select week||':'||weekly_closed::text from farm_v2_terrace.live_clock_v1(clock_timestamp())");
+ const [liveWeek,closed]=live.split(":");
+ assert.match(liveWeek,/^\d{4}-\d{2}-\d{2}$/);
+ if(closed==="false"){
+   run(`INSERT INTO farm_v2_terrace.weeks_v1 VALUES('${liveWeek}') ON CONFLICT DO NOTHING;
+     INSERT INTO farm_v2_terrace.team_weeks_v1 VALUES('${liveWeek}','${clockTeam}');
+     INSERT INTO farm_v2_terrace.team_seats_v1(week,team_id,seat_no,occupant_id,occupant_team_lane,seated_at)
+     VALUES('${liveWeek}','${clockTeam}',1,'${actor}',2,clock_timestamp()-interval '1 hour');
+     INSERT INTO farm_v2_terrace.live_layers_v1(week,team_id,layer_no) VALUES('${liveWeek}','${clockTeam}',1);
+     INSERT INTO farm_v2_terrace.live_tiles_v1 SELECT '${liveWeek}','${clockTeam}',1,16,i,'soil',120 FROM generate_series(0,15) i;
+     INSERT INTO farm_v2_terrace.live_tile_geometry_v1 SELECT '${liveWeek}','${clockTeam}',1,i,i/4,i%4,i=0 FROM generate_series(0,15) i;`);
+   const clockTap=`select farm_v2_terrace.begin_clock_safe_tap_v1('${actor}','clock-safe','${clockTeam}','${liveWeek}',1::smallint,0::smallint,false);`;
+   await a.call(`BEGIN; SELECT team_id FROM farm_v2_terrace.team_weeks_v1 WHERE week='${liveWeek}' AND team_id='${clockTeam}' FOR UPDATE;`);
+   const afterTeamWait=b.call(clockTap);
+   assert.notEqual(await observeWait(),"advisory");
+   const teamStillHeld=run("select floor(extract(epoch from clock_timestamp())*1000)::bigint");
+   await delay(50);
+   await a.call("COMMIT;");
+   const stampedAfterTeam=JSON.parse(await afterTeamWait);
+   assert.equal(stampedAfterTeam.status,"ok");
+   assert(Date.parse(stampedAfterTeam.authorityAt)>Number(teamStillHeld));
+   await a.call(`BEGIN; SELECT pg_advisory_xact_lock(hashtextextended('farm-v2-terrace-score-v1:${actor}:${liveWeek}',0));`);
+   const afterActorWait=b.call(clockTap);
+   assert.equal(await observeWait(),"advisory");
+   const actorStillHeld=run("select floor(extract(epoch from clock_timestamp())*1000)::bigint");
+   await delay(50);
+   await a.call("COMMIT;");
+   const stampedAfterActor=JSON.parse(await afterActorWait);
+   assert.equal(stampedAfterActor.status,"ok");
+   assert(Date.parse(stampedAfterActor.authorityAt)>Number(actorStillHeld));
+   assert.deepEqual(stampedAfterActor.receiptParameters,{slot:0,auto:false});
+   console.log("TERRACE_CLOCK_SAMPLED_AFTER_BOTH_NATIVE_LOCKS_PASS");
+ } else {
+   console.log("TERRACE_CLOCK_NATIVE_LIVE_WAIT_SKIPPED_IN_WEEKLY_CLOSURE");
+ }
+
  console.log("TERRACE_ATOMIC_TAP_TWO_CONNECTIONS_NATIVE_PASS");
 } finally { clearTimeout(timeout); a.close(); b.close(); }
