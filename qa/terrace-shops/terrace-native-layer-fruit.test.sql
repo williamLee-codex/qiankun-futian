@@ -122,7 +122,7 @@ SELECT 'TERRACE_NATIVE_LAYER_FRUIT_FULFILLMENT_PG16_PASS';
 -- the GUCs below retain non-secret actor/team fixture IDs across role switch.
 SELECT set_config('farm_qa.grid_week',(SELECT week::text FROM farm_v2_terrace.weeks_v1),false);
 INSERT INTO public.farm_v2_consumable_balances(user_id,item_id,quantity)
- VALUES(:'other','farm_tian_gong_t01',1),(:'other','farm_tian_gong_t08',1);
+ VALUES(:'other','farm_tian_gong_t01',1),(:'other','farm_tian_gong_t08',1),(:'other','farm_tian_gong_t11',1);
 DO $permission$
 DECLARE sig text:='farm_v2_terrace.apply_grid_action_v1(uuid,uuid,date,integer,text,text,jsonb,text)';
 BEGIN
@@ -144,6 +144,10 @@ BEGIN
 END $off$;
 RESET SESSION AUTHORIZATION;
 UPDATE farm_v2_terrace.grid_write_control_v1 SET enabled=true WHERE singleton;
+SELECT farm_v2_terrace.complete_mutation_receipt_v1(
+ 'b1000000-0000-4000-8000-000000000002','old-event-receipt','d6300000-0000-4000-8000-000000000002',
+ current_setting('farm_qa.grid_week')::date,2,'talisman','{"id":"T11"}','{"status":"ok"}');
+
 SET SESSION AUTHORIZATION farm_v2_runtime;
 DO $wire$
 DECLARE a uuid:='b1000000-0000-4000-8000-000000000002'; t uuid:='d6300000-0000-4000-8000-000000000002';
@@ -155,6 +159,9 @@ BEGIN
  OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-auto','tap','{"auto":"true","slot":null}',sha)->>'status'<>'unconfirmed'
  OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-mixed','damage','{"id":"T06","slot":1}',sha)->>'status'<>'unconfirmed'
  OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-no-resolver','tap','{"auto":false,"slot":0}',sha)->>'status'<>'unconfirmed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-no-event','talisman','{"id":"T11"}',sha)->>'status'<>'closed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'old-event-receipt','talisman','{"id":"T11"}',sha)
+      IS DISTINCT FROM '{"status":"ok"}'::jsonb
  THEN RAISE EXCEPTION 'GRID_WIRE_ACCEPTED_UNATTESTED'; END IF;
  r:=farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-t08','talisman','{"id":"T08"}',sha);
  IF r IS DISTINCT FROM '{"status":"ok","activation":"queued","layer":2}'::jsonb
@@ -166,7 +173,9 @@ END $wire$;
 RESET SESSION AUTHORIZATION;
 DO $assets$
 BEGIN
- IF (SELECT count(*) FROM public.farm_v2_consumable_ledger WHERE source_key LIKE 'wire-%')<>2
+ IF (SELECT quantity FROM public.farm_v2_consumable_balances WHERE user_id='b1000000-0000-4000-8000-000000000002'
+      AND item_id='farm_tian_gong_t11') IS DISTINCT FROM 1
+ OR (SELECT count(*) FROM public.farm_v2_consumable_ledger WHERE source_key LIKE 'wire-%')<>2
  OR (SELECT count(*) FROM farm_v2_terrace.mutation_receipts_v1 WHERE request_key LIKE 'wire-%')<>2
  THEN RAISE EXCEPTION 'GRID_WIRE_SIDE_EFFECTS'; END IF;
 END $assets$;
@@ -195,7 +204,7 @@ BEGIN
  OR d #>> '{events,0,sprite_code}' IS DISTINCT FROM 'manifest-01'
  OR d #>> '{effects,0,name}' IS DISTINCT FROM '天工保底符'
  OR d #>> '{effects,1,remaining}' IS DISTINCT FROM '1'
- OR d->'bag' IS DISTINCT FROM '{}'::jsonb
+ OR d->'bag' IS DISTINCT FROM '{"T11":1}'::jsonb
  OR d::text LIKE '%b1000000-0000-4000-8000-000000000001%'
  OR has_function_privilege('farm_v2_runtime','farm_v2_terrace.read_native_grid_at_v1(uuid,timestamptz)','EXECUTE')
  OR has_function_privilege('service_role','farm_v2_terrace.read_grid_v1(uuid)','EXECUTE')
