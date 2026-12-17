@@ -2,6 +2,7 @@ import {createHandler as makeIdentity} from "../api/replit/farm-v2/identity.mjs"
 const origin="https://jfedyxmfnhghwvszsycg.supabase.co";
 const project="prj_0hL06cdlv0cUn60xaEjjWDinuEw0";
 const branch="xiaowei/farm-v2-core-paid-authority-20261216";
+const ohBranch="xiaowei/farm-v2-oh-core-20261217";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const opaque=/^fvs1\.[A-Za-z0-9_-]{43}$/;
 const uint=v=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0&&v<=2147483647;
@@ -23,7 +24,7 @@ export function makePaidHandler(kind,env,fetcher=globalThis.fetch) {
  return async (req,res)=>{
   res.setHeader("Cache-Control","private, no-store");
   const fail=(status,error)=>res.status(status).json({error});
-  if(env.VERCEL_ENV!=="preview"||env.VERCEL_PROJECT_ID!==project||env.VERCEL_GIT_COMMIT_REF!==branch)return fail(404,"NOT_FOUND");
+  if(env.VERCEL_ENV!=="preview"||env.VERCEL_PROJECT_ID!==project||(env.VERCEL_GIT_COMMIT_REF!==branch&&(env.VERCEL_GIT_COMMIT_REF!==ohBranch||env.FARM_V2_OH_RUNTIME_BOUND!=="1")))return fail(404,"NOT_FOUND");
   if(req.method!=="POST")return fail(405,"METHOD_NOT_ALLOWED");
   const b=req.body;
   const authority=kind==="authorization";
