@@ -1,0 +1,1 @@
+{"framework":null,"installCommand":"echo no-install","buildCommand":"node provision.mjs","outputDirectory":"public","git":{"deploymentEnabled":false}}
