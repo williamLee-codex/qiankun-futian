@@ -15,6 +15,8 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-primary-tap-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-mark-effects-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-write-authority-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-grid-seat-authority-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-read-v1-up.sql
 DO $proof$
 DECLARE a uuid:='b1000000-0000-4000-8000-000000000001'; b uuid:='b1000000-0000-4000-8000-000000000002';
  unknown uuid:='d6300000-0000-4000-8000-000000000008';
@@ -167,3 +169,35 @@ BEGIN
  THEN RAISE EXCEPTION 'GRID_WIRE_SIDE_EFFECTS'; END IF;
 END $assets$;
 SELECT 'TERRACE_NATIVE_GRID_WRITE_AUTHORITY_PG16_PASS';
+
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $select_team$
+BEGIN
+ IF farm_v2_terrace.read_grid_v1('b1000000-0000-4000-8000-000000000002')->>'status' IS DISTINCT FROM 'team_selection_required'
+ OR farm_v2_terrace.read_grid_v1('d6300000-0000-4000-8000-000000000008')->>'status' IS DISTINCT FROM 'not_member'
+ THEN RAISE EXCEPTION 'GRID_NATIVE_READ_MEMBERSHIP_REJECTED_WRONG_SCOPE'; END IF;
+END $select_team$;
+RESET SESSION AUTHORIZATION;
+UPDATE farm_v2_terrace.team_seats_v1 SET is_selected=true
+ WHERE (team_id,occupant_id)=('d6300000-0000-4000-8000-000000000002'::uuid,:'other'::uuid);
+UPDATE farm_v2_terrace.live_tiles_v1 SET barrier=80
+ WHERE (team_id,layer_no,slot)=('d6300000-0000-4000-8000-000000000002'::uuid,2,0);
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $read$
+DECLARE d jsonb:=farm_v2_terrace.read_grid_v1('b1000000-0000-4000-8000-000000000002');
+BEGIN
+ IF d->>'status' IS DISTINCT FROM 'ok' OR d->>'layer' IS DISTINCT FROM '2'
+ OR d #>> '{slots,0,barrier}' IS DISTINCT FROM '80'
+ OR jsonb_array_length(d->'slots')<>19 OR jsonb_array_length(d->'layers')<>12
+ OR d #>> '{layers,0,remaining}' IS DISTINCT FROM '0'
+ OR d #>> '{events,0,sprite_code}' IS DISTINCT FROM 'manifest-01'
+ OR d #>> '{effects,0,name}' IS DISTINCT FROM '天工保底符'
+ OR d #>> '{effects,1,remaining}' IS DISTINCT FROM '1'
+ OR d->'bag' IS DISTINCT FROM '{}'::jsonb
+ OR d::text LIKE '%b1000000-0000-4000-8000-000000000001%'
+ OR has_function_privilege('farm_v2_runtime','farm_v2_terrace.read_native_grid_at_v1(uuid,timestamptz)','EXECUTE')
+ OR has_function_privilege('service_role','farm_v2_terrace.read_grid_v1(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'GRID_NATIVE_READ_WRONG_SCOPE_OR_DATA: %',d; END IF;
+END $read$;
+RESET SESSION AUTHORIZATION;
+SELECT 'TERRACE_NATIVE_GRID_ACTUAL_STATE_READ_PG16_PASS';
