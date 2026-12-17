@@ -117,6 +117,7 @@ export type TerraceTransport = {
   activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
   useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
   gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  interact?(input: { requestId: string; scope?: TerraceMutationScope; ambient: string }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };

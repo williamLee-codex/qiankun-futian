@@ -422,7 +422,7 @@ export const TERRACE_EVENT_ART: Readonly<Record<1 | 2 | 3 | 4, readonly { index:
     { index: 3, name: "造化賜福", label: "仙果 +3" },
     { index: 4, name: "萬物豐盈", label: "全隊三果 +1" },
     { index: 5, name: "天人合一", label: "天道賜印 5 枚" },
-    { index: 6, name: "天道賜恩", label: "天道降臨（未匹配）" },
+    { index: 6, name: "天道賜恩", label: "觸發者造化果 ×5" },
   ],
 };
 
