@@ -14,7 +14,7 @@ BEGIN
  IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_IMMUTABLE'; END IF;
  IF NOT EXISTS(SELECT FROM farm_v2_terrace.mutation_receipts_v1 r
   WHERE (r.actor_id,r.request_key,r.team_id,r.week,r.layer)=(NEW.actor_id,NEW.request_key,NEW.team_id,NEW.week,NEW.layer)
-   AND r.operation='tap' AND r.receipt->>'status'='ok'
+   AND r.operation IN ('tap','event') AND r.receipt->>'status'='ok'
    AND r.receipt#>>'{event,event_id}'=NEW.occurrence::text AND r.receipt#>>'{event,sprite_code}'=NEW.sprite_code)
  THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_UNLINKED'; END IF;
  RETURN NULL;

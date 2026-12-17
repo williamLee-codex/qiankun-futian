@@ -21,3 +21,20 @@ it("fails closed when the routine has no confirmed receipt",async()=>{
  const reader={execute:vi.fn(async()=>({rows:[{result:null}]}))};
  await expect(runFarmV2RankMailSweep(reader,"Bearer local-test-secret",flags)).rejects.toThrow("FARM_V2_RANK_MAIL_UNAVAILABLE");
 });
+it("uses the same authenticated receiver for the independently gated break-mail worker",async()=>{
+ const phase={FARM_V2_TERRACE_BREAK_RANK_MAIL_V1_ENABLED:"1",CRON_SECRET:"local-test-secret"};
+ const reader={execute:vi.fn(async(_statement:import("drizzle-orm").SQL)=>({rows:[{result:{status:"paused"}}]}))};
+ expect((await runFarmV2RankMailSweep(reader,"Bearer incorrect",phase)).status).toBe(403);
+ expect(reader.execute).not.toHaveBeenCalled();
+ expect(await runFarmV2RankMailSweep(reader,"Bearer local-test-secret",phase)).toEqual({status:200,body:{terraceBreakMail:{status:"paused"}}});
+ expect(new PgDialect().sqlToQuery(reader.execute.mock.calls[0][0]).sql)
+  .toBe("select public.farm_v2_break_rank_mail_maintenance_v1() as result");
+});
+it("does not interrupt existing rank mail if the new worker is unavailable",async()=>{
+ const reader={execute:vi.fn<(_statement:import("drizzle-orm").SQL)=>Promise<{rows:{result:unknown}[]}>>()
+   .mockResolvedValueOnce({rows:[{result:{status:"ready",queued:1}}]})
+   .mockRejectedValueOnce(new Error("Unavailable"))};
+ const out=await runFarmV2RankMailSweep(reader,"Bearer local-test-secret",
+  {...flags,FARM_V2_TERRACE_BREAK_RANK_MAIL_V1_ENABLED:"1"});
+ expect(out).toEqual({status:200,body:{status:"ready",queued:1,terraceBreakMail:{status:"unavailable"}}});
+});

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap,[switch]$Gonggong,[switch]$BreakSnapshot,[switch]$RankChestPreparation,[switch]$RankCommonMailbox)
 $ErrorActionPreference='Stop'
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
 $dir=Join-Path $env:TEMP ('farm-terrace-sealed-'+[guid]::NewGuid().ToString('N'))
@@ -43,6 +43,23 @@ try {
  if($LASTEXITCODE){throw 'Local PostgreSQL database creation failed'}
  $argsForProof=@()
  if($BreakSnapshot){$argsForProof=@("-v","break_snapshot=1")}
+ if($RankChestPreparation){$argsForProof=@("-v","break_snapshot=1","-v","rank_chest_preparation=1")}
+ if($RankCommonMailbox){
+  $existing=Join-Path $PSScriptRoot '../../artifacts/api-server/docs/sql/original-0051-recovery/rank-mail/0025-formal-guarded.sql'
+  $source=[IO.File]::ReadAllText($existing).Replace([Environment]::NewLine,[string][char]10)
+  $names=@('farm_v2_rank.authorize_reward_mail','core.inbox_enqueue','farm_v2_rewards.rank_inbox_grant','public.inbox_action')
+  $extract=foreach($name in $names){
+   $pattern='(?ms)^CREATE (?:OR REPLACE )?FUNCTION '+[regex]::Escape($name)+'\(.*?\bAS (\$[A-Za-z_]+\$)\s*.*?\1;'
+   $found=[regex]::Matches($source,$pattern)
+   if($found.Count -ne 1){throw 'Approved mailbox function extraction mismatch'}
+   $found[0].Value
+  }
+  $path=Join-Path $dir 'approved-common-mail-functions.sql'
+  [IO.File]::WriteAllText($path,($extract -join [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+  $argsForProof=@("-v","break_snapshot=1","-v","rank_chest_preparation=1","-v",
+   ('mail_original='+$path.Replace('\','/')))
+ }
+
  if($TeamGrid){$argsForProof=@("-v","team_grid=1")}
  if($PrimaryTap){$argsForProof=@("-v","primary_tap=1")}
  & "$bin/psql.exe" @common -d farm_terrace_sealed_local @argsForProof -f (Join-Path $PSScriptRoot 'sealed-terrain.pg16.sql')

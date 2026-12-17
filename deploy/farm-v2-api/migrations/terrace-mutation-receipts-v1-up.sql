@@ -9,7 +9,7 @@ CREATE TABLE farm_v2_terrace.mutation_receipts_v1 (
   team_id uuid NOT NULL,
   week date NOT NULL CHECK (extract(isodow from week)=1),
   layer smallint NOT NULL CHECK (layer BETWEEN 1 AND 13),
-  operation text NOT NULL CHECK (operation IN ('tap','talisman','damage','gonggong')),
+  operation text NOT NULL CHECK (operation IN ('tap','talisman','damage','gonggong','event')),
   parameters jsonb NOT NULL CHECK (jsonb_typeof(parameters)='object' AND octet_length(parameters::text)<=8192),
   receipt jsonb NOT NULL CHECK (jsonb_typeof(receipt)='object' AND octet_length(receipt::text)<=65536),
   completed_at timestamptz NOT NULL DEFAULT transaction_timestamp(),
@@ -29,7 +29,7 @@ BEGIN
      OR p_request_key !~ '^[A-Za-z0-9._:-]{1,120}$'
      OR p_week IS NULL OR extract(isodow FROM p_week) IS DISTINCT FROM 1
      OR p_layer IS NULL OR p_layer NOT BETWEEN 1 AND 13
-     OR p_operation IS NULL OR p_operation NOT IN ('tap','talisman','damage','gonggong')
+     OR p_operation IS NULL OR p_operation NOT IN ('tap','talisman','damage','gonggong','event')
      OR jsonb_typeof(p_parameters) IS DISTINCT FROM 'object'
      OR octet_length(p_parameters::text)>8192
   THEN RAISE EXCEPTION 'TERRACE_MUTATION_RECEIPT_INVALID' USING ERRCODE='22023'; END IF;

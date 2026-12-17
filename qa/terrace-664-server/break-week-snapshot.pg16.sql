@@ -61,3 +61,7 @@ BEGIN
  THEN RAISE EXCEPTION 'BREAK_RANK_OWNER_SCOPE_REQUIRED'; END IF;
 END $assert$;
 \echo TERRACE_BREAK_RANK_NATIVE_SNAPSHOT_PG16_PASS
+
+\if :{?rank_chest_preparation}
+\ir break-chest-preparation.pg16.sql
+\endif
