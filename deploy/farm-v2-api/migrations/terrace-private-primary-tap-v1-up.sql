@@ -21,7 +21,8 @@ BEGIN
 
  resolver:=to_regprocedure('farm_v2_terrace.resolve_primary_tap_commit_authority_v1(uuid,text,uuid,date,smallint,smallint,text,timestamp with time zone)');
  SELECT relowner INTO owner_oid FROM pg_class WHERE oid='farm_v2_terrace.live_tiles_v1'::regclass;
- IF resolver IS NULL OR NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=resolver AND p.proowner=owner_oid
+ IF resolver IS NULL OR to_regclass('terrace_chest.native_tap_links_v1') IS NULL
+ OR NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=resolver AND p.proowner=owner_oid
    AND p.prokind='f' AND NOT p.prosecdef AND p.prorettype='jsonb'::regtype
    AND 'search_path=pg_catalog'=ANY(p.proconfig)
    AND NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0)
@@ -49,6 +50,9 @@ BEGIN
  IF jsonb_typeof(effect) IS DISTINCT FROM 'object'
   OR effect->'primaryOnly' IS DISTINCT FROM 'true'::jsonb
   OR effect->'treasureSettled' IS DISTINCT FROM 'true'::jsonb
+  OR NOT EXISTS(SELECT FROM terrace_chest.native_tap_links_v1 l
+    JOIN farm_v2_terrace_sealed_private.awards a ON (a.owner_id,a.id)=(l.actor_id,l.award_id)
+    WHERE (l.actor_id,l.request_key)=(p_actor,p_key) AND a.source_kind='tap' AND a.ordinal=1)
   OR effect->'eventSettled' IS DISTINCT FROM 'true'::jsonb
   OR NOT (effect?'event')
   OR (effect->'event'<>'null'::jsonb AND jsonb_typeof(effect->'event') IS DISTINCT FROM 'object')
@@ -70,6 +74,9 @@ BEGIN
 
  score:=farm_v2_terrace.reserve_personal_score_v1(
    p_actor,p_key,p_team,p_week,p_layer,atime,primary_kind,base,barrier_before);
+ IF score>0 THEN
+  INSERT INTO farm_v2_terrace.break_score_occurrence_v1(actor_id,request_key,occurred_at) VALUES(p_actor,p_key,atime);
+ END IF;
  UPDATE farm_v2_terrace.live_tiles_v1 SET barrier=barrier_after
   WHERE (week,team_id,layer_no,slot,barrier)=(p_week,p_team,p_layer,locked_slot,barrier_before);
  IF NOT FOUND THEN RAISE EXCEPTION 'TERRACE_PRIMARY_TILE_CHANGED'; END IF;

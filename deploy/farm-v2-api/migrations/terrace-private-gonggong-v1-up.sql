@@ -58,12 +58,16 @@ BEGIN
  -- NOT install it. A fixture may implement that contract only in isolation.
  resolver:=to_regprocedure('farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamp with time zone)');
  SELECT relowner INTO o FROM pg_class WHERE oid='farm_v2_terrace.live_gonggong_v1'::regclass;
- IF resolver IS NULL OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid=resolver AND proowner=o
+ IF resolver IS NULL OR to_regclass('terrace_chest.native_tap_links_v1') IS NULL
+ OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid=resolver AND proowner=o
     AND prokind='f' AND NOT prosecdef AND prorettype='jsonb'::regtype)
  THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
  EXECUTE 'SELECT farm_v2_terrace.resolve_gonggong_commit_authority_v1($1,$2,$3,$4,$5)'
   INTO proof USING p_actor,p_key,p_team,p_week,atime;
  IF jsonb_typeof(proof) IS DISTINCT FROM 'object' OR proof->'treasureSettled' IS DISTINCT FROM 'true'::jsonb
+ OR NOT EXISTS(SELECT FROM terrace_chest.native_tap_links_v1 l
+  JOIN farm_v2_terrace_sealed_private.awards a ON (a.owner_id,a.id)=(l.actor_id,l.award_id)
+  WHERE (l.actor_id,l.request_key)=(p_actor,p_key) AND a.source_kind='tap' AND a.ordinal=1)
  OR proof->'primaryOnly' IS DISTINCT FROM 'true'::jsonb OR jsonb_typeof(proof->'baseStrike') IS DISTINCT FROM 'number'
  OR jsonb_typeof(proof->'marks') IS DISTINCT FROM 'number'
  OR proof->>'baseStrike' !~ '^[0-9]{2,3}$' OR proof->>'marks' !~ '^[1-5]$'
@@ -75,6 +79,9 @@ BEGIN
  -- The shared score helper takes a finite-grid cap. Gonggong is unbreakable,
  -- so pass base as the cap and count the full effective natural base strike.
  points:=farm_v2_terrace.reserve_personal_score_v1(p_actor,p_key,p_team,p_week,13::smallint,atime,'mark',base,base);
+ IF points>0 THEN
+  INSERT INTO farm_v2_terrace.break_score_occurrence_v1(actor_id,request_key,occurred_at) VALUES(p_actor,p_key,atime);
+ END IF;
  UPDATE farm_v2_terrace.live_gonggong_v1 SET committed_strikes=strikes_before+1
  WHERE (week,team_id)=(p_week,p_team) AND is_open AND committed_strikes=strikes_before;
  IF NOT FOUND THEN RAISE EXCEPTION 'GONGGONG_LIFECYCLE_CHANGED'; END IF;

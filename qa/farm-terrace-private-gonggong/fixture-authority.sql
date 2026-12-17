@@ -17,6 +17,9 @@ BEGIN
  OR host(inet_server_addr()) IS DISTINCT FROM '127.0.0.1'
  THEN RAISE EXCEPTION 'GONGGONG_FIXTURE_LOCAL_PG16_REQUIRED'; END IF;
  INSERT INTO gonggong_fixture.simulated_draws VALUES(p_actor,p_key);
+ IF p_key<>'false-treasure-attestation' THEN
+  PERFORM terrace_chest.seal_native_tap_v1(p_actor,p_key,NULL,NULL,NULL);
+ END IF;
  -- Fixed fixtures, NEVER actual RNG, power, talisman/trade or chest rewards.
  RETURN jsonb_build_object('baseStrike',136,'marks',2,
    'primaryOnly',p_key<>'unsupported-t02','treasureSettled',p_key<>'treasure-not-settled');

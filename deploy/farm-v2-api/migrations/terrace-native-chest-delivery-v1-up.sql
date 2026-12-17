@@ -4,6 +4,7 @@ BEGIN;
 DO $preflight$
 BEGIN
  IF to_regprocedure('public.farm_v2_resolve_verified_wallet_owner(text)') IS NULL
+ OR to_regclass('farm_v2_terrace_sealed_private.rank_receipt') IS NULL
  OR to_regclass('public.farm_v2_terrace_fruit_grants') IS NULL
  OR to_regclass('public.farm_v2_terrace_fruit_orders') IS NULL
  OR NOT EXISTS(SELECT FROM pg_constraint WHERE conrelid='public.farm_v2_consumable_balances'::regclass
@@ -16,7 +17,7 @@ CREATE FUNCTION terrace_chest.credit_open_v1() RETURNS trigger LANGUAGE plpgsql 
 DECLARE
  w jsonb; item text; path text[]; held text; quantity_out integer;
 BEGIN
- IF NOT EXISTS(SELECT FROM terrace_chest.awards a WHERE (a.id,a.owner_id,a.reward,a.amount)=
+ IF NOT EXISTS(SELECT FROM farm_v2_terrace_sealed_private.awards a WHERE (a.id,a.owner_id,a.reward,a.amount)=
    (NEW.chest_id,NEW.owner_id,NEW.reward,NEW.amount) AND a.tier IS NOT NULL AND a.awarded_at<=NEW.granted_at)
  THEN RAISE EXCEPTION 'NATIVE_CHEST_OPEN_DOES_NOT_MATCH_SEAL'; END IF;
  SELECT warehouse_state INTO w FROM public.farm_v2_player_state WHERE user_id=NEW.owner_id::text FOR UPDATE;
@@ -69,7 +70,7 @@ DECLARE a uuid:=farm_v2_terrace_chest_delivery.actor_native_v1(p_actor); sealed 
 BEGIN
  IF a IS NULL THEN RETURN jsonb_build_object('status','unavailable'); END IF;
  SELECT coalesce(jsonb_object_agg(tier,n),'{}'::jsonb) INTO sealed FROM (
-  SELECT x.tier,count(*) n FROM terrace_chest.awards x WHERE x.owner_id=a AND x.tier IS NOT NULL
+  SELECT x.tier,count(*) n FROM farm_v2_terrace_sealed_private.awards x WHERE x.owner_id=a AND x.tier IS NOT NULL
     AND NOT EXISTS(SELECT FROM terrace_chest.native_open_events e WHERE e.chest_id=x.id) GROUP BY x.tier
  ) s;
  RETURN jsonb_build_object('status','ok','sealed',sealed);
@@ -86,7 +87,7 @@ BEGIN
  -- Align the native pot/fruit/warehouse lock order; repeat calls serialize.
  PERFORM FROM public.farm_v2_player_state WHERE user_id=a::text FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','unavailable'); END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('terrace-chest/owner/'||a::text,0));
+ PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-terrace-sealed:'||a::text,0));
  SELECT * INTO old FROM terrace_chest.open_receipts WHERE (owner_id,request_id)=(a,p_request);
  IF FOUND THEN
   IF (old.tier,old.requested) IS DISTINCT FROM (p_tier,p_count) THEN RETURN jsonb_build_object('status','request_conflict'); END IF;
@@ -94,7 +95,7 @@ BEGIN
  END IF;
  atime:=clock_timestamp();
  WITH todo AS MATERIALIZED(
-  SELECT x.id,x.seq,x.awarded_at,x.reward,x.amount FROM terrace_chest.awards x
+  SELECT x.id,x.seq,x.awarded_at,x.reward,x.amount FROM farm_v2_terrace_sealed_private.awards x
   WHERE x.owner_id=a AND x.tier=p_tier AND x.awarded_at<=atime
    AND NOT EXISTS(SELECT FROM terrace_chest.native_open_events e WHERE e.chest_id=x.id)
   ORDER BY x.awarded_at,x.seq LIMIT p_count
@@ -110,6 +111,12 @@ BEGIN
  INTO opened;
  INSERT INTO terrace_chest.open_receipts(owner_id,request_id,tier,requested,receipt)
  VALUES(a,p_request,p_tier,p_count,opened);
+ -- Evidence mirrors the sealed award ID and transaction receipt; this never
+ -- credits inventory or issues a second award.
+ INSERT INTO farm_v2_terrace_sealed_private.opened_evidence(chest_id,owner_id,source_kind,native_receipt,receipt_ordinal,opened_at)
+ SELECT x.id,a,x.source_kind,p_request,e.ordinal::integer,atime
+ FROM jsonb_array_elements(opened->'items') WITH ORDINALITY e(item,ordinal)
+ JOIN farm_v2_terrace_sealed_private.awards x ON x.id=(e.item->>'chest_id')::uuid AND x.owner_id=a;
  RETURN opened;
 END $mine$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA terrace_chest FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;

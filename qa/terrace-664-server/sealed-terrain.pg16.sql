@@ -11,6 +11,10 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 \ir ../../lib/db/migrations/0027_farm_v2_terrace_sealed_geometry.sql
+\if :{?break_snapshot}
+\ir break-week-snapshot.pg16.sql
+\quit
+\endif
 \if :{?primary_tap}
 \ir private-primary-tap.pg16.sql
 \quit

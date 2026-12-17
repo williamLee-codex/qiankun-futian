@@ -14,10 +14,20 @@ const run=(sql)=>execFileSync(psql,[...opts,"-f","-"],{env,input:sql,encoding:"u
 assert.equal(run("select host(inet_server_addr())||':'||current_database()||':'||(current_setting('server_version_num')::int/10000)"),
  "127.0.0.1:farm_gonggong_atomic_fixture:16");
 const file=(path)=>readFileSync(fileURLToPath(new URL(path,import.meta.url)),"utf8");
-run("create role anon NOLOGIN; create role authenticated NOLOGIN; create role farm_v2_runtime NOLOGIN;");
+run("create role anon NOLOGIN; create role authenticated NOLOGIN; create role service_role NOLOGIN; create role farm_v2_runtime NOLOGIN;");
 for(const migration of ["terrace-grid-read-v1","terrace-team-seats-v1","terrace-live-counters-v1","terrace-private-tap-lock-v1",
- "terrace-mutation-receipts-v1","terrace-personal-score-receipts-v1","terrace-private-gonggong-v1"])
+ "terrace-mutation-receipts-v1","terrace-personal-score-receipts-v1","terrace-break-week-snapshot-v1","terrace-private-gonggong-v1"])
  run(file("../../deploy/farm-v2-api/migrations/"+migration+"-up.sql"));
+run(file("../../lib/db/migrations/0002_farm_v2_game_baseline.sql"));
+run("CREATE TABLE public.core_wallets(owner_id uuid PRIMARY KEY);");
+run(file("../../deploy/farm-v2-api/migrations/terrace-native-chest-awards-v1-up.sql"));
+run(`CREATE FUNCTION public.farm_v2_resolve_verified_wallet_owner(p_user_id text) RETURNS uuid
+ LANGUAGE sql STABLE SET search_path=pg_catalog AS $fixture$
+ SELECT user_id::uuid FROM public.farm_v2_player_state
+ WHERE user_id=p_user_id AND current_database()='farm_gonggong_atomic_fixture' AND inet_server_addr()='127.0.0.1'::inet;
+ $fixture$;
+ REVOKE ALL ON FUNCTION public.farm_v2_resolve_verified_wallet_owner(text) FROM PUBLIC;`);
+run(file("../../deploy/farm-v2-api/migrations/terrace-native-chest-tap-source-v1-up.sql"));
 const raw=file("../../artifacts/qiankun-farm/src/game/v2/terrace664/terrain-664-v1.json");
 assert.equal(createHash("sha256").update(raw).digest("hex"),"7286baf03867a36908ee74b409767446536d6252651f5e290dce8d965a7b402a");
 const layout=JSON.parse(raw).layers;
@@ -28,7 +38,10 @@ const scoped="'"+week+"','"+team+"'";
 const terra=layout.flatMap(l=>l.tiles.map(m=>[l.layer,l.tiles.length,m.slot,m.kind,m.row,m.col,m.waterEdge]));
 assert.equal(terra.length,664);
 assert.equal(run(`select has_function_privilege('farm_v2_runtime','farm_v2_terrace.commit_private_gonggong_v1(uuid,text,uuid,date)','EXECUTE')`),"f");
-run(`INSERT INTO farm_v2_terrace.weeks_v1 VALUES('${week}');
+run(`INSERT INTO public.farm_v2_player_state(user_id,access_state,warehouse_state,mission_state,pet_state,farmer_state)
+ VALUES('${actor}','{}','{}','{}','{}','{}');
+ INSERT INTO public.core_wallets VALUES('${actor}');
+ INSERT INTO farm_v2_terrace.weeks_v1 VALUES('${week}');
  INSERT INTO farm_v2_terrace.team_weeks_v1 VALUES(${scoped});
  INSERT INTO farm_v2_terrace.team_seats_v1(week,team_id,seat_no,occupant_id,occupant_team_lane,seated_at,role,role_ordinal,is_selected)
  VALUES(${scoped},1,'${actor}',1,clock_timestamp()-interval '1 minute','captain',1,true);
@@ -62,7 +75,7 @@ const state=()=>run(`select
 assert.equal(state(),"true:0:0:0:0:0:0:0:0:0");
 assert.match(run(`BEGIN; ${hit("rollback")} ROLLBACK;`),/"damage": 136/);
 assert.equal(state(),"true:0:0:0:0:0:0:0:0:0");
-for(const name of ["unsupported-t02","treasure-not-settled"]){
+for(const name of ["unsupported-t02","treasure-not-settled","false-treasure-attestation"]){
  run(`DO $failure$ BEGIN BEGIN PERFORM farm_v2_terrace.commit_private_gonggong_v1('${actor}','${name}','${team}','${week}');
  RAISE EXCEPTION 'EXPECTED_REFUSAL'; EXCEPTION WHEN raise_exception THEN
  IF SQLERRM<>'GONGGONG_AUTHORITY_UNCONFIRMED' THEN RAISE; END IF;
@@ -111,6 +124,7 @@ try{
  await a.call("COMMIT;");
  assert.deepEqual(JSON.parse(await distinct),{status:"ok",damage:136,marks:2});
  assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
+ assert.equal(run("select count(*) from terrace_chest.native_tap_links_v1"),"3");
  assert.deepEqual(JSON.parse(run(hit("no-assist-conversion"))),{status:"daily_limit"});
  assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
  assert.equal(run("select count(*) from information_schema.columns where table_schema='farm_v2_terrace' and table_name='live_gonggong_v1' and column_name ~ 'barrier|hit_points|health'"),"0");

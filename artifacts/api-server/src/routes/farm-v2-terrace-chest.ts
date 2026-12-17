@@ -88,8 +88,9 @@ const checkNative=`select pg_get_functiondef(r.oid)||chr(10)||pg_get_functiondef
   join pg_catalog.pg_proc q using(oid) cross join lateral aclexplode(coalesce(q.proacl,acldefault('f',q.proowner))) a where a.grantee=0)
  and to_regclass('farm_v2_terrace_chest_delivery.native_gate_v1') is not null
  and (select count(*) from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='terrace_chest' and c.relname in ('awards','native_open_events','open_receipts')
-   and c.relrowsecurity and not has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))=3)
+  where ((n.nspname='terrace_chest' and c.relname in ('native_open_events','open_receipts'))
+      or (n.nspname='farm_v2_terrace_sealed_private' and c.relname in ('awards','opened_evidence','source_watermark')))
+   and c.relrowsecurity and not has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))=5)
  ready from pg_catalog.pg_proc r join pg_catalog.pg_proc o on o.oid=to_regprocedure($2)
  join pg_catalog.pg_roles u on u.rolname=current_user where r.oid=to_regprocedure($1)`;
 const chestSignatures=["farm_v2_terrace_chest_delivery.read_mine(uuid)",

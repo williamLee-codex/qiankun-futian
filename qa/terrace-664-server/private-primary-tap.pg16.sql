@@ -6,6 +6,18 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-mutation-receipts-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-personal-score-receipts-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-clock-safe-tap-v1-up.sql
+\ir ../../lib/db/migrations/0002_farm_v2_game_baseline.sql
+CREATE TABLE public.core_wallets(owner_id uuid PRIMARY KEY);
+\ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-awards-v1-up.sql
+CREATE FUNCTION public.farm_v2_resolve_verified_wallet_owner(p_user_id text) RETURNS uuid
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $fixture$
+ SELECT user_id::uuid FROM public.farm_v2_player_state
+ WHERE user_id=p_user_id AND current_database()='farm_terrace_sealed_local'
+   AND inet_server_addr()='127.0.0.1'::inet
+$fixture$;
+REVOKE ALL ON FUNCTION public.farm_v2_resolve_verified_wallet_owner(text) FROM PUBLIC;
+\ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-tap-source-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-break-week-snapshot-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-primary-tap-v1-up.sql
 
 DO $setup$
@@ -15,6 +27,9 @@ DECLARE a constant uuid:='d3000000-0000-4000-8000-000000000010';
 BEGIN
  SELECT week,weekly_closed INTO w,closed FROM farm_v2_terrace.live_clock_v1(clock_timestamp());
  IF closed THEN RAISE EXCEPTION 'RUN_PRIMARY_FIXTURE_OUTSIDE_WEEKLY_CLOSURE'; END IF;
+ INSERT INTO public.farm_v2_player_state(user_id,access_state,warehouse_state,mission_state,pet_state,farmer_state)
+ VALUES (a::text,'{}','{}','{}','{}','{}');
+ INSERT INTO public.core_wallets VALUES(a);
  INSERT INTO farm_v2_terrace.weeks_v1 VALUES(w);
  INSERT INTO farm_v2_terrace.team_weeks_v1 VALUES(w,t);
  INSERT INTO farm_v2_terrace.team_seats_v1(week,team_id,seat_no,occupant_id,occupant_team_lane,seated_at,role,role_ordinal)
@@ -34,6 +49,9 @@ BEGIN
  IF current_database()<>'farm_terrace_sealed_local' OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet
  THEN RAISE EXCEPTION 'SYNTHETIC_PRIMARY_FIXTURE_ONLY'; END IF;
  INSERT INTO pg_temp.fixture_treasure_draw VALUES(p_key);
+ IF p_key<>'false-attestation' THEN
+  PERFORM terrace_chest.seal_native_tap_v1(p_actor,p_key,NULL,NULL,NULL);
+ END IF;
  RETURN jsonb_build_object('primaryOnly',true,'treasureSettled',p_key<>'bad-treasure','eventSettled',true,
   'layerRewardSettled',p_key<>'last-without-reward','event',NULL,'baseStrike',136,'primaryDamage',204,
   'marks',CASE WHEN p_kind='mark' THEN 2 ELSE 0 END);
@@ -63,7 +81,13 @@ BEGIN
   RAISE EXCEPTION 'UNSETTLED_PRIMARY_ACCEPTED';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_PRIMARY_AUTHORITY_UNCONFIRMED' THEN RAISE; END IF;
  END;
+ BEGIN
+  PERFORM farm_v2_terrace.commit_private_primary_tap_v1(a,'false-attestation',t,w,1::smallint,1::smallint,false);
+  RAISE EXCEPTION 'UNBOUND_AWARD_ATTESTATION_ACCEPTED';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_PRIMARY_AUTHORITY_UNCONFIRMED' THEN RAISE; END IF;
+ END;
  IF (SELECT count(*) FROM pg_temp.fixture_treasure_draw)<>2
+ OR (SELECT count(*) FROM terrace_chest.native_tap_links_v1)<>2
  OR (SELECT count(*) FROM farm_v2_terrace.personal_score_receipts_v1)<>2
  OR (SELECT effective_base_breaks FROM farm_v2_terrace.live_actor_team_scores_v1)<>256
  OR (SELECT harmony FROM farm_v2_terrace.live_team_scores_v1)<>324
@@ -85,6 +109,7 @@ BEGIN
  (SELECT effective_base_breaks FROM farm_v2_terrace.live_actor_team_scores_v1)<>302
  OR (SELECT count(*) FROM farm_v2_terrace.personal_score_receipts_v1)<>3
  OR (SELECT count(*) FROM farm_v2_terrace.mutation_receipts_v1)<>4
+ OR (SELECT count(*) FROM terrace_chest.native_tap_links_v1)<>4
  OR has_function_privilege('farm_v2_runtime','farm_v2_terrace.commit_private_primary_tap_v1(uuid,text,uuid,date,smallint,smallint,boolean)','EXECUTE')
  THEN RAISE EXCEPTION 'PRIMARY_ASSIST_OR_BOUNDARY'; END IF;
 END $proof$;

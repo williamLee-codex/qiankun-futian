@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage,[switch]$NativeChest,[switch]$NativeChestRace)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage,[switch]$NativeChest,[switch]$NativeChestRace,[switch]$NativeChestSource)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -27,12 +27,13 @@ try {
  $slice=Join-Path $dir 'schema.sql'
  [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
  $testargs=@()
- if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage,$NativeChest,$NativeChestRace).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
+ if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage,$NativeChest,$NativeChestRace,$NativeChestSource).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
  if($Race){$testargs=@('-v','race_only=1')}
  if($ViewOnly){$testargs=@('-v','view_only=1')}
  if($DisplayOnly){$testargs=@('-v','display_only=1')}
  if($NativeChest){$testargs=@('-v','native_chest=1')}
  if($NativeChestRace){$testargs=@('-v','native_chest=1','-v','native_chest_race=1')}
+ if($NativeChestSource){$testargs=@('-v','native_chest=1','-v','native_chest_source=1')}
  if($ForwardPackage){
   $forward=Join-Path $dir 'commerce-forward.sql'
   & node (Join-Path $repo 'deploy/farm-v2-api/migrations/assemble-terrace-commerce-forward.mjs') $forward --isolated-only
