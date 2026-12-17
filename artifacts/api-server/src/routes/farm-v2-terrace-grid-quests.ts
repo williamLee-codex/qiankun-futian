@@ -16,6 +16,27 @@ type SettledRankSource = {
 };
 
 type QuestsProvider = (actorId: string) => Promise<SettledRankSource | null>;
+type Query = (sql:string,values:string[])=>Promise<{rows:Record<string,unknown>[]}>;
+const sourceAttestation = `select coalesce((
+ select current_user=session_user and current_user='farm_v2_runtime' and not r.rolsuper and not r.rolbypassrls
+   and p.provolatile='s' and p.prosecdef and 'search_path=pg_catalog'=any(p.proconfig)
+   and has_function_privilege(current_user,p.oid,'EXECUTE')
+   and not has_function_privilege('anon',p.oid,'EXECUTE')
+   and not has_function_privilege('authenticated',p.oid,'EXECUTE')
+   and not has_schema_privilege(current_user,'farm_v2_terrace_sealed_private','USAGE')
+ from pg_catalog.pg_proc p join pg_catalog.pg_roles r on r.rolname=current_user
+ where p.oid=to_regprocedure('public.farm_v2_read_break_championships_v1(uuid)')
+ ),false) as ready`;
+
+export function terraceBreakMedalSource(query:Query,env:()=>NodeJS.ProcessEnv=()=>process.env):QuestsProvider{
+ return async actor=>{
+  if(!farmUuid.test(actor)||env().FARM_V2_TERRACE_BREAK_MEDALS_READ_V1!=="1")return null;
+  if((await query(sourceAttestation,[])).rows[0]?.ready!==true)return null;
+  const {rows}=await query("select public.farm_v2_read_break_championships_v1($1::uuid) as result",[actor]);
+  const wins=rows.length===1?eligibleWins(rows[0].result,actor):undefined;
+  return wins===undefined?null:{authority:"eligible_settled_break_championships",actorId:actor,wins};
+ };
+}
 
 function eligibleWins(value: unknown, actor: string): number | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return;

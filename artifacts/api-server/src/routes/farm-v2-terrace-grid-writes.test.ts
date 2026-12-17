@@ -59,9 +59,11 @@ it("only returns an actual tier-matching sprite code and separately validates th
     quota:{stamp_remaining:2,assist_remaining:0,remaining:2},event};
   const run=vi.fn<()=>Promise<unknown>>().mockResolvedValueOnce(ok)
     .mockResolvedValueOnce({...ok,event:{...event,sprite_code:"resonance-01"}})
-    .mockResolvedValueOnce({...ok,event:{...event,code:"initial-02"}});
+    .mockResolvedValueOnce({...ok,event:{...event,code:"initial-02"}})
+    .mockResolvedValueOnce({...ok,event:{...event,event_id:undefined}});
   const handler=createFarmTerraceGridWrite("tap",()=>true,run);
   expect(await call(handler)).toMatchObject({status:200,data:{event}});
+  expect((await call(handler)).status).toBe(503);
   expect((await call(handler)).status).toBe(503);
   expect((await call(handler)).status).toBe(503);
 });

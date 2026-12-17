@@ -2,15 +2,13 @@ import express from "express";
 import { once } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
+import { sealedLayer } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 
 const actor = "00000000-0000-4000-8000-000000000101";
 const teamId = "00000000-0000-4000-8000-000000000201";
 const snapshot = {
   status: "ok", teamId, week: "2026-12-14", layer: 12, cleared_layers: 11, buzhou_open: false,
-  slots: Array.from({length: 120}, (_, slot) => ({
-    slot, row: Math.floor(slot / 19), col: slot % 19,
-    material: "rock", barrier: 400, cleared: false,
-  })),
+  slots: [...sealedLayer(12).slots],
   layers: [{layer:1,cleared:true,remaining:0},{layer:12,cleared:false,remaining:400}],
   quota: {stamp_remaining: 3, assist_remaining: 0, remaining: 3},
   marks: 0, breaks: 0, harmony: 0, gonggong: {barrier: 0, marks: 0},
@@ -61,5 +59,22 @@ describe("Farm 664 live grid reader boundary", () => {
     expect((await read(ready({...snapshot,slots:snapshot.slots.slice(0,110)}))).status).toBe(503);
     expect((await read(ready({...snapshot,slots:[{...snapshot.slots[0],barrier:401},...snapshot.slots.slice(1)]}))).status).toBe(503);
     expect((await read(ready({...snapshot, seats:[{...snapshot.seats[0],actorId:actor}]}))).status).toBe(503);
+  });
+  it("rejects a different material even when its position and remaining HP are plausible",async()=>{
+    const first=snapshot.slots[0]!;
+    const slot={...first,material:first.material==="soil"?"root":"soil",barrier:60};
+    const pg=vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>()
+      .mockResolvedValueOnce({rows:[{ready:true}]})
+      .mockResolvedValueOnce({rows:[{result:{...snapshot,slots:[slot,...snapshot.slots.slice(1)]}}]});
+    expect((await read(pg)).status).toBe(503);
+  });
+  it("does not repeat an event occurrence or display artwork with no occurrence identifier",async()=>{
+    const event={tier:1,at:123,label:"event",sprite_code:"initial-01",event_id:"00000000-0000-4000-8000-000000000301"};
+    for(const events of [[event,{...event,at:124}],[{...event,event_id:undefined}]]){
+      const pg=vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>()
+        .mockResolvedValueOnce({rows:[{ready:true}]})
+        .mockResolvedValueOnce({rows:[{result:{...snapshot,events}}]});
+      expect((await read(pg)).status).toBe(503);
+    }
   });
 });

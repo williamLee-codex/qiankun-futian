@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
 import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseTerraceSnapshot } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
+import { terrainDrift } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 type Query = (sql: string, values: string[]) => Promise<{rows: Record<string, unknown>[]}>;
@@ -40,9 +41,13 @@ export function safeSnapshot(value: unknown, actor: string) {
     !safeList(raw.events, ["at","tier","label","sprite_code","code","event_code","event_id"]) ||
     !fields(raw.quota, ["stamp_remaining","assist_remaining","remaining"]) ||
     !fields(raw.gonggong, ["barrier","marks"])) return false;
+  const eventIds=new Set<string>();
   for(const event of raw.events as Record<string,unknown>[]) {
     const codes=[event.sprite_code,event.code,event.event_code].filter(c=>c!==undefined);
-    if((event.event_id!==undefined && (typeof event.event_id!=="string" || !uuid.test(event.event_id))) ||
+    if((event.event_id!==undefined||codes.length>0) && (typeof event.event_id!=="string" ||
+       !uuid.test(event.event_id)||eventIds.has(event.event_id.toLowerCase())))return false;
+    if(typeof event.event_id==="string")eventIds.add(event.event_id.toLowerCase());
+    if(
        (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
           typeof event.tier!=="number" || !eventArtName(event.tier,"",codes[0])))) return false;
   }
@@ -62,6 +67,7 @@ export function safeSnapshot(value: unknown, actor: string) {
   if (v.slots.length !== layerSize ||
     new Set(v.slots.map(s=>s.row+":"+s.col)).size !== layerSize ||
     v.slots.some(s=>s.slot < 0 || s.slot >= layerSize || s.row!==Math.floor(s.slot/cols) || s.col!==s.slot%cols || s.barrier > HP[s.material] || s.cleared !== (s.barrier===0))) return false;
+  if(v.layer<=12 && terrainDrift(v.layer,v.slots).length>0)return false;
   return (raw.slots as {cleared?:unknown}[]).every(cell=>typeof cell.cleared==="boolean");
 }
 

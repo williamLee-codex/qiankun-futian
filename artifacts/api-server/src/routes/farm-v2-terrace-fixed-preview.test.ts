@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { get } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { createFarmTerraceFixedPreviewRead } from "./farm-v2-terrace-fixed-preview";
+import { sealedLayer } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 
 const actor = "27c600af-0d47-402f-bcb8-ad34679a2acc";
 const binding = { host: "farm-v2-integration-release-fixed-example.vercel.app", buildSha: "1".repeat(40), branch: "qa/farm-fixed-terrain-preview" };
@@ -13,9 +14,7 @@ const env = {
 const snapshot = {
   status: "ok", teamId: "00000000-0000-4000-8000-000000000201",
   week: "2026-12-14", layer: 1, cleared_layers: 0, buzhou_open: false,
-  slots: Array.from({ length: 16 }, (_, slot) => ({
-    slot, row: Math.floor(slot / 7), col: slot % 7, material: "soil", barrier: 120, cleared: false,
-  })),
+  slots: [...sealedLayer(1).slots],
   layers: [{ layer: 1, remaining: 1920, cleared: false }],
   quota: { stamp_remaining: 3, assist_remaining: 0, remaining: 3 },
   marks: 0, breaks: 0, harmony: 0, gonggong: { barrier: 0, marks: 0 },

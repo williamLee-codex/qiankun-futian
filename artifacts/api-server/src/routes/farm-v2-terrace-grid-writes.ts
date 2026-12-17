@@ -67,7 +67,7 @@ function verifiedReply(value:unknown, command:Command) {
         (value.event!=null && (!obj(value.event) || !only(value.event,["tier","at","label","sprite_code","code","event_code","event_id"]))))) return;
     if(operation==="tap" && obj(value.event)) {
       const codes=[value.event.sprite_code,value.event.code,value.event.event_code].filter(c=>c!==undefined);
-      if((value.event.event_id!==undefined && (typeof value.event.event_id!=="string" || !uuid.test(value.event.event_id))) ||
+      if(((value.event.event_id!==undefined||codes.length>0) && (typeof value.event.event_id!=="string" || !uuid.test(value.event.event_id))) ||
          (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
            typeof value.event.tier!=="number" || !eventArtName(value.event.tier,"",codes[0])))) return;
     }
