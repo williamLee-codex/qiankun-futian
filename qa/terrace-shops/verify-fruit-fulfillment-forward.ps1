@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage,[switch]$NativeChest,[switch]$NativeChestRace)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -27,10 +27,12 @@ try {
  $slice=Join-Path $dir 'schema.sql'
  [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
  $testargs=@()
- if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
+ if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage,$NativeChest,$NativeChestRace).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
  if($Race){$testargs=@('-v','race_only=1')}
  if($ViewOnly){$testargs=@('-v','view_only=1')}
  if($DisplayOnly){$testargs=@('-v','display_only=1')}
+ if($NativeChest){$testargs=@('-v','native_chest=1')}
+ if($NativeChestRace){$testargs=@('-v','native_chest=1','-v','native_chest_race=1')}
  if($ForwardPackage){
   $forward=Join-Path $dir 'commerce-forward.sql'
   & node (Join-Path $repo 'deploy/farm-v2-api/migrations/assemble-terrace-commerce-forward.mjs') $forward --isolated-only
@@ -40,6 +42,35 @@ try {
 
  & "$bin/psql.exe" @common -d farm_fruit_fulfillment_forward_pg16 -v ('consumable_ddl='+$slice.Replace('\','/')) @testargs -f (Join-Path $repo 'qa/terrace-shops/fruit-fulfillment-forward.test.sql')
  if($LASTEXITCODE){throw 'Forward migration validation failed'}
+ if($NativeChest){
+  $ts=[IO.File]::ReadAllText((Join-Path $repo 'artifacts/api-server/src/routes/farm-v2-terrace-chest.ts'))
+  $sqlMatch=[regex]::Match($ts,'const checkNative=`([\s\S]+?)`;')
+  if(!$sqlMatch.Success){throw 'Could not locate the actual native attestation SQL'}
+  $sql=$sqlMatch.Groups[1].Value.Replace('$1',"'farm_v2_terrace_chest_delivery.read_mine(uuid)'").Replace('$2',"'farm_v2_terrace_chest_delivery.open_mine(uuid,uuid,text,integer)'")
+  $data="SET SESSION AUTHORIZATION farm_v2_runtime; SELECT ready::text||':'||encode(sha256(convert_to(definition,'UTF8')),'hex') FROM ($sql) q;"
+  $hash=& "$bin/psql.exe" @common -Atq -d farm_fruit_fulfillment_forward_pg16 -c $data
+  if($LASTEXITCODE -or $hash -notmatch '^true:[a-f0-9]{64}$'){throw 'Actual native chest attestation did not pass'}
+  Write-Output ("TERRACE_NATIVE_CHEST_ATTESTATION_"+$hash)
+ }
+ if($NativeChestRace){
+  $call="SELECT farm_v2_terrace_chest_delivery.open_mine('d4000000-0000-4000-8000-000000000100','d4000000-0000-4000-8000-000000000102','X',2147483647);"
+  $workers=@()
+  foreach($name in @('chest-one','chest-two')){
+   $sqlPath=Join-Path $dir "$name.sql"
+   [IO.File]::WriteAllText($sqlPath,("BEGIN;"+[Environment]::NewLine+"SET SESSION AUTHORIZATION farm_v2_runtime;"+[Environment]::NewLine+$call+[Environment]::NewLine+"SELECT pg_sleep(0.8); COMMIT;"))
+   $cmd=@($common)+@('-d','farm_fruit_fulfillment_forward_pg16','-Atq','-f',('"' + $sqlPath + '"'))
+   $workers+=Start-Process -FilePath "$bin/psql.exe" -ArgumentList $cmd -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $dir "$name.out") -RedirectStandardError (Join-Path $dir "$name.err")
+  }
+  foreach($worker in $workers){
+   if(!$worker.WaitForExit(10000) -or $worker.ExitCode){Get-Content (Join-Path $dir 'chest-one.err'),(Join-Path $dir 'chest-two.err');throw 'Chest race failed'}
+  }
+  $f=[IO.File]::ReadAllText((Join-Path $dir 'chest-one.out')).Trim()
+  if(!$f -or $f -cne [IO.File]::ReadAllText((Join-Path $dir 'chest-two.out')).Trim()){throw 'Chest race did not replay identical receipt'}
+  $proof="SELECT CASE WHEN (SELECT count(*) FROM terrace_chest.native_open_events)=1 AND (SELECT count(*) FROM terrace_chest.open_receipts)=1 AND (SELECT sum(creation) FROM public.farm_v2_terrace_fruit_grants WHERE user_id='d4000000-0000-4000-8000-000000000100')=3 THEN 'TERRACE_NATIVE_CHEST_CONCURRENT_PASS' ELSE 'CHEST_DOUBLE_CREDIT' END"
+  $got=& "$bin/psql.exe" @common -Atq -d farm_fruit_fulfillment_forward_pg16 -c $proof
+  if($LASTEXITCODE -or $got -ne 'TERRACE_NATIVE_CHEST_CONCURRENT_PASS'){throw 'Chest race left more than one asset credit'}
+  Write-Output $got
+ }
  if($Race){
   $call="SELECT public.farm_v2_terrace_fruit_shop_order('b1000000-0000-4000-8000-000000000100','b1000000-0000-4000-8000-000000000101','spirit-beast-food',2);"
   function Start-QARace([string]$Name,[int]$WaitMilliseconds){

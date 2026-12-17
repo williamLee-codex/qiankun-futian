@@ -9,6 +9,7 @@ END $local$;
 CREATE ROLE farm_v2_runtime NOLOGIN;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
 \ir ../../lib/db/migrations/0002_farm_v2_game_baseline.sql
 \i :consumable_ddl
 \if :{?forward_package}
@@ -84,6 +85,10 @@ BEGIN
 END $view$;
 RESET SESSION AUTHORIZATION;
 \echo FRUIT_TREASURE_READ_PG16_PASS
+\quit
+\endif
+\if :{?native_chest}
+\ir terrace-native-chest.test.sql
 \quit
 \endif
 \if :{?display_only}

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$TeamGrid,[switch]$PrimaryTap)
 $ErrorActionPreference='Stop'
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
 $dir=Join-Path $env:TEMP ('farm-terrace-sealed-'+[guid]::NewGuid().ToString('N'))
@@ -22,6 +22,7 @@ try {
  if($LASTEXITCODE){throw 'Local PostgreSQL database creation failed'}
  $argsForProof=@()
  if($TeamGrid){$argsForProof=@("-v","team_grid=1")}
+ if($PrimaryTap){$argsForProof=@("-v","primary_tap=1")}
  & "$bin/psql.exe" @common -d farm_terrace_sealed_local @argsForProof -f (Join-Path $PSScriptRoot 'sealed-terrain.pg16.sql')
  if($LASTEXITCODE){throw 'Native sealed terrain validation failed'}
 } finally {

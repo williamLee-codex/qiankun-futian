@@ -324,9 +324,9 @@ export type TalismanSpec = {
 /** Approved catalogue: tian-gong-talismans-shop-20261214 plus the 12/17 authority index. */
 export const TALISMANS: readonly TalismanSpec[] = [
   { code: "T01", name: "天工保底符", grade: "凡藏", zhu: 8, bodhi: 0, weeklySupply: 5, weeklyUseCap: 5, order: 1,
-    effect: "三次印記敲擊至少三枚，不足三枚補至三枚", buzhou: true },
+    effect: "接下來三次印記敲擊，每次不足三枚時補至三枚", buzhou: true },
   { code: "T02", name: "天工增擊符", grade: "靈藏", zhu: 12, bodhi: 3, weeklySupply: 5, weeklyUseCap: 5, order: 2,
-    effect: "命中期間每擊追加一次基礎傷害", buzhou: true },
+    effect: "接下來三次印記敲擊，各有五成機率追加一次基礎傷害，不另扣敲擊或其他靈符次數", buzhou: true },
   { code: "T03", name: "天工滿印符", grade: "凡藏", zhu: 5, bodhi: 0, weeklySupply: 1, weeklyUseCap: 1, order: 3,
     effect: "印記敲擊固定五枚，覆寫保底與其他印記加成", buzhou: true },
   { code: "T04", name: "天工破岩符", grade: "凡藏", zhu: 6, bodhi: 0, weeklySupply: 3, weeklyUseCap: 3, order: 4,
