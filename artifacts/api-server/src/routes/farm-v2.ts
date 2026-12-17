@@ -1,3 +1,4 @@
+import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
 import { readCommittedFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
@@ -309,6 +310,11 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+mountFarmV2MountainRead(router, async owner => {
+  const { rows } = await pool.query(
+    "SELECT public.farm_v2_mountain_canonical_snapshot($1::uuid) AS result", [owner]);
+  return rows.length === 1 ? rows[0].result : null;
+});
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
