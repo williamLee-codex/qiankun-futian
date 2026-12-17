@@ -24,8 +24,8 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
   </dialog>;
 }
 
-export function FarmHallSceneTour({visit,onReturn,interiors}:{
-  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;
+export function FarmHallSceneTour({visit,onReturn,interiors,backRef}:{
+  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;backRef?:{current:(()=>void | false)|null};
 }) {
   const [inside,setInside]=useState(false);
   const opening=useRef(false);
@@ -38,9 +38,16 @@ export function FarmHallSceneTour({visit,onReturn,interiors}:{
   const title=mountain?"靈山":expansionEntryNames[visitId];
   const stem=visitId==="terrace"?null:(import.meta.env.BASE_URL??"/")+"images/farm/halls/"+names[visitId];
   const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"?"farm-v2-terrace-entry-status":undefined;
+  const backToExterior = () => { opening.current=false; returning.current=true; setInside(false); };
+  useEffect(() => {
+    if (!backRef || !inside || !interior || !label) return;
+    const close = () => { backToExterior(); return false as const; };
+    backRef.current = close;
+    return () => { if (backRef.current === close) backRef.current = null; };
+  }, [backRef, inside, interior, label]);
   if(inside&&interior&&label) {
     const back=()=>{opening.current=false;returning.current=true;setInside(false);};
-    return <HallInterior label={label} back={back}>{interior(back)}</HallInterior>;
+    return <HallInterior label={label} back={backToExterior}>{interior(backToExterior)}</HallInterior>;
   }
   return <Dialog open onOpenChange={open=>{if(!open)onReturn();}}>
     <DialogContent aria-describedby={description} className="farm-v2-hall-tour [&>button.absolute]:hidden" data-hall={visitId}

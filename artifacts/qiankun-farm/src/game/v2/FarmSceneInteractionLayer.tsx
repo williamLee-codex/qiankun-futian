@@ -64,6 +64,7 @@ export function FarmSceneInteractionLayer(props: {
   friendsTargetRef?: Ref<HTMLButtonElement>;
   onReturnHome?: () => void;
   onRefresh?: () => unknown;
+  onCaveBackChange?: (layer: { close: () => void | false } | null) => void;
   onExpansionOpen?: FarmExpansionOpen;
 }) {
   const visitingCave = props.readOnly === true && props.startInCave === true;
@@ -98,6 +99,19 @@ export function FarmSceneInteractionLayer(props: {
     setLingyunOpen(false);
     opener?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    const publish = props.onCaveBackChange;
+    if (!publish || !interior || visitingCave) return;
+    publish({ close: () => {
+      if (caveDisplayOpener.current) {
+        closeCaveDisplay();
+        return false; // The cave remains under the closed display.
+      }
+      setInterior(false);
+      return undefined;
+    } });
+    return () => publish(null);
+  }, [props.onCaveBackChange, interior, visitingCave, closeCaveDisplay]);
   useEffect(() => {
     if (!interior) {
       caveDisplayOpener.current = null;
