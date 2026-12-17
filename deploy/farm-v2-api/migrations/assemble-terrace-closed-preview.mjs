@@ -15,6 +15,7 @@ const parts=[
   "native-talisman-bag","native-chest-awards",
  ].map(x=>migration+"terrace-"+x+"-v1-up.sql"),
  "artifacts/api-server/docs/sql/farm-v2-terrace-rank-publication-private.sql",
+ "artifacts/api-server/docs/sql/farm-v2-terrace-break-medals-verified-read.review.sql",
  ...[
   "native-chest-delivery","native-chest-draw","native-chest-tap-source","private-break-chest-preparation",
   "private-gonggong","private-layer-fruit","private-damage-spells","private-obstacle-events",
@@ -28,8 +29,12 @@ const contents=parts.map(p=>{
  const raw=readFileSync(new URL(p,root),"utf8").replace(/\r\n/g,"\n");
  const hasWrapper=[...raw.matchAll(/^BEGIN;$/gm)].length===1 &&
    [...raw.matchAll(/^COMMIT;$/gm)].length===1 && raw.trimEnd().endsWith("COMMIT;");
- const privateFragment=p==="artifacts/api-server/docs/sql/farm-v2-terrace-rank-publication-private.sql" &&
-    raw.includes("SAVEPOINT terrace_rank_admission;") && raw.trimEnd().endsWith("RELEASE SAVEPOINT terrace_rank_admission;");
+ const privateSavepoint={
+  "artifacts/api-server/docs/sql/farm-v2-terrace-rank-publication-private.sql":"terrace_rank_admission",
+  "artifacts/api-server/docs/sql/farm-v2-terrace-break-medals-verified-read.review.sql":"terrace_break_medals_read",
+ }[p];
+ const privateFragment=privateSavepoint!==undefined &&
+    raw.includes(`SAVEPOINT ${privateSavepoint};`) && raw.trimEnd().endsWith(`RELEASE SAVEPOINT ${privateSavepoint};`);
  if(!hasWrapper&&!privateFragment)throw Error("Unexpected transaction boundary: "+p);
  return "-- "+p+" | SHA-256 "+digest(raw)+"\n"+(hasWrapper?raw.replace(/^BEGIN;\n/m,"").replace(/\nCOMMIT;\s*$/,"\n"):raw);
 });

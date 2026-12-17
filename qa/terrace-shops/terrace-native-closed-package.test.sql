@@ -12,6 +12,14 @@ REVOKE ALL ON FUNCTION public.farm_v2_resolve_verified_wallet_owner(text) FROM P
 BEGIN;
 \i :native_closed_package
 COMMIT;
+DO $medal$
+DECLARE medal regprocedure:=to_regprocedure('public.farm_v2_read_break_championships_v1(uuid)');
+BEGIN
+ IF medal IS NULL OR NOT has_function_privilege('farm_v2_runtime',medal,'EXECUTE')
+ OR EXISTS(SELECT FROM (VALUES('anon'),('authenticated'),('service_role')) r(role)
+   WHERE has_function_privilege(r.role,medal,'EXECUTE'))
+ THEN RAISE EXCEPTION 'FARM_TERRACE_CLOSED_MEDAL_READER_MISSING_OR_OVERGRANTED'; END IF;
+END $medal$;
 DO $proof$
 DECLARE p constant text:='farm_v2_terrace.apply_grid_action_v1(uuid,uuid,date,integer,text,text,jsonb,text)';
 BEGIN
@@ -34,6 +42,7 @@ BEGIN
  IF farm_v2_terrace.apply_grid_action_v1(a,t,w,1,'closed-must-not-spend','tap','{"auto":false,"slot":0}',ref)
     IS DISTINCT FROM '{"status":"unconfirmed"}'::jsonb
  OR farm_v2_terrace.read_grid_boards_v1(a) IS NOT NULL
+ OR public.farm_v2_read_break_championships_v1(a) IS NOT NULL
  THEN RAISE EXCEPTION 'FARM_TERRACE_CLOSED_RUNTIME_VISIBLE_WRITE'; END IF;
 END $runtime$;
 RESET SESSION AUTHORIZATION;
