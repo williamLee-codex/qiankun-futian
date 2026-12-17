@@ -29,6 +29,7 @@ export type TerraceLayerSummary = {
 };
 
 export type TerraceEventLog = {
+  code?: string;
   tier: 0 | 1 | 2 | 3 | 4;
   at: number;
   label: string;
@@ -193,7 +194,9 @@ function events(value: unknown): TerraceEventLog[] {
     const event = object(entry);
     const tier = count(event.tier);
     if (tier > 4) throw new Error("INVALID_TERRACE_TIER");
-    return { tier: tier as 0 | 1 | 2 | 3 | 4, at: count(event.at), label: text(event.label) };
+    const code = event.sprite_code ?? event.code ?? event.event_code;
+    return { tier: tier as 0 | 1 | 2 | 3 | 4, at: count(event.at), label: text(event.label),
+      ...(code == null ? {} : { code: typeof code === "string" ? code : "" }) };
   });
 }
 
