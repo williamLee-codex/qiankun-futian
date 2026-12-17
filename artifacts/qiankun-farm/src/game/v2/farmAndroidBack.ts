@@ -1,47 +1,49 @@
-import { useEffect, useRef } from "react";
+import {useEffect,useRef} from "react";
 
-export type BackLayer = { name: string; close: () => void };
+export type FarmBackLayer={name:string;open:boolean;close:()=>void | false};
+const key="__qiankunFarmAndroidBackV2";
 
-/** Closes the topmost open layer; returns false when nothing was open. */
-export function closeTopLayer(layers: readonly BackLayer[], isOpen: (name: string) => boolean): string | null {
-  const open = layers.filter(layer => isOpen(layer.name));
-  const top = open.at(-1);
-  if (!top) return null;
-  top.close();
-  return top.name;
+export function isAndroidFarmClient(agent:string|undefined=globalThis.navigator?.userAgent){
+  return typeof agent==="string" && /\bAndroid\b/i.test(agent);
 }
 
-/**
- * Android back walks the farm's own layers first: a dialog, then a panel, then
- * the hall visit. Only when nothing is open does the press fall through to the
- * host, which owns leaving the farm for 御策羅盤.
- */
-export function useAndroidBack(input: {
-  enabled: boolean;
-  layers: readonly BackLayer[];
-  isOpen: (name: string) => boolean;
-}) {
-  const latest = useRef(input);
-  latest.current = input;
-
-  useEffect(() => {
-    const view = (globalThis as {
-      window?: {
-        history: { pushState(state: unknown, title: string): void };
-        addEventListener(type: "popstate", listener: () => void): void;
-        removeEventListener(type: "popstate", listener: () => void): void;
-      };
-    }).window;
-    if (!input.enabled || !view) return;
-    const onPop = () => {
-      const { layers, isOpen } = latest.current;
-      const closed = closeTopLayer(layers, isOpen);
-      // Keep one sentinel in front of the farm while a layer is open, so a
-      // second press closes the next layer instead of leaving the farm.
-      if (closed) view.history.pushState({ farmBack: true }, "");
-    };
-    view.addEventListener("popstate", onPop);
-    view.history.pushState({ farmBack: true }, "");
-    return () => { view.removeEventListener("popstate", onPop); };
-  }, [input.enabled]);
+/** The browser retains control at the Farm home. A temporary entry exists
+ * only for Farm-owned layers on Android; browser back closes one at a time. */
+export function useAndroidFarmBack(enabled:boolean,layers:readonly FarmBackLayer[]){
+  const latest=useRef(layers);
+  latest.current=layers;
+  const removing=useRef(false);
+  const hasLayer=layers.some(layer=>layer.open);
+  function arm(){
+    if(window.history.state?.[key]===true)return;
+    window.history.pushState({...window.history.state,[key]:true},"");
+  }
+  useEffect(()=>{
+    if(!enabled)return;
+    function onPop(){
+      if(removing.current){
+        removing.current=false;
+        if(latest.current.some(layer=>layer.open))arm();
+        return;
+      }
+      // A forward traversal lands on the guard, not on the underlying entry.
+      if(window.history.state?.[key]===true)return;
+      const open=latest.current.filter(layer=>layer.open);
+      if(open.length===0)return;
+      const closed=open.at(-1)?.close();
+      if(closed===false||open.length>1)arm();
+    }
+    window.addEventListener("popstate",onPop);
+    return ()=>window.removeEventListener("popstate",onPop);
+  },[enabled]);
+  useEffect(()=>{
+    if(!enabled||removing.current)return;
+    if(hasLayer)arm();
+    else if(window.history.state?.[key]===true){
+      // Close buttons still work. Remove the now-unused entry without
+      // converting this cleanup into another user's back action.
+      removing.current=true;
+      window.history.back();
+    }
+  });
 }

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import {isAndroidFarmClient,useAndroidFarmBack} from "./farmAndroidBack";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import "./farmHarvestReceipt.css";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
@@ -16,8 +17,6 @@ import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
 import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
-import { useAndroidBack } from "./farmAndroidBack";
-import { farmBackLayers } from "./farmViewBackLayers";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -409,23 +408,30 @@ export function FarmV2AuthenticatedView(props: {
     style: CSSProperties;
   }[]>([]);
   const [quickQuote, setQuickQuote] = useState<NonNullable<NonNullable<Awaited<ReturnType<typeof quickAction>>>["confirmation"]> | null>(null);
-  const backSurface = farmBackLayers([
+  const [ownCaveBack, setOwnCaveBack] = useState<{ close: () => void | false } | null>(null);
+  const hallBack = useRef<(() => void | false) | null>(null);
+  const androidBack = isAndroidFarmClient();
+  useAndroidFarmBack(androidBack, [
+    { name: "cave", open: ownCaveBack !== null && visit === null, close: () => ownCaveBack?.close() },
     { name: "panel", open: panelOpen, close: () => setPanelOpen(false) },
-    { name: "hallVisit", open: hallVisit !== null, close: () => setHallVisit(null) },
+    { name: "hall", open: hallVisit !== null, close: () => { if (hallBack.current) return hallBack.current(); setHallVisit(null); return; } },
     { name: "linlang", open: linlangOpen, close: () => setLinlangOpen(false) },
-    { name: "caveBag", open: caveBag !== null, close: () => closeCaveBag() },
+    { name: "caveBag", open: caveBag !== null, close: () => { if (caveSubmitting.current) return false; closeCaveBag(); return; } },
     { name: "cultivation", open: cultivationOpen, close: () => setCultivationOpen(false) },
-    { name: "seedRecovery", open: seedRecoveryOpen, close: () => setSeedRecoveryOpen(false) },
-    { name: "upgrade", open: upgradeTalisman !== null, close: () => setUpgradeTalisman(null) },
+    { name: "seedRecovery", open: seedRecoveryOpen, close: () => { if (seedRecoverySubmitting.current) return false; setSeedRecoveryOpen(false); return; } },
+    { name: "upgrade", open: upgradeEntry !== undefined, close: () => setUpgradeEntry(undefined) },
     { name: "voucher", open: voucherGrade !== null, close: () => setVoucherGrade(null) },
-    { name: "charm", open: selectedCharm !== null, close: () => setSelectedCharm(null) },
-    { name: "wallet", open: walletOpen, close: () => setWalletOpen(false) },
+    { name: "charm", open: selectedCharm !== null, close: () => { if (charmSubmitting.current) return false; setSelectedCharm(null); return; } },
+    { name: "wallet", open: walletOpen, close: () => { if (busy) return false; setWalletOpen(false); setWalletDirection(undefined); return; } },
     { name: "land", open: selectedLand !== null, close: () => setSelectedLand(null) },
-    { name: "friendSelection", open: friendSelection !== null, close: () => setFriendSelection(null) },
+    { name: "friendVisit", open: visit !== null, close: () => { if (activeVisitAction.current) return false; exitFriendAction(); return; } },
+    { name: "farmer", open: farmerOpen, close: () => setFarmerOpen(false) },
+    { name: "signIn", open: signInOpen, close: () => setSignInOpen(false) },
+    { name: "newcomer", open: newcomerNoticeOpen, close: () => setNewcomerNoticeOpen(false) },
+    { name: "firstRecharge", open: firstRechargeNoticeOpen, close: () => setFirstRechargeNoticeOpen(false) },
     { name: "bonus", open: bonusOpen, close: () => setBonusOpen(false) },
-    { name: "quickQuote", open: quickQuote !== null, close: () => setQuickQuote(null) },
+    { name: "quickQuote", open: quickQuote !== null, close: () => { if (busy) return false; setQuickQuote(null); return; } },
   ]);
-  useAndroidBack({ enabled: true, layers: backSurface.layers, isOpen: backSurface.isOpen });
 
   function playLandFlight(kind: "sow" | "harvest", landId: number, target?: { x: number; y: number }, confirmed = false) {
     const field = sceneRoot.current?.querySelector(
@@ -829,6 +835,7 @@ export function FarmV2AuthenticatedView(props: {
       <div className="farm-v2-scene-tools-anchor" ref={sceneToolsAnchor}>
       <FarmBackgroundImageWarmup blocked={busy || loading} />
       <FarmSceneInteractionLayer
+        onCaveBackChange={androidBack ? setOwnCaveBack : undefined}
         onExpansionOpen={(entry,source) => setHallVisit({entry,source})}
         onFarmerOpen={() => setFarmerOpen(true)}
         onCultivationOpen={() => setCultivationOpen(true)}
@@ -907,7 +914,7 @@ export function FarmV2AuthenticatedView(props: {
       <FarmSceneQuickActions plots={data.plots} busy={busy || loading} onAction={action => void runQuick(action)} />
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={hallInteriors} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={hallInteriors} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
