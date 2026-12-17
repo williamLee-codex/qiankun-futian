@@ -11,6 +11,13 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 \ir ../../lib/db/migrations/0002_farm_v2_game_baseline.sql
 \i :consumable_ddl
+\if :{?forward_package}
+BEGIN;
+\i :forward_package
+COMMIT;
+\ir terrace-commerce-forward-package.test.sql
+\quit
+\endif
 \ir ../../lib/db/migrations/0015_farm_v2_terrace_fruit_shop.sql
 \ir ../../lib/db/migrations/0016_farm_v2_terrace_treasure_display.sql
 \ir ../../lib/db/migrations/0021_farm_v2_terrace_treasure_ownership_on_order.sql

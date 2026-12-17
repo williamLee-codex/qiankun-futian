@@ -92,3 +92,15 @@ it("T04 only accepts its chosen rock receipt; T06 returns one to three distinct 
   for(let i=0;i<3;i++) expect((await call(dmg,{requestId:"known",scope,id:"T06",slot:null})).status).toBe(503);
   expect((await call(dmg,{requestId:"known",scope,id:"T06",slot:null})).status).toBe(200);
 });
+
+it("accepts the exact native Gonggong receipt, not a fabricated barrier requirement", async () => {
+  const native={status:"ok",damage:136,marks:2};
+  const run=vi.fn<()=>Promise<unknown>>().mockResolvedValueOnce(native)
+    .mockResolvedValueOnce({...native,barrier_left:"fake"})
+    .mockResolvedValueOnce({...native,damage:0});
+  const handler=createFarmTerraceGridWrite("gonggong",()=>true,run);
+  const action={requestId:"known",scope:{...scope,layer:13}};
+  expect(await call(handler,action)).toEqual({status:200,data:native});
+  expect((await call(handler,action)).status).toBe(503);
+  expect((await call(handler,action)).status).toBe(503);
+});

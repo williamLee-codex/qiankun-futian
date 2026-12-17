@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly,[switch]$DisplayOnly,[switch]$ForwardPackage)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -27,10 +27,17 @@ try {
  $slice=Join-Path $dir 'schema.sql'
  [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
  $testargs=@()
- if(@($Race,$ViewOnly,$DisplayOnly).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
+ if(@($Race,$ViewOnly,$DisplayOnly,$ForwardPackage).Where({$_}).Count -gt 1){throw 'Choose one QA mode'}
  if($Race){$testargs=@('-v','race_only=1')}
  if($ViewOnly){$testargs=@('-v','view_only=1')}
  if($DisplayOnly){$testargs=@('-v','display_only=1')}
+ if($ForwardPackage){
+  $forward=Join-Path $dir 'commerce-forward.sql'
+  & node (Join-Path $repo 'deploy/farm-v2-api/migrations/assemble-terrace-commerce-forward.mjs') $forward --isolated-only
+  if($LASTEXITCODE){throw 'Forward package assembly failed'}
+  $testargs=@('-v',('forward_package='+$forward.Replace('\','/')))
+ }
+
  & "$bin/psql.exe" @common -d farm_fruit_fulfillment_forward_pg16 -v ('consumable_ddl='+$slice.Replace('\','/')) @testargs -f (Join-Path $repo 'qa/terrace-shops/fruit-fulfillment-forward.test.sql')
  if($LASTEXITCODE){throw 'Forward migration validation failed'}
  if($Race){

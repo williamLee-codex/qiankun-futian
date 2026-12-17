@@ -83,7 +83,8 @@ export type TerraceGonggongOutcome = {
   status: "ok" | "daily_limit" | "closed" | "unconfirmed";
   damage: number;
   marks: number;
-  barrierLeft: number;
+  /** Gonggong is unbreakable; old previews may carry a display counter. */
+  barrierLeft: number | null;
 };
 
 export type TerraceBoardsSnapshot = {
@@ -288,12 +289,12 @@ export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {
   const source = object(value);
   const status = text(source.status);
   if (!["ok", "daily_limit", "closed", "unconfirmed"].includes(status)) throw new Error("UNKNOWN_GONGGONG_STATUS");
-  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: 0 };
+  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: null };
   return {
     status: "ok",
     damage: count(source.damage),
     marks: count(source.marks),
-    barrierLeft: count(source.barrier_left),
+    barrierLeft: source.barrier_left === undefined ? null : count(source.barrier_left),
   };
 }
 
