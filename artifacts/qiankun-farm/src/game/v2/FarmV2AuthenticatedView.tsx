@@ -1,3 +1,5 @@
+import { FarmFruitShopPanel } from "./FarmFruitShopPanel";
+import { FarmTreasureDisplayPanel } from "./FarmTreasureDisplayPanel";
 import {isAndroidFarmClient,useAndroidFarmBack} from "./farmAndroidBack";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import "./farmHarvestReceipt.css";
@@ -380,6 +382,18 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
   const [hallVisit, setHallVisit] = useState<FarmHallVisit|null>(null);
+  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean}|null>(null);
+  const terraceVisit=hallVisit?.entry==="terrace";
+  useEffect(()=>{
+    let active=true;
+    setTerraceCommerce(null);
+    if(terraceVisit&&firstPurchaseApi) void firstPurchaseApi.readTerraceCommerce().then(caps=>{
+      if(active)setTerraceCommerce(caps);
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[terraceVisit,firstPurchaseApi]);
+  const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
+  const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
   const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
@@ -908,7 +922,10 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={meritTransport ? {...hallInteriors, merit: back => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : hallInteriors} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{
+        fruitShop:fruitShopTransport ? back=><FarmFruitShopPanel transport={fruitShopTransport} onClose={back}/> : undefined,
+        treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
+      }} interiors={meritTransport ? {...hallInteriors, merit: back => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : hallInteriors} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}

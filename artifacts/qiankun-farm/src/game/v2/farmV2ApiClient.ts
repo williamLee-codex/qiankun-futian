@@ -1,3 +1,6 @@
+import { choicePlanterSku, fruitShopTransport, validPlanterSelection } from "./farmTerraceFruitShopTransport.ts";
+import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
+import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
@@ -103,6 +106,14 @@ export function synthesisMaterialShortages(error: unknown): SynthesisMaterialSho
     shortages.push({ name, required, held, missing });
   }
   return shortages;
+}
+
+/** A 4xx refusal leaves nothing to reconcile; anything else may have been committed. */
+export function terraceWriteUnconfirmed(error: unknown): boolean {
+  if (error instanceof FarmV2ApiError) {
+    return error.status >= 500 || [401, 403, 408, 429].includes(error.status);
+  }
+  return true;
 }
 
 export function createFarmV2Api(input: {
@@ -277,6 +288,9 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  const terraceShopRefusal=(code:string)=>
+    /^FARM_FRUIT_(SKU_UNKNOWN|QUANTITY|STOCK_EXHAUSTED|BALANCE_INSUFFICIENT|AMOUNT_OVERFLOW|LEDGER_DRIFT)$/.test(code) ||
+    /^FARM_TREASURE_(SLOT_INVALID|PIECE_UNKNOWN|NOT_OWNED|PIECE_IN_USE)$/.test(code);
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -326,6 +340,7 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (method === "POST" && requestId && (path === "farm/v2/terrace/fruit-shop" || path === "farm/v2/terrace/treasure-display")) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (donation) {
           const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
           if (receipt?.status !== "committed" || receipt.requestId !== requestId ||
@@ -385,6 +400,7 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
+            terraceShopRefusal(error.code) ||
             error.code.startsWith("CORE_COIN_LAND_"))
         ) {
           pendingRequests.delete(operation);
@@ -402,6 +418,15 @@ export function createFarmV2Api(input: {
         return path === "farm/v2/merit" && body?.kind === "donateMerit" &&
           Number.isSafeInteger(body.amount) && body.amount! > 0 ? [body.amount!] : [];
       })[0];
+  /** Unconfirmed writes for one path, with the request id the server will dedupe on. */
+  const pendingJournal = <T extends object>(path: string) =>
+    [...pendingRequests.entries()].flatMap(([key, id]) => {
+      try {
+        const [savedPath, body] = JSON.parse(key) as [unknown, T | null];
+        return savedPath === path && body && typeof body === "object" ? [[body, id] as const] : [];
+      } catch { return []; }
+    });
+
   const pendingTransfers = () =>
     [...pendingRequests.keys()].flatMap((key) => {
       const [path, body] = JSON.parse(key) as [
@@ -416,6 +441,29 @@ export function createFarmV2Api(input: {
         : [];
     });
   return {
+    readTerraceCommerce: async () => {
+      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown}}>("farm/v2/capabilities", "GET");
+      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true };
+    },
+    terraceFruitShopTransport: fruitShopTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ sku?: unknown; quantity?: unknown; selectedSpecies?: unknown }>("farm/v2/terrace/fruit-shop")
+        .flatMap(([body, requestId]) => {
+          if (typeof body?.sku !== "string" || typeof body.quantity !== "number") return [];
+          const intent = { sku: body.sku, quantity: body.quantity, requestId };
+          if (body.sku !== choicePlanterSku) return body.selectedSpecies === undefined ? [intent] : [];
+          return validPlanterSelection(body.selectedSpecies, body.quantity)
+            ? [{ ...intent, selectedSpecies: body.selectedSpecies }] : [];
+        }),
+    ),
+    terraceTreasureTransport: treasureTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ slot?: unknown; piece?: unknown }>("farm/v2/terrace/treasure-display").flatMap(([body, requestId]) =>
+        typeof body?.slot === "number" && (body.piece === null || typeof body.piece === "string")
+          ? [{ slot: body.slot, piece: body.piece as string | null, requestId }] : []),
+    ),
     readMeritCapability: async () => (await request<{merit?:boolean}>("farm/v2/capabilities", "GET"))?.merit === true,
     meritTransport: {
       state: () => request<MeritWorkshopSnapshot>("farm/v2/merit", "GET"),
