@@ -403,6 +403,7 @@ export function FarmV2AuthenticatedView(props: {
     return()=>{active=false;};
   },[heavenVisit,firstPurchaseApi]);
   const heavenTransport=heavenEnabled ? firstPurchaseApi?.rankTransport : undefined;
+  const readMountainState=firstPurchaseApi?.readMountainState;
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
   const bonusTarget = useRef<HTMLButtonElement>(null);
@@ -938,6 +939,7 @@ export function FarmV2AuthenticatedView(props: {
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
       }} interiors={{
         ...hallInteriors,
+        ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState}/></Suspense>} : {}),
         ...(heavenTransport ? {heaven: back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={heavenTransport} onClose={back}/></Suspense>} : {}),
         ...(meritTransport ? {merit: back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}),
       }} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
