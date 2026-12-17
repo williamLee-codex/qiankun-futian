@@ -14,7 +14,7 @@ const spirit = (value: unknown): value is Spirit | null => {
 };
 
 /** No timeline means no verified historic spirit effect. Never infer from the login state. */
-export function createFarmerSpiritSchedule(value: unknown): FarmerSpiritHarvestAt | undefined {
+function createHistoricSpiritAt(value: unknown): ((at: number) => Spirit | null | undefined) | undefined {
   const t = value as Timeline | null;
   if (!t || !ms(t.activeFromMs) || !spirit(t.baseline) || !Array.isArray(t.events)) return undefined;
   let prior = t.activeFromMs;
@@ -22,9 +22,8 @@ export function createFarmerSpiritSchedule(value: unknown): FarmerSpiritHarvestA
     if (!e || !ms(e.atMs) || e.atMs < prior || !spirit(e.spirit)) return undefined;
     prior = e.atMs;
   }
-  return (land, harvestedAt) => {
+  return (harvestedAt) => {
     if (!ms(harvestedAt) || harvestedAt < t.activeFromMs) return undefined;
-    if (land < 1 || land > 5) return 0;
     let lo = 0;
     let hi = t.events.length;
     while (lo < hi) {
@@ -33,7 +32,22 @@ export function createFarmerSpiritSchedule(value: unknown): FarmerSpiritHarvestA
       else hi = mid;
     }
     const current = lo > 0 ? t.events[lo - 1].spirit : t.baseline;
-    if (!current || current.untilMs <= harvestedAt) return 0;
+    if (!current || current.untilMs <= harvestedAt) return null;
+    return current;
+  };
+}
+export function createFarmerSpiritEffects(value: unknown) {
+  const spiritAt = createHistoricSpiritAt(value);
+  if (!spiritAt) return undefined;
+  const fixedYieldAt: FarmerSpiritHarvestAt = (land, at) => {
+    const current = spiritAt(at);
+    if (current === undefined) return undefined;
+    if (land < 1 || land > 5 || current === null) return 0;
     return current.pet === "尋星犬" ? 10 : 15;
   };
+  return {fixedYieldAt, dogSeedEligibleAt:(at:number) => spiritAt(at)?.pet==="尋星犬"};
+}
+
+export function createFarmerSpiritSchedule(value: unknown): FarmerSpiritHarvestAt | undefined {
+  return createFarmerSpiritEffects(value)?.fixedYieldAt;
 }

@@ -31,6 +31,7 @@ import { readFarmHarvestHistory0051 } from "./farm-v2-harvest-history-0051";
 import { redeemArmedDouble } from "./farm-v2-double-harvest-receipt";
 import { attachRankEarnings, farmRankCaptureEnabled, settledHarvestRank } from "./farm-v2-rank-receipt";
 import { farmerActivityWithin0051Window, requireFarmerHarvestHistory0051 } from "./farm-v2-farmer-write-guard-0051";
+import { releasedFarmerSpiritOptions } from "./farm-v2-farmer-released-spirit";
 
 type Input = { userId: string; requestId: string; now?: number };
 export function claimFarmV2ChaosSeeds(input: Input) {
@@ -156,10 +157,9 @@ export function settleFarmV2Farmer(input: Input) {
         readEnrollment: (at) => readFarmHarvestEnrollment(tx, at),
         readHistory: (userId, since, until) => readFarmHarvestHistory0051(tx, userId, since, until),
       });
-      // The released pet schedule and dog-seed decision must be ported and tested
-      // before authorizing historic settlement with those features enabled.
-      if (history && (process.env.FARM_V2_FARMER_SPIRIT_HISTORY === "1" ||
-          process.env.FARM_V2_DOG_SEED_BATCH_FROM_MS)) throw new Error("FARM_FARMER_SPIRIT_SETTLEMENT_NOT_VERIFIED");
+      const spirit = await releasedFarmerSpiritOptions(tx, {
+        userId: input.userId, now, petState: player.petState, effectivePaidCrystals: player.effectivePaidCrystals, candidates,
+      });
       const farmerActivity: FarmerSettlementActivity[] = [];
       const recordActivity = (activity: FarmerSettlementActivity) => {
         if (farmerActivityWithin0051Window(now, activity.occurredAt)) farmerActivity.push(activity);
@@ -194,7 +194,7 @@ export function settleFarmV2Farmer(input: Input) {
           && land.accessActive && previousWarehouse.seeds[land.landId] >= FARM_V2_LANDS[land.landId - 1].capacity
           && (land.lifecycle === "EMPTY" || land.lifecycle === "LOCKED" || land.maturesAt === now);
         const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now, onActivity: recordActivity,
-          linlangYieldUnitsAt, linlangGrowthDurationAt };
+          linlangYieldUnitsAt, linlangGrowthDurationAt, ...spirit };
         const result: ReturnType<typeof executeHistoricFarmerLandTransaction0051> = history
           ? executeHistoricFarmerLandTransaction0051({
               ...args, harvestCutoverMs: history.epoch, harvestSourceAt: history.sourceAt,
@@ -204,7 +204,7 @@ export function settleFarmV2Farmer(input: Input) {
                 land.landId, batch.creditedQuantity, batch.newcomerExtraQuantity,
               )) : undefined,
             })
-          : canSowWithLinlangNow || readLinlangHarvestBatch(
+          : spirit.fixedSpiritYieldAt || spirit.waiveSeedDebit || canSowWithLinlangNow || readLinlangHarvestBatch(
                 (warehouse as LinlangYieldWarehouse).linlangYieldV1?.batchByLand?.[land.landId], land.plantedAt,
               ) > 0
             ? executeHistoricFarmerLandTransaction0051(args)
