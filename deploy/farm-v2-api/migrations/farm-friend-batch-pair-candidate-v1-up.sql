@@ -2,7 +2,7 @@
 -- canonical authorization/mutation tables. No caller/runtime grants or seeds.
 BEGIN;
 CREATE TABLE public.farm_v2_friend_batch_candidate_scope_v1 (
- marker uuid PRIMARY KEY, actor_id uuid NOT NULL, target_id uuid NOT NULL,
+ marker uuid PRIMARY KEY,
  farm_project text NOT NULL CHECK(farm_project='prj_yHLoOaazys2QKouxgRwWox4czYRy'),
  farm_environment text NOT NULL CHECK(farm_environment='env_ipzMyDtOnvju28ePF9cVmgfgchoZ'),
  core_project text NOT NULL CHECK(core_project='prj_0hL06cdlv0cUn60xaEjjWDinuEw0'),
@@ -15,7 +15,16 @@ CREATE TABLE public.farm_v2_friend_batch_candidate_scope_v1 (
  ('dffa2e70c4cf82d6cfde19625873ece6ff2aca93','37973daf6ea43e505b72725ee5b2613dad0ce805')),
  core_source text NOT NULL CHECK(core_source ~ '^[a-f0-9]{40}$' AND core_source<>'8a7f21d216fb4f75f75caf5af30994604823cf90'),
  valid_until_ms bigint NOT NULL CHECK(valid_until_ms>0), enabled boolean NOT NULL DEFAULT false,
- CHECK(actor_id<>target_id AND farm_host<>core_host AND farm_deployment<>core_deployment),
+ CHECK(farm_host<>core_host AND farm_deployment<>core_deployment)
+);
+-- The release marker is shared for the batch; this owner-only roster has an
+-- exact ordered actor/target row for each allowed child. Revoking without
+-- deleting the historic row preserves recovery's exact scope join.
+CREATE TABLE public.farm_v2_friend_batch_candidate_member_v1 (
+ marker uuid NOT NULL REFERENCES public.farm_v2_friend_batch_candidate_scope_v1,
+ actor_id uuid NOT NULL, target_id uuid NOT NULL, enabled boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(marker,actor_id,target_id),
+ CHECK(actor_id<>target_id),
  CHECK(actor_id NOT IN ('27c600af-0d47-402f-bcb8-ad34679a2acc','8d4355a2-dd91-4392-b1f8-12b9ec52d4fc')
  AND target_id NOT IN ('27c600af-0d47-402f-bcb8-ad34679a2acc','8d4355a2-dd91-4392-b1f8-12b9ec52d4fc'))
 );
@@ -29,7 +38,8 @@ CREATE TABLE public.farm_v2_friend_batch_candidate_hold_v1 (
  signed_grant_digest text NOT NULL UNIQUE CHECK(signed_grant_digest ~ '^[a-f0-9]{64}$'),
  -- Written exclusively by the trusted verifier of an exact Core signed hold;
  -- no default/fallback to the pre-Core local OPEN pair.
- valid_until_ms bigint NOT NULL CHECK(valid_until_ms>0), held boolean NOT NULL
+ valid_until_ms bigint NOT NULL CHECK(valid_until_ms>0), held boolean NOT NULL,
+ FOREIGN KEY(marker,actor_id,target_id) REFERENCES public.farm_v2_friend_batch_candidate_member_v1
 );
 CREATE TABLE public.farm_v2_friend_batch_candidate_commit_v1 (
  operation_id uuid PRIMARY KEY REFERENCES public.farm_v2_friend_batch_candidate_hold_v1,
@@ -37,9 +47,11 @@ CREATE TABLE public.farm_v2_friend_batch_candidate_commit_v1 (
  day_start bigint NOT NULL, expires_ms bigint NOT NULL, UNIQUE(actor_id,child_key)
 );
 ALTER TABLE public.farm_v2_friend_batch_candidate_scope_v1 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.farm_v2_friend_batch_candidate_member_v1 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.farm_v2_friend_batch_candidate_hold_v1 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.farm_v2_friend_batch_candidate_commit_v1 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.farm_v2_friend_batch_candidate_scope_v1,public.farm_v2_friend_batch_candidate_hold_v1,
+REVOKE ALL ON public.farm_v2_friend_batch_candidate_scope_v1,public.farm_v2_friend_batch_candidate_member_v1,
+ public.farm_v2_friend_batch_candidate_hold_v1,
  public.farm_v2_friend_batch_candidate_commit_v1 FROM PUBLIC,anon,authenticated,farm_v2_runtime;
 
 CREATE FUNCTION public.farm_v2_friend_batch_candidate_native_target_v1() RETURNS boolean
@@ -98,8 +110,11 @@ BEGIN
  IF p_child<>format('farm-%s-all:%s:%s',home,p_day_start,child_uuid) THEN RETURN false; END IF;
 
  SELECT * INTO s FROM public.farm_v2_friend_batch_candidate_scope_v1 WHERE marker=p_marker FOR SHARE;
- IF NOT FOUND OR NOT s.enabled OR (s.actor_id,s.target_id,s.farm_deployment,s.core_deployment)
- IS DISTINCT FROM (p_actor,p_target,p_farm_deployment,p_core_deployment) THEN RETURN false; END IF;
+ IF NOT FOUND OR NOT s.enabled OR (s.farm_deployment,s.core_deployment)
+ IS DISTINCT FROM (p_farm_deployment,p_core_deployment) THEN RETURN false; END IF;
+ PERFORM 1 FROM public.farm_v2_friend_batch_candidate_member_v1
+ WHERE (marker,actor_id,target_id)=(p_marker,p_actor,p_target) AND enabled FOR SHARE;
+ IF NOT FOUND THEN RETURN false; END IF;
  PERFORM 1 FROM public.farm_v2_friend_batch_pair_v1 WHERE
  (operation_id,target_operation_id,actor_id,target_id,parent_id,request_id,kind,day_start)=
  (p_actor_permit,p_target_permit,p_actor,p_target,p_parent,p_child,p_kind,p_day_start) FOR UPDATE;

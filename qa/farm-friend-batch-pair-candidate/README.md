@@ -21,8 +21,8 @@ Per-operation data flow:
    commit/rollback. Do not auto-release on an expired marker or hold.
 
 Target gates: designated Native Neon metadata must be postmaster
-configuration; no GUC fallback. An enabled private marker needs both new
-immutable project/env/deployment/source/host and ordered fresh test identities.
+configuration; no GUC fallback. An enabled private marker has an independent owner-maintained roster of exact ordered actor/target pairs; multiple approved peers may share that marker. The marker needs both new
+immutable project/env/deployment/source/host pins. Each allowed actor/target must be a fresh explicitly enabled test pair. Disable a member without deleting its history; End/recovery may still resolve an exact old permit.
 Missing source/hold, mismatched pair or asset receipt, and expired/day-crossed
 transactions fail closed. This patch includes no production or hosted
 attestation writer, signature issuer, actual scope records, or ACL activation.
