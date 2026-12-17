@@ -3,8 +3,8 @@ import { resolveOhPreviewRuntime } from "../oh-runtime.mjs";
 const e = process.env;
 const runtime = resolveOhPreviewRuntime({
   ...e,
-  FARM_V2_OH_UNTIL: "2026-12-17T05:45:18.354Z",
-  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-proo7yu0h-williamlee-codexs-projects.vercel.app",
+  FARM_V2_OH_UNTIL: "2026-12-17T06:58:00.000Z",
+  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-r4kvz0i8s-williamlee-codexs-projects.vercel.app",
 });
 let application;
 if (runtime) {
