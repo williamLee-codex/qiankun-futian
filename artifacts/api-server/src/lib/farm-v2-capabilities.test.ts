@@ -9,7 +9,7 @@ describe("Farm V2 server capability authority", () => {
       talisman: false,
       merit: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, grid664LiveRead: false, grid664Writes: false, chestOpen: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -34,4 +34,12 @@ describe("Farm V2 server capability authority", () => {
     expect(caps.talisman).toBe(true);
     expect(caps.harvest).toEqual({ manual0051: true, quick0051: false });
   });
+});
+
+it("exposes live Terrace controls only when their separate server authority is configured",()=>{
+  const base={VERCEL_ENV:"production",FARM_V2_TERRACE_GRID_664_ENABLED:"1",FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED:"1",FARM_V2_TERRACE_CHEST_ENABLED:"1"};
+  expect(readFarmV2Capabilities(base).terrace).toMatchObject({grid664LiveRead:false,grid664Writes:false,chestOpen:false});
+  const live={...base,FARM_V2_TERRACE_GRID_READ_V1_ENABLED:"1",FARM_V2_TERRACE_GRID_WRITE_AUTHORITY_SHA256:"a".repeat(64),FARM_V2_TERRACE_CHEST_NATIVE_SHA256:"b".repeat(64)};
+  expect(readFarmV2Capabilities(live).terrace).toMatchObject({grid664LiveRead:true,grid664Writes:true,chestOpen:true});
+  expect(readFarmV2Capabilities({...live,VERCEL_ENV:"preview"}).terrace.chestOpen).toBe(false);
 });
