@@ -1,5 +1,5 @@
-import type { FarmLandId } from "./canonicalLandData";
-import { calculateUnroundedFieldBonus, readFieldBonusSources } from "./farmAdditiveFieldBonuses";
+import { FARM_V2_LANDS, growthDurationMs, type FarmLandId } from "./canonicalLandData";
+import { calculateUnroundedFieldBonus, readFieldBonusSources, totalFieldBonusPercent } from "./farmAdditiveFieldBonuses";
 import { depositHarvest } from "./warehouseRuntime";
 import type { WorkshopWarehouse } from "./workshopRuntime";
 
@@ -71,4 +71,22 @@ export function addWholeHarvestToReceipt(receipt:Receipt,whole:number):Receipt {
   if(!Number.isSafeInteger(units)||!Number.isSafeInteger(cropHundredths)||!Number.isSafeInteger(creditedQuantity))
     throw new Error("FARM_HARVEST_INVALID_WHOLE_CREDIT");
   return {...receipt,cropHundredths,creditedQuantity};
+}
+
+// Read-only reproduction of the released 0051 HUD; exactPlants is in hundredths.
+export function projectFarmHarvestCarryOverview(input:{
+ active:boolean; now:number; firstFarmEnteredAt:number; warehouse:CarryWarehouse; spiritYieldPercent:number;
+}) {
+  if(!input.active && !input.warehouse?.harvestSettlementV1) return null;
+  return {active:input.active,fields:FARM_V2_LANDS.map(({id,capacity})=>{
+    const carry=readFarmHarvestCarry(input.warehouse,id);
+    if(!input.active) return {id,carry};
+    const source=readFieldBonusSources(input.warehouse,id,input.now);
+    const spirit=id<=5 ? input.spiritYieldPercent : 0;
+    const ratio=calculateUnroundedFieldBonus(growthDurationMs(id),capacity,
+      {...source,spiritBeast:{growth:0,harvest:spirit}},
+      {firstFarmEnteredAt:input.firstFarmEnteredAt,harvestedAt:input.now});
+    return {id,carry,nextMs:Math.ceil(ratio.growthMs.numerator/ratio.growthMs.denominator),
+      exactPlants:ratio.cropUnits.numerator,planter:source.planter,nonNewbie:totalFieldBonusPercent(source),spirit};
+  })};
 }

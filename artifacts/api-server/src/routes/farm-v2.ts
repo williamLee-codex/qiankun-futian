@@ -1,3 +1,5 @@
+import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
+import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
 import { readCommittedFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
 import { createFarmTerraceStageHud } from "./farm-v2-terrace-stage-hud";
 import { timingSafeEqual as chaosTimingSafeEqual } from "node:crypto";
@@ -104,14 +106,22 @@ async function hasRecentPaidQualification(userId: string) {
   return result.rows.length === 1;
 }
 
-async function withCurrentSpiritStatus<T extends {player:{userId:string;petState:unknown;effectivePaidCrystals:number}}>(state:T) {
+async function withCurrentSpiritStatus<T extends {player:{userId:string;petState:unknown;effectivePaidCrystals:number;firstFarmEnteredAt:unknown;warehouseState:unknown}}>(state:T) {
   const {userId,petState,effectivePaidCrystals}=state.player;
   const authority=farmAuthorityContext.getStore();
+  const now=Date.now();
   const spiritOverview=await readCommittedFarmV2SpiritStatus(db,{
     userId,petState,effectivePaidCrystals:authority?.userId===userId ? authority.qualification : effectivePaidCrystals,
-    now:Date.now(),
+    now,
   });
-  return {...state,spiritOverview};
+  const harvestCarryOverview=projectFarmHarvestCarryOverview({
+    active:process.env.FARM_V2_ADDITIVE_HARVEST_ENABLED==="1" && await readFarmHarvestEnrollment(db,now)!==undefined,
+    now,firstFarmEnteredAt:state.player.firstFarmEnteredAt instanceof Date ? state.player.firstFarmEnteredAt.getTime() : 0,
+    warehouse:state.player.warehouseState as Parameters<typeof projectFarmHarvestCarryOverview>[0]["warehouse"],
+    spiritYieldPercent:spiritOverview.fixedYieldEnabled ?
+      spiritOverview.active?.id==="\u5c0b\u661f\u72ac" ? 10 : spiritOverview.active?.id==="\u4e7e\u5764\u9e92\u9e9f" ? 15 : 0 : 0,
+  });
+  return {...state,spiritOverview,...harvestCarryOverview ? {harvestCarryOverview} : {}};
 }
 
 async function mutationResponse<T extends object>(
