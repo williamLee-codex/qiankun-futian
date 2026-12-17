@@ -1,5 +1,6 @@
 import {pool} from "@workspace/db";
 import {farmAuthorityPool} from "./farm-v2-authority";
+import {makeFarmCandidateEndTransport} from "./farm-v2-friend-candidate-end-transport";
 import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
 import {withFarmFriendAuthority,type CandidateHeldGrantScope,type CandidateHeldEndScope} from "./farm-v2-friend-authority";
@@ -128,7 +129,7 @@ type TrustedCandidateCall=Pick<FriendBatchInvocation,
   coreOrigin:string;
   lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
-  settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
+  readAndSignFarmEvidence:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string>;
 };
 /** Composition root for an exact candidate only. The issuer and persistent
  * RLS journal/lock are mandatory server adapters, not options supplied by the
@@ -149,14 +150,17 @@ export function composeNativeCandidatePlayerBatch(deps:{
    enabled,now:Date.now,
    async open(request,input){
      const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken);
-     if(!scope||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
+     if(!scope||typeof scope.readAndSignFarmEvidence!=="function"||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
         Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())
        return null;
      const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope});
      if(!journal)return null;
      const child=bindNativeCandidateFriendBatchChild({...input,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope:scope.checkPrivateScope,
-       settleHeldChild:scope.settleHeldChild,
+       settleHeldChild:makeFarmCandidateEndTransport({
+          coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope:scope.checkPrivateScope,
+          readAndSignFarmEvidence:(challenge,exact)=>scope.readAndSignFarmEvidence(challenge,exact),
+       }),
        async verifyHeldGrant(exact,reply){
         const until=await scope.verifyHeldGrant(exact,reply);
         return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires)?until:null;
