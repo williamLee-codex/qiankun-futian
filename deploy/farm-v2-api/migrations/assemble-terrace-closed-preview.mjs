@@ -4,10 +4,13 @@ const root=new URL("../../../",import.meta.url);
 const migration="deploy/farm-v2-api/migrations/";
 const dao="lib/db/migrations/";
 const [,,out,mode]=process.argv;
-if(!out||mode!=="--isolated-only"||process.argv.length!==4)throw Error("Specify an output path and --isolated-only");
+const live = mode==="--closed-production-base";
+if(!out||(!live&&mode!=="--isolated-only")||process.argv.length!==4) {
+  throw Error("Specify an output path and --isolated-only or --closed-production-base");
+}
 
 const parts=[
- dao+"0025_farm_v2_terrace_treasure_display_window.sql",
+ ...(!live?[dao+"0025_farm_v2_terrace_treasure_display_window.sql"]:[]),
  dao+"0027_farm_v2_terrace_sealed_geometry.sql",
  ...[
   "grid-read","team-seats","live-counters","private-tap-lock","sealed-team-grid",
@@ -39,7 +42,7 @@ const contents=parts.map(p=>{
  return "-- "+p+" | SHA-256 "+digest(raw)+"\n"+(hasWrapper?raw.replace(/^BEGIN;\n/m,"").replace(/\nCOMMIT;\s*$/,"\n"):raw);
 });
 
-const guard=`DO $local$
+const guard=live?readFileSync(new URL(migration+"terrace-closed-production-preflight.sql",root),"utf8").replace(/\r\n/g,"\n"):`DO $local$
 BEGIN
  IF current_database()<>'farm_fruit_fulfillment_forward_pg16'
  OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet
@@ -55,6 +58,7 @@ const post=`DO $closed$
 BEGIN
  IF (SELECT count(*) FROM farm_v2_terrace.sealed_terrain_v1)<>664
  OR EXISTS(SELECT FROM farm_v2_terrace.grid_write_control_v1 WHERE enabled)
+ OR EXISTS(SELECT FROM farm_v2_terrace_chest_delivery.native_gate_v1 WHERE enabled)
  OR EXISTS(SELECT FROM farm_v2_terrace.native_event_control_v1 WHERE enabled)
  OR EXISTS(SELECT FROM farm_v2_terrace_sealed_private.break_chest_policy_v1 WHERE enabled)
  OR EXISTS(SELECT FROM farm_v2_terrace_sealed_private.talisman_pool_policy_v1)
@@ -67,8 +71,8 @@ BEGIN
  OR to_regprocedure('farm_v2_terrace.resolve_verified_native_event_v2(uuid,text,uuid,date,smallint,text,timestamp with time zone)') IS NOT NULL
  THEN RAISE EXCEPTION 'FARM_TERRACE_CLOSED_PACKAGE_POSTCHECK_FAILED'; END IF;
 END $closed$;`;
-const packageSql=[guard,...contents,post].join("\n\n")+"\n";
+const packageSql=(live?["BEGIN;",guard,...contents,post,"COMMIT;"]:[guard,...contents,post]).join("\n\n")+"\n";
 // Called inside one transaction by the isolation runner; never opens an event
 // or a built-in scheduler and contains no synthetic fixtures or secrets.
 writeFileSync(out,packageSql,{flag:"wx"});
-console.log("FARM_TERRACE_CLOSED_PACKAGE_ASSEMBLED",parts.length,digest(packageSql));
+console.log("FARM_TERRACE_CLOSED_PACKAGE_ASSEMBLED",parts.length,digest(packageSql),mode);
