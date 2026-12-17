@@ -21,7 +21,7 @@ export function fixtureRuntime(req,env,now=Date.now()) {
    req.headers?.["x-replit-shared-secret"]!==undefined||
    !timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(expected,"hex"))) return null;
  // This copy lives only for the authenticated QA request. Process-wide entry stays closed.
- return {...env,FARM_V2_ENTRY_ENABLED:"1",FARM_V2_TEST_ACTOR_ID:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"27c600af-0d47-402f-bcb8-ad34679a2acc":env.FARM_V2_TEST_ACTOR_ID,FARM_V2_OH_RUNTIME_BOUND:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"1":"0"};
+ return {...env,FARM_V2_ENTRY_ENABLED:"1",FARM_V2_FIXED664_SCOPE:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"1":"0",FARM_V2_TEST_ACTOR_ID:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"27c600af-0d47-402f-bcb8-ad34679a2acc":env.FARM_V2_TEST_ACTOR_ID,FARM_V2_OH_RUNTIME_BOUND:env.VERCEL_GIT_COMMIT_REF===OH_BRANCH?"1":"0"};
 }
 export function bindFixtureGate(factory) {
  const fallback=factory(process.env);

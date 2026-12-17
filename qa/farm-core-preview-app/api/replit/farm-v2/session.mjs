@@ -58,7 +58,7 @@ export function createHandler(env,request=globalThis.fetch,clock=Date.now) {
   try {
    if(b.action==="revoke"){
     if(!opaque.test(b.launchToken))return fail(401,"FARM_SESSION_NOT_ACTIVE");
-    const belongs=await query("/rest/v1/rpc/farm_oh_fixed664_session_scope","POST",{p_digest:sha(b.launchToken)});
+    const belongs=env.FARM_V2_FIXED664_SCOPE==="1"?await query("/rest/v1/rpc/farm_oh_fixed664_session_scope","POST",{p_digest:sha(b.launchToken)}):true;
     if(belongs!==true)return fail(401,"FARM_SESSION_NOT_ACTIVE");
     const identity=await query("/rest/v1/rpc/farm_v2_use_session","POST",{p_token_hash:sha(b.launchToken),p_revoke:true});
     // Original revoke returns the prior server identity on success.
@@ -69,7 +69,7 @@ export function createHandler(env,request=globalThis.fetch,clock=Date.now) {
    if(opaque.test(b.launchToken))return fail(400,"INVALID_FARM_SESSION_REQUEST");
    const token=verifyLaunch(b.launchToken,launchKey,Math.floor(clock()/1000));
    if(!token)return fail(401,"INVALID_LAUNCH_TOKEN");
-   if(token.userId!==env.FARM_V2_TEST_ACTOR_ID||token.appId!==appId)return fail(403,"APP_TOKEN_MISMATCH");
+   if((env.FARM_V2_FIXED664_SCOPE==="1"&&token.userId!==env.FARM_V2_TEST_ACTOR_ID)||token.appId!==appId)return fail(403,"APP_TOKEN_MISMATCH");
    const rows=await query("/rest/v1/apps?select=id,status,launch_url&id=eq.qiankun-futian&status=eq.available&limit=2","GET");
    if(!Array.isArray(rows))throw Error("catalog");
    if(rows.length!==1||rows[0].id!==appId||rows[0].status!=="available"||typeof rows[0].launch_url!=="string"||!rows[0].launch_url.trim())
