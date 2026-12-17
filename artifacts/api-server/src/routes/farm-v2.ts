@@ -34,6 +34,7 @@ import { mountFarmV2Merit } from "./farm-v2-merit";
 import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2MountainPlant, mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountainInstanceAuthority } from "../lib/farm-v2-mountain-instance-authority";
+import { canonicalMountainWorkshop } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
@@ -316,6 +317,7 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+const commitMountainWorkshop=canonicalMountainWorkshop(() => pool.connect());
 const mountainAuthority=mountainInstanceAuthority((sql,params)=>pool.query(sql,params));
 mountFarmV2MountainRead(router,mountainAuthority.read,mountainAuthority.canPlant);
 mountFarmV2MountainPlant(router,mountainAuthority);
@@ -571,6 +573,17 @@ router.get(
 router.post(
   "/farm/v2/workshop",
   authorizedRoute(async (req, res) => {
+    if (req.body?.kind === "plantMountain") {
+      res.setHeader("Cache-Control", "private, no-store");
+      if (process.env.FARM_V2_MOUNTAIN_CANONICAL_WORKSHOP_ENABLED !== "1") {
+        res.status(503).json({error:"FARM_MOUNTAIN_PLANT_CLOSED"}); return;
+      }
+      const result = await commitMountainWorkshop(
+        String(res.locals.authenticatedUserId),String(req.header("x-request-id")),req.body);
+      if (!result) {res.status(503).json({error:"FARM_MOUNTAIN_UNCONFIRMED"}); return;}
+      res.json(result);return;
+    }
+
     const missionId = String(req.body?.missionId ?? "");
     const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
     if (req.body?.kind === "claimMission" && (/^MISSION_D/.test(missionId) || (recurring && /^MISSION_W/.test(missionId)))) {

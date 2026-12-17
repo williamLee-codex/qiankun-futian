@@ -160,6 +160,9 @@ export function createFarmV2Api(input: {
   let reauthenticateUrl: string | null = null;
   const pendingRequests = new Map<string, string>();
   let journalKey: string | null = null;
+  let mountainMode: "prototype" | "workshop" | "closed" = "prototype";
+  const prototypeMountainPath = "farm/v2/mountain/plant";
+  const nativeMountainPath = "farm/v2/workshop";
   let transferInFlight = false;
   function savePendingRequests() {
     if (!journalKey) return;
@@ -312,7 +315,8 @@ export function createFarmV2Api(input: {
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
     const terraceWrite=method==="POST" && terrace664PostPath(path);
-    const mountainWrite=method==="POST" && path==="farm/v2/mountain/plant";
+    const mountainWrite=method==="POST" && (path===prototypeMountainPath||
+      (path===nativeMountainPath&&(body as {kind?:unknown}|undefined)?.kind==="plantMountain"));
     const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
@@ -484,12 +488,35 @@ export function createFarmV2Api(input: {
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
-    readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    readMountainState: async () => {
+      mountainMode="closed";
+      const state=await request<unknown>("farm/v2/mountain/state","GET");
+      const capability=state as {plantEnabled?:unknown;plantMode?:unknown}|null;
+      if(capability?.plantEnabled===true) mountainMode=capability.plantMode==="workshop"?"workshop":"prototype";
+      return state;
+    },
     mountainPlant: {
-      pending: () => pendingJournal<{species?:unknown;requestId?:unknown}>("farm/v2/mountain/plant").flatMap(([b,id])=>
-        typeof b.species==="number"&&Number.isInteger(b.species)&&b.species>=1&&b.species<=6&&b.requestId===id
-          ? [{species:b.species,requestId:id}]:[]),
-      commit: (species:number,requestId:string) => request<unknown>("farm/v2/mountain/plant","POST",{species,requestId},false,requestId),
+      pending: () => {
+        if(mountainMode==="closed")return [];
+        const workshop=mountainMode==="workshop";
+        return pendingJournal<{species?:unknown;requestId?:unknown;kind?:unknown}>(
+          workshop?nativeMountainPath:prototypeMountainPath).flatMap(([b,id])=>
+          typeof b.species==="number"&&Number.isInteger(b.species)&&b.species>=1&&b.species<=6&&
+            (workshop?b.kind==="plantMountain":b.requestId===id)?[{species:b.species,requestId:id}]:[]);
+      },
+      commit: (species:number,requestId:string) => {
+        if(mountainMode==="closed")throw new Error("MOUNTAIN_PLANT_CLOSED");
+        const workshop=mountainMode==="workshop";
+        // An unconfirmed order from a different authority cannot be silently
+        // submitted under the new route or assigned a new request ID.
+        const other=pendingJournal<{kind?:unknown;species?:unknown;requestId?:unknown}>(
+          workshop?prototypeMountainPath:nativeMountainPath);
+        if(other.some(([body,id])=>workshop?body.requestId===id:body.kind==="plantMountain"))
+          throw new Error("MOUNTAIN_PRIOR_AUTHORITY_UNCONFIRMED");
+        return workshop
+          ?request<unknown>(nativeMountainPath,"POST",{kind:"plantMountain",species},false,requestId)
+          :request<unknown>(prototypeMountainPath,"POST",{species,requestId},false,requestId);
+      },
     },
     meritTransport: meritTransport(
       (path, method, body) => request<unknown>(path, method, body),

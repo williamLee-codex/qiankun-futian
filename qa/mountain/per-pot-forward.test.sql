@@ -14,6 +14,10 @@ CREATE ROLE service_role NOLOGIN;
 \ir ../../lib/db/migrations/0017_farm_v2_merit.sql
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated,service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO anon,authenticated,service_role;
+\if :{?canonical_only}
+\ir canonical-snapshot.test.sql
+\quit
+\endif
 \ir ../../lib/db/migrations/0024_farm_v2_mountain_plant_instances.sql
 INSERT INTO public.farm_v2_player_state(user_id,access_state,warehouse_state,mission_state,pet_state,farmer_state)
 VALUES ('d1000000-0000-4000-8000-000000000001','{}',

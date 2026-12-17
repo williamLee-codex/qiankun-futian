@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$RollbackOnly,[switch]$AclOnly)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$RollbackOnly,[switch]$AclOnly,[switch]$CanonicalOnly)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -23,6 +23,7 @@ try {
  $mode=@()
  if($RollbackOnly){$mode=@('-v','rollback_only=1')}
  if($AclOnly){$mode=@('-v','acl_only=1')}
+ if($CanonicalOnly){$mode=@('-v','canonical_only=1')}
  & "$bin/psql.exe" @common -d farm_mountain_forward_pg16 @mode -f (Join-Path $repo 'qa/mountain/per-pot-forward.test.sql')
  if($LASTEXITCODE){throw 'Mountain forward validation failed'}
 }finally {

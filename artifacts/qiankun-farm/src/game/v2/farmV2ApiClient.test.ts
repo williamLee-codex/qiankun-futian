@@ -47,6 +47,36 @@ describe("Farm V2 API contract", () => {
       expect(new Headers(options.headers).get("x-request-id")).toBe(id);
     }
   });
+  it("uses the confirmed native workshop with the same request ID until delivery is known",async()=>{
+    const id="d1000000-0000-4000-8000-000000000010",other="d1000000-0000-4000-8000-000000000011";
+    const fetchMock=vi.fn().mockResolvedValueOnce(Response.json(session))
+      .mockResolvedValueOnce(Response.json({merit:"0",mountains:[],plantEnabled:true,plantMode:"workshop"}))
+      .mockResolvedValueOnce(Response.json({status:"committed",species:1,requestId:other}))
+      .mockResolvedValueOnce(Response.json({status:"committed",species:1,requestId:id}));
+    vi.stubGlobal("fetch",fetchMock);
+    const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+    await api.readMountainState();
+    await expect(api.mountainPlant.commit(1,id)).rejects.toThrow("MOUNTAIN_PLANT_UNCONFIRMED");
+    expect(api.mountainPlant.pending()).toEqual([{species:1,requestId:id}]);
+    await expect(api.mountainPlant.commit(1,id)).resolves.toMatchObject({requestId:id});
+    for(const [url,options] of fetchMock.mock.calls.slice(2)){
+      expect(String(url)).toBe("https://example.test/api/farm/v2/workshop");
+      expect(new Headers(options.headers).get("x-request-id")).toBe(id);
+      expect(JSON.parse(String(options.body))).toEqual({kind:"plantMountain",species:1});
+    }
+  });
+  it("does not resubmit an unresolved prototype planting under a different authority",async()=>{
+    const id="d1000000-0000-4000-8000-000000000010";
+    const fetchMock=vi.fn().mockResolvedValueOnce(Response.json(session))
+      .mockResolvedValueOnce(Response.json({status:"unconfirmed"}))
+      .mockResolvedValueOnce(Response.json({merit:"0",mountains:[],plantEnabled:true,plantMode:"workshop"}));
+    vi.stubGlobal("fetch",fetchMock);
+    const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+    await expect(api.mountainPlant.commit(1,id)).rejects.toThrow("MOUNTAIN_PLANT_UNCONFIRMED");
+    await api.readMountainState();
+    expect(()=>api.mountainPlant.commit(1,id)).toThrow("MOUNTAIN_PRIOR_AUTHORITY_UNCONFIRMED");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))
