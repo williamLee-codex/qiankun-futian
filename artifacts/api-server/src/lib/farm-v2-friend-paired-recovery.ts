@@ -21,13 +21,19 @@ function exactReceipt(row:any,kind:"ASSIST"|"BORROW",target:string){
 export function makeFarmFriendPairedRecovery(deps:{
  authenticate: (request:Request)=>Promise<Operator|null>;
  core:CoreOperatorRpc;
+ // Internal dependency, never parsed from request data. Candidate glue
+ // supplies one verified capability for the exact named operator and invocation.
+ authorizeCandidateInvocation?: (request:Request, operationId:string, operator:Readonly<Operator>)=>boolean|Promise<boolean>;
 }) {
  return async (request:Request,input:{operationId:string;evidence:string})=>{
-  if(process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="1" || request.method!=="POST" ||
+  const releaseEnabled=process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1==="1";
+  const authorizeCandidate=deps.authorizeCandidateInvocation;
+  if((authorizeCandidate?releaseEnabled:!releaseEnabled) || request.method!=="POST" ||
       !uuid.test(input.operationId)||!safe(input.evidence,300)) throw refuse();
   const operator=await deps.authenticate(request);
   if(!operator || operator.appId!=="qiankun-futian" || operator.scope!=="farm.friend.batch.recover" || !safe(operator.id,120))
     throw refuse();
+  if(authorizeCandidate && !await authorizeCandidate(request,input.operationId,operator))throw refuse();
   const c=await farmAuthorityPool.connect();
   let pair, parts:{user:string;permit:string}[], outcome:"no-write"|"replay";
   try{
