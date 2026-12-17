@@ -59,7 +59,8 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<"T04" | null>(null);
-  const [mobile, setMobile] = useState(false);
+  // Phones open on the approved mobile line so the 19-column layers never scroll sideways.
+  const [mobile, setMobile] = useState(() => globalThis.matchMedia?.("(max-width: 600px)").matches === true);
   const [viewLayer, setViewLayer] = useState(1);
   const [terrain, setTerrain] = useState<"checking" | "verified" | "drift" | "unavailable">("checking");
   const [drift, setDrift] = useState<readonly string[]>([]);
