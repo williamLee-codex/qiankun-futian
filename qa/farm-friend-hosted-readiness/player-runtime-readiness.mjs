@@ -1,3 +1,4 @@
+import {exactFarmFriendRuntimeCatalog} from "../../artifacts/api-server/src/lib/farm-v2-friend-runtime-catalog.mjs";
 /**
  * Candidate-only wiring contract for the player-facing lane; not a mounted route,
  * DB owner provider, or source of actor identity. No fallback to a global pool.
@@ -12,27 +13,7 @@ const origin=x=>typeof x==="string"&&/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(
 const same=x=>["marker","farmOrigin","coreOrigin","farmProject","coreProject","farmDeployment","coreDeployment","farmSource","coreSource","profile"].every(k=>x?.a?.[k]===x?.b?.[k]);
 const clear=(x,now)=>Number.isSafeInteger(x?.expiresAt)&&now<x.expiresAt&&x.expiresAt-now<=7200000;
 const failure=reason=>Object.freeze({ready:false,reason});
-export const scopedFarmRuntimeCatalogSql=`
- select pg_catalog.current_database()='farm_friend_trade_qa'
- and current_user=session_user and current_user::text=$1 and current_user<>'neondb_owner'
- and pg_catalog.current_setting('server_version_num')::int/10000=18
- and (select count(*) from pg_catalog.pg_settings where context='postmaster' and source='configuration file'
-     and ((name='neon.project_id' and setting='sweet-rain-50764830') or
-          (name='neon.branch_id' and setting='br-red-pond-bidf0s14')))=2
- and not (select rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls
-          from pg_catalog.pg_roles where rolname=current_user)
- and exists (select from pg_catalog.pg_database d where datname=pg_catalog.current_database()
-          and not pg_catalog.pg_has_role(current_user,d.datdba,'MEMBER'))
- and not pg_catalog.pg_has_role(current_user,'pg_read_all_data','MEMBER')
- and not pg_catalog.pg_has_role(current_user,'pg_write_all_data','MEMBER')
- and not pg_catalog.pg_has_role(current_user,'pg_execute_server_program','MEMBER')
- and pg_catalog.has_function_privilege(current_user,
-       pg_catalog.to_regprocedure('public.farm_v2_friend_batch_candidate_native_target_v1()'), 'EXECUTE')
- and pg_catalog.has_function_privilege(current_user,
-       pg_catalog.to_regprocedure('public.farm_v2_friend_batch_lock_pair_candidate_v1(uuid,text,text,uuid,uuid,uuid,text,text,bigint,uuid,uuid,bigint)'), 'EXECUTE')
- and not pg_catalog.has_function_privilege(current_user,
-       pg_catalog.to_regprocedure('public.farm_v2_friend_batch_bind_verified_hold_candidate_v1(jsonb,text,text,text)'), 'EXECUTE')
- as runtime_ready`;
+export const scopedFarmRuntimeCatalogSql=exactFarmFriendRuntimeCatalog;
 /** Requires platform-provided scoped caps, never accepts browser body identity.
  * The exact existing 3b333386 ambient-native binder cannot satisfy this contract.
  * Hook this only after a candidate-pool-native implementation exists.
@@ -61,8 +42,8 @@ export function makeFarmFriendHostedReadiness(d){
       d.nativeEngine.withHeldChild!==d.runHeldChild||typeof d.runHeldChild!=="function"||
       typeof d.journalProvider.openVerifiedBinding!=="function"||typeof d.verifyPairedCoreService!=="function"||
       typeof d.verifyActiveLaunch!=="function"||typeof d.verifyRemoteOwnerBridge!=="function"||
-      typeof b.dbRole!=="string"||!/^farm_v2_qa_[a-z0-9_]{2,36}$/.test(b.dbRole))return failure("ISOLATED_NATIVE_WIRING");
-   const q=await db.query(scopedFarmRuntimeCatalogSql,[b.dbRole]);
+      b.dbRole!=="farm_v2_qa_friend_runtime")return failure("ISOLATED_NATIVE_WIRING");
+   const q=await db.query(scopedFarmRuntimeCatalogSql);
    if(q?.rows?.length!==1||q.rows[0].runtime_ready!==true)return failure("ISOLATED_NATIVE_ROLE");
    const who=await d.verifyActiveLaunch(request,input.launchToken,{ref:authRef,appId:app});
    if(!who||who.appId!==app||who.issuerRef!==authRef||who.active!==true||!uuid.test(who.actorId??"")||rejected.has(who.actorId)||

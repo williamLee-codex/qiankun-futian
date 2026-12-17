@@ -1,3 +1,4 @@
+import {verifyScopedFarmFriendRuntime} from "./farm-v2-friend-runtime-catalog.mjs";
 import {farmAuthorityContext} from "./farm-v2-authority-context";
 import {planRestrictedFriendAssets} from "./farm-v2-friend-restricted-asset-plan";
 import {isCandidateFriendDatabase,tryRunCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
@@ -207,6 +208,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
  const run=makeFriendBatchPlayerService({
    enabled,now:Date.now,
    async open(request,input){
+     if(!await verifyScopedFarmFriendRuntime(deps.database.pool))return null;
      const scope=await deps.verifySignedCandidateInvocation(request,input.launchToken);
      if(!scope||typeof scope.readAndSignFarmEvidence!=="function"||scope.profile!=="fixed664-qa"||scope.lease.farmDeployment!==process.env.VERCEL_DEPLOYMENT_ID||
         Date.now()>=Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)||!await scope.checkPrivateScope())

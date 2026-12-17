@@ -6,7 +6,7 @@ const b={profile:"fixed664-qa",appId:"qiankun-futian",farmOrigin:"https://farm-n
  coreOrigin:"https://core-new-qa-example.vercel.app",farmProject:"prj_yHLoOaazys2QKouxgRwWox4czYRy",
  coreProject:"prj_0hL06cdlv0cUn60xaEjjWDinuEw0",farmDeployment:"dpl_0123456789abcdefghijklmnopq",
  coreDeployment:"dpl_abcdefghijklmnopqrstuvwxyzZ",farmSource:"a".repeat(40),coreSource:"b".repeat(40),
- marker:"55777777-aaaa-4aaa-8777-222222222222",authRef:"jfedyxmfnhghwvszsycg",dbRole:"farm_v2_qa_runtime",
+ marker:"55777777-aaaa-4aaa-8777-222222222222",authRef:"jfedyxmfnhghwvszsycg",dbRole:"farm_v2_qa_friend_runtime",
  expiresAt:n+120000,qaActors:[a]};
 const runtime={deployment:b.farmDeployment,source:b.farmSource,project:b.farmProject,environment:"preview",target:b.profile,origin:b.farmOrigin};
 const inputs={kind:"ASSIST",requestId:"55444444-aaaa-4aaa-8444-222222222222",launchToken:"fvs1."+"A".repeat(43)};
@@ -19,7 +19,7 @@ for(const [mode,want] of [
 ]) test(mode,async()=>{
  const calls=[];
  const pool={connect(){throw Error("not called: read-only fixture");},async query(q,params){
-  calls.push("read-only-catalog");assert.equal(q,scopedFarmRuntimeCatalogSql);assert.deepEqual(params,[b.dbRole]);
+  calls.push("read-only-catalog");assert.equal(q,scopedFarmRuntimeCatalogSql);assert.equal(params,undefined);
   return {rows:[{runtime_ready:mode!=="role-unavailable"}]};
  }};
  const runHeldChild=()=>assert.fail("readiness must never run a mutation");
