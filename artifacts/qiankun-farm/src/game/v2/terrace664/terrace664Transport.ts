@@ -32,7 +32,10 @@ export type TerraceEventLog = {
  * Everything the map renders. The server owns the sealed layout, the damage and
  * the marks; this snapshot is only ever read, never recomputed on the client.
  */
+export type TerraceMutationScope = { teamId: string; week: string; layer: number };
+
 export type TerraceSnapshot = {
+  teamId?: string;
   week: string;
   layer: number;
   buzhouOpen: boolean;
@@ -95,10 +98,10 @@ export type TerraceQuests = {
 
 export type TerraceTransport = {
   read(): Promise<unknown>;
-  strike(input: { requestId: string; slot: number | null; auto: boolean }): Promise<unknown>;
-  activate(input: { requestId: string; id: TalismanCode }): Promise<unknown>;
-  useDamage(input: { requestId: string; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
-  gonggong(input: { requestId: string }): Promise<unknown>;
+  strike(input: { requestId: string; scope?: TerraceMutationScope; slot: number | null; auto: boolean }): Promise<unknown>;
+  activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
+  useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
+  gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };
@@ -197,6 +200,7 @@ export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
   }
   const gonggong = object(source.gonggong);
   return {
+    ...(source.teamId===undefined ? {} : {teamId:text(source.teamId)}),
     week: text(source.week),
     layer: count(source.layer),
     buzhouOpen: source.buzhou_open === true,

@@ -380,3 +380,21 @@ it("retains the request ID after an invalid acknowledgement rather than risk a s
   expect((await api.upgradePlanterPot(itemId,potId)).toGrade).toBe("天");
   expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe(fetchMock.mock.calls[2][1].headers["x-request-id"]);
 });
+
+it("reuses the authenticated persisted terrace identifier after page reload, including the body/header pair",async()=>{
+ const storage=new Map<string,string>();
+ vi.stubGlobal("sessionStorage",{getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,v:string)=>storage.set(key,v)});
+ const replies=["unconfirmed","ok","ok"];
+ const calls:{id:string|null;body:{requestId:string}}[]=[];
+ vi.stubGlobal("fetch",async(url:unknown,init:RequestInit)=>{
+  if(String(url).endsWith("/session"))return Response.json(session);
+  calls.push({id:new Headers(init.headers).get("x-request-id"),body:JSON.parse(String(init.body))});
+  return Response.json({status:replies.shift()});
+ });
+ const make=()=>createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"}).terrace664Transport;
+ const scope={teamId:"team-a",week:"2026-12-14",layer:5};
+ await make().strike({requestId:"initial",scope,slot:4,auto:false});
+ await make().strike({requestId:"after-reload",scope,slot:4,auto:false});
+ await make().strike({requestId:"new",scope,slot:4,auto:false});
+ expect(calls.map(({id,body})=>[id,body.requestId])).toEqual([["initial","initial"],["initial","initial"],["new","new"]]);
+});
