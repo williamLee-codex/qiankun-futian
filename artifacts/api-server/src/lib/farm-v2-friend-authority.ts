@@ -1,8 +1,11 @@
+export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string;nonce:string};
+export type CandidateHeldEndScope=Omit<CandidateHeldGrantScope,"nonce">&{launchToken:string};
 import { friendBatchChildId } from "./farm-v2-borrow-all";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { farmAuthorityPool, farmAuthorityLockKey } from "./farm-v2-authority";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
+import {isCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-friend-candidate-db";
 import { farmV2OperationBridgeHeaders, farmV2PlatformConnection } from "./farm-v2-platform";
 export async function withFarmFriendAuthority<T>(
   input: {
@@ -12,8 +15,10 @@ export async function withFarmFriendAuthority<T>(
     launchToken: string;
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
+    // Trusted server constructor only; never an HTTP/request field.
+    candidate?:{ database:CandidateFriendDatabase; coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
   },
-  run: () => Promise<T>,
+  run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
   if (
     !/^[0-9a-f-]{36}$/i.test(input.targetId) ||
@@ -22,20 +27,34 @@ export async function withFarmFriendAuthority<T>(
   )
     throw new Error("INVALID_FRIEND_REQUEST");
   const batch=input.batch;
-  if(batch && (process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1" ||
+  const candidate=input.candidate;
+  if(candidate && (!isCandidateFriendDatabase(candidate.database) || !batch || typeof candidate.settleHeldChild!=="function" || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
+      process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="fixed664-qa" ||
+      process.env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy" ||
+      process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
+      process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="0" || !await candidate.live()))
+    throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  if(batch && ((!candidate && process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1") ||
       !process.env.FARM_V2_BRIDGE_SHARED_SECRET ||
       !/^fvs1\.[A-Za-z0-9_-]{43}$/.test(input.launchToken) ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(batch.parentId) ||
       !Number.isSafeInteger(batch.dayStart) || batch.dayStart<0 ||
       input.requestId!==`farm-${input.kind.toLowerCase()}-all:${batch.dayStart}:${friendBatchChildId(input.userId,batch.parentId,input.targetId,input.kind)}`))
     throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
+  if(candidate){
+    const bridge=farmV2PlatformConnection();
+    if(bridge.base.protocol!=="https:"||candidate.coreOrigin!==bridge.base.origin||
+       bridge.sessionSecretHeader!=="x-farm-v2-shared-secret"||!bridge.sessionSecret)
+      throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  }
   const operationId = randomUUID(),
     targetOperationId = randomUUID(),
     participants = [
       { userId: input.userId, operationId },
       { userId: input.targetId, operationId: targetOperationId },
     ].sort((a, b) => a.userId.localeCompare(b.userId));
-  const client = await farmAuthorityPool.connect();
+  const heldNonce=candidate?randomBytes(32).toString("base64url"):undefined;
+  const client = await (candidate ? candidate.database.pool : farmAuthorityPool).connect();
   client.on("error", () => {});
   let registered = false;
   let batchMaySettle = false;
@@ -43,11 +62,15 @@ export async function withFarmFriendAuthority<T>(
     const { base, secret } = farmV2PlatformConnection();
     const headers=farmV2OperationBridgeHeaders(input.launchToken,secret);
     if(batch && !headers["x-farm-v2-shared-secret"]) throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
+    if(candidate && phase==="end")throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
     const heldBegin=batch && phase==="begin";
+    if(candidate && (candidate.coreOrigin!==base.origin || base.protocol!=="https:" ||
+       (phase==="begin" && !await candidate.live())))throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+    const stem=candidate?"/api/replit/farm-v2/friends/fixed664-qa":"/api/replit/farm-v2/friends";
     const payload={launchToken:input.launchToken,targetId:input.targetId,requestId:input.requestId,kind:input.kind,
-      operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart}:{phase})};
+      operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart,...(heldNonce?{heldNonce}:{})}:{phase})};
     const response = await farmV2PlatformFetch(
-      new URL(heldBegin?"/api/replit/farm-v2/friends/batch-authorization":"/api/replit/farm-v2/friends/authorization", base),
+      new URL(stem+(heldBegin?"/batch-authorization":"/authorization"), base),
       {
         method: "POST",
         headers: {
@@ -64,7 +87,7 @@ export async function withFarmFriendAuthority<T>(
       const denied=await response.json().catch(()=>null) as {error?:string}|null;
       if(denied?.error && ["FRIEND_BATCH_LOCKED","FARM_BATCH_MEMBERSHIP_BUSY","BORROW_ALL_FARM_DAY_ROLLED"].includes(denied.error)){
         // Core explicitly reports a rolled-back RPC. End can tombstone these exact IDs.
-        batchMaySettle=true;
+        if(!candidate)batchMaySettle=true;
         throw new Error(denied.error);
       }
     }
@@ -75,6 +98,7 @@ export async function withFarmFriendAuthority<T>(
           : "FARM_FRIEND_AUTHORITY_UNAVAILABLE",
       );
     const data = (await response.json()) as {
+      candidateHoldValidUntil?:number;
       settled?: boolean;
       membership?: {held?: boolean; kind?:string; parentId?:string; dayStart?:number; required?:number};
       operationId?: string;
@@ -98,6 +122,13 @@ export async function withFarmFriendAuthority<T>(
       )
     )
       throw new Error("INVALID_FRIEND_AUTHORIZATION");
+    if(candidate && batch && heldNonce){
+      const validUntil=await candidate.verifyHeldGrant({actorId:input.userId,targetId:input.targetId,kind:input.kind,
+        parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,operationId,targetOperationId,nonce:heldNonce},data);
+      if(typeof validUntil!=="number"||!Number.isSafeInteger(validUntil)||validUntil<=Date.now())
+        throw new Error("INVALID_FRIEND_AUTHORIZATION");
+      return {...data,candidateHoldValidUntil:validUntil};
+    }
     return data;
   }
   try {
@@ -145,7 +176,7 @@ export async function withFarmFriendAuthority<T>(
         targetQualification: grant.targetPaidCrystals!,
         participants,
       },
-      run,
+      ()=>run(grant.candidateHoldValidUntil),
     );
     // A thrown domain result can mean COMMIT succeeded without an ACK. Keep
     // both permits and their exact journal for paired recovery in that case.
@@ -158,7 +189,16 @@ export async function withFarmFriendAuthority<T>(
           "UPDATE farm_v2_authorization_attempt SET state='SETTLED',settled_at=now() WHERE id=ANY($1::uuid[]) AND state='OPEN'",
           [participants.map((p) => p.operationId)],
         );
-        await call("end");
+        if(candidate && batch){
+          const settled=await candidate.settleHeldChild(Object.freeze({
+            actorId:input.userId,targetId:input.targetId,kind:input.kind,
+            parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,
+            operationId,targetOperationId,launchToken:input.launchToken,
+          }));
+          if(settled!==true)throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+        }else{
+          await call("end");
+        }
         await client.query(
           "UPDATE farm_v2_authorization_attempt SET core_settled_at=now() WHERE id=ANY($1::uuid[])",
           [participants.map((p) => p.operationId)],
