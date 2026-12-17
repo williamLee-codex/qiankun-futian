@@ -1,4 +1,4 @@
--- Unmounted payout for the nine confirmed fruit outcomes. This transaction
+-- Unmounted payout for the ten confirmed fruit outcomes. This transaction
 -- does not choose an event, infer its ambient pairing or draw any randomness.
 BEGIN;
 -- One canonical occurrence across settled natural event types, not just fruits.
@@ -31,7 +31,8 @@ LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS $map$
   ('manifest-04','manifest','地湧金蓮',true,0,1,0),
   ('manifest-05','manifest','造化初現',false,0,0,1),
   ('descent-03','descent','造化賜福',false,0,0,3),
-  ('descent-04','descent','萬物豐盈',true,1,1,1)
+  ('descent-04','descent','萬物豐盈',true,1,1,1),
+  ('descent-06','descent','天道賜恩',false,0,0,5)
  ) v(code,tier,title,whole_team,zhu,bodhi,creation) WHERE v.code=p_code
 $map$;
 

@@ -1,6 +1,5 @@
--- Deterministic replay of the approved daily interactions and their natural
--- probability. When no verified resolver exists, preserve the roll privately
--- instead of inventing a result or drawing again. The runtime cannot enable it.
+-- Deterministic replay and native selection of the approved daily interactions.
+-- The gate remains closed and the runtime cannot enable it.
 BEGIN;
 CREATE TABLE farm_v2_terrace.native_event_control_v1(
  singleton boolean PRIMARY KEY CHECK(singleton), enabled boolean NOT NULL DEFAULT false
@@ -35,6 +34,13 @@ BEGIN
   ELSE 'descent' END;
 END $ticket$;
 
+-- A separate uniform six-way draw, independent of the input interaction art.
+CREATE FUNCTION farm_v2_terrace.native_event_outcome_code_v2(p_tier text,p_ticket integer)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS $draw$
+ SELECT CASE WHEN p_tier IN ('initial','resonance','manifest','descent')
+                  AND p_ticket BETWEEN 0 AND 5 THEN p_tier||'-0'||(p_ticket+1)::text END
+$draw$;
+
 CREATE FUNCTION farm_v2_terrace.commit_native_event_interaction_v1(
  p_actor uuid,p_key text,p_team uuid,p_week date,p_layer smallint,p_ambient text
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog AS $event$
@@ -42,6 +48,7 @@ DECLARE
  c record; atime timestamptz; joined timestamptz; current_layer int; team_used int; all_used int;
  e farm_v2_terrace.native_mark_effects_v1%ROWTYPE; old jsonb; params jsonb;
  treasure jsonb; wheel boolean; tier text; result jsonb;
+ outcome_code text; outcome_tier integer; reward record; outcome_result jsonb; completed jsonb;
 BEGIN
  IF p_layer IS NULL OR p_layer NOT BETWEEN 1 AND 13 OR p_ambient IS NULL OR p_ambient !~ '^ambient-0[1-6]$'
  THEN RETURN jsonb_build_object('status','invalid_input'); END IF;
@@ -84,16 +91,43 @@ BEGIN
   UPDATE farm_v2_terrace.native_mark_effects_v1 SET remaining=0 WHERE (actor_id,request_key)=(p_actor,e.request_key);
  ELSE tier:=farm_v2_terrace.native_daily_event_ticket_v1(floor(random()*100)::int,wheel); END IF;
 
- result:=jsonb_build_object('status',CASE WHEN tier='none' THEN 'none' ELSE 'pending' END,
+ result:=jsonb_build_object('status',CASE WHEN tier='none' THEN 'none' ELSE 'ok' END,
   'tier',tier,'ambient_id',p_ambient,'remaining',least(2-team_used,8-all_used),'day_key',c.day,'week_key',p_week);
- -- The reviewed ambient art names describe input interactions only. The tier
- -- roll does not choose an outcome code, and a row in the art sheet can never
- -- select a reward. Preserve pending privately until approved outcome
- -- selection is available, rather than awarding even a known obstacle event.
+ -- Buzhou has no damage target and is not part of this layer settlement path.
+ -- Abort before recording, rolling back any provisional talisman use.
+ IF tier<>'none' AND p_layer=13 THEN RAISE EXCEPTION 'TERRACE_BUZHOU_EVENT_AUTHORITY_REQUIRED'; END IF;
  INSERT INTO farm_v2_terrace.native_event_interactions_v1
  VALUES(p_actor,p_key,p_week,p_team,c.day,p_ambient,tier,e.request_key,wheel,atime);
- RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'event',params,result);
+ IF tier='none' THEN
+  RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'event',params,result);
+ END IF;
+
+ outcome_tier:=array_position(ARRAY['initial','resonance','manifest','descent'],tier);
+ outcome_code:=farm_v2_terrace.native_event_outcome_code_v2(tier,floor(random()*6)::int);
+ IF outcome_code IN ('initial-04','resonance-01','manifest-01','descent-01') THEN
+  outcome_result:=farm_v2_terrace.apply_obstacle_event_v1(p_actor,p_key,p_team,p_week,p_layer,outcome_code,outcome_tier,atime);
+  RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'event',params,result||outcome_result);
+ END IF;
+
+ SELECT title INTO reward FROM farm_v2_terrace.native_event_fruit_outcome_v1(outcome_code);
+ IF NOT FOUND THEN
+  SELECT title INTO STRICT reward FROM farm_v2_terrace.native_event_mark_outcome_v1(outcome_code);
+  outcome_result:=jsonb_build_object('payout','marks');
+ ELSE
+  outcome_result:=jsonb_build_object('payout','fruit');
+ END IF;
+ completed:=farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'event',params,
+  result||jsonb_build_object('event',jsonb_build_object('event_id',gen_random_uuid(),'sprite_code',outcome_code,
+  'at',floor(extract(epoch FROM atime)*1000)::bigint,'label',reward.title,'tier',outcome_tier)));
+ -- Receipt and native interaction are inserted in this transaction as payout
+ -- proof. Any credit failure raises and rolls back both, plus the talisman use.
+ IF outcome_result->>'payout'='fruit' THEN
+  PERFORM farm_v2_terrace.credit_native_event_fruit_v1(p_actor,p_key,p_team,p_week,p_layer);
+ ELSE
+  PERFORM farm_v2_terrace.credit_native_event_marks_v1(p_actor,p_key,p_team,p_week,p_layer);
+ END IF;
+ RETURN completed;
 END $event$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.native_daily_event_ticket_v1(integer,boolean),
- farm_v2_terrace.commit_native_event_interaction_v1(uuid,text,uuid,date,smallint,text) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+ farm_v2_terrace.native_event_outcome_code_v2(text,integer), farm_v2_terrace.commit_native_event_interaction_v1(uuid,text,uuid,date,smallint,text) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 COMMIT;
