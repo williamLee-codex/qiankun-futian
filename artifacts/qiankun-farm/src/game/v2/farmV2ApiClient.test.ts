@@ -16,6 +16,19 @@ function fetchWithSession(response: object) {
 }
 
 describe("Farm V2 API contract", () => {
+  it("reads mountain state through the authenticated GET without issuing a workshop mutation", async () => {
+    const state = { merit: "0", mountains: [] };
+    const fetchMock = fetchWithSession(Response.json(state));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({baseUrl:"https://example.test/api", launchToken:"token"});
+    expect(await api.readMountainState()).toEqual(state);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toBe("https://example.test/api/farm/v2/mountain/state");
+    const options = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(options.method).toBe("GET");
+    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer fvs1.session");
+    expect(options.body).toBeUndefined();
+  });
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))
