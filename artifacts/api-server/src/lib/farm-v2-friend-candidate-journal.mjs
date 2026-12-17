@@ -1,0 +1,87 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+const app="qiankun-futian",profile="fixed664-qa";
+const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const dep=/^dpl_[a-zA-Z0-9]{20,40}$/,sha=/^[a-f0-9]{40}$/;
+const host=x=>typeof x==="string"&&/^[a-z0-9-]+\.vercel\.app$/.test(x)&&!/(gwim8ol3j|r4kvz0i8s)/.test(x);
+const deny=()=>{throw Error("FARM_FRIEND_CANDIDATE_JOURNAL_CLOSED")};
+export const journalApplySql="select farm_v2_friend_candidate_journal_v1.apply($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) as out";
+const forbidden=new Set(["27c600af-0d47-402f-bcb8-ad34679a2acc","8d4355a2-dd91-4392-b1f8-12b9ec52d4fc"]);
+
+/** Unmounted candidate-only native journal provider. The dedicated pool/catalog
+ * attestation must come from the private composition, never an HTTP body. */
+export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBinding,loadPinnedScope,now=Date.now}){
+ const validPool=()=>pool&&Array.isArray(ambientPools)&&ambientPools.length>=2&&
+   ambientPools.every(p=>p&&p!==pool)&&typeof pool.connect==="function"&&typeof pool.query==="function";
+ return async function openBoundJournal({actorId,requestId,kind,scope}){
+  if(!validPool()||typeof verifyPoolBinding!=="function"||typeof loadPinnedScope!=="function"||
+     scope?.appId!==app||scope.profile!==profile||scope.actorId!==actorId||!id.test(actorId??"")||forbidden.has(actorId)||
+     !id.test(requestId??"")||!["ASSIST","BORROW"].includes(kind)||!Array.isArray(scope.qaActors)||
+     !scope.qaActors.includes(actorId)||typeof scope.checkPrivateScope!=="function")return null;
+  const p=await loadPinnedScope(), l=scope.lease;
+  if(p?.profile!==profile||!id.test(p.marker??"")||!host(p.farmHost)||!host(p.coreHost)||p.farmHost===p.coreHost||
+     ![p.farmSource,p.coreSource].every(x=>sha.test(x??""))||![p.farmDeployment,p.coreDeployment].every(x=>dep.test(x??""))||
+     p.farmDeployment===p.coreDeployment||scope.coreOrigin!=="https://"+p.coreHost||
+     !l||l.marker!==p.marker||l.farmDeployment!==p.farmDeployment||l.coreDeployment!==p.coreDeployment)return null;
+  const until=Math.min(p.expiresAt,l.expires,scope.sessionExpires,scope.signedCoreProofExpires);
+  if(!Number.isSafeInteger(until)||until<=now()||!await scope.checkPrivateScope()||!await verifyPoolBinding(pool,p))return null;
+  const tx=new AsyncLocalStorage();
+  const live=async()=>until>now()&&await scope.checkPrivateScope();
+  const args=[p.marker,p.farmDeployment,p.coreDeployment,p.farmSource,p.coreSource,p.farmHost,p.coreHost,actorId,requestId,kind];
+  // Action + 10 exact scope bindings + payload. Never accept identifier SQL
+  // or identifiers/extra principals passed by the caller.
+  const call=async(action,payload=null,client=tx.getStore()?.client??pool)=>{
+   if(tx.getStore()?.active===false||!await live())deny();
+   const q=await client.query(journalApplySql,[action,...args,payload===null?null:JSON.stringify(payload)]);
+   if(q.rows.length!==1)deny();
+   return q.rows[0].out;
+  };
+  const exact=(a,r)=>{if(a!==actorId||r!==requestId)deny()};
+  const entry=x=>{
+   if(x===null)return null;
+   if(x?.plan?.actorId!==actorId||x.plan.requestId!==requestId||
+      (x.plan.kind??"BORROW")!==kind)deny();
+   return x;
+  };
+  const needLock=()=>{if(tx.getStore()?.active!==true)deny()};
+  const journal=Object.freeze({
+   async read(a,r){exact(a,r);return entry(await call("read"));},
+   async putPlan(plan){
+    exact(plan?.actorId,plan?.requestId);
+    if((plan.kind??"BORROW")!==kind)deny();
+    const saved=entry(await call("put",plan));
+    return saved??deny();
+   },
+   async checkpoint(a,r,progress){exact(a,r);needLock();if(!entry(await call("checkpoint",progress)))deny();},
+   async seal(a,r,receipt){exact(a,r);needLock();const saved=entry(await call("seal",receipt));return saved?.receipt??deny();}
+  });
+  async function withBatchLock(key,run){
+   if(key!=="farm-v2-candidate-friend-batch:"+actorId+":"+requestId||typeof run!=="function"||tx.getStore()||!await live())deny();
+   const client=await pool.connect();
+   const active={client,active:true};
+   let reusable=false;
+   try{
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    const acquired=await call("lock",null,client);
+    if(acquired!==true){
+     if(acquired!==false)deny();
+     await client.query("ROLLBACK");reusable=true;return null;
+    }
+    const result=await tx.run(active,run);
+    if(tx.getStore()?.active===false||!await live())deny();
+    await client.query("COMMIT");reusable=true;return result;
+   }catch(error){
+    try{await client.query("ROLLBACK");}catch{/* connection is discarded below */}
+    throw error;
+   }finally{active.active=false;client.release(!reusable);}
+  }
+  // Native child composition may recheck this before each authoritative child.
+  async function checkBatchFence(){
+   const state=tx.getStore();
+   if(!state)return live();
+   if(!state.active)return false;
+   const c=state.client;
+   return (await call("check-lock",null,c))===true;
+  }
+  return Object.freeze({journal,withBatchLock,checkBatchFence});
+ }
+}
