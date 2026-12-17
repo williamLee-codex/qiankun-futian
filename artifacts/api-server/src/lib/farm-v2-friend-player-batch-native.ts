@@ -10,6 +10,10 @@ import {makeFriendBatchPlayerService,type FriendBatchInvocation} from "./farm-v2
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const t=/^fvs1\.[A-Za-z0-9_-]{43}$/;
 const refused=()=>new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+type ReadCommittedChild=(targetId:string,dayStart:number)=>Promise<{
+ readonly operationId:string; readonly targetOperationId:string;
+ readonly coreSettled:boolean; readonly receipt:unknown;
+}|null>;
 const result=(x:unknown,kind:FriendBatchKind)=>{
  const r=x as {oneClick?:boolean;successful?:boolean;landIds?:number[]}|null;
  if(r?.oneClick!==true||typeof r.successful!=="boolean"||!Array.isArray(r.landIds)||
@@ -27,6 +31,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
   qaActors:ReadonlySet<string>;
   coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   checkPrivateScope:()=>Promise<boolean>;
+  readCommittedChild?:ReadCommittedChild;
   settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
 }):Pick<FriendBatchInvocation,"mutateHeldChild"|"readChildReceipt">{
@@ -93,6 +98,15 @@ export function bindNativeCandidateFriendBatchChild(input:{
  async function readChildReceipt(a:BatchChildAction){
   const key=exact(a);
   if(!await input.checkPrivateScope())throw refused();
+  if(input.readCommittedChild){
+   const saved=await input.readCommittedChild(a.targetId,a.expectedFarmDayStart);
+   if(!await input.checkPrivateScope())throw refused();
+   if(saved===null)return null;
+   if(!id.test(saved.operationId)||!id.test(saved.targetOperationId)||
+      saved.operationId===saved.targetOperationId||saved.coreSettled!==true)
+    throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+   return result(saved.receipt,kind);
+  }
   const {rows:[r]}=await pool.query(
     "SELECT action,response,transaction_state FROM public.farm_v2_mutation WHERE user_id=$1 AND request_id=$2",[actorId,key]);
   if(!r||r.transaction_state!=="COMPLETED")return null;
@@ -107,6 +121,9 @@ export function bindNativeCandidateFriendBatchChild(input:{
    const key=exact(a);
    const prior=await readChildReceipt(a);
    if(prior)return prior;
+   // This runtime can read its own receipts, but does not yet have a
+   // scoped writer. Never fall back to the owner-only mutation path.
+   if(input.readCommittedChild)throw refused();
    if(startOfFarmDay(Date.now())!==a.expectedFarmDayStart)throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
    const op={userId:actorId,targetId:a.targetId,kind,launchToken,requestId:key,
     expectedFarmDayStart:a.expectedFarmDayStart,
@@ -143,7 +160,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
   readAttestedIdentityPin:Parameters<typeof makeCandidateFriendLaunchVerifier>[0]["readAttestedIdentityPin"];
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
-    Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>})|null>;
+    Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild})|null>;
 }){
  function enabled(){
   return isCandidateFriendDatabase(deps.database)&&typeof deps.readAttestedIdentityPin==="function"&&process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&process.env.VERCEL_ENV==="preview"&&
@@ -166,11 +183,12 @@ export function composeNativeCandidatePlayerBatch(deps:{
      })(request,input.launchToken);
      if(!who||who.actorId!==scope.actorId||who.appId!==scope.appId)return null;
      const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope:Object.freeze({...scope,sessionExpires:who.expiresAt})});
-     if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function")return null;
+     if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function"||
+       typeof journal.readCommittedChild!=="function")return null;
      // Inside an active batch, every child rechecks the native lock connection.
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
-       coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,
+       coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,readCommittedChild:journal.readCommittedChild,
        settleHeldChild:makeFarmCandidateEndTransport({
           coreOrigin:scope.coreOrigin,farmDeployment:scope.lease.farmDeployment,checkPrivateScope,
           readAndSignFarmEvidence:(challenge,exact)=>scope.readAndSignFarmEvidence(challenge,exact),
