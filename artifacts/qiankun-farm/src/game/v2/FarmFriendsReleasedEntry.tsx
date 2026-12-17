@@ -21,6 +21,9 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
  const [mobile,device]=useState(()=>typeof window!=="undefined"&&!matchMedia(preview).matches);
  const [generation,refresh]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState("");
  const [roster,setRoster]=useState<{g:number;data:FarmFriendsRosterData|null}|null>(null);
+ // A 404 means the release flag is off, not that the read failed; the retry
+ // button cannot help until the flag flips, so the wording must differ.
+ const [unreleased,setUnreleased]=useState(false);
  const [cave,setCave]=useState<Visit|null>(null);
  const [loadingCave,setLoadingCave]=useState(false), [notice,setNotice]=useState(""),[actionBusy,setActionBusy]=useState(false);
  const settled=roster?.g===generation, data=settled?roster.data:null;
@@ -40,8 +43,8 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
     try{return bindOneClickProofRoster(result,await proof.read(),proof.pending());}
     catch{return result;}
   }).then(
-    result=>{if(live)setRoster({g:generation,data:result});},
-    ()=>{if(live)setRoster({g:generation,data:null});},
+    result=>{if(live){setUnreleased(false);setRoster({g:generation,data:result});}},
+    cause=>{if(live){setUnreleased((cause as {status?:unknown})?.status===404);setRoster({g:generation,data:null});}},
   );
   return()=>{live=false;};
  },[load,generation,proof]);
@@ -122,7 +125,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   if(cave){returnTo.current=cave.id;setCave(null);return;}
   attempt.current++;onClose();
  }
- const message=!settled?"正在讀取仙友名冊":!data?"名冊暫時無法讀取，請重新讀取。":
+ const message=!settled?"正在讀取仙友名冊":!data?(unreleased?"仙友名冊尚未開放。":"名冊暫時無法讀取，請重新讀取。"):
   loadingCave?"正在開啟好友洞府":actionBusy?"正在等待交易回執":notice||
     (!data.friends.length?"目前沒有雙向仙友。":proof?
       data.operationDailyLimit===null?"尚未核對借運與協助次數。":"可對個別仙友借運或協助收成。":

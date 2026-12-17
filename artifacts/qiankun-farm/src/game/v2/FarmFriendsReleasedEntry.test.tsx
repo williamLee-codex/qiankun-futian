@@ -35,6 +35,12 @@ describe("仙緣閣名冊", () => {
     expect(await screen.findByText("明月仙友")).toBeTruthy();
   });
 
+  it("發布旗標關閉（404）顯示尚未開放，不誤報讀取失敗", async () => {
+    mount(() => Promise.reject(Object.assign(new Error("FARM_FRIEND_STATUS_UNAVAILABLE"), { status: 404 })));
+    expect(await screen.findByText("仙友名冊尚未開放。")).toBeTruthy();
+    expect(screen.queryByText(/名冊暫時無法讀取/)).toBeNull();
+  });
+
   it("空名冊顯示沒有仙友，不顯示讀取失敗", async () => {
     mount(() => Promise.resolve({ friends: [] }));
     expect(await screen.findByText(/目前沒有雙向仙友/)).toBeTruthy();
