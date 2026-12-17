@@ -45,6 +45,7 @@ import {
   isPermanentFarmV2RecoveryError,
 } from "./farm-v2-wallet-saga";
 import { readFarmV2WalletIntent } from "./farm-v2-wallet-saga";
+import { captureApprovedPeakSource } from "./farm-v2-peak-capture";
 type Input = {
   userId: string;
   requestId: string;
@@ -388,6 +389,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
         updatedAt: new Date(),
       })
       .where(eq(farmV2PlayerStateTable.userId, input.userId));
+    if (!recover) await captureApprovedPeakSource(tx,input);
     return {
       warehouse: plan.warehouse,
       cost: plan.cost,

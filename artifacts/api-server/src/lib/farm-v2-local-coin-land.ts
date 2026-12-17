@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
+import { captureApprovedPeakSource } from "./farm-v2-peak-capture";
 import { bankError } from "./farm-v2-local-coins";
 import { projectCoreCoinLands } from "../../../qiankun-farm/src/game/v2/coinLandProjection";
 import {
@@ -83,6 +84,7 @@ export function purchaseLocalCoinLand(input: {
                 eq(farmV2LandTable.landId, land.landId),
               ),
             );
+        await captureApprovedPeakSource(tx,input);
         return {
           landId: input.landId,
           accessActive: next.access.accessActive.has(input.landId),

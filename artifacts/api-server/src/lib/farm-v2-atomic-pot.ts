@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2MutationTable } from "@workspace/db";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
+import { captureApprovedPeakSource } from "./farm-v2-peak-capture";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { assertSynthesisMaterials } from "./farm-v2-precheck";
 import { reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
@@ -95,6 +96,7 @@ export async function mutateFarmV2AtomicPot(input: {
           walletDirection: plan.reward < plan.cost ? "debit" : "credit",
         })
         .where(sql`user_id=${input.userId} AND request_id=${input.requestId}`);
+      await captureApprovedPeakSource(tx,input);
       return {
         warehouse: plan.warehouse,
         cost: plan.cost,
