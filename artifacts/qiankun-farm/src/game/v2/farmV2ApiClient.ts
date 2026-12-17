@@ -3,6 +3,7 @@ import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowser
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
 import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { meritTransport } from "./farmV2MeritTransport.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
@@ -347,6 +348,7 @@ export function createFarmV2Api(input: {
         });
         const result = await decode<T>(response);
         if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
+        if (method === "POST" && requestId) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
