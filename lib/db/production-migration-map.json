@@ -161,6 +161,26 @@
       ],
       "executionAuthorized": false,
       "note": "batch slot 0011 registers migration file 0021; applies after 0015 and 0016; atomic order plus ownership; no historical backfill, runtime ACL change, or activation"
+    },
+    {
+      "id": "0012",
+      "name": "farm_v2_merit_wallet_debit",
+      "file": "lib/db/migrations/0022_farm_v2_merit_wallet_debit.sql",
+      "version": "20261215000108",
+      "sha256": "55ca038dbf6e396b8c3d35b3b6d3df9a10b9a732937bc7f9befd4abffc9f3cf4",
+      "targets": [
+        "farm_v2_merit_donations"
+      ],
+      "functions": [
+        "public.farm_v2_merit_donate(uuid,uuid,integer,timestamp with time zone)",
+        "public.farm_v2_merit_wallet(uuid)",
+        "public.farm_v2_merit_donations(uuid)",
+        "public.farm_v2_merit_mountains(uuid)",
+        "public.farm_v2_merit_record_mountain(uuid,integer,timestamp with time zone)",
+        "farm_v2_bank.post_coin(uuid,text,integer,text,text,text)"
+      ],
+      "executionAuthorized": false,
+      "note": "batch slot 0012 registers migration file 0022; applies after 0017; adds the merit donation debit reason to the bank path and the debit plus merit transaction; no table, backfill or activation"
     }
   ]
 }

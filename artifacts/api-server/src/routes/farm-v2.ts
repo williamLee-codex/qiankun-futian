@@ -30,6 +30,7 @@ import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
+import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
@@ -357,7 +358,24 @@ mountFarmV2Merit(router, {
     const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
     return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
   },
-  // No write callback until canonical wallet, inventory and award effects commit together.
+  // The debit, the merit entry and the receipt are one SQL statement. Keep the
+  // write path closed until the operator opens it after real-database acceptance.
+  commitMerit: process.env.FARM_V2_MERIT_DONATION_ENABLED !== "1" ? undefined : async (actor, command) => {
+    if (command.kind === "plantMountain") {
+      const { rows } = await pool.query(
+        "select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz) as result",
+        [actor, command.species, new Date().toISOString()]);
+      return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing" }) as never;
+    }
+    const { rows } = await pool.query(
+      "select farm_v2_merit_donate($1::uuid,$2::uuid,$3::int,$4::timestamptz) as result",
+      [actor, command.requestId, command.amount, new Date().toISOString()]);
+    const receipt = (rows[0] as { result?: Record<string, unknown> } | undefined)?.result;
+    if (!receipt || receipt.status !== "committed") return receipt as never;
+    const total = Number(receipt.meritTotal);
+    const gain = Number(receipt.merit);
+    return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
+  },
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/capabilities", (_req, res) => {

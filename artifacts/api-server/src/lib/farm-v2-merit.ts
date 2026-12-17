@@ -37,6 +37,11 @@ export function nextRealm(merit: number): MeritRealm | null {
   return MERIT_REALMS.find(realm => realm.threshold > merit) ?? null;
 }
 
+/** Realm levels whose threshold a donation from `before` to `after` crosses. */
+export function realmsCrossed(before: number, after: number): number[] {
+  return MERIT_REALMS.filter(entry => entry.threshold > before && entry.threshold <= after).map(entry => entry.level);
+}
+
 export function medalsForRealm(level: number): number[] {
   return MERIT_REALMS.filter(realm => realm.level <= level).map(realm => realm.level);
 }
@@ -147,7 +152,8 @@ export function planMeritDonation(input: {
   const before = meritTotals(input.donations);
   const merit = before.merit + quote.amount;
   const realm = realmForMerit(merit);
-  const crossed = MERIT_REALMS.filter(entry => entry.threshold > before.merit && entry.threshold <= merit);
+  const levels = realmsCrossed(before.merit, merit);
+  const crossed = MERIT_REALMS.filter(entry => levels.includes(entry.level));
   return {
     debit: quote.amount,
     entry: {
