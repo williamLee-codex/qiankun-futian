@@ -38,3 +38,17 @@ it("does not enable the fruit shop when only collection is configured",()=>{
   fireEvent.click(screen.getByText("關閉仙緣珍藏"));
   expect(screen.getByRole("button",{name:"仙緣珍藏"})).toBeTruthy();
 });
+
+it("offers the Terrace map only when the server provides its reader, beside existing shops",()=>{
+  terrace({
+    fruitShop:back=><button onClick={back}>close-fruits</button>,
+    treasureDisplay:back=><button onClick={back}>close-treasures</button>,
+    grid:back=><button onClick={back}>close-grid</button>,
+  });
+  expect(screen.getByRole("button",{name:"仙果寶閣"})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"仙緣珍藏"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"仙緣梯田"}));
+  expect(screen.getByRole("dialog",{name:"仙緣梯田"})).toBeTruthy();
+  fireEvent.click(screen.getByText("close-grid"));
+  expect(screen.getByRole("button",{name:"仙果寶閣"})).toBeTruthy();
+});
