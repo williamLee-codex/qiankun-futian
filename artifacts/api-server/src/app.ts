@@ -3,6 +3,9 @@ import express, { type Express, type ErrorRequestHandler } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
+import {requireFarmV2LaunchIdentity} from "./middlewares/farm-v2-launch-auth";
+import {createFarmTerraceFixedPreviewRead} from "./routes/farm-v2-terrace-fixed-preview";
+import {createFixed664PreviewReadPool} from "../../../lib/db/src/fixed664-preview-pool";
 import { logger } from "./lib/logger";
 import { requestDeadline } from "./lib/farm-v2-request-deadline";
 
@@ -52,6 +55,15 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_PROJECT_ID==="prj_yHLoOaazys2QKouxgRwWox4czYRy"&&process.env.VERCEL_GIT_COMMIT_REF==="xiaowei/farm-v2-oh-fixed664-native-read-preview-20261217") {
+  const host=process.env.VERCEL_URL??"",buildSha=process.env.VERCEL_GIT_COMMIT_SHA??"";
+  const pool=(/^farm-v2-integration-release-c6f3778-[a-z0-9]+\.vercel\.app$/.test(host)&&/^[a-f0-9]{40}$/.test(buildSha))
+    ? createFixed664PreviewReadPool(process.env) : null;
+  const route="/api/farm/v2/terrace/fixed-grid";
+  if(!pool)app.get(route,(_req,res)=>{res.setHeader("Cache-Control","private, no-store");res.status(404).json({error:"FARM_TERRACE_GRID_DISABLED"});});
+  else app.get(route,requireFarmV2LaunchIdentity,createFarmTerraceFixedPreviewRead({host,buildSha,branch:"xiaowei/farm-v2-oh-fixed664-native-read-preview-20261217"},
+    (sql,args)=>pool.query(sql,args)));
+}
 app.use("/api", router);
 // Unexpected driver/runtime errors must not expose connection details.
 app.use(((error, _req, res, _next) => {

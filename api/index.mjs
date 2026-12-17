@@ -22,7 +22,7 @@ if (runtime) {
 export default function ohBrowserPreview(req, res) {
   if (application && Date.now() < runtime.deadline) {
     const path=String(req.url??"").split("?")[0], read=req.method==="GET"||req.method==="HEAD";
-    const allowed=(read&&["/api/healthz/ready","/api/farm/v2/state"].includes(path)) || (["GET","POST"].includes(req.method)&&["/api/oh/access","/api/farm/v2/session"].includes(path));
+    const allowed=(req.method==="GET"&&path==="/api/farm/v2/terrace/fixed-grid") || (read&&["/api/healthz/ready","/api/farm/v2/state"].includes(path)) || (["GET","POST"].includes(req.method)&&["/api/oh/access","/api/farm/v2/session"].includes(path));
     if(allowed)return application(req,res);
     res.statusCode=404;res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");
     return res.end(JSON.stringify({error:"FIXED664_PREVIEW_READ_NOT_MOUNTED"}));
