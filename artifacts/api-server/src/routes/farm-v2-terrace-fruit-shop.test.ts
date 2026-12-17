@@ -58,11 +58,27 @@ describe("仙果寶閣 route", () => {
   });
 
   it("orders through the database function with the client request id", async () => {
-    const { invoke, calls } = harness({ result: { status: "ordered" } });
-    const response = await invoke("POST", { sku: "double-harvest-talisman", quantity: 2, requestId });
-    expect(response.body).toEqual({ status: "ordered" });
+    const request = { sku: "double-harvest-talisman", quantity: 2, requestId };
+    const { invoke, calls } = harness({ result: { status: "ordered", ...request } });
+    const response = await invoke("POST", request);
+    expect(response.body).toEqual({ status: "ordered", ...request });
     expect(calls[0]).toMatchObject({ values: [actor, requestId, "double-harvest-talisman", 2] });
     expect(calls[0]!.sql).toContain("farm_v2_terrace_fruit_shop_order");
+  });
+
+  it("does not report a successful exchange for an unbound or incomplete receipt", async () => {
+    const request = { sku:"spirit-beast-food", quantity:1, requestId };
+    for (const result of [{status:"ordered"},{status:"ordered",...request,quantity:2},
+      {status:"ordered",...request,requestId:actor},{status:"ordered",...request,sku:"spirit-sand"}]) {
+      const {invoke,calls}=harness({result});
+      const response=await invoke("POST",request);
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({error:"FARM_FRUIT_UNAVAILABLE"});
+      expect(calls).toHaveLength(1);
+    }
+    const guarded=harness();
+    expect((await guarded.invoke("POST",request,{actor:"x"})).status).toBe(400);
+    expect(guarded.calls).toHaveLength(0);
   });
 
   it("rejects malformed bodies before any database call", async () => {

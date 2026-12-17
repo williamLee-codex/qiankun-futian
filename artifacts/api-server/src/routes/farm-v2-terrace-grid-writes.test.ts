@@ -65,3 +65,28 @@ it("only returns an actual tier-matching sprite code and separately validates th
   expect((await call(handler)).status).toBe(503);
   expect((await call(handler)).status).toBe(503);
 });
+
+it("does not display settled damage on a different or nonexistent cell",async()=>{
+  const ok={status:"ok",slot:119,kind:"mark",damage:100,barrier_left:0,cleared:true,marks:2,
+    quota:{stamp_remaining:2,assist_remaining:0,remaining:2},event:null};
+  const run=vi.fn<()=>Promise<unknown>>().mockResolvedValueOnce({...ok,slot:118})
+    .mockResolvedValueOnce({...ok,slot:120}).mockResolvedValueOnce({...ok,cleared:false})
+    .mockResolvedValueOnce(ok);
+  const handler=createFarmTerraceGridWrite("tap",()=>true,run);
+  for(let i=0;i<3;i++) expect((await call(handler)).status).toBe(503);
+  expect(await call(handler)).toEqual({status:200,data:ok});
+});
+
+it("T04 only accepts its chosen rock receipt; T06 returns one to three distinct existing slots",async()=>{
+  const hit=(slot:number)=>({slot,damage:80,barrier_left:40,cleared:false});
+  const run=vi.fn<()=>Promise<unknown>>()
+    .mockResolvedValueOnce({status:"ok",targets:[hit(119)],marks:1})
+    .mockResolvedValueOnce({status:"ok",targets:[hit(1),hit(2),hit(3),hit(4)],marks:1})
+    .mockResolvedValueOnce({status:"ok",targets:[hit(1),hit(1)],marks:1})
+    .mockResolvedValueOnce({status:"ok",targets:[hit(120)],marks:1})
+    .mockResolvedValueOnce({status:"ok",targets:[hit(119)],marks:1});
+  const dmg=createFarmTerraceGridWrite("damage",()=>true,run);
+  expect((await call(dmg,{requestId:"known",scope,id:"T04",slot:118})).status).toBe(503);
+  for(let i=0;i<3;i++) expect((await call(dmg,{requestId:"known",scope,id:"T06",slot:null})).status).toBe(503);
+  expect((await call(dmg,{requestId:"known",scope,id:"T06",slot:null})).status).toBe(200);
+});

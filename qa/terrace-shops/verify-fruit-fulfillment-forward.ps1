@@ -1,0 +1,58 @@
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race)
+$ErrorActionPreference='Stop'
+$repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
+$bin=(Resolve-Path -LiteralPath $PostgresBin).Path
+$dir=Join-Path $env:TEMP ('farm-forward-shop-'+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $dir | Out-Null
+$data=Join-Path $dir 'data'
+$listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+$listener.Start(); $port=$listener.LocalEndpoint.Port; $listener.Stop()
+$pw=[guid]::NewGuid().ToString('N'); $pwpath=Join-Path $dir 'pw.txt'
+[IO.File]::WriteAllText($pwpath,$pw)
+try {
+ & "$bin/initdb.exe" -D $data --username=postgres --locale=C -E UTF8 --auth=scram-sha-256 "--pwfile=$pwpath" --no-sync *> (Join-Path $dir 'init.log')
+ if($LASTEXITCODE){Get-Content (Join-Path $dir 'init.log') -Tail 12; throw 'Isolated PostgreSQL initialization failed'}
+ Remove-Item -LiteralPath $pwpath
+ $process=Start-Process -FilePath "$bin/pg_ctl.exe" -ArgumentList "-D `"$data`" -l `"$dir/pg.log`" -w -t 22 -o `"-h 127.0.0.1 -p $port`" start" -WindowStyle Hidden -PassThru
+ if(!$process.WaitForExit(26000) -or $process.ExitCode){throw 'Isolated PostgreSQL could not start'}
+ foreach($k in (Get-ChildItem Env:PG*).Name){Remove-Item -Path "Env:$k"}
+ $env:PGPASSWORD=$pw;$env:PGCLIENTENCODING='UTF8'
+ $common=@('-X','-h','127.0.0.1','-p',"$port",'-U','postgres','-v','ON_ERROR_STOP=1')
+ & "$bin/psql.exe" @common -d postgres -c 'CREATE DATABASE farm_fruit_fulfillment_forward_pg16'
+ if($LASTEXITCODE){throw 'Could not create isolated database'}
+ $h=[IO.File]::ReadAllText((Join-Path $repo 'lib/db/migrations/0014_farm_v2_production_incremental.sql'))
+ $a=$h.IndexOf('create table if not exists public.farm_v2_consumable_balances(')
+ $b=$h.IndexOf('create or replace function public.farm_v2_signin_claim_consumable_day(',$a)
+ if($a -lt 0 -or $b -le $a){throw 'Existing consumable tables missing'}
+ $slice=Join-Path $dir 'schema.sql'
+ [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
+ $testargs=@()
+ if($Race){$testargs=@('-v','race_only=1')}
+ & "$bin/psql.exe" @common -d farm_fruit_fulfillment_forward_pg16 -v ('consumable_ddl='+$slice.Replace('\','/')) @testargs -f (Join-Path $repo 'qa/terrace-shops/fruit-fulfillment-forward.test.sql')
+ if($LASTEXITCODE){throw 'Forward migration validation failed'}
+ if($Race){
+  $call="SELECT public.farm_v2_terrace_fruit_shop_order('b1000000-0000-4000-8000-000000000100','b1000000-0000-4000-8000-000000000101','spirit-beast-food',2);"
+  function Start-QARace([string]$Name,[int]$WaitMilliseconds){
+   $sqlPath=Join-Path $dir "$Name.sql"
+   $sql="BEGIN;`nSET SESSION AUTHORIZATION farm_v2_runtime;`n$call`nSELECT pg_sleep(" + ($WaitMilliseconds/1000).ToString([Globalization.CultureInfo]::InvariantCulture) + ");`nCOMMIT;"
+   [IO.File]::WriteAllText($sqlPath,$sql)
+   $command=@($common)+@('-d','farm_fruit_fulfillment_forward_pg16','-Atq','-f',('"' + $sqlPath + '"'))
+   return Start-Process -FilePath "$bin/psql.exe" -ArgumentList $command -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $dir "$Name.out") -RedirectStandardError (Join-Path $dir "$Name.err")
+  }
+  $aa=Start-QARace -Name 'first' -WaitMilliseconds 800
+  $bb=Start-QARace -Name 'second' -WaitMilliseconds 800
+  foreach($worker in @($aa,$bb)){
+    if(!$worker.WaitForExit(10000) -or $worker.ExitCode){Get-Content (Join-Path $dir 'first.err'),(Join-Path $dir 'second.err');throw 'Race transaction failed'}
+  }
+  $r=[IO.File]::ReadAllText((Join-Path $dir 'first.out')).Trim()
+  if(!$r -or $r -cne [IO.File]::ReadAllText((Join-Path $dir 'second.out')).Trim()){throw 'Race did not return one identical receipt'}
+  $assert="SELECT CASE WHEN (SELECT count(*) FROM public.farm_v2_terrace_fruit_orders WHERE user_id='b1000000-0000-4000-8000-000000000100')=1 AND (SELECT warehouse_state #>> '{workshop,petFood}' FROM public.farm_v2_player_state WHERE user_id='b1000000-0000-4000-8000-000000000100')='5' AND (public.farm_v2_terrace_fruit_shop_balance_at('b1000000-0000-4000-8000-000000000100',now())->>'zhuguo')='9990' THEN 'FULFILLMENT_RACE_PASS' ELSE 'FULFILLMENT_RACE_FAIL' END"
+  $got=& "$bin/psql.exe" @common -Atq -d farm_fruit_fulfillment_forward_pg16 -c $assert
+  if($LASTEXITCODE -or $got -ne 'FULFILLMENT_RACE_PASS'){throw 'Race left a duplicate debit or inventory grant'}
+  Write-Output $got
+ }
+}finally {
+ Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+ if(Test-Path -LiteralPath $pwpath){Remove-Item -LiteralPath $pwpath}
+ if(Test-Path -LiteralPath "$data/postmaster.pid"){& "$bin/pg_ctl.exe" -D $data -w -m fast stop | Out-Null}
+}

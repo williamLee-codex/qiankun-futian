@@ -46,8 +46,13 @@ function canonical(body:unknown, id:unknown, operation:Operation, actorId:string
   return undefined;
 }
 
-function verifiedReply(value:unknown, operation:Operation) {
+function verifiedReply(value:unknown, command:Command) {
   if(!obj(value) || typeof value.status!=="string") return;
+  const {operation,layer,parameters}=command;
+  const legalSlot=(slot:unknown):slot is number=>typeof slot==="number"&&Number.isInteger(slot)&&
+    slot>=0&&slot<(TERRACE_LAYERS[layer-1]?.slots??0);
+  const validCell=(cell:Record<string,unknown>)=>legalSlot(cell.slot)&&typeof cell.cleared==="boolean"&&
+    typeof cell.barrier_left==="number"&&cell.cleared===(cell.barrier_left===0);
   if(value.status==="unconfirmed") return {status:"unconfirmed"};
   if(operation==="talisman") {
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
@@ -56,6 +61,8 @@ function verifiedReply(value:unknown, operation:Operation) {
     : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks","barrier_left"];
   if(!only(value,fields))return;
   if(value.status==="ok") {
+    if(operation==="tap"&&(!validCell(value)||!("auto" in parameters)||
+        (!parameters.auto&&value.slot!==parameters.slot)))return;
     if(operation==="tap" && (!obj(value.quota) || !only(value.quota,["stamp_remaining","assist_remaining","remaining"]) ||
         (value.event!=null && (!obj(value.event) || !only(value.event,["tier","at","label","sprite_code","code","event_code","event_id"]))))) return;
     if(operation==="tap" && obj(value.event)) {
@@ -64,8 +71,13 @@ function verifiedReply(value:unknown, operation:Operation) {
          (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
            typeof value.event.tier!=="number" || !eventArtName(value.event.tier,"",codes[0])))) return;
     }
-    if(operation==="damage" && (!Array.isArray(value.targets) ||
-        !value.targets.every(t=>obj(t) && only(t,["slot","damage","barrier_left","cleared"])))) return;
+    if(operation==="damage"){
+      if(!("id" in parameters)||!Array.isArray(value.targets)||value.targets.length<1||
+         value.targets.length>(parameters.id==="T04"?1:3)||
+         !value.targets.every(t=>obj(t)&&only(t,["slot","damage","barrier_left","cleared"])&&validCell(t))||
+         new Set(value.targets.map(t=>t.slot)).size!==value.targets.length||
+         (parameters.id==="T04"&&!("slot" in parameters&&value.targets[0].slot===parameters.slot)))return;
+    }
   }
   // A server-owned receipt must match the client-visible contract. A failed
   // projection is not evidence that the write failed; the caller retries its ID.
@@ -86,7 +98,7 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
     const command=canonical(req.body,req.header("x-request-id"),operation,actor.toLowerCase());
     if(Object.keys(req.query).length || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
     try {
-      const receipt=verifiedReply(await run(command),operation);
+      const receipt=verifiedReply(await run(command),command);
       if(receipt){res.json(receipt);return;}
     } catch { /* Authority missing or result uncertain; no caller data in errors. */ }
     res.status(503).json({error:"FARM_TERRACE_WRITE_UNAVAILABLE"});

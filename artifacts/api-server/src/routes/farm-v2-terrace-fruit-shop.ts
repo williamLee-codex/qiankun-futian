@@ -5,7 +5,8 @@ const sku = /^[a-z]+(?:-[a-z]+)*$/;
 const knownErrors = new Set([
   "FARM_FRUIT_SKU_UNKNOWN", "FARM_FRUIT_QUANTITY", "FARM_FRUIT_STOCK_EXHAUSTED", "FARM_FRUIT_REQUEST_CONFLICT",
   "FARM_FRUIT_BALANCE_INSUFFICIENT", "FARM_FRUIT_AMOUNT_OVERFLOW", "FARM_FRUIT_LEDGER_DRIFT",
-  "FARM_FRUIT_PIECE_OWNED", "FARM_FRUIT_PIECE_QUANTITY",
+  "FARM_FRUIT_PIECE_OWNED", "FARM_FRUIT_PIECE_QUANTITY", "FARM_FRUIT_WAREHOUSE_LIMIT",
+  "FARM_FRUIT_FULFILLMENT_UNAVAILABLE", "FARM_FRUIT_FULFILLMENT_RECONCILIATION_REQUIRED",
 ]);
 
 function orderBody(input: unknown) {
@@ -53,12 +54,20 @@ export function mountFarmTerraceFruitShop(router: IRouter, deps: {
         const { rows } = await deps.query("select farm_v2_terrace_fruit_shop_view($1::uuid) as result", [actor]);
         res.json((rows[0] as { result?: unknown } | undefined)?.result ?? null); return;
       }
+      if (Object.keys(req.query).length) throw new Error("FARM_FRUIT_INPUT");
       const order = orderBody(req.body);
       const { rows } = await deps.query(
         "select farm_v2_terrace_fruit_shop_order($1::uuid,$2::uuid,$3::text,$4::int) as result",
         [actor, order.requestId, order.sku, order.quantity],
       );
-      res.json((rows[0] as { result?: unknown } | undefined)?.result ?? null);
+      const result = rows.length===1?(rows[0] as { result?:unknown } | undefined)?.result:null;
+      const receipt = result && typeof result==="object" && !Array.isArray(result) ? result as Record<string,unknown> : null;
+      // Unknown outcomes must reuse the original order intent on retry.
+      // A successful shop response has to confirm this exact request.
+      if(!receipt||receipt.status!=="ordered"||receipt.requestId!==order.requestId||
+         receipt.sku!==order.sku||receipt.quantity!==order.quantity)
+        throw new Error("FARM_FRUIT_UNCONFIRMED");
+      res.json(receipt);
     } catch (error) {
       const { code, status } = failure(error);
       res.status(status).json({ error: code });
