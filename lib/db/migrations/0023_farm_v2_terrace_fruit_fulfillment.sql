@@ -10,6 +10,45 @@ BEGIN
     OR to_regclass('public.farm_v2_terrace_treasure_ownership') IS NULL
   THEN RAISE EXCEPTION 'FARM_FRUIT_FULFILLMENT_PREREQUISITES'; END IF;
 END $prerequisites$;
+
+-- The legacy invoker read saw an empty catalogue behind RLS. Use the same
+-- narrow authenticated server role as the order; do not relax table RLS.
+CREATE OR REPLACE FUNCTION public.farm_v2_terrace_fruit_shop_view(p_user uuid)
+RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_catalog AS $read$
+ SELECT CASE WHEN session_user='farm_v2_runtime' THEN jsonb_build_object(
+  'balance',public.farm_v2_terrace_fruit_shop_balance_at(p_user,statement_timestamp()),
+  'catalog',coalesce(jsonb_agg(jsonb_build_object(
+   'ordinal',c.ordinal,'sku',c.sku,'grade',c.grade,'label',c.label,
+   'zhu',c.zhu,'bodhi',c.bodhi,'creation',c.creation,'stockPeriod',c.stock_period,'stockCap',c.stock_cap,
+   'piece',c.piece,'periodKey',public.farm_v2_terrace_fruit_period_key(c.stock_period,statement_timestamp()),
+   'soldInPeriod',coalesce(s.sold,0),'remaining',
+   CASE WHEN c.piece IS NOT NULL OR c.sku IN ('spirit-beast-food','spirit-sand','sky-jade',
+          'double-harvest-talisman','instant-harvest-talisman','yellow-upgrade-talisman','mystic-upgrade-talisman')
+    THEN greatest(0,c.stock_cap-coalesce(s.sold,0)) ELSE 0 END
+  ) ORDER BY c.ordinal),'[]'::jsonb)) ELSE NULL END
+ FROM public.farm_v2_terrace_fruit_catalog c
+ LEFT JOIN LATERAL (
+  SELECT coalesce(sum(o.quantity),0) sold FROM public.farm_v2_terrace_fruit_orders o
+   WHERE o.user_id=p_user AND o.sku=c.sku AND o.period_key=public.farm_v2_terrace_fruit_period_key(c.stock_period,statement_timestamp())
+ ) s ON true;
+$read$;
+
+CREATE OR REPLACE FUNCTION public.farm_v2_terrace_treasure_snapshot(p_user uuid)
+RETURNS jsonb LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_catalog AS $read$
+ SELECT CASE WHEN session_user='farm_v2_runtime' THEN jsonb_build_object(
+  'status','ok',
+  'slots',(SELECT jsonb_agg(item.piece ORDER BY pos.slot) FROM generate_series(1,3) AS pos(slot)
+    LEFT JOIN LATERAL(
+      SELECT e.piece FROM public.farm_v2_terrace_treasure_edits e
+      WHERE e.user_id=p_user AND e.slot=pos.slot AND e.effective_at<=statement_timestamp()
+      ORDER BY e.effective_at DESC,e.edit_id DESC LIMIT 1
+    ) item ON true),
+  'owned',coalesce((SELECT jsonb_agg(o.piece ORDER BY o.piece)
+     FROM public.farm_v2_terrace_treasure_ownership o WHERE o.user_id=p_user),'[]'::jsonb),
+  'pieces','["01","02","03","04","05","06"]'::jsonb
+ ) ELSE NULL END;
+$read$;
+
 CREATE OR REPLACE FUNCTION public.farm_v2_terrace_fruit_shop_order(
   p_user uuid, p_request uuid, p_sku text, p_quantity integer
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = 'pg_catalog' AS $$
@@ -137,16 +176,18 @@ BEGIN
   END IF;
   RETURN v_receipt;
 END; $$;
-REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer),
+  public.farm_v2_terrace_fruit_shop_view(uuid),public.farm_v2_terrace_treasure_snapshot(uuid) FROM PUBLIC;
 DO $acl$
 DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+  FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
     IF EXISTS(SELECT FROM pg_catalog.pg_roles WHERE rolname=r) THEN
-      EXECUTE format('REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer) FROM %I',r);
+      EXECUTE format('REVOKE ALL ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer), public.farm_v2_terrace_fruit_shop_view(uuid), public.farm_v2_terrace_treasure_snapshot(uuid) FROM %I',r);
     END IF;
   END LOOP;
 END $acl$;
-GRANT EXECUTE ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer) TO farm_v2_runtime;
+GRANT EXECUTE ON FUNCTION public.farm_v2_terrace_fruit_shop_order(uuid,uuid,text,integer),
+ public.farm_v2_terrace_fruit_shop_view(uuid),public.farm_v2_terrace_treasure_snapshot(uuid) TO farm_v2_runtime;
 
 COMMIT;

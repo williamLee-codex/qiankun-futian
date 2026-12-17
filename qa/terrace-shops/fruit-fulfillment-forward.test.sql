@@ -31,7 +31,54 @@ VALUES(:'buyer',10000,10000,10000,'isolated-fixture'),(:'other',10000,10000,1000
 SELECT public.farm_v2_terrace_fruit_shop_order(:'buyer',:'oldfood','spirit-beast-food',1);
 SELECT public.farm_v2_terrace_fruit_shop_order(:'buyer',:'oldpiece','amethyst-tree',1);
 CREATE TEMP TABLE exact_old_receipts AS SELECT request_id,receipt FROM public.farm_v2_terrace_fruit_orders;
+\if :{?view_only}
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $legacy$
+DECLARE buyer constant uuid:='b1000000-0000-4000-8000-000000000001';
+BEGIN
+ IF public.farm_v2_terrace_fruit_shop_view(buyer)->'catalog' IS DISTINCT FROM '[]'::jsonb
+ OR public.farm_v2_terrace_treasure_snapshot(buyer)->'owned' IS DISTINCT FROM '[]'::jsonb
+ THEN RAISE EXCEPTION 'LEGACY_RLS_FIXTURE_DID_NOT_REPRODUCE'; END IF;
+END $legacy$;
+RESET SESSION AUTHORIZATION;
+\endif
 \ir ../../lib/db/migrations/0023_farm_v2_terrace_fruit_fulfillment.sql
+\if :{?view_only}
+DO $acl$
+BEGIN
+ IF EXISTS (
+  SELECT FROM (VALUES ('anon'),('authenticated')) r(role_name)
+  WHERE has_function_privilege(r.role_name,'public.farm_v2_terrace_fruit_shop_view(uuid)','EXECUTE')
+     OR has_function_privilege(r.role_name,'public.farm_v2_terrace_treasure_snapshot(uuid)','EXECUTE')
+ ) THEN RAISE EXCEPTION 'READ_ACL_BROADENED'; END IF;
+END $acl$;
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $view$
+DECLARE
+ buyer constant uuid:='b1000000-0000-4000-8000-000000000001';
+ other constant uuid:='b1000000-0000-4000-8000-000000000002';
+ shop jsonb:=public.farm_v2_terrace_fruit_shop_view(buyer);
+ ownership jsonb:=public.farm_v2_terrace_treasure_snapshot(buyer);
+BEGIN
+ IF jsonb_array_length(shop->'catalog') IS DISTINCT FROM 24
+ OR shop->'balance' IS NOT DISTINCT FROM (public.farm_v2_terrace_fruit_shop_view(other)->'balance')
+ OR shop #>> '{balance,zhuguo}' IS NULL
+ OR NOT EXISTS (SELECT FROM jsonb_array_elements(shop->'catalog') i
+   WHERE i->>'sku'='spirit-beast-food' AND i->>'zhu'='5' AND i->>'soldInPeriod'='1'
+     AND (i->>'remaining')::int=(i->>'stockCap')::int-1)
+ OR NOT EXISTS (SELECT FROM jsonb_array_elements(shop->'catalog') i
+   WHERE i->>'sku'='random-yellow-planter' AND i->>'remaining'='0')
+ OR ownership->'owned' IS DISTINCT FROM '["01"]'::jsonb
+ OR ownership->'slots' IS DISTINCT FROM '[null,null,null]'::jsonb
+ OR public.farm_v2_terrace_treasure_snapshot(other)->'owned' IS DISTINCT FROM '[]'::jsonb
+ OR EXISTS(SELECT FROM public.farm_v2_terrace_fruit_catalog)
+ OR EXISTS(SELECT FROM public.farm_v2_terrace_treasure_ownership)
+ THEN RAISE EXCEPTION 'READ_VIEW_CONTRACT_MISMATCH'; END IF;
+END $view$;
+RESET SESSION AUTHORIZATION;
+\echo FRUIT_TREASURE_READ_PG16_PASS
+\quit
+\endif
 \if :{?race_only}
 INSERT INTO public.farm_v2_player_state(user_id,access_state,warehouse_state,mission_state,pet_state,farmer_state)
 VALUES ('b1000000-0000-4000-8000-000000000100','{}','{"workshop":{"petFood":3}}','{}','{}','{}');

@@ -2,7 +2,8 @@ param(
  [Parameter(Mandatory)][string]$OfficialPreviewDownload,
  [Parameter(Mandatory)][string]$VerifiedSchemaArchive,
  [Parameter(Mandatory)][string]$ProofNodeModules,
- [string]$PostgreSqlBin = 'C:\Program Files\PostgreSQL\18\bin'
+ [string]$PostgreSqlBin = 'C:\Program Files\PostgreSQL\18\bin',
+ [switch]$FingerprintOnly
 )
 # LOCAL PROOF ONLY. Never takes a database URL, host, role, or player input.
 $ErrorActionPreference='Stop'
@@ -53,6 +54,10 @@ try{
  if((q -c "SELECT current_database() = '$db' AND host(inet_server_addr())='127.0.0.1' AND current_user='postgres' AND to_regnamespace('farm_v2_rank') IS NULL") -cne 't'){throw 'wrong local target'}
  q -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE farm_v2_runtime LOGIN PASSWORD '$rp';"
  q -f $schema -f $readers
+ if($FingerprintOnly){
+  q -c "select proname,encode(sha256(convert_to(pg_get_functiondef(oid),'UTF8')),'hex') from pg_proc where oid in (to_regprocedure('public.farm_v2_rank_read_board(uuid,text,text,text)'),to_regprocedure('public.farm_v2_rank_read_peak(uuid,text,bigint)')) order by proname"
+  return
+ }
  $seed=Join-Path $stage 'fixture-seed.sql'
  $s=@'
 CREATE FUNCTION public.rank_0026_disposable_marker() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'rank-0026-disposable-only'::text $$;

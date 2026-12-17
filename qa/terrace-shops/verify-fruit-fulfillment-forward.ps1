@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race)
+param([Parameter(Mandatory=$true)][string]$PostgresBin,[switch]$Race,[switch]$ViewOnly)
 $ErrorActionPreference='Stop'
 $repo=Resolve-Path (Join-Path $PSScriptRoot '../..')
 $bin=(Resolve-Path -LiteralPath $PostgresBin).Path
@@ -27,7 +27,9 @@ try {
  $slice=Join-Path $dir 'schema.sql'
  [IO.File]::WriteAllText($slice,$h.Substring($a,$b-$a))
  $testargs=@()
+ if($Race -and $ViewOnly){throw 'Choose one QA mode'}
  if($Race){$testargs=@('-v','race_only=1')}
+ if($ViewOnly){$testargs=@('-v','view_only=1')}
  & "$bin/psql.exe" @common -d farm_fruit_fulfillment_forward_pg16 -v ('consumable_ddl='+$slice.Replace('\','/')) @testargs -f (Join-Path $repo 'qa/terrace-shops/fruit-fulfillment-forward.test.sql')
  if($LASTEXITCODE){throw 'Forward migration validation failed'}
  if($Race){

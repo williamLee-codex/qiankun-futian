@@ -9,7 +9,8 @@ const mountainTalisman = new Set(["T01","T02","T03","T11","T12"]);
 const paths = {tap:"tap",talisman:"talisman",damage:"talisman/damage",gonggong:"gonggong"} as const;
 type Operation = keyof typeof paths;
 type Params = {slot:number|null;auto:boolean} | {id:string;slot:number|null} | {id:string} | Record<never,never>;
-type Command = {actorId:string;teamId:string;week:string;layer:number;requestId:string;operation:Operation;parameters:Params};
+export type TerraceGridWriteCommand = {actorId:string;teamId:string;week:string;layer:number;requestId:string;operation:Operation;parameters:Params};
+type Command=TerraceGridWriteCommand;
 type Run = (command:Command)=>Promise<unknown>;
 const obj=(v:unknown):v is Record<string,unknown> => typeof v==="object" && v!==null && !Array.isArray(v);
 const only=(v:Record<string,unknown>, keys:readonly string[])=>Object.keys(v).every(k=>keys.includes(k));
@@ -46,7 +47,7 @@ function canonical(body:unknown, id:unknown, operation:Operation, actorId:string
   return undefined;
 }
 
-function verifiedReply(value:unknown, command:Command) {
+export function verifyFarmTerraceWriteReply(value:unknown, command:Command) {
   if(!obj(value) || typeof value.status!=="string") return;
   const {operation,layer,parameters}=command;
   const legalSlot=(slot:unknown):slot is number=>typeof slot==="number"&&Number.isInteger(slot)&&
@@ -98,7 +99,7 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
     const command=canonical(req.body,req.header("x-request-id"),operation,actor.toLowerCase());
     if(Object.keys(req.query).length || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
     try {
-      const receipt=verifiedReply(await run(command),command);
+      const receipt=verifyFarmTerraceWriteReply(await run(command),command);
       if(receipt){res.json(receipt);return;}
     } catch { /* Authority missing or result uncertain; no caller data in errors. */ }
     res.status(503).json({error:"FARM_TERRACE_WRITE_UNAVAILABLE"});

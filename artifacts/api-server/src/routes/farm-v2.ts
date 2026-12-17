@@ -1,4 +1,5 @@
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
+import { createFarmTerraceGridTransaction } from "../lib/farm-v2-terrace-grid-transaction";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests,terraceBreakMedalSource } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -326,8 +327,8 @@ router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.F
 mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
 // Read only complete, finalized awards; never infer a medal from the live boards.
 mountFarmTerraceGridQuests(router,terraceBreakMedalSource((sql,params)=>pool.query(sql,params)));
-// Installed routes are closed until the attested atomic authority is wired.
-mountFarmTerraceGridWrites(router);
+// Defaults off; the atomic authority signature and installed definition must match.
+mountFarmTerraceGridWrites(router,createFarmTerraceGridTransaction(()=>pool.connect()));
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
