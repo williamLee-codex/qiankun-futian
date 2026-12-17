@@ -9,6 +9,7 @@ const { initialize, session, authority } = vi.hoisted(() => ({
 }));
 // Entry-gate tests must never construct a real database pool.
 vi.mock("@workspace/db", () => ({
+  db: { execute: vi.fn() },
   pool: { query: vi.fn(), connect: vi.fn() },
 }));
 vi.mock("../lib/farm-v2-quick-action", () => ({ runFarmV2QuickAction: vi.fn() }));
@@ -314,7 +315,7 @@ it.each([
   "state returns settled data (recent=$recent explicit refresh=$refreshPaid)",
   async ({ recent, refreshPaid }) => {
     const refreshFromCore = !recent || refreshPaid;
-    const { pool } = await import("@workspace/db");
+    const { db, pool } = await import("@workspace/db");
     const { settleFarmV2Farmer } = await import("../lib/farm-v2-gameplay");
     const { reconcileFarmV2PaidAccessFromCore } =
       await import("../lib/farm-v2-paid-access");
@@ -348,23 +349,43 @@ it.each([
       paid = farmAuthorityContext.getStore()?.qualification ?? paid;
       return {} as never;
     });
+    vi.stubEnv("FARM_V2_FARMER_SPIRIT_HISTORY", "0");
+    vi.stubEnv("FARM_V2_VERIFIED_SPIRIT_CHANCES", "1");
+    vi.stubEnv("FARM_V2_ADDITIVE_HARVEST_ENABLED", "0");
+    const dog = "\u5c0b\u661f\u72ac";
+    const untilMs = Date.now() + 60_000;
+    const petState = { owned: [dog], activePetId: dog, activeUntil: untilMs };
+    const firstFarmEnteredAt = new Date(0);
+    const basePlayer = { userId, petState, firstFarmEnteredAt, warehouseState: {} };
     let settled = false;
     vi.mocked(settleFarmV2Farmer).mockImplementation(async () => {
       settled = true;
       return {} as never;
     });
     initialize.mockImplementation(async () => ({
-      player: { crops: settled ? 20 : 0, effectivePaidCrystals: paid },
+      player: { ...basePlayer, crops: settled ? 20 : 0, effectivePaidCrystals: paid },
       lands: [],
     }));
     const response = await fetch(`${base}/api/farm/v2/state${refreshPaid ? "?refreshPaid=1" : ""}`, {
       headers: { authorization: "Bearer credential" },
     });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      player: { crops: 20, effectivePaidCrystals: refreshPaid ? 1000 : recent ? 99 : 600 },
+    const body = await response.text();
+    expect(response.status, body).toBe(200);
+    expect(JSON.parse(body)).toEqual({
+      player: {
+        ...basePlayer, firstFarmEnteredAt: firstFarmEnteredAt.toISOString(),
+        crops: 20, effectivePaidCrystals: refreshPaid ? 1000 : recent ? 99 : 600,
+      },
       lands: [],
+      spiritOverview: {
+        active: { id: dog, untilMs },
+        owned: [dog, ...(!recent || refreshPaid ? ["\u566c\u6642\u8ae6\u807d"] : []),
+          ...(refreshPaid ? ["\u4e7e\u5764\u9e92\u9e9f"] : [])],
+        borrowProtectionPercent: 0, fixedYieldEnabled: false, fields: [], revisedChanceEnabled: true,
+      },
     });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(db.execute).not.toHaveBeenCalled();
     expect(authority).toHaveBeenCalledTimes(refreshFromCore ? 1 : 0);
     expect(reconcileFarmV2PaidAccessFromCore).toHaveBeenCalledTimes(
       refreshFromCore ? 1 : 0,
