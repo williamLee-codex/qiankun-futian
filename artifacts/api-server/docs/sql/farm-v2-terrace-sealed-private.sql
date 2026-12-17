@@ -20,7 +20,8 @@ CREATE INDEX ON farm_v2_terrace_sealed_private.awards(owner_id,source_kind);
 -- Import evidence of already completed native openings only. No function writes this table.
 CREATE TABLE farm_v2_terrace_sealed_private.opened_evidence(
  chest_id uuid PRIMARY KEY,owner_id uuid NOT NULL,source_kind text NOT NULL,
- native_receipt uuid NOT NULL,opened_at timestamptz NOT NULL CHECK(isfinite(opened_at)),
+ native_receipt uuid NOT NULL, receipt_ordinal integer NOT NULL CHECK(receipt_ordinal>0), opened_at timestamptz NOT NULL CHECK(isfinite(opened_at)),
+ UNIQUE(owner_id,native_receipt,receipt_ordinal),
  FOREIGN KEY(owner_id,chest_id,source_kind) REFERENCES farm_v2_terrace_sealed_private.awards(owner_id,id,source_kind)
 );
 -- An owner may attest a complete snapshot only after reconciling both award and
@@ -36,6 +37,7 @@ CREATE FUNCTION farm_v2_terrace_sealed_private.pin_snapshot() RETURNS trigger
 LANGUAGE plpgsql SET search_path='' AS $$
 DECLARE atx timestamptz;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'TERRACE_SEALED_READ_COMMITTED_REQUIRED'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-terrace-sealed:'||NEW.owner_id::text,0));
  IF TG_TABLE_NAME='source_watermark' THEN RETURN NEW; END IF;
  IF TG_TABLE_NAME='awards' THEN atx:=NEW.awarded_at;
@@ -71,6 +73,7 @@ CREATE FUNCTION farm_v2_terrace_sealed_private.count_mine(p_actor text,p_snapsho
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
 DECLARE a uuid; cut timestamptz; proofs integer; counts jsonb;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RETURN jsonb_build_object('status','unavailable'); END IF;
  a:=public.farm_v2_resolve_verified_wallet_owner(p_actor);
  IF a IS NULL OR p_snapshot IS NULL THEN RETURN jsonb_build_object('status','unavailable'); END IF;
  SELECT count(*),min(through_at) INTO proofs,cut
@@ -94,4 +97,12 @@ ALTER TABLE farm_v2_terrace_sealed_private.opened_evidence ENABLE ROW LEVEL SECU
 ALTER TABLE farm_v2_terrace_sealed_private.source_watermark ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA farm_v2_terrace_sealed_private FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA farm_v2_terrace_sealed_private FROM PUBLIC;
+DO $$ DECLARE r name; BEGIN
+ FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','farm_v2_runtime') LOOP
+  EXECUTE format('REVOKE ALL ON SCHEMA farm_v2_terrace_sealed_private FROM %I',r);
+  EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA farm_v2_terrace_sealed_private FROM %I',r);
+  EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA farm_v2_terrace_sealed_private FROM %I',r);
+  EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA farm_v2_terrace_sealed_private FROM %I',r);
+ END LOOP;
+END $$;
 RELEASE SAVEPOINT terrace_sealed_store;

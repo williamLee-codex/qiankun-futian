@@ -9,7 +9,7 @@ BEGIN
  INSERT INTO farm_v2_terrace_sealed_private.awards(owner_id,source_kind,source_id,ordinal,awarded_at,tier,reward,amount,pool_version)
  VALUES(a,'rank',k,1,atx,'F','zhu',3,1),(a,'rank',k,2,atx,'F','zhu',4,1),(a,'tap',k,1,atx,NULL,NULL,NULL,1);
  SELECT id INTO STRICT c FROM farm_v2_terrace_sealed_private.awards WHERE source_kind='rank' AND source_id=k AND ordinal=2;
- INSERT INTO farm_v2_terrace_sealed_private.opened_evidence VALUES(c,a,'rank',gen_random_uuid(),atx);
+ INSERT INTO farm_v2_terrace_sealed_private.opened_evidence VALUES(c,a,'rank',gen_random_uuid(),1,atx);
  INSERT INTO farm_v2_terrace_sealed_private.source_watermark VALUES(a,'tap',snap,gen_random_uuid(),atx);
  IF farm_v2_terrace_sealed_private.count_mine(a::text,snap)->>'status' IS DISTINCT FROM 'unavailable'
  THEN RAISE EXCEPTION 'MISSING_SOURCE_NOT_CLOSED'; END IF;
