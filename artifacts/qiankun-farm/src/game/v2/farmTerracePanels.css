@@ -41,6 +41,13 @@
 .terrace-panel__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .terrace-panel__actions input { width: 64px; min-height: 40px; padding: 0 8px; border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.35); color: inherit; }
+.terrace-panel__choice { display: flex; flex-direction: column; gap: 4px; }
+.terrace-panel__choice select {
+  min-height: 40px; min-width: 96px; box-sizing: border-box; padding: 0 8px;
+  font: inherit; color: inherit; color-scheme: dark; background: #151a24;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+}
+.terrace-panel__choice select:focus-visible { outline: 2px solid #e2c784; outline-offset: 2px; }
 .terrace-panel__slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .terrace-panel__slot { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 12px;
   border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px dashed rgba(226, 199, 132, 0.35); }
@@ -52,6 +59,7 @@
   .terrace-panel__item { grid-template-columns: 1fr; }
   .terrace-panel__stock { text-align: left; }
   .terrace-panel__actions button { flex: 1 1 100%; min-height: 44px; }
+  .terrace-panel__choice select { min-height: 44px; }
   .terrace-panel__slots { grid-template-columns: 1fr; }
 }
 

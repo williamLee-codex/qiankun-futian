@@ -152,7 +152,7 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
                 }))}
               />
               {choice && row.choiceSpecies && row.remaining > 0 && Array.from({ length: quantity }, (_, i) => (
-                <label key={i}>
+                <label key={i} className="terrace-panel__choice">
                   第 {i + 1} 盆品種
                   <select value={species[i] || ""} disabled={busy !== "" || pending !== null || unconfirmed}
                     onChange={event => {
