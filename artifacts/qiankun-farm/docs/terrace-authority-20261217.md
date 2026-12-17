@@ -8,6 +8,7 @@
 | T01–T12 順序、資格及扣除 | [12/14 最終核定整合驗收](https://drive.google.com/file/d/138N-OMUZZH8yWpQ5nxyhCPvN9ld4S5yT/view)；破障改制適用 12/15 較晚明訂的數字 |
 | 天道及靈符原圖 | [30 張事件原圖（6 日常＋24 階級）](https://drive.google.com/file/d/1M9sucUDkKASoe6io6Yn-OWjB-BV5r4z0/view) · [12 張靈符原圖](https://drive.google.com/file/d/1FpnI1xoALnQjEzlEmKqsEhW4XVfDqWEB/view) |
 | 寶箱、勳章及榜冊 | [8 件最終素材，取代 6 件版](https://drive.google.com/file/d/1TLKjhO3vzGb_4HwssCcXzr7hJ7nWpK_b/view)，見同層逐檔來源、尺寸與 SHA-256 清單 |
+| 六田 V1.1 母表（歷史與六田資料） | [Drive 原件](https://docs.google.com/spreadsheets/d/1dW24CPUi6FQfgO74OwOVZNXP5w_d5udVel_iPDc1eFo/edit)；Drive 最後修改 2026-10-09，只有六田基本規格、正式規則、修訂紀錄與 Sheet1，不含 12 月 664 格最終規格 |
 | 歷史底稿 | [12/13 工程交接](https://docs.google.com/document/d/1Ku-FtPMPINc1iHBLQRyoAztGVEFQJK0t/edit)；不適用舊三隊累加、靈障及神石只加印記等規則 |
 
 ## 最新核對

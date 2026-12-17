@@ -108,42 +108,44 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const order = geometry && mobile ? mobileTranspose(geometry).order : geometry?.slots.map((cell) => cell.slot) ?? [];
   const columns = geometry ? (mobile ? mobileTranspose(geometry).cols : geometry.cols) : 1;
 
+  const scope=snapshot?.teamId ? {teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer} : undefined;
+
   const strike = (slot: number) => run(async () => {
     if (!snapshot) return;
     if (armed === "T04") {
       const cell = snapshot.slots.find((entry) => entry.slot === slot);
-      const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), id: "T04", slot: cell ? cell.slot : null }));
+      const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), scope, id: "T04", slot: cell ? cell.slot : null }));
       setMessage(STATUS_TEXT[outcome.status] ?? "已使用破岩符");
-      setArmed(null);
-      await read();
+      if(outcome.status!=="unconfirmed") setArmed(null);
+      if(outcome.status!=="unconfirmed") await read();
       return;
     }
-    const outcome = parseStrikeOutcome(await transport.strike({ requestId: crypto.randomUUID(), slot, auto: false }));
+    const outcome = parseStrikeOutcome(await transport.strike({ requestId: crypto.randomUUID(), scope, slot, auto: false }));
     setMessage(outcome.status === "ok" ? `破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "無法敲擊");
     if (outcome.event) setMessage((previous) => `${previous}／${outcome.event!.label}`);
     await read();
   });
 
   const auto = () => run(async () => {
-    const outcome = parseStrikeOutcome(await transport.strike({ requestId: crypto.randomUUID(), slot: null, auto: true }));
+    const outcome = parseStrikeOutcome(await transport.strike({ requestId: crypto.randomUUID(), scope, slot: null, auto: true }));
     setMessage(outcome.status === "ok" ? `自動開荒：破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "無法自動開荒");
     await read();
   });
 
   const gonggong = () => run(async () => {
-    const outcome = parseGonggongOutcome(await transport.gonggong({ requestId: crypto.randomUUID() }));
+    const outcome = parseGonggongOutcome(await transport.gonggong({ requestId: crypto.randomUUID(), scope }));
     setMessage(outcome.status === "ok" ? `共工神石：破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "共工神石未開啟");
     await read();
   });
 
   const activate = (id: TalismanCode) => run(async () => {
-    const answer = (await transport.activate({ requestId: crypto.randomUUID(), id })) as { status?: string };
+    const answer = (await transport.activate({ requestId: crypto.randomUUID(), scope, id })) as { status?: string };
     setMessage(answer?.status === "ok" ? `已啟用${TALISMANS.find((entry) => entry.code === id)?.name ?? id}` : "目前無法啟用這張靈符");
     await read();
   });
 
   const quake = () => run(async () => {
-    const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), id: "T06", slot: null }));
+    const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), scope, id: "T06", slot: null }));
     setMessage(outcome.status === "ok" ? `震山符：${outcome.targets.length} 格各破 1 點` : STATUS_TEXT[outcome.status] ?? "沒有可破的格");
     await read();
   });

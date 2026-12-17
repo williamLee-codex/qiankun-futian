@@ -107,6 +107,7 @@ export async function runBorrowAllPlan(input:{
   for(const target of targets.slice(successful+skipped)){
     if(trustedDay(now())!==dayStart)return readExpired();
     if(input.hasBudget&&!input.hasBudget())return result("pending");
+    const acknowledged={successful,skipped};
     try{
       const state=outcome(await borrow(childAction(target)));
       if(state==="successful")successful++;
@@ -119,7 +120,14 @@ export async function runBorrowAllPlan(input:{
       if(code&&safelySkipped.has(code))skipped++;
       else return result("pending");
     }
-    await input.checkpoint?.({successful,skipped});
+    try{
+      await input.checkpoint?.({successful,skipped});
+    }catch{
+      // The write may have committed despite a lost acknowledgement. Stop
+      // here and let the next invocation read the journal's durable prefix.
+      ({successful,skipped}=acknowledged);
+      return result("pending");
+    }
   }
   return result("complete");
 }

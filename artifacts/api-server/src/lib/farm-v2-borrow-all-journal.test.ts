@@ -126,4 +126,23 @@ describe("durable borrow-all coordinator",()=>{
     await expect(runJournaledBorrowAll({actorId:actor,requestId,now:()=>now,loadRoster:async()=>roster([a]),borrow,journal})).rejects.toThrow("UNAVAILABLE");
     expect(borrow).not.toHaveBeenCalled();
   });
+  it("stops before a later child when checkpoint acknowledgement is lost, then resumes the saved prefix",async()=>{
+    const journal=memoryJournal();
+    const save=journal.checkpoint!;
+    let lost=true;
+    journal.checkpoint=vi.fn(async(actorId,requestId,progress)=>{
+      await save(actorId,requestId,progress);
+      if(lost){lost=false;throw new Error("CHECKPOINT_ACK_LOST");}
+    });
+    const borrow=vi.fn(async({targetId}:{targetId:string})=>{
+      if(targetId===a) return {successful:true,landIds:[4]};
+      return {successful:false,landIds:[]};
+    });
+    const input={actorId:actor,requestId,now:()=>now,loadRoster:async()=>roster([a,b]),borrow,journal};
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"pending",successful:0,skipped:0,pending:2});
+    expect(borrow.mock.calls.map(([child])=>child.targetId)).toEqual([a]);
+    expect((await journal.read(actor,requestId))?.progress).toEqual({successful:1,skipped:0});
+    expect(await runJournaledBorrowAll(input)).toEqual({status:"complete",successful:1,skipped:1,pending:0});
+    expect(borrow.mock.calls.map(([child])=>child.targetId)).toEqual([a,b]);
+  });
 });

@@ -25,3 +25,18 @@ To run the crash proof use the same PostgreSQL loopback harness as above, also s
 `recover-staged-pair.ts` is invoked only by the local proof. No worker, route, or scheduled expiry is installed. It requires the explicit stage opt-in, all three isolated database names on IPv4 loopback, a private operator label/evidence, and an already-persisted Core claim. It cross-checks the actor, target, both permits, action, day, parent ID and deterministic child ID against the durable Core claim, staged Farm plan and both native Farm attempts. Missing/uncertain/mismatched evidence refuses release.
 
 It locks both matching Farm users in the original order, locks the exact attempt rows and atomically commits both local fences. Inside that transaction it classifies only an exact completed public receipt as replay; absence is a no-write outcome after fencing, not evidence before fencing. It then calls the existing audited operator primitive for each exact participant, with Core End authenticated via the existing Core service role on the isolated DB. A failed/lost End remains unconfirmed and is retried with the same case ID in the next explicit invocation; an acknowledged half is not submitted again. It does not declare success until native Core shows both original paid permits settled and the original friend operation settled. This does not discover old pairs, authorize public moderation, or guarantee recovery during an outage of either store.
+
+## Unmounted batch gateway contract
+
+The gateway authenticates the trusted Farm service and qiankun-futian actor,
+then binds the deterministic child key, parent, target, operation IDs and farm
+day. The SQL fixture acknowledges a held membership witness in the same
+transaction that writes the claim. A pair-only reply is not authority. A lost
+acknowledgement never triggers End; use existing saved-pair recovery after
+committing the Farm-side fence.
+
+Existing Core 0127 makes core.users.auth_user_id immutable. Core 0126 and the
+staged hooks account for active edges, Auth ban/delete and Core status/delete.
+An actual release still requires the administrative maintenance audit, dedicated
+bridge wiring and paired operator recovery. Run Vitest with
+staged-batch-membership-gateway; route I/O there is injected, not hosted.

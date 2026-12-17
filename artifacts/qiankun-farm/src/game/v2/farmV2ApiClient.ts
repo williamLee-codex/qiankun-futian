@@ -2,7 +2,7 @@
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
-import { terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { meritTransport } from "./farmV2MeritTransport.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
@@ -299,20 +299,22 @@ export function createFarmV2Api(input: {
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
+    const terraceWrite=method==="POST" && terrace664PostPath(path);
+    const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
-    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? body]);
+    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
-        ? (originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
+        ? ((terraceWrite ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
         : undefined;
     // The voucher RPC requires the same durable ID in the body and header.
     // Keep the ID out of the operation key so retries can find it.
     const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃"
       : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : body;
+      ? { requestId } : terraceBody ? {...terraceBody,requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -333,6 +335,7 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
@@ -375,7 +378,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
-          error instanceof FarmV2ApiError &&
+          !terraceWrite && error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
@@ -461,7 +464,7 @@ export function createFarmV2Api(input: {
       () => crypto.randomUUID(),
     ),
     terrace664Transport: terrace664Transport(
-      (path, method, body) => request<unknown>(path, method, body),
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
       () => crypto.randomUUID(),
     ),
     terraceChestTransport: {

@@ -117,7 +117,8 @@ BEGIN
   INSERT INTO farm_core_friend_fence_stage.witnesses SELECT operation,actor,u FROM unnest(chosen) u ON CONFLICT DO NOTHING;
   IF (SELECT count(*) FROM farm_core_friend_fence_stage.witnesses w WHERE w.operation_id=operation)<>minimum
   THEN RAISE EXCEPTION 'FARM_AUTHORIZATION_CONFLICT'; END IF;
-  RETURN result;
+  RETURN result || jsonb_build_object('membership', jsonb_build_object(
+    'kind',kind,'parentId',parent,'dayStart',day_start,'required',minimum,'held',true));
 END $body$;
 
 CREATE FUNCTION farm_core_friend_fence_stage.check_edge() RETURNS trigger
