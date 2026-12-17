@@ -1,3 +1,4 @@
+param([switch]$PolicyOnly)
 $ErrorActionPreference='Stop'
 $bin='C:\Program Files\PostgreSQL\18\bin'
 # Create a new throwaway installation. Never accept existing PGDATA.
@@ -45,6 +46,11 @@ try{
  q postgres -c "CREATE DATABASE $db"
  q $db -f (Join-Path $PSScriptRoot 'fixture-bootstrap.sql')
  $sql=Join-Path $PSScriptRoot '../../artifacts/api-server/docs/sql/farm-v2-terrace-sealed-private.sql'
+ if($PolicyOnly){
+  $policy=Join-Path $PSScriptRoot '../../artifacts/api-server/docs/sql/farm-v2-terrace-dig-policy-private.sql'
+  q $db -c 'BEGIN' -f $sql -f $policy -f (Join-Path $PSScriptRoot 'dig-policy.test.sql')
+  return
+ }
  q $db -c 'BEGIN' -f $sql -f (Join-Path $PSScriptRoot 'store.test.sql')
  q $db -c 'BEGIN' -f $sql -c 'COMMIT'
  q $db -c "INSERT INTO auth.users(id) VALUES('$a'),('$b');INSERT INTO core.users(auth_user_id,status) SELECT id,'active' FROM auth.users;INSERT INTO public.core_wallets(owner_id,status) SELECT id,'active' FROM auth.users;INSERT INTO public.farm_v2_player_state SELECT id::text FROM auth.users"
