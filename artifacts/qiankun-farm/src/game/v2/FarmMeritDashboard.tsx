@@ -28,7 +28,11 @@ const furnishingRows=[
 const toMedal=(level:number)=>medals["./merit-medals/"+String(level).padStart(2,"0")+".webp"];
 
 interface Props {
- transport?:Pick<MeritCandidateTransport,"state">;
+ transport?:Pick<MeritCandidateTransport,"state">&{
+  pendingAmount?:()=>number|undefined;
+  quote?:(amount:number)=>Promise<{amount:number;eligible:boolean}>;
+  donate?:(amount:number)=>Promise<{status:"committed"}>;
+ };
  embeddedInDialog?:boolean;
  rankTransport?:Pick<RankPanelTransport,"board">;
  onClose:()=>void;
@@ -106,6 +110,28 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
   requestAnimationFrame(()=>layer.current?.querySelector<HTMLButtonElement>(`button[data-merit-award="${place}"]`)?.focus({preventScroll:true}));
  }
 
+ const [donation,setDonation]=useState<number|null>(null);
+ const [donationMessage,setDonationMessage]=useState("");
+ const [donating,setDonating]=useState(false);
+ const donatingNow=useRef(false);
+ const pendingAmount=transport?.pendingAmount?.();
+ const activeDonation=pendingAmount ?? donation;
+ async function handleDonation(amount:number,confirm:boolean) {
+  if(!transport?.quote||!transport.donate||donatingNow.current)return;
+  donatingNow.current=true;setDonating(true);setDonationMessage("");
+  try{
+   if(confirm){
+    await transport.donate(amount);
+    setDonation(null);setDonationMessage("捐獻完成。");
+    void transport.state().then(setData,()=>undefined);
+   } else {
+    const quote=await transport.quote(amount);
+    setDonation(quote.eligible?amount:null);
+    if(!quote.eligible)setDonationMessage("目前無法捐獻這個金額。");
+   }
+  }catch{setDonationMessage(confirm?"尚未確認捐獻結果，請用同一筆重試。":"目前無法查詢捐獻金額，請稍後再試。");}
+  finally{donatingNow.current=false;setDonating(false);}
+ }
  const snapshotStatus=!transport?"功德紀錄尚未開放查詢。":loadError==="access"?"登入狀態已失效，請重新進入福田。":loadError?"目前無法讀取功德資料。":"讀取功德資料中。";
  const rewardRows=[...realms.map(r=>({
   key:"reward-"+r.level,content:<>{r.name}：金幣 ×{r.coins}、蘊靈砂 ×{r.sand}、九霄玉髓 ×{r.jade}、水晶 ×{r.crystals}</>,
@@ -147,7 +173,15 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
       </tbody></table>}
     </>)}
     {section==="donation"&&<div className="farm-merit-art-stack">
-      <span>捐獻尚未開放，這裡不會扣除金幣。</span>
+      {transport?.donate&&transport.quote&&data ? <>
+       {activeDonation!=null ? <div className="farm-merit-art-inline">
+        <button type="button" disabled={donating} onClick={()=>void handleDonation(activeDonation,true)}>{pendingAmount!=null?"重試確認":"確認捐獻"} {activeDonation} 金幣</button>
+        {pendingAmount==null&&<button type="button" disabled={donating} onClick={()=>setDonation(null)}>取消</button>}
+       </div>:<div className="farm-merit-art-inline" aria-label="選擇捐獻金額">
+        {[100,500,1000,5000,10000].map(amount=><button key={amount} type="button" disabled={donating} onClick={()=>void handleDonation(amount,false)}>{amount} 金幣</button>)}
+       </div>}
+       {donationMessage&&<span role="status">{donationMessage}</span>}
+      </>:<span>捐獻尚未開放，這裡不會扣除金幣。</span>}
       {data&&<span>本月已捐獻 {displayRankUnits(data.monthCoins,1)} 金幣</span>}
     </div>}
     {section==="realm"&&<ul>{realms.slice(start,start+pageSize).map(r=><li key={r.level}>{toMedal(r.level)&&<img width="24" height="24" src={toMedal(r.level)} alt={r.name+"勳章"}/>}<b>{r.name}</b>・{displayRankUnits(String(r.threshold),1)} 功德{r.level===data?.realm?"・目前境界":""}</li>)}</ul>}

@@ -230,3 +230,30 @@ test("earth voucher preserves one ID through unresolved and wrong-grade receipts
   assert.equal(new Set(requests.map(x=>x.header)).size,1);
   for(const request of requests) assert.equal(request.body.requestId,request.header);
 });
+test("merit journal binds receipt, refuses a second amount and reuses UUID after reload", async () => {
+  globalThis.location = {origin:"https://farm.example"};
+  const storage = new Map();
+  globalThis.sessionStorage = { getItem: k=>storage.get(k)??null, setItem:(k,v)=>storage.set(k,v) };
+  const writes = [];
+  globalThis.fetch = async (url, o) => {
+    if (url.endsWith("/session")) return Response.json({userId:"u",sessionToken:"cookie-session",reauthenticateUrl:"https://farm.example/launch"});
+    if (url.endsWith("/capabilities")) return Response.json({merit:true});
+    assert.ok(url.endsWith("/merit"));
+    const b=JSON.parse(o.body), id=o.headers["x-request-id"];
+    assert.equal(b.requestId,id);
+    writes.push(id);
+    return Response.json({status:"committed",requestId:id,coins:b.amount,merit:writes.length===1?999:b.amount});
+  };
+  const opts={baseUrl:"https://farm.example/api/farm-backend/",launchToken:"browser-session"};
+  const api=createFarmV2Api(opts);
+  assert.equal(await api.readMeritCapability(),true);
+  await assert.rejects(api.meritTransport.donate(100),/FARM_MERIT_RECEIPT_INVALID/);
+  const reloaded=createFarmV2Api(opts);
+  await reloaded.readMeritCapability();
+  assert.equal(reloaded.meritTransport.pendingAmount(),100);
+  await assert.rejects(reloaded.meritTransport.donate(500),/FARM_MERIT_PENDING_OTHER_AMOUNT/);
+  assert.equal(writes.length,1);
+  assert.equal((await reloaded.meritTransport.donate(100)).status,"committed");
+  assert.deepEqual(writes,[writes[0],writes[0]]);
+  assert.equal(reloaded.meritTransport.pendingAmount(),undefined);
+});

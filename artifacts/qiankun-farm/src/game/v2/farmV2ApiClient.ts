@@ -1,3 +1,4 @@
+import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
@@ -301,8 +302,10 @@ export function createFarmV2Api(input: {
     // Keep the ID out of the operation key so retries can find it.
     const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃"
       : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : undefined;
+    const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
+      ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -323,6 +326,12 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (donation) {
+          const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
+          if (receipt?.status !== "committed" || receipt.requestId !== requestId ||
+              receipt.coins !== donation.amount || receipt.merit !== donation.amount)
+            throw new Error("FARM_MERIT_RECEIPT_INVALID");
+        }
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {
@@ -388,6 +397,11 @@ export function createFarmV2Api(input: {
     }
   }
 
+  const pendingMeritAmount = () => [...pendingRequests.keys()].flatMap(key => {
+        const [path, body] = JSON.parse(key) as [string, {kind?:string;amount?:number}|null];
+        return path === "farm/v2/merit" && body?.kind === "donateMerit" &&
+          Number.isSafeInteger(body.amount) && body.amount! > 0 ? [body.amount!] : [];
+      })[0];
   const pendingTransfers = () =>
     [...pendingRequests.keys()].flatMap((key) => {
       const [path, body] = JSON.parse(key) as [
@@ -402,6 +416,23 @@ export function createFarmV2Api(input: {
         : [];
     });
   return {
+    readMeritCapability: async () => (await request<{merit?:boolean}>("farm/v2/capabilities", "GET"))?.merit === true,
+    meritTransport: {
+      state: () => request<MeritWorkshopSnapshot>("farm/v2/merit", "GET"),
+      pendingAmount: pendingMeritAmount,
+      quote: async (amount: number) => {
+        const result = await request<MeritWorkshopQuote>("farm/v2/merit", "POST", {kind:"quoteMeritDonation", amount});
+        if (result?.amount !== amount || typeof result.eligible !== "boolean") throw new Error("FARM_MERIT_QUOTE_INVALID");
+        return result;
+      },
+      donate: async (amount: number) => {
+        await session();
+        const pending = pendingMeritAmount();
+        if (pending !== undefined && pending !== amount) throw new Error("FARM_MERIT_PENDING_OTHER_AMOUNT");
+        const result = await request<{status:"committed"}>("farm/v2/merit", "POST", {kind:"donateMerit", amount});
+        return result;
+      },
+    },
     getReauthenticationUrl: () => reauthenticateUrl,
     revokeSession: async () => {
       const token = await session();
