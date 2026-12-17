@@ -393,3 +393,27 @@ it("retains the request ID after an invalid acknowledgement rather than risk a s
   expect((await api.upgradePlanterPot(itemId,potId)).toGrade).toBe("天");
   expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe(fetchMock.mock.calls[2][1].headers["x-request-id"]);
 });
+
+it("reuses the exact Terrace and chest request IDs after an unconfirmed response and client restart", async()=>{
+  const saved=new Map<string,string>();
+  vi.stubGlobal("sessionStorage",{getItem:(key:string)=>saved.get(key)??null,setItem:(key:string,value:string)=>saved.set(key,value)});
+  const sent:{path:string; header:string|null; body:Record<string,unknown>}[]=[];
+  vi.stubGlobal("fetch",vi.fn(async (url:unknown,init:RequestInit)=>{
+    const path=new URL(String(url)).pathname;
+    if(path.endsWith("/session"))return Response.json(session);
+    sent.push({path,header:new Headers(init.headers).get("x-request-id"),body:JSON.parse(String(init.body))});
+    if(path.endsWith("/tap"))return Response.json({status:sent.length===1?"unconfirmed":"daily_limit"});
+    return sent.filter(record=>record.path.endsWith("/chests")).length===1
+      ? Response.json({status:"unconfirmed"}) : Response.json({status:"opened",items:[],totals:{}});
+  }));
+  const scope={teamId:"00000000-0000-4000-8000-000000000123",week:"2026-12-14",layer:1};
+  const api=()=>createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+  const first="00000000-0000-4000-8000-000000000111";
+  const second="00000000-0000-4000-8000-000000000222";
+  await api().terrace664Transport.strike({requestId:first,scope,slot:0,auto:false});
+  await api().terrace664Transport.strike({requestId:second,scope,slot:0,auto:false});
+  await api().terraceChestTransport.open({id:first,tier:"F",mode:"one"});
+  await api().terraceChestTransport.open({id:second,tier:"F",mode:"one"});
+  expect(sent.map(record=>record.header)).toEqual([first,first,first,first]);
+  expect(sent.map(record=>record.body.requestId??record.body.id)).toEqual([first,first,first,first]);
+});

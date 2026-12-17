@@ -3,6 +3,8 @@ import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
 import type { TerraceTransport } from "./terrace664/terrace664Transport";
+import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport";
+import type { FarmTerraceChestTransport } from "./farmTerraceChestTransport";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
@@ -306,13 +308,17 @@ export function createFarmV2Api(input: {
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
+    const terraceWrite = method === "POST" && terrace664PostPath(path);
+    const chestWrite = method === "POST" && path === "farm/v2/terrace/chests";
+    const durableTerrace = terraceWrite || chestWrite;
+    const stableBody = durableTerrace ? Object.fromEntries(Object.entries(body as Record<string, unknown>).filter(([key])=>key!==(chestWrite?"id":"requestId"))) : body;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
-    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), stableBody]);
+    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!durableTerrace && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
-        ? (originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
+        ? ((durableTerrace ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
         : undefined;
     // The voucher RPC requires the same durable ID in the body and header.
     // Keep the ID out of the operation key so retries can find it.
@@ -321,7 +327,7 @@ export function createFarmV2Api(input: {
     const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
       ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : donation && requestId ? { ...donation, requestId } : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : durableTerrace && requestId ? {...stableBody as Record<string,unknown>,[chestWrite?"id":"requestId"]:requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -342,6 +348,12 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (terraceWrite && !terrace664TerminalReceipt(result)) return result;
+        if (chestWrite) {
+          const receipt=result as {status?:unknown;items?:unknown;totals?:unknown}|null;
+          if (receipt?.status!=="opened" || !Array.isArray(receipt.items) || !receipt.totals ||
+              typeof receipt.totals!=="object" || Array.isArray(receipt.totals)) return result;
+        }
         if (method === "POST" && requestId && (path === "farm/v2/terrace/fruit-shop" || path === "farm/v2/terrace/treasure-display")) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (donation) {
           const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
@@ -386,6 +398,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
+          !durableTerrace &&
           error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
@@ -446,6 +459,18 @@ export function createFarmV2Api(input: {
     readHeavenCapability: async () => (await request<{rankRead?:unknown}>("farm/v2/capabilities", "GET"))?.rankRead === true,
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    terrace664Transport: (()=> {
+      const {fixedGrid: _previewOnly, ...live}=terrace664Transport(
+        (path, method, body, id)=>request<unknown>(path,method,body,false,id),()=>crypto.randomUUID());
+      return live;
+    })(),
+    terraceChestTransport: {
+      read: ()=>request<unknown>("farm/v2/terrace/chests","GET"),
+      open: ({tier,mode,id})=>request<unknown>("farm/v2/terrace/chests","POST",{tier,mode,id},false,id),
+      pending: ()=>pendingJournal<{tier?:unknown;mode?:unknown}>("farm/v2/terrace/chests").flatMap(([body,id])=>
+        (body.tier==="F" || body.tier==="L" || body.tier==="X") && (body.mode==="one" || body.mode==="all")
+        ? [{tier:body.tier,mode:body.mode,id}] : []),
+    } satisfies FarmTerraceChestTransport,
     readOnlyTerrace: {
       read: () => request<unknown>("farm/v2/terrace/grid", "GET"),
       boards: () => request<unknown>("farm/v2/terrace/grid/boards", "GET"),
@@ -456,8 +481,8 @@ export function createFarmV2Api(input: {
       gonggong: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
     } satisfies TerraceTransport,
     readTerraceCommerce: async () => {
-      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown}}>("farm/v2/capabilities", "GET");
-      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true };
+      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown; grid664LiveRead?:unknown; grid664Writes?:unknown; chestOpen?:unknown}}>("farm/v2/capabilities", "GET");
+      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true, grid664LiveRead: caps?.terrace?.grid664LiveRead === true, grid664Writes: caps?.terrace?.grid664Writes === true, chestOpen: caps?.terrace?.chestOpen === true };
     },
     terraceFruitShopTransport: fruitShopTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),

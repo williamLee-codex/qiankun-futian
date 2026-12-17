@@ -78,9 +78,17 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
       setSnapshot(null);
       setMessage("暫時無法讀取梯田，請重試。");
     }
-    if (!next || !transport.fixedGrid || fixedGridOff.current) {
+    if (!next) {
       setTerrain("unavailable");
       setDrift([]);
+      return;
+    }
+    if (!transport.fixedGrid || fixedGridOff.current) {
+      if (preview) { setTerrain("unavailable"); setDrift([]); return; }
+      const mismatch=next.layer===13 && next.buzhouOpen ? [] : next.layer>0 && next.layer<=12
+        ? terrainDrift(next.layer,next.slots) : ["地形層級不符"];
+      setTerrain(mismatch.length ? "drift" : "verified");
+      setDrift(mismatch);
       return;
     }
     try {
@@ -93,7 +101,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
       setTerrain("unavailable");
       setDrift([]);
     }
-  }, [transport]);
+  }, [transport, preview]);
 
   useEffect(() => {
     if (!layoutOnly) void read();
@@ -136,7 +144,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
   const order = geometry && mobile ? mobileTranspose(geometry).order : geometry?.slots.map((cell) => cell.slot) ?? [];
   const columns = geometry ? (mobile ? mobileTranspose(geometry).cols : geometry.cols) : 1;
 
-  const readOnly = layoutOnly || (!writesEnabled && !preview) || terrain === "drift";
+  const readOnly = layoutOnly || (!writesEnabled && !preview) || terrain === "drift" || (!preview && terrain !== "verified");
   const scope=snapshot?.teamId ? {teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer} : undefined;
 
   const strike = (slot: number) => run(async () => {
