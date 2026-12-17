@@ -1,3 +1,4 @@
+import { calculateFriendAssets } from "./farm-v2-friend-asset-plan";
 import { randomInt } from "node:crypto";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
@@ -6,18 +7,12 @@ import {isCandidateFriendDatabase,type CandidateFriendDatabase} from "./farm-v2-
 import { assertOwnerAssetsFree } from "./farm-v2-reservation-guard";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import {
-  farmV2LandRowToEntity,
   farmV2LandEntityToPersistence,
 } from "./farm-v2-mappers";
-import { decodeFarmPetState } from "./farm-v2-json-codecs";
-import { reconcileMilestonePets } from "../../../qiankun-farm/src/game/v2/petRuntime";
-import { getActiveFarmPetEffects } from "../../../qiankun-farm/src/game/v2/petEffectsRuntime";
 import {
   assertFriendInteractionEligible,
   createFriendInteractionState,
 } from "../../../qiankun-farm/src/game/v2/friendInteractionRuntime";
-import { executeLockedBorrowLandTransaction } from "../../../qiankun-farm/src/game/v2/borrowLandTransaction";
-import { executeLockedAssistLandTransaction } from "../../../qiankun-farm/src/game/v2/assistLandTransaction";
 import { startOfFarmDay } from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import { isFarmerActiveOnAnyLand } from "../../../qiankun-farm/src/game/v2/farmerInteractionBridge";
 import {
@@ -26,7 +21,6 @@ import {
 } from "../../../qiankun-farm/src/game/v2/workshopRuntime";
 import type { FarmerState } from "../../../qiankun-farm/src/game/v2/farmerRuntime";
 import { readVerifiedFarmFriendCapacity } from "../../../qiankun-farm/src/game/v2/friendsRosterViewerMetrics";
-import { executeOneClickBorrowTransaction, executeOneClickAssistTransaction } from "../../../qiankun-farm/src/game/v2/friendOneClickTransaction";
 import { verifiedOneClickCoreRoster, oneClickDailyLimit, type ReadOneClickCoreRoster } from "./farm-v2-friend-one-click-roster";
 type FriendMutation = { userId:string; targetId:string; requestId:string; kind:"BORROW"|"ASSIST" };
 type BatchBorrowMutation = FriendMutation & { expectedFarmDayStart?:number };
@@ -196,96 +190,17 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
         .where(eq(farmV2LandTable.userId, input.targetId))
         .orderBy(farmV2LandTable.landId)
         .for("update");
-      const targetRow = rows.find((r) => r.landId === landId);
-      if (!oneClick && !targetRow) throw new Error("FARM_LAND_NOT_FOUND");
-      const eligible = (id: number) =>
-        id >= (oneClick && input.kind === "ASSIST" ? 1 : 2) &&
-        id <= 5 &&
-        (id < 4 || authority.targetQualification! >= (id === 4 ? 100 : 300));
-      const lands = rows
-        .filter(
-          (r) =>
-            eligible(r.landId) &&
-            r.accessActive &&
-            ["GROWING", "MATURE"].includes(r.lifecycle),
-        )
-        .map(farmV2LandRowToEntity);
-      const main = lands.find((l) => l.landId === landId);
-      if (!oneClick && !main) throw new Error("FRIEND_LAND_NOT_ALLOWED");
-      let actorNext: WorkshopWarehouse,
-        ownerNext = ownerWarehouse,
-        nextInteractions,
-        changedLands,
-        successful: boolean;
-      let spiritBorrowDoubled: true | undefined;
-      if (input.kind === "BORROW") {
-        const emptyPet = {
-          owned: new Set<never>(),
-          activePetId: null,
-          activeUntil: null,
-        };
-        const actorPets = reconcileMilestonePets({
-          state: Array.isArray((actor.petState as { owned?: unknown }).owned)
-            ? decodeFarmPetState(actor.petState)
-            : emptyPet,
-          effectivePaidCrystals: authority.qualification,
-          now,
-        });
-        const targetPets = reconcileMilestonePets({
-          state: Array.isArray((target.petState as { owned?: unknown }).owned)
-            ? decodeFarmPetState(target.petState)
-            : emptyPet,
-          effectivePaidCrystals: authority.targetQualification!,
-          now,
-        });
-        const a = getActiveFarmPetEffects(actorPets, now),
-          t = getActiveFarmPetEffects(targetPets, now);
-        const borrow = {
-          interactionState,
-          friendUid: input.targetId,
-          now,
-          mutualFriends: true,
-          targetFarmerActive,
-          lands,
-          pets: {
-            tingActive: a.tingSecondField,
-            qilinActive: t.qilinBlock,
-            suanniActive: t.suanniProtection,
-            ...(process.env.FARM_V2_VERIFIED_SPIRIT_CHANCES === "1"
-              ? { rules: "revised" as const, tingDoubleEligible: a.tingSecondField }
-              : {}),
-          },
-          rng: { next: () => randomInt(0, 0x100000000) / 0x100000000 },
-          borrowerWarehouse: actorWarehouse,
-        };
-        const result = oneClick ? executeOneClickBorrowTransaction({...borrow,authoritativeDailyLimit:dailyLimit!})
-          : executeLockedBorrowLandTransaction({...borrow,lands:[main!,...lands.filter(l=>l.landId!==main!.landId)]});
-        actorNext = result.borrowerWarehouse;
-        spiritBorrowDoubled = result.spiritBorrowDoubled;
-        nextInteractions = result.interactionState;
-        changedLands = oneClick ? result.lands.filter(l=>lands.find(p=>p.landId===l.landId)?.plantedQuantity!==l.plantedQuantity) : result.lands;
-        successful = result.successful;
-      } else {
-        if (!target.firstFarmEnteredAt)
-          throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
-        const assist = {
-          interactionState,
-          friendUid: input.targetId,
-          now,
-          mutualFriends: true,
-          targetFarmerActive,
-          ownerWarehouse,
-          helperWarehouse: actorWarehouse,
-          ownerFirstFarmEnteredAt: target.firstFarmEnteredAt.getTime(),
-        };
-        const result = oneClick ? executeOneClickAssistTransaction({...assist,lands,authoritativeDailyLimit:dailyLimit!})
-          : executeLockedAssistLandTransaction({...assist,land:main!});
-        actorNext = result.helperWarehouse;
-        ownerNext = result.ownerWarehouse;
-        nextInteractions = result.interactionState;
-        changedLands = "changedLands" in result ? result.changedLands : [result.land];
-        successful = result.successful;
-      }
+      const plan = calculateFriendAssets({
+        ...input, oneClick, landId, rows, now,
+        actorQualification: authority.qualification, targetQualification: authority.targetQualification!,
+        actorPetState: actor.petState, targetPetState: target.petState,
+        dailyLimit, targetFarmerActive, actorWarehouse, ownerWarehouse, interactionState,
+        ownerFirstFarmEnteredAt: target.firstFarmEnteredAt,
+        revisedSpiritRules: process.env.FARM_V2_VERIFIED_SPIRIT_CHANCES === "1",
+        random: () => randomInt(0, 0x100000000) / 0x100000000,
+      });
+      const {ownerNext,nextInteractions,changedLands,successful,spiritBorrowDoubled}=plan;
+      let {actorNext}=plan;
       // A roster lookup may span the 05:00 reset; recheck before any mutation.
       if(input.expectedFarmDayStart!==undefined&&startOfFarmDay(Date.now())!==input.expectedFarmDayStart)
         throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
