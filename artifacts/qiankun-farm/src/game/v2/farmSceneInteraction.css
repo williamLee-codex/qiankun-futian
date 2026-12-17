@@ -1248,3 +1248,31 @@ span.farm-v2-cave-formation { pointer-events: none; }
     gap: 6px !important;
   }
 }
+
+/* 全田快捷操作：緊貼農場畫面下緣的批次收成列，佔用正常版面，不覆蓋核定底圖熱區。 */
+.farm-v2-scene-quick-actions{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;
+  margin:6px auto 10px;padding:8px 12px;width:min(100%,720px);
+  border-radius:999px;border:1px solid rgba(214,174,90,.55);
+  background:linear-gradient(180deg,rgba(30,44,32,.92),rgba(18,28,20,.92));
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.farm-v2-scene-quick-count{
+  font-size:13px;letter-spacing:.06em;color:#ffe6a3;white-space:nowrap;
+  padding:2px 10px;border-radius:999px;border:1px solid rgba(214,174,90,.45);
+  background:rgba(0,0,0,.28);
+}
+.farm-v2-scene-quick-actions button{
+  font:inherit;font-size:14px;line-height:1;color:#2c1f08;cursor:pointer;
+  padding:9px 16px;border-radius:999px;border:1px solid #f0d08a;
+  background:linear-gradient(180deg,#ffe9a8,#e8be5f);
+  box-shadow:0 2px 0 rgba(120,80,20,.55);
+}
+.farm-v2-scene-quick-actions button:hover:not(:disabled){filter:brightness(1.06)}
+.farm-v2-scene-quick-actions button:focus-visible{outline:3px solid #ffe6a3;outline-offset:2px}
+.farm-v2-scene-quick-actions button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:600px){
+  .farm-v2-scene-quick-actions{width:min(100%,460px);gap:6px;padding:7px 10px;border-radius:18px}
+  .farm-v2-scene-quick-actions button{font-size:13px;padding:8px 12px}
+  .farm-v2-scene-quick-count{font-size:12px}
+}

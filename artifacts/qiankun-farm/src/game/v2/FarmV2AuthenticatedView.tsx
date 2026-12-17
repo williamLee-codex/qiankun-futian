@@ -30,6 +30,7 @@ import type { DailyActivitySnapshot } from "./dailyActivityTypes";
 import type { FarmRecurringTaskSnapshot } from "./recurringTaskTypes";
 import { FarmBackgroundImageWarmup } from "./FarmBackgroundImageWarmup";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
+import { FARM_V2_QUICK_ACTION_LABELS, FarmSceneQuickActions } from "./FarmSceneQuickActions";
 import { workshopState } from "./workshopRuntime";
 import { mapServerLands } from "./farmV2SceneAdapter";
 import type { FarmV2PublicCave } from "./publicCave";
@@ -392,7 +393,6 @@ export function FarmV2AuthenticatedView(props: {
     style: CSSProperties;
   }[]>([]);
   const [quickQuote, setQuickQuote] = useState<NonNullable<NonNullable<Awaited<ReturnType<typeof quickAction>>>["confirmation"]> | null>(null);
-  const quickLabels = { harvest: "一鍵收成", sow: "一鍵播種", "harvest-sow": "一鍵收播", smart: "智慧收播" } as const;
 
   function playLandFlight(kind: "sow" | "harvest", landId: number, target?: { x: number; y: number }, confirmed = false) {
     const field = sceneRoot.current?.querySelector(
@@ -869,6 +869,7 @@ export function FarmV2AuthenticatedView(props: {
           {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
+      <FarmSceneQuickActions plots={data.plots} busy={busy || loading} onAction={action => void runQuick(action)} />
       </div>
       {friendRetries}
       {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={hallInteriors} onReturn={()=>setHallVisit(null)} />}
@@ -1092,7 +1093,7 @@ export function FarmV2AuthenticatedView(props: {
         buy={(id, n) => { void execute("purchaseSeeds", id, n); }}
         sow={id => { void execute("sow", id); }}
         manage={id => { setCultivationOpen(false); setSelectedLand(id); }}
-        quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={quickLabels} onSeedRecovery={() => void openSeedRecovery()} />
+        quick={action => { setCultivationOpen(false); void runQuick(action); }} labels={FARM_V2_QUICK_ACTION_LABELS} onSeedRecovery={() => void openSeedRecovery()} />
 
       <Dialog open={seedRecoveryOpen} onOpenChange={value => { if (!seedRecoverySubmitting.current) setSeedRecoveryOpen(value); }}>
         <DialogContent className="farm-v2-operation-dialog farm-seed-recovery-dialog" aria-describedby={undefined}>
@@ -1275,18 +1276,18 @@ export function FarmV2AuthenticatedView(props: {
                 </article>
               );
             })}
-          {(Object.keys(quickLabels) as FarmV2QuickAction[]).some(action =>
+          {(Object.keys(FARM_V2_QUICK_ACTION_LABELS) as FarmV2QuickAction[]).some(action =>
             data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
           ) && (
             <details className="farm-v2-field-shortcuts">
               <summary>全田快捷操作</summary>
               <div>
-                {(Object.keys(quickLabels) as FarmV2QuickAction[]).filter(action =>
+                {(Object.keys(FARM_V2_QUICK_ACTION_LABELS) as FarmV2QuickAction[]).filter(action =>
                   data.plots.some(plot => plot.id + 1 === FARM_V2_QUICK_ACTION_GATES[action] && plot.unlocked)
                 ).map(action => <button key={action} type="button" disabled={busy} onClick={() => {
                   setSelectedLand(null);
                   void runQuick(action);
-                }}>{quickLabels[action]}</button>)}
+                }}>{FARM_V2_QUICK_ACTION_LABELS[action]}</button>)}
               </div>
             </details>
           )}
