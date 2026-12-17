@@ -355,17 +355,7 @@ mountFarmV2Merit(router, {
     const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
     return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
   },
-  debit: async (actor, requestId, coins) => {
-    await pool.query("select farm_v2_bank.post_coin($1::uuid,$2::uuid,$3::int,'debit','merit_donation',$4::text)", [actor, requestId, coins, requestId]);
-  },
-  recordDonation: async (actor, entry) => {
-    await pool.query("select farm_v2_merit_record_donation($1::uuid,$2::uuid,$3::int,$4::int,$5::text,$6::int,$7::timestamptz)",
-      [actor, entry.requestId, entry.coins, entry.merit, entry.month, entry.carry, new Date(entry.occurredAt).toISOString()]);
-  },
-  recordMountain: async (actor, entry) => {
-    await pool.query("select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz)",
-      [actor, entry.species, new Date(entry.plantedAt).toISOString()]);
-  },
+  // No write callback until canonical wallet, inventory and award effects commit together.
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
 router.get("/farm/v2/capabilities", (_req, res) => {
