@@ -36,3 +36,33 @@ check denies fabricated session GUC metadata, then the disposable proof
 overrides only that target reader to require the isolated loopback fixture.
 Everything else, including PostgreSQL waits and deferred receipt+expiry,
 uses the checked-in implementation.
+
+## Verified owner-only hold sink appendix
+
+Apply the separate `farm-friend-batch-held-owner-sink-v1-up.sql` only after
+the multi-target private gate. It refuses any pre-sink hold data, rather
+than silently converting unverified old witnesses. Source and native
+database release protections stay intact. An independently pinned verifier
+record stores only the approved Ed25519 SPKI SHA-256 fingerprint for each
+marker. After a hold exists a key change needs a new marker; disable the
+previous marker to revoke, never rewrite past evidence.
+
+`held-owner-sink.mjs` composes the reviewed
+`makeVerifyAndBindHeldGrant` (Core held-transcript reference commit
+`97e9334`). It passes only minimal verified fields and the SHA-256 digest
+into an isolated owner connection. It returns a committed receipt only
+after the connection reports COMMIT; loss of acknowledgement fails closed
+and an exact active retry returns the same already-persisted digest. Signature
+bytes, nonce, key material, paid balances and configuration secrets are
+not stored by this sink. Use no browser/API-reader credential for the pool.
+Native SQL needs exact designated cluster settings, owner session, release
+pins, approved target, unexpired signed witness and both actual OPEN permits.
+
+Proof command: set `CANDIDATE_HELD_FIXTURE=pglite-disposable`,
+`CANDIDATE_PGLITE_MODULE` to the local PGlite ESM entry, and
+`CANDIDATE_HELD_TRANSCRIPT_MODULE` to the audited local
+`qa/operator-recovery/held-transcript.mjs` file. Then run
+`node qa/farm-friend-batch-pair-candidate/proof-held-owner-sink.mjs`.
+The synthetic fixture uses actual Node Ed25519 and in-memory PostgreSQL;
+only the provider-native cluster attestation is substituted for local success.
+No authored production route or credential exists in this patch.
