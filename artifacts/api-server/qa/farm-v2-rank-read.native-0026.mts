@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import {once} from "node:events";
 import express from "express";
 import pg from "pg";
 import { requireFarmV2LaunchIdentity } from "../src/middlewares/farm-v2-launch-auth";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../src/lib/farm-v2-rank-read";
+import { createFarmV2RankProductionRead } from "../src/lib/farm-v2-rank-production-read";
 
 test("0051 HTTP readers against exact 0026 SQL on disposable loopback PostgreSQL", async (t) => {
   const port = Number(process.env.FARM_RANK_0026_PORT);
@@ -22,8 +23,22 @@ test("0051 HTTP readers against exact 0026 SQL on disposable loopback PostgreSQL
   for(const q of ["select * from farm_v2_rank.score_events","select * from farm_v2_rank.reward_outbox","select * from farm_v2_rank.achievements"])
     await assert.rejects(pool.query(q),(e:any)=>e.code==="42501");
   const calls:string[]=[];
+  const productionSeam=process.env.FARM_RANK_0026_TEST_ATTESTED_ROUTE==="1";
+  const readSettings:Record<string,string|undefined>=productionSeam?{VERCEL_ENV:"production",FARM_V2_RANK_READ_PRODUCTION:"1"}:
+    {VERCEL_ENV:"preview",FARM_V2_RANK_READ_PREVIEW:"1"};
+  if(productionSeam) {
+    for(const [key,sig] of [
+      ["FARM_V2_RANK_BOARD_0026_SHA256","public.farm_v2_rank_read_board(uuid,text,text,text)"],
+      ["FARM_V2_RANK_PEAK_0026_SHA256","public.farm_v2_rank_read_peak(uuid,text,bigint)"],
+    ]) {
+      const {rows}=await pool.query("select pg_get_functiondef(to_regprocedure($1)) as definition",[sig]);
+      assert.equal(rows.length,1);
+      assert.equal(typeof rows[0].definition,"string");
+      readSettings[key]=createHash("sha256").update(rows[0].definition).digest("hex");
+    }
+  }
   const app=express(),router=express.Router();
-  router.use("/farm/v2/rankings",gateFarmV2RankRead(()=>({VERCEL_ENV:"preview",FARM_V2_RANK_READ_PREVIEW:"1"})));
+  router.use("/farm/v2/rankings",gateFarmV2RankRead(()=>readSettings));
   // Genuine Farm identity middleware and OIDC target checks; only the Core
   // identity assertion is synthetic and the test forbids all other network.
   const tokens=new Map([[user,"fvs1."+randomBytes(32).toString("base64url")],[other,"fvs1."+randomBytes(32).toString("base64url")]]);
@@ -55,11 +70,16 @@ test("0051 HTTP readers against exact 0026 SQL on disposable loopback PostgreSQL
     throw new Error("UNEXPECTED_TEST_NETWORK_TARGET");
   };
   router.use("/farm/v2",requireFarmV2LaunchIdentity);
-  registerFarmV2RankReadRoutes(router,async(sql,values)=>{
+  const direct:Parameters<typeof registerFarmV2RankReadRoutes>[1]=async(sql,values)=>{
     assert.match(sql,/^SELECT public\.farm_v2_rank_read_(board|peak)\(/);
     calls.push(sql);
     return (await pool.query(sql,[...values])).rows[0]?.result;
-  });
+  };
+  const attested=createFarmV2RankProductionRead(()=>pool.connect(),async()=>{throw Error("PREVIEW_FALLBACK_NOT_ALLOWED");},()=>readSettings);
+  registerFarmV2RankReadRoutes(router,productionSeam?async(sql,values)=>{
+    calls.push(sql);
+    return attested(sql,values);
+  }:direct);
   app.use("/api",router);
   const server=createServer(app);
   t.after(()=>{server.closeAllConnections();server.close()});
@@ -94,4 +114,9 @@ test("0051 HTTP readers against exact 0026 SQL on disposable loopback PostgreSQL
   assert.equal(next,200); assert.deepEqual(after.entries,[{place:"21",mine:false}]);assert.equal(after.next,null);
   const [beyond,finished]=await get("peak/farm_complete?after=9223372036854775807",user);
   assert.equal(beyond,200);assert.deepEqual(finished.entries,[]);
+  if(productionSeam){
+    readSettings.FARM_V2_RANK_PEAK_0026_SHA256="0".repeat(64);
+    assert.deepEqual(await get("peak/farm_complete",user),[503,{error:"FARM_RANK_READ_UNAVAILABLE"}]);
+    assert.deepEqual(await get("week/harvest?cycle=closed-w1",user),[503,{error:"FARM_RANK_READ_UNAVAILABLE"}]);
+  }
 });

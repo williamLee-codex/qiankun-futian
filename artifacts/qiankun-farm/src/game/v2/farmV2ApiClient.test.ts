@@ -29,6 +29,24 @@ describe("Farm V2 API contract", () => {
     expect(new Headers(options.headers).get("Authorization")).toBe("Bearer fvs1.session");
     expect(options.body).toBeUndefined();
   });
+  it("only clears a permanent planting after a matching authenticated receipt",async()=>{
+    const id="d1000000-0000-4000-8000-000000000010", other="d1000000-0000-4000-8000-000000000011";
+    const fetchMock=vi.fn().mockResolvedValueOnce(Response.json(session))
+      .mockResolvedValueOnce(Response.json({status:"committed",species:2,requestId:other}))
+      .mockResolvedValueOnce(Response.json({status:"committed",species:2,requestId:id}));
+    vi.stubGlobal("fetch",fetchMock);
+    const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+    await expect(api.mountainPlant.commit(2,id)).rejects.toThrow("MOUNTAIN_PLANT_UNCONFIRMED");
+    expect(api.mountainPlant.pending()).toEqual([{species:2,requestId:id}]);
+    expect(await api.mountainPlant.commit(2,id)).toEqual({status:"committed",species:2,requestId:id});
+    expect(api.mountainPlant.pending()).toEqual([]);
+    for(const request of fetchMock.mock.calls.slice(1)){
+      const options=request[1] as RequestInit;
+      expect(String(request[0])).toBe("https://example.test/api/farm/v2/mountain/plant");
+      expect(JSON.parse(String(options.body))).toEqual({species:2,requestId:id});
+      expect(new Headers(options.headers).get("x-request-id")).toBe(id);
+    }
+  });
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))

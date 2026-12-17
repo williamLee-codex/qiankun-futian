@@ -8,9 +8,10 @@ not authoritative unbundled source; this TypeScript is a reconstruction.
 The known 0054 rank candidate is frontend and isolated preview tooling, not an
 authentic copy of this backend module. No original 0026 schema is added here.
 
-- Preserve gate: `VERCEL_ENV=preview` and `FARM_V2_RANK_READ_PREVIEW=1` only;
-  otherwise return `404 FARM_RANK_READ_DISABLED` before identity, with
-  `Cache-Control: private, no-store`.
+- Preview remains gated by `FARM_V2_RANK_READ_PREVIEW=1`. The production
+  option defaults off. When explicitly enabled, both installed 0026 reader
+  fingerprints and the runtime ACL must match before either read. Otherwise
+  the route stays closed or returns unavailable, with `Cache-Control: private, no-store`.
 - Keep the existing Farm launch identity middleware and do not accept a viewer
   ID from URL, header beyond existing auth, or request body. Peak is registered
   before the generic two-segment route.
@@ -46,3 +47,8 @@ Core identity is pinned locally; existing real Farm authentication middleware
 still runs. The SQL connection is strictly read-only and the runner verifies
 runtime grants and untouched ranking/reward fingerprints. No dedicated or
 production database, credentials, player rows, publication or AI calls.
+
+Set `FARM_RANK_0026_TEST_ATTESTED_ROUTE=1` for the same disposable proof
+against the gated production **reader code**. This verifies a valid board and
+peak response, rejects an incorrect installed-definition fingerprint for
+both, and proves scores, rules, results and reward queues were not written.

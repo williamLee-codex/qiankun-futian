@@ -31,10 +31,12 @@ import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
 import { realmsCrossed } from "../lib/farm-v2-merit";
-import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
+import { mountFarmV2MountainPlant, mountFarmV2MountainRead } from "./farm-v2-mountain-read";
+import { mountainInstanceAuthority } from "../lib/farm-v2-mountain-instance-authority";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
 import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
+import { createFarmV2RankProductionRead } from "../lib/farm-v2-rank-production-read";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { readFarmV2Consumables } from "./farm-v2-consumables-read";
@@ -313,7 +315,9 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
-mountFarmV2MountainRead(router);
+const mountainAuthority=mountainInstanceAuthority((sql,params)=>pool.query(sql,params));
+mountFarmV2MountainRead(router,mountainAuthority.read,mountainAuthority.canPlant);
+mountFarmV2MountainPlant(router,mountainAuthority);
 router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
   () => process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1",
   (sql, params) => pool.query(sql, params),
@@ -372,7 +376,9 @@ mountFarmV2Merit(router, {
     return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
   },
 });
-registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
+registerFarmV2RankReadRoutes(router, createFarmV2RankProductionRead(
+  () => pool.connect(), async (query, values) => (await pool.query(query, [...values])).rows[0]?.result,
+));
 router.get("/farm/v2/capabilities", (_req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   res.json(readFarmV2Capabilities(process.env));

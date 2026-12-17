@@ -312,6 +312,7 @@ export function createFarmV2Api(input: {
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
     const terraceWrite=method==="POST" && terrace664PostPath(path);
+    const mountainWrite=method==="POST" && path==="farm/v2/mountain/plant";
     const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
@@ -349,6 +350,11 @@ export function createFarmV2Api(input: {
         const result = await decode<T>(response);
         if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
         if (method === "POST" && requestId) assertTerraceShopReceipt(path,requestBody,requestId,result);
+        if(mountainWrite){
+          const receipt=result as {status?:unknown;requestId?:unknown;species?:unknown}|null;
+          if(receipt?.status!=="committed"||receipt.requestId!==requestId||
+             receipt.species!==(body as {species?:unknown})?.species)throw new Error("MOUNTAIN_PLANT_UNCONFIRMED");
+        }
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
@@ -392,6 +398,7 @@ export function createFarmV2Api(input: {
             [502, 503, 504].includes(error.status));
         if (
           !terraceWrite && error instanceof FarmV2ApiError &&
+          (!mountainWrite||["MOUNTAIN_HISTORY_INCOMPLETE","MOUNTAIN_DISPLAY_REQUIRED","MOUNTAIN_SECOND_POT_REQUIRED"].includes(error.code))&&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
@@ -410,6 +417,7 @@ export function createFarmV2Api(input: {
             // The terrace shops validate stock, balance and ownership before
             // they write, so these refusals leave nothing to reconcile.
             terraceShopRefusal(error.code) ||
+            (mountainWrite&&["MOUNTAIN_HISTORY_INCOMPLETE","MOUNTAIN_DISPLAY_REQUIRED","MOUNTAIN_SECOND_POT_REQUIRED"].includes(error.code)) ||
             error.code.startsWith("CORE_COIN_LAND_") ||
             (isFriendOneClickProof(path)&&isCertainFriendRefusal(error.code)))
         ) {
@@ -477,6 +485,12 @@ export function createFarmV2Api(input: {
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    mountainPlant: {
+      pending: () => pendingJournal<{species?:unknown;requestId?:unknown}>("farm/v2/mountain/plant").flatMap(([b,id])=>
+        typeof b.species==="number"&&Number.isInteger(b.species)&&b.species>=1&&b.species<=6&&b.requestId===id
+          ? [{species:b.species,requestId:id}]:[]),
+      commit: (species:number,requestId:string) => request<unknown>("farm/v2/mountain/plant","POST",{species,requestId},false,requestId),
+    },
     meritTransport: meritTransport(
       (path, method, body) => request<unknown>(path, method, body),
       () => crypto.randomUUID(),
