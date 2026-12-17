@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 const PROJECT="prj_0hL06cdlv0cUn60xaEjjWDinuEw0";
 const BRANCH="xiaowei/farm-v2-core-paid-authority-20261216";
 const OH_BRANCH="xiaowei/farm-v2-oh-core-20261217";
-const OH_DEADLINE="2026-12-17T00:33:54.622Z";
+const OH_DEADLINE="2026-12-17T00:42:53.418Z";
 const ORIGIN="https://jfedyxmfnhghwvszsycg.supabase.co";
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const HEX=/^[a-f0-9]{64}$/;
