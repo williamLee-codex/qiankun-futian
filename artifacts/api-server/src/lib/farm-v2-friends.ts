@@ -1,3 +1,4 @@
+import {FARM_FRIEND_ROSTER_STATUS_SQL,parseRosterStatusIds,queryAuthorizedRosterStatus} from "./farm-v2-friend-roster-status";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
 import { reconcileMilestonePets } from "../../../qiankun-farm/src/game/v2/petRuntime";
 import { decodeFarmPetState, encodeFarmPetState } from "./farm-v2-json-codecs";
@@ -17,7 +18,7 @@ function publicPets(value: unknown, qualification: number, now: number) {
   };
 }
 import { eq } from "drizzle-orm";
-import { db, farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
+import { db, pool, farmV2PlayerStateTable, farmV2LandTable } from "@workspace/db";
 import { farmV2OperationBridgeHeaders, farmV2PlatformConnection } from "./farm-v2-platform";
 import {
   workshopPublicState,
@@ -55,6 +56,13 @@ async function readAuthority(launchToken: string, targetId?: string) {
 }
 export function readFarmV2Friends(launchToken: string) {
   return readAuthority(launchToken);
+}
+export function readReleasedFriendRosterStatus(viewer:string,launchToken:string,query:unknown){
+ return queryAuthorizedRosterStatus({viewer,ids:parseRosterStatusIds(query)},{
+  readRoster:()=>readAuthority(launchToken),
+  readPaid:id=>readAuthority(launchToken,id),
+  async farmRows(ids){return (await pool.query(FARM_FRIEND_ROSTER_STATUS_SQL,[ids])).rows;},
+ });
 }
 export async function visitFarmV2Cave(input: {
   launchToken: string;

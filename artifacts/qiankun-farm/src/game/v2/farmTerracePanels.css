@@ -1,0 +1,69 @@
+.terrace-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  max-height: 100%;
+  overflow: auto;
+  color: #f4ecdc;
+  background: linear-gradient(160deg, #1d2330 0%, #10141c 100%);
+  border: 1px solid rgba(226, 199, 132, 0.35);
+  border-radius: 14px;
+}
+.terrace-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.terrace-panel__head h2 { margin: 0; font-size: 1.15rem; letter-spacing: 0.08em; }
+.terrace-panel__close, .terrace-panel__actions button, .terrace-panel__slot button {
+  min-height: 40px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  color: #10141c; background: linear-gradient(180deg, #f0d9a2, #d3ac60); border: none;
+  font-weight: 600;
+}
+.terrace-panel__actions button:disabled, .terrace-panel__slot button:disabled, .terrace-panel__close:disabled {
+  opacity: 0.45; cursor: not-allowed;
+}
+.terrace-panel__balance { display: flex; gap: 18px; margin: 0; padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+.terrace-panel__balance div { display: flex; gap: 6px; align-items: baseline; }
+.terrace-panel__balance dt { font-size: 0.8rem; opacity: 0.75; }
+.terrace-panel__balance dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+.terrace-panel__error { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(180, 60, 60, 0.25);
+  border: 1px solid rgba(230, 120, 120, 0.5); }
+.terrace-panel__notice { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(60, 140, 90, 0.22);
+  border: 1px solid rgba(120, 220, 160, 0.45); }
+.terrace-panel__loading, .terrace-panel__empty { margin: 0; opacity: 0.7; }
+.terrace-panel__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.terrace-panel__item { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 10px; align-items: center;
+  padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06); }
+.terrace-panel__label { display: flex; flex-direction: column; gap: 2px; }
+.terrace-panel__grade { font-size: 0.75rem; opacity: 0.7; }
+.terrace-panel__price { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.85rem; opacity: 0.9; }
+.terrace-panel__stock { font-size: 0.8rem; opacity: 0.75; text-align: right; }
+.terrace-panel__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.terrace-panel__actions input { width: 64px; min-height: 40px; padding: 0 8px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.35); color: inherit; }
+.terrace-panel__slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.terrace-panel__slot { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 12px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px dashed rgba(226, 199, 132, 0.35); }
+
+/* Phone layout: one column, larger tap targets, no horizontal scroll. */
+@media (max-width: 719px) {
+  .terrace-panel { padding: 12px; gap: 10px; border-radius: 12px; }
+  .terrace-panel__balance { flex-wrap: wrap; gap: 10px; }
+  .terrace-panel__item { grid-template-columns: 1fr; }
+  .terrace-panel__stock { text-align: left; }
+  .terrace-panel__actions button { flex: 1 1 100%; min-height: 44px; }
+  .terrace-panel__slots { grid-template-columns: 1fr; }
+}
+
+.terrace-hub { display: flex; flex-direction: column; gap: 10px; }
+.terrace-hub__tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.terrace-hub__tabs button {
+  min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-weight: 600;
+  color: #f4ecdc; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(226, 199, 132, 0.3);
+}
+.terrace-hub__tabs button.is-active {
+  color: #10141c; background: linear-gradient(180deg, #f0d9a2, #d3ac60); border-color: transparent;
+}
+@media (max-width: 719px) {
+  .terrace-hub__tabs button { flex: 1 1 0; min-height: 44px; padding: 0 10px; }
+}

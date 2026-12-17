@@ -49,6 +49,7 @@ export function assertFriendInteractionEligible(input: {
   friendUid: string;
   now: number;
   eligibility: FriendInteractionEligibility;
+  authoritativeDailyLimit?: number;
 }): FriendInteractionState {
   const state = rollFriendDailyLimits(input.state, input.now);
 
@@ -56,13 +57,17 @@ export function assertFriendInteractionEligible(input: {
   if (!input.eligibility.mutualFriends) throw new Error('MUTUAL_FRIEND_REQUIRED');
   if (input.eligibility.targetFarmerActive) throw new Error('TARGET_FARMER_ACTIVE');
 
+  const configured = input.authoritativeDailyLimit;
+  if (configured !== undefined && (!Number.isSafeInteger(configured) || configured < 0)) {
+    throw new Error('FRIEND_DAILY_LIMIT_UNVERIFIED');
+  }
   if (input.kind === 'BORROW') {
-    if (state.borrowSuccessCount >= DAILY_BORROW_LIMIT) throw new Error('BORROW_DAILY_LIMIT');
+    if (state.borrowSuccessCount >= (configured ?? DAILY_BORROW_LIMIT)) throw new Error('BORROW_DAILY_LIMIT');
     if ((state.borrowCooldownUntilByFriend[input.friendUid] ?? 0) > input.now) {
       throw new Error('BORROW_FRIEND_COOLDOWN');
     }
   } else {
-    if (state.assistSuccessCount >= DAILY_ASSIST_LIMIT) throw new Error('ASSIST_DAILY_LIMIT');
+    if (state.assistSuccessCount >= (configured ?? DAILY_ASSIST_LIMIT)) throw new Error('ASSIST_DAILY_LIMIT');
     if ((state.assistCooldownUntilByFriend[input.friendUid] ?? 0) > input.now) {
       throw new Error('ASSIST_FRIEND_COOLDOWN');
     }

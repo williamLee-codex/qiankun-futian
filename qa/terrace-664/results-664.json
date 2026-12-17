@@ -1,0 +1,2143 @@
+{
+  "layout": [
+    [
+      1,
+      12,
+      4,
+      0,
+      0,
+      0,
+      0,
+      2440
+    ],
+    [
+      2,
+      14,
+      4,
+      1,
+      0,
+      0,
+      0,
+      3080
+    ],
+    [
+      3,
+      15,
+      6,
+      1,
+      0,
+      0,
+      0,
+      3700
+    ],
+    [
+      4,
+      16,
+      8,
+      1,
+      0,
+      0,
+      0,
+      4320
+    ],
+    [
+      5,
+      22,
+      12,
+      2,
+      3,
+      2,
+      0,
+      6440
+    ],
+    [
+      6,
+      24,
+      16,
+      4,
+      4,
+      3,
+      1,
+      8480
+    ],
+    [
+      7,
+      28,
+      21,
+      5,
+      7,
+      5,
+      1,
+      10610
+    ],
+    [
+      8,
+      32,
+      24,
+      8,
+      9,
+      7,
+      2,
+      13040
+    ],
+    [
+      9,
+      34,
+      28,
+      14,
+      12,
+      10,
+      5,
+      16680
+    ],
+    [
+      10,
+      37,
+      32,
+      19,
+      16,
+      14,
+      8,
+      20040
+    ],
+    [
+      11,
+      38,
+      36,
+      26,
+      18,
+      17,
+      12,
+      23960
+    ],
+    [
+      12,
+      41,
+      43,
+      36,
+      22,
+      23,
+      19,
+      30070
+    ]
+  ],
+  "base": {
+    "counts": {
+      "unique": 12150,
+      "teams": 486,
+      "rawRows": 24300,
+      "marksRanked": 12150,
+      "breaksRanked": 12145,
+      "boardDifferentTeam": 3701
+    },
+    "group": {
+      "regular": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 140507,
+        "totalAssist": 8661,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 595992,
+        "eventMarks": 87264,
+        "unconfirmedEvent": 445,
+        "depth": {
+          "n": 162,
+          "min": 7,
+          "p10": 7,
+          "p50": 7,
+          "p90": 8,
+          "max": 8
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.2504409171075834
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.4303350970017644
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 1.2151675485008797
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.717813051146382
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 2.582892416225751
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 3.8597883597883635
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 5.296296296296305
+          },
+          {
+            "layer": 8,
+            "completed": 41,
+            "meanElapsedDays": 6.414634146341462
+          },
+          {
+            "layer": 9,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "mixed": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 139766,
+        "totalAssist": 8410,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 633689,
+        "eventMarks": 87844,
+        "unconfirmedEvent": 502,
+        "depth": {
+          "n": 162,
+          "min": 8,
+          "p10": 8,
+          "p50": 9,
+          "p90": 9,
+          "max": 9
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.14462081128747767
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.2980599647266309
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.7425044091710757
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.2557319223985872
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 1.938271604938273
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 2.7442680776014146
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 3.798941798941803
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 5.148148148148151
+          },
+          {
+            "layer": 9,
+            "completed": 89,
+            "meanElapsedDays": 6.351524879614769
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "high": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 141803,
+        "totalAssist": 8752,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 759276,
+        "eventMarks": 91402,
+        "unconfirmedEvent": 612,
+        "depth": {
+          "n": 162,
+          "min": 9,
+          "p10": 10,
+          "p50": 10,
+          "p90": 10,
+          "max": 10
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.1428571428571426
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.2857142857142852
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.3880070546737216
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 0.8456790123456783
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 1.2813051146384462
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 1.9929453262786618
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 2.5352733686067044
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 3.479717813051148
+          },
+          {
+            "layer": 9,
+            "completed": 162,
+            "meanElapsedDays": 4.7054673721340405
+          },
+          {
+            "layer": 10,
+            "completed": 160,
+            "meanElapsedDays": 6.115178571428578
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      }
+    },
+    "overall": {
+      "teams": 486,
+      "completed": 0,
+      "completionRate": 0,
+      "enteredBuzhou": 0,
+      "hitBuzhou": 0,
+      "stoneShare": 0,
+      "stoneShareOfMarkHits": 0,
+      "totalNormal": 422076,
+      "totalAssist": 25823,
+      "totalBuzhou": 0,
+      "stoneDamage": 0,
+      "stoneMarks": 0,
+      "eventDamage": 1988957,
+      "eventMarks": 266510,
+      "unconfirmedEvent": 1559,
+      "depth": {
+        "n": 486,
+        "min": 7,
+        "p10": 7,
+        "p50": 9,
+        "p90": 10,
+        "max": 10
+      },
+      "layers": [
+        {
+          "layer": 1,
+          "completed": 486,
+          "meanElapsedDays": 0.17930629041740107
+        },
+        {
+          "layer": 2,
+          "completed": 486,
+          "meanElapsedDays": 0.3380364491475607
+        },
+        {
+          "layer": 3,
+          "completed": 486,
+          "meanElapsedDays": 0.7818930041152299
+        },
+        {
+          "layer": 4,
+          "completed": 486,
+          "meanElapsedDays": 1.2730746619635458
+        },
+        {
+          "layer": 5,
+          "completed": 486,
+          "meanElapsedDays": 1.934156378600835
+        },
+        {
+          "layer": 6,
+          "completed": 486,
+          "meanElapsedDays": 2.865667254556133
+        },
+        {
+          "layer": 7,
+          "completed": 486,
+          "meanElapsedDays": 3.8768371546149
+        },
+        {
+          "layer": 8,
+          "completed": 365,
+          "meanElapsedDays": 4.549902152641848
+        },
+        {
+          "layer": 9,
+          "completed": 251,
+          "meanElapsedDays": 5.28912919749572
+        },
+        {
+          "layer": 10,
+          "completed": 160,
+          "meanElapsedDays": 6.115178571428578
+        },
+        {
+          "layer": 11,
+          "completed": 0,
+          "meanElapsedDays": null
+        },
+        {
+          "layer": 12,
+          "completed": 0,
+          "meanElapsedDays": null
+        }
+      ]
+    },
+    "memberships": [
+      {
+        "teams": 1,
+        "marks": {
+          "n": 4050,
+          "min": 7,
+          "p10": 35,
+          "p50": 68,
+          "p90": 83,
+          "max": 104
+        },
+        "breaks": {
+          "n": 4045,
+          "min": 22,
+          "p10": 461,
+          "p50": 1180,
+          "p90": 2262,
+          "max": 2871
+        }
+      },
+      {
+        "teams": 2,
+        "marks": {
+          "n": 4050,
+          "min": 12,
+          "p10": 41,
+          "p50": 74,
+          "p90": 86,
+          "max": 103
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 106,
+          "p10": 568,
+          "p50": 1245,
+          "p90": 2325,
+          "max": 2831
+        }
+      },
+      {
+        "teams": 3,
+        "marks": {
+          "n": 4050,
+          "min": 18,
+          "p10": 46,
+          "p50": 77,
+          "p90": 87,
+          "max": 106
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 166,
+          "p10": 596,
+          "p50": 1282,
+          "p90": 2388,
+          "max": 2793
+        }
+      }
+    ],
+    "activity": [
+      {
+        "level": 0,
+        "marks": {
+          "n": 1174,
+          "min": 7,
+          "p10": 22,
+          "p50": 33,
+          "p90": 47,
+          "max": 70
+        },
+        "breaks": {
+          "n": 1169,
+          "min": 22,
+          "p10": 230,
+          "p50": 511,
+          "p90": 1030,
+          "max": 2117
+        }
+      },
+      {
+        "level": 1,
+        "marks": {
+          "n": 3729,
+          "min": 12,
+          "p10": 41,
+          "p50": 55,
+          "p90": 69,
+          "max": 92
+        },
+        "breaks": {
+          "n": 3729,
+          "min": 89,
+          "p10": 472,
+          "p50": 887,
+          "p90": 1700,
+          "max": 2441
+        }
+      },
+      {
+        "level": 2,
+        "marks": {
+          "n": 7247,
+          "min": 48,
+          "p10": 70,
+          "p50": 79,
+          "p90": 88,
+          "max": 106
+        },
+        "breaks": {
+          "n": 7247,
+          "min": 670,
+          "p10": 792,
+          "p50": 1646,
+          "p90": 2411,
+          "max": 2871
+        }
+      }
+    ],
+    "production": {
+      "base": [
+        874800,
+        552950,
+        83650
+      ],
+      "events": [
+        364658,
+        226342,
+        84347
+      ],
+      "marks": 1531772
+    }
+  },
+  "withoutEvents": {
+    "counts": {
+      "unique": 12150,
+      "teams": 486,
+      "rawRows": 24300,
+      "marksRanked": 12145,
+      "breaksRanked": 12145,
+      "boardDifferentTeam": 3594
+    },
+    "group": {
+      "regular": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 140507,
+        "totalAssist": 8661,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 0,
+        "eventMarks": 0,
+        "unconfirmedEvent": 0,
+        "depth": {
+          "n": 162,
+          "min": 7,
+          "p10": 7,
+          "p50": 7,
+          "p90": 7,
+          "max": 8
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.2813051146384475
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.45767195767195845
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 1.2627865961199276
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.9964726631393328
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 2.952380952380959
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 4.198412698412704
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 5.782186948853617
+          },
+          {
+            "layer": 8,
+            "completed": 2,
+            "meanElapsedDays": 6.428571428571429
+          },
+          {
+            "layer": 9,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "mixed": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 139766,
+        "totalAssist": 8410,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 0,
+        "eventMarks": 0,
+        "unconfirmedEvent": 0,
+        "depth": {
+          "n": 162,
+          "min": 8,
+          "p10": 8,
+          "p50": 8,
+          "p90": 9,
+          "max": 9
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.14550264550264522
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.31746031746031705
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.9250440917107575
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.294532627865959
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 2.138447971781308
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 3.0123456790123515
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 4.131393298059971
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 5.529100529100538
+          },
+          {
+            "layer": 9,
+            "completed": 28,
+            "meanElapsedDays": 6.443877551020406
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "high": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 141803,
+        "totalAssist": 8752,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 0,
+        "eventMarks": 0,
+        "unconfirmedEvent": 0,
+        "depth": {
+          "n": 162,
+          "min": 9,
+          "p10": 9,
+          "p50": 10,
+          "p90": 10,
+          "max": 10
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.1428571428571426
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.2857142857142852
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.4197530864197537
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.0458553791887113
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 1.3112874779541426
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 2.133156966490303
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 2.8042328042328077
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 3.7742504409171107
+          },
+          {
+            "layer": 9,
+            "completed": 162,
+            "meanElapsedDays": 5.072310405643742
+          },
+          {
+            "layer": 10,
+            "completed": 134,
+            "meanElapsedDays": 6.337953091684444
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      }
+    },
+    "overall": {
+      "teams": 486,
+      "completed": 0,
+      "completionRate": 0,
+      "enteredBuzhou": 0,
+      "hitBuzhou": 0,
+      "stoneShare": 0,
+      "stoneShareOfMarkHits": 0,
+      "totalNormal": 422076,
+      "totalAssist": 25823,
+      "totalBuzhou": 0,
+      "stoneDamage": 0,
+      "stoneMarks": 0,
+      "eventDamage": 0,
+      "eventMarks": 0,
+      "unconfirmedEvent": 0,
+      "depth": {
+        "n": 486,
+        "min": 7,
+        "p10": 7,
+        "p50": 8,
+        "p90": 10,
+        "max": 10
+      },
+      "layers": [
+        {
+          "layer": 1,
+          "completed": 486,
+          "meanElapsedDays": 0.18988830099941104
+        },
+        {
+          "layer": 2,
+          "completed": 486,
+          "meanElapsedDays": 0.3536155202821865
+        },
+        {
+          "layer": 3,
+          "completed": 486,
+          "meanElapsedDays": 0.8691945914168213
+        },
+        {
+          "layer": 4,
+          "completed": 486,
+          "meanElapsedDays": 1.4456202233979933
+        },
+        {
+          "layer": 5,
+          "completed": 486,
+          "meanElapsedDays": 2.1340388007054787
+        },
+        {
+          "layer": 6,
+          "completed": 486,
+          "meanElapsedDays": 3.114638447971766
+        },
+        {
+          "layer": 7,
+          "completed": 486,
+          "meanElapsedDays": 4.239271017048774
+        },
+        {
+          "layer": 8,
+          "completed": 326,
+          "meanElapsedDays": 4.662576687116549
+        },
+        {
+          "layer": 9,
+          "completed": 190,
+          "meanElapsedDays": 5.274436090225566
+        },
+        {
+          "layer": 10,
+          "completed": 134,
+          "meanElapsedDays": 6.337953091684444
+        },
+        {
+          "layer": 11,
+          "completed": 0,
+          "meanElapsedDays": null
+        },
+        {
+          "layer": 12,
+          "completed": 0,
+          "meanElapsedDays": null
+        }
+      ]
+    },
+    "memberships": [
+      {
+        "teams": 1,
+        "marks": {
+          "n": 4045,
+          "min": 1,
+          "p10": 27,
+          "p50": 57,
+          "p90": 69,
+          "max": 84
+        },
+        "breaks": {
+          "n": 4045,
+          "min": 17,
+          "p10": 449,
+          "p50": 1174,
+          "p90": 2228,
+          "max": 2825
+        }
+      },
+      {
+        "teams": 2,
+        "marks": {
+          "n": 4050,
+          "min": 5,
+          "p10": 33,
+          "p50": 62,
+          "p90": 72,
+          "max": 86
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 27,
+          "p10": 529,
+          "p50": 1236,
+          "p90": 2307,
+          "max": 2761
+        }
+      },
+      {
+        "teams": 3,
+        "marks": {
+          "n": 4050,
+          "min": 11,
+          "p10": 38,
+          "p50": 64,
+          "p90": 73,
+          "max": 86
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 137,
+          "p10": 582,
+          "p50": 1277,
+          "p90": 2361,
+          "max": 2803
+        }
+      }
+    ],
+    "activity": [
+      {
+        "level": 0,
+        "marks": {
+          "n": 1169,
+          "min": 1,
+          "p10": 14,
+          "p50": 26,
+          "p90": 39,
+          "max": 63
+        },
+        "breaks": {
+          "n": 1169,
+          "min": 17,
+          "p10": 223,
+          "p50": 494,
+          "p90": 983,
+          "max": 1886
+        }
+      },
+      {
+        "level": 1,
+        "marks": {
+          "n": 3729,
+          "min": 5,
+          "p10": 32,
+          "p50": 46,
+          "p90": 59,
+          "max": 85
+        },
+        "breaks": {
+          "n": 3729,
+          "min": 111,
+          "p10": 458,
+          "p50": 868,
+          "p90": 1682,
+          "max": 2452
+        }
+      },
+      {
+        "level": 2,
+        "marks": {
+          "n": 7247,
+          "min": 37,
+          "p10": 58,
+          "p50": 66,
+          "p90": 73,
+          "max": 86
+        },
+        "breaks": {
+          "n": 7247,
+          "min": 677,
+          "p10": 791,
+          "p50": 1648,
+          "p90": 2391,
+          "max": 2825
+        }
+      }
+    ],
+    "production": {
+      "base": [
+        874800,
+        543200,
+        73000
+      ],
+      "events": [
+        0,
+        0,
+        0
+      ],
+      "marks": 1265262
+    }
+  },
+  "organized": {
+    "counts": {
+      "unique": 12150,
+      "teams": 486,
+      "rawRows": 24300,
+      "marksRanked": 12150,
+      "breaksRanked": 12145,
+      "boardDifferentTeam": 3757
+    },
+    "group": {
+      "regular": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 140507,
+        "totalAssist": 8661,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 595992,
+        "eventMarks": 87264,
+        "unconfirmedEvent": 445,
+        "depth": {
+          "n": 162,
+          "min": 7,
+          "p10": 7,
+          "p50": 7,
+          "p90": 8,
+          "max": 8
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.2504409171075834
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.4303350970017644
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 1.2151675485008797
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.717813051146382
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 2.582892416225751
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 3.8597883597883635
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 5.296296296296305
+          },
+          {
+            "layer": 8,
+            "completed": 41,
+            "meanElapsedDays": 6.414634146341462
+          },
+          {
+            "layer": 9,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "mixed": {
+        "teams": 162,
+        "completed": 0,
+        "completionRate": 0,
+        "enteredBuzhou": 0,
+        "hitBuzhou": 0,
+        "stoneShare": 0,
+        "stoneShareOfMarkHits": 0,
+        "totalNormal": 139766,
+        "totalAssist": 8410,
+        "totalBuzhou": 0,
+        "stoneDamage": 0,
+        "stoneMarks": 0,
+        "eventDamage": 633689,
+        "eventMarks": 87844,
+        "unconfirmedEvent": 502,
+        "depth": {
+          "n": 162,
+          "min": 8,
+          "p10": 8,
+          "p50": 9,
+          "p90": 9,
+          "max": 9
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.14462081128747767
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.2980599647266309
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.7425044091710757
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 1.2557319223985872
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 1.938271604938273
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 2.7442680776014146
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 3.798941798941803
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 5.148148148148151
+          },
+          {
+            "layer": 9,
+            "completed": 89,
+            "meanElapsedDays": 6.351524879614769
+          },
+          {
+            "layer": 10,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 11,
+            "completed": 0,
+            "meanElapsedDays": null
+          },
+          {
+            "layer": 12,
+            "completed": 0,
+            "meanElapsedDays": null
+          }
+        ]
+      },
+      "high": {
+        "teams": 162,
+        "completed": 26,
+        "completionRate": 0.16049382716049382,
+        "enteredBuzhou": 26,
+        "hitBuzhou": 26,
+        "stoneShare": 0.010776137729912256,
+        "stoneShareOfMarkHits": 0.011433340571056346,
+        "totalNormal": 145691,
+        "totalAssist": 8988,
+        "totalBuzhou": 1685,
+        "stoneDamage": 230206,
+        "stoneMarks": 5074,
+        "eventDamage": 812432,
+        "eventMarks": 94041,
+        "unconfirmedEvent": 657,
+        "depth": {
+          "n": 162,
+          "min": 9,
+          "p10": 10,
+          "p50": 10,
+          "p90": 12,
+          "max": 12
+        },
+        "layers": [
+          {
+            "layer": 1,
+            "completed": 162,
+            "meanElapsedDays": 0.1428571428571426
+          },
+          {
+            "layer": 2,
+            "completed": 162,
+            "meanElapsedDays": 0.2601410934744265
+          },
+          {
+            "layer": 3,
+            "completed": 162,
+            "meanElapsedDays": 0.36596119929453275
+          },
+          {
+            "layer": 4,
+            "completed": 162,
+            "meanElapsedDays": 0.7592592592592589
+          },
+          {
+            "layer": 5,
+            "completed": 162,
+            "meanElapsedDays": 1.2336860670193992
+          },
+          {
+            "layer": 6,
+            "completed": 162,
+            "meanElapsedDays": 1.8253968253968258
+          },
+          {
+            "layer": 7,
+            "completed": 162,
+            "meanElapsedDays": 2.313932980599648
+          },
+          {
+            "layer": 8,
+            "completed": 162,
+            "meanElapsedDays": 3.231922398589069
+          },
+          {
+            "layer": 9,
+            "completed": 162,
+            "meanElapsedDays": 4.320105820105821
+          },
+          {
+            "layer": 10,
+            "completed": 160,
+            "meanElapsedDays": 5.636607142857149
+          },
+          {
+            "layer": 11,
+            "completed": 30,
+            "meanElapsedDays": 5.128571428571428
+          },
+          {
+            "layer": 12,
+            "completed": 26,
+            "meanElapsedDays": 6.296703296703297
+          }
+        ]
+      }
+    },
+    "overall": {
+      "teams": 486,
+      "completed": 26,
+      "completionRate": 0.053497942386831275,
+      "enteredBuzhou": 26,
+      "hitBuzhou": 26,
+      "stoneShare": 0.00371384238320682,
+      "stoneShareOfMarkHits": 0.003940147176773476,
+      "totalNormal": 425964,
+      "totalAssist": 26059,
+      "totalBuzhou": 1685,
+      "stoneDamage": 230206,
+      "stoneMarks": 5074,
+      "eventDamage": 2042113,
+      "eventMarks": 269149,
+      "unconfirmedEvent": 1604,
+      "depth": {
+        "n": 486,
+        "min": 7,
+        "p10": 7,
+        "p50": 9,
+        "p90": 10,
+        "max": 12
+      },
+      "layers": [
+        {
+          "layer": 1,
+          "completed": 486,
+          "meanElapsedDays": 0.17930629041740107
+        },
+        {
+          "layer": 2,
+          "completed": 486,
+          "meanElapsedDays": 0.3295120517342746
+        },
+        {
+          "layer": 3,
+          "completed": 486,
+          "meanElapsedDays": 0.774544385655499
+        },
+        {
+          "layer": 4,
+          "completed": 486,
+          "meanElapsedDays": 1.2442680776014081
+        },
+        {
+          "layer": 5,
+          "completed": 486,
+          "meanElapsedDays": 1.9182833627278149
+        },
+        {
+          "layer": 6,
+          "completed": 486,
+          "meanElapsedDays": 2.8098177542621867
+        },
+        {
+          "layer": 7,
+          "completed": 486,
+          "meanElapsedDays": 3.803057025279216
+        },
+        {
+          "layer": 8,
+          "completed": 365,
+          "meanElapsedDays": 4.439921722113475
+        },
+        {
+          "layer": 9,
+          "completed": 251,
+          "meanElapsedDays": 5.040409789413767
+        },
+        {
+          "layer": 10,
+          "completed": 160,
+          "meanElapsedDays": 5.636607142857149
+        },
+        {
+          "layer": 11,
+          "completed": 30,
+          "meanElapsedDays": 5.128571428571428
+        },
+        {
+          "layer": 12,
+          "completed": 26,
+          "meanElapsedDays": 6.296703296703297
+        }
+      ]
+    },
+    "memberships": [
+      {
+        "teams": 1,
+        "marks": {
+          "n": 4050,
+          "min": 7,
+          "p10": 36,
+          "p50": 69,
+          "p90": 83,
+          "max": 104
+        },
+        "breaks": {
+          "n": 4045,
+          "min": 22,
+          "p10": 466,
+          "p50": 1208,
+          "p90": 2364,
+          "max": 2871
+        }
+      },
+      {
+        "teams": 2,
+        "marks": {
+          "n": 4050,
+          "min": 12,
+          "p10": 42,
+          "p50": 75,
+          "p90": 86,
+          "max": 103
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 106,
+          "p10": 572,
+          "p50": 1270,
+          "p90": 2420,
+          "max": 2831
+        }
+      },
+      {
+        "teams": 3,
+        "marks": {
+          "n": 4050,
+          "min": 18,
+          "p10": 47,
+          "p50": 77,
+          "p90": 88,
+          "max": 106
+        },
+        "breaks": {
+          "n": 4050,
+          "min": 166,
+          "p10": 600,
+          "p50": 1311,
+          "p90": 2472,
+          "max": 2879
+        }
+      }
+    ],
+    "activity": [
+      {
+        "level": 0,
+        "marks": {
+          "n": 1107,
+          "min": 7,
+          "p10": 22,
+          "p50": 33,
+          "p90": 47,
+          "max": 70
+        },
+        "breaks": {
+          "n": 1102,
+          "min": 22,
+          "p10": 224,
+          "p50": 494,
+          "p90": 990,
+          "max": 2117
+        }
+      },
+      {
+        "level": 1,
+        "marks": {
+          "n": 3481,
+          "min": 12,
+          "p10": 41,
+          "p50": 55,
+          "p90": 69,
+          "max": 92
+        },
+        "breaks": {
+          "n": 3481,
+          "min": 89,
+          "p10": 468,
+          "p50": 866,
+          "p90": 1665,
+          "max": 2441
+        }
+      },
+      {
+        "level": 2,
+        "marks": {
+          "n": 7562,
+          "min": 48,
+          "p10": 70,
+          "p50": 79,
+          "p90": 88,
+          "max": 106
+        },
+        "breaks": {
+          "n": 7562,
+          "min": 670,
+          "p10": 794,
+          "p50": 1720,
+          "p90": 2504,
+          "max": 2879
+        }
+      }
+    ],
+    "production": {
+      "base": [
+        908000,
+        561550,
+        89250
+      ],
+      "events": [
+        369681,
+        231519,
+        85968
+      ],
+      "marks": 1551108
+    }
+  },
+  "earlyClear": {
+    "teams": 40,
+    "completed": 40,
+    "completionRate": 1,
+    "enteredBuzhou": 40,
+    "hitBuzhou": 40,
+    "stoneShare": 0.06506756756756757,
+    "stoneShareOfMarkHits": 0.06878571428571428,
+    "totalNormal": 39111,
+    "totalAssist": 2400,
+    "totalBuzhou": 2889,
+    "stoneDamage": 392361,
+    "stoneMarks": 8702,
+    "eventDamage": 276850,
+    "eventMarks": 25831,
+    "unconfirmedEvent": 253,
+    "depth": {
+      "n": 40,
+      "min": 12,
+      "p10": 12,
+      "p50": 12,
+      "p90": 12,
+      "max": 12
+    },
+    "layers": [
+      {
+        "layer": 1,
+        "completed": 40,
+        "meanElapsedDays": 0.14285714285714293
+      },
+      {
+        "layer": 2,
+        "completed": 40,
+        "meanElapsedDays": 0.14285714285714293
+      },
+      {
+        "layer": 3,
+        "completed": 40,
+        "meanElapsedDays": 0.28571428571428586
+      },
+      {
+        "layer": 4,
+        "completed": 40,
+        "meanElapsedDays": 0.42857142857142866
+      },
+      {
+        "layer": 5,
+        "completed": 40,
+        "meanElapsedDays": 1.0392857142857148
+      },
+      {
+        "layer": 6,
+        "completed": 40,
+        "meanElapsedDays": 1.1428571428571435
+      },
+      {
+        "layer": 7,
+        "completed": 40,
+        "meanElapsedDays": 1.285714285714285
+      },
+      {
+        "layer": 8,
+        "completed": 40,
+        "meanElapsedDays": 2.117857142857143
+      },
+      {
+        "layer": 9,
+        "completed": 40,
+        "meanElapsedDays": 2.5107142857142857
+      },
+      {
+        "layer": 10,
+        "completed": 40,
+        "meanElapsedDays": 3.5
+      },
+      {
+        "layer": 11,
+        "completed": 40,
+        "meanElapsedDays": 5.010714285714284
+      },
+      {
+        "layer": 12,
+        "completed": 40,
+        "meanElapsedDays": 6.289285714285712
+      }
+    ],
+    "production": {
+      "base": [
+        120000,
+        60000,
+        20000
+      ],
+      "events": [
+        40919,
+        27240,
+        11830
+      ],
+      "marks": 152030
+    },
+    "eventPlusStoneMarks": 34533
+  },
+  "worlds": {
+    "training": 6,
+    "holdout": 6,
+    "sameSyntheticIDsReused": true
+  },
+  "thresholds": {
+    "teamwork": [
+      {
+        "rank": [
+          1,
+          1
+        ],
+        "suggested": 111000,
+        "n": 6,
+        "min": 112032,
+        "p10": 112032,
+        "p50": 112730,
+        "p90": 112919,
+        "max": 114083,
+        "qualified": 6,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 1,
+          "min": 142860,
+          "p10": 142860,
+          "p50": 142860,
+          "p90": 142860,
+          "max": 142860
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          2,
+          2
+        ],
+        "suggested": 111000,
+        "n": 6,
+        "min": 111108,
+        "p10": 111108,
+        "p50": 111769,
+        "p90": 112614,
+        "max": 112756,
+        "qualified": 6,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 1,
+          "min": 142860,
+          "p10": 142860,
+          "p50": 142860,
+          "p90": 142860,
+          "max": 142860
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          3,
+          5
+        ],
+        "suggested": 110000,
+        "n": 18,
+        "min": 110388,
+        "p10": 110690,
+        "p50": 111004,
+        "p90": 111475,
+        "max": 111918,
+        "qualified": 18,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 3,
+          "min": 142860,
+          "p10": 142860,
+          "p50": 142860,
+          "p90": 142860,
+          "max": 142860
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          6,
+          10
+        ],
+        "suggested": 108000,
+        "n": 30,
+        "min": 108665,
+        "p10": 108735,
+        "p50": 109662,
+        "p90": 110767,
+        "max": 111102,
+        "qualified": 30,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 5,
+          "min": 142860,
+          "p10": 142860,
+          "p50": 142860,
+          "p90": 142860,
+          "max": 142860
+        },
+        "organizedQualificationRate": 1
+      }
+    ],
+    "marks": [
+      {
+        "rank": [
+          1,
+          1
+        ],
+        "suggested": 105,
+        "n": 6,
+        "min": 103,
+        "p10": 103,
+        "p50": 104,
+        "p90": 106,
+        "max": 109,
+        "qualified": 3,
+        "qualificationRate": 0.5,
+        "organized": {
+          "n": 1,
+          "min": 106,
+          "p10": 106,
+          "p50": 106,
+          "p90": 106,
+          "max": 106
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          2,
+          2
+        ],
+        "suggested": 100,
+        "n": 6,
+        "min": 102,
+        "p10": 102,
+        "p50": 103,
+        "p90": 105,
+        "max": 108,
+        "qualified": 6,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 1,
+          "min": 105,
+          "p10": 105,
+          "p50": 105,
+          "p90": 105,
+          "max": 105
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          3,
+          5
+        ],
+        "suggested": 100,
+        "n": 18,
+        "min": 101,
+        "p10": 101,
+        "p50": 102,
+        "p90": 104,
+        "max": 105,
+        "qualified": 18,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 3,
+          "min": 103,
+          "p10": 103,
+          "p50": 103,
+          "p90": 103,
+          "max": 104
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          6,
+          10
+        ],
+        "suggested": 100,
+        "n": 30,
+        "min": 100,
+        "p10": 100,
+        "p50": 101,
+        "p90": 103,
+        "max": 104,
+        "qualified": 30,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 5,
+          "min": 102,
+          "p10": 102,
+          "p50": 102,
+          "p90": 103,
+          "max": 103
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          11,
+          20
+        ],
+        "suggested": 95,
+        "n": 60,
+        "min": 98,
+        "p10": 99,
+        "p50": 100,
+        "p90": 101,
+        "max": 101,
+        "qualified": 60,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 10,
+          "min": 99,
+          "p10": 99,
+          "p50": 100,
+          "p90": 101,
+          "max": 101
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          21,
+          50
+        ],
+        "suggested": 95,
+        "n": 180,
+        "min": 96,
+        "p10": 96,
+        "p50": 97,
+        "p90": 99,
+        "max": 100,
+        "qualified": 180,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 30,
+          "min": 96,
+          "p10": 97,
+          "p50": 97,
+          "p90": 99,
+          "max": 99
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          51,
+          100
+        ],
+        "suggested": 95,
+        "n": 300,
+        "min": 94,
+        "p10": 95,
+        "p50": 95,
+        "p90": 96,
+        "max": 97,
+        "qualified": 288,
+        "qualificationRate": 0.96,
+        "organized": {
+          "n": 50,
+          "min": 95,
+          "p10": 95,
+          "p50": 96,
+          "p90": 96,
+          "max": 96
+        },
+        "organizedQualificationRate": 1
+      }
+    ],
+    "breaks": [
+      {
+        "rank": [
+          1,
+          1
+        ],
+        "suggested": 2750,
+        "n": 6,
+        "min": 2754,
+        "p10": 2754,
+        "p50": 2775,
+        "p90": 2804,
+        "max": 2860,
+        "qualified": 6,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 1,
+          "min": 2879,
+          "p10": 2879,
+          "p50": 2879,
+          "p90": 2879,
+          "max": 2879
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          2,
+          2
+        ],
+        "suggested": 2750,
+        "n": 6,
+        "min": 2754,
+        "p10": 2754,
+        "p50": 2771,
+        "p90": 2784,
+        "max": 2785,
+        "qualified": 6,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 1,
+          "min": 2871,
+          "p10": 2871,
+          "p50": 2871,
+          "p90": 2871,
+          "max": 2871
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          3,
+          5
+        ],
+        "suggested": 2700,
+        "n": 18,
+        "min": 2732,
+        "p10": 2737,
+        "p50": 2756,
+        "p90": 2769,
+        "max": 2775,
+        "qualified": 18,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 3,
+          "min": 2813,
+          "p10": 2813,
+          "p50": 2828,
+          "p90": 2828,
+          "max": 2831
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          6,
+          10
+        ],
+        "suggested": 2700,
+        "n": 30,
+        "min": 2691,
+        "p10": 2698,
+        "p50": 2720,
+        "p90": 2736,
+        "max": 2745,
+        "qualified": 27,
+        "qualificationRate": 0.9,
+        "organized": {
+          "n": 5,
+          "min": 2788,
+          "p10": 2788,
+          "p50": 2792,
+          "p90": 2793,
+          "max": 2804
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          11,
+          20
+        ],
+        "suggested": 2650,
+        "n": 60,
+        "min": 2677,
+        "p10": 2680,
+        "p50": 2692,
+        "p90": 2707,
+        "max": 2713,
+        "qualified": 60,
+        "qualificationRate": 1,
+        "organized": {
+          "n": 10,
+          "min": 2762,
+          "p10": 2762,
+          "p50": 2768,
+          "p90": 2783,
+          "max": 2786
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          21,
+          50
+        ],
+        "suggested": 2650,
+        "n": 180,
+        "min": 2627,
+        "p10": 2640,
+        "p50": 2654,
+        "p90": 2674,
+        "max": 2684,
+        "qualified": 118,
+        "qualificationRate": 0.6555555555555556,
+        "organized": {
+          "n": 30,
+          "min": 2715,
+          "p10": 2718,
+          "p50": 2736,
+          "p90": 2755,
+          "max": 2759
+        },
+        "organizedQualificationRate": 1
+      },
+      {
+        "rank": [
+          51,
+          100
+        ],
+        "suggested": 2600,
+        "n": 300,
+        "min": 2588,
+        "p10": 2596,
+        "p50": 2613,
+        "p90": 2632,
+        "max": 2639,
+        "qualified": 241,
+        "qualificationRate": 0.8033333333333333,
+        "organized": {
+          "n": 50,
+          "min": 2685,
+          "p10": 2686,
+          "p50": 2697,
+          "p90": 2710,
+          "max": 2714
+        },
+        "organizedQualificationRate": 1
+      }
+    ]
+  }
+}

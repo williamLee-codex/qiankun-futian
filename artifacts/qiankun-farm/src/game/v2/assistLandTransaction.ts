@@ -10,6 +10,8 @@ export function executeLockedAssistLandTransaction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
+  allowFirstField?: boolean;
   land: FarmLandEntity;
   ownerWarehouse: FarmWarehouse;
   helperWarehouse: FarmWarehouse;
@@ -31,6 +33,8 @@ export function executeLockedAssistLandTransaction(input: {
     now: input.now,
     mutualFriends: input.mutualFriends,
     targetFarmerActive: input.targetFarmerActive,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
+    allowFirstField: input.allowFirstField,
     target: {
       landId: input.land.landId,
       currentQuantity: input.land.plantedQuantity,

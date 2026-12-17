@@ -1,6 +1,6 @@
 import { sql, eq, and } from "drizzle-orm";
 import { farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
-import { executeSowTransaction } from "../../../qiankun-farm/src/game/v2/farmActionTransactions";
+import { executeLinlangSowTransaction, stampSownLinlangYield } from "./farm-v2-linlang-growth";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
 import { farmV2LandEntityToPersistence, farmV2LandRowToEntity } from "./farm-v2-mappers";
@@ -28,7 +28,9 @@ export async function sowFarmV2Land(input: {
       const [landRow] = await tx.select().from(farmV2LandTable).where(and(eq(farmV2LandTable.userId, input.userId), eq(farmV2LandTable.landId, input.landId))).for("update").limit(1);
       if (!landRow) throw new Error("FARM_LAND_NOT_FOUND");
 
-      const result = executeSowTransaction({
+      const result = executeLinlangSowTransaction({
+        display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+        growth: process.env.FARM_V2_LINLANG_GROWTH_BONUS_ENABLED,
         state: {
           land: farmV2LandRowToEntity(landRow),
           warehouse: player.warehouseState as FarmWarehouse,
@@ -36,6 +38,12 @@ export async function sowFarmV2Land(input: {
         },
         now: now.getTime(),
       });
+
+      const warehouse = stampSownLinlangYield({
+        warehouse: result.warehouse,
+        land: result.land,
+        display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+      }) as typeof result.warehouse;
 
       const persistedLand = farmV2LandEntityToPersistence(result.land);
       const updated = await tx.update(farmV2LandTable).set({
@@ -46,12 +54,12 @@ export async function sowFarmV2Land(input: {
       if (updated.length !== 1) throw new Error("FARM_LAND_CONCURRENT_MODIFICATION");
 
       await tx.update(farmV2PlayerStateTable).set({
-        warehouseState: result.warehouse,
+        warehouseState: warehouse,
         missionState: result.missions,
         updatedAt: now,
       }).where(sql`user_id = ${input.userId}`);
 
-      return { land: result.land, warehouse: result.warehouse, missions: result.missions };
+      return { land: result.land, warehouse, missions: result.missions };
     },
   });
 }

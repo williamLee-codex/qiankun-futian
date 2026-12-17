@@ -22,5 +22,13 @@ export function readReleasedRosterStatus(input:unknown,requested:readonly string
 }
 export function attachReleasedStatus(row:FarmFriendsRosterRow,status:ReleasedRosterStatus|undefined):FarmFriendsRosterRow{
  const known=status?.get(row.id);
- return known?{...row,farmerActive:known.farmerActive,lands:known.lands}:row;
+ if(!known)return row;
+ // The read-only projection may lag the operation eligibility response or
+ // arrive first. An enabled farmer in either verified view closes mutations.
+ const farmer=known.farmerActive===true||row.farmerActive===true
+    ?true:known.farmerActive??row.farmerActive;
+ return {...row,farmerActive:farmer,lands:known.lands,
+   ...(farmer===true?{canBorrow:false,canAssist:false,
+     ...row.canRecoverBorrow!==undefined&&{canRecoverBorrow:false},
+     ...row.canRecoverAssist!==undefined&&{canRecoverAssist:false}}:{})};
 }

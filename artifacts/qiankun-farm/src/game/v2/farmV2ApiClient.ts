@@ -1,4 +1,10 @@
+/// <reference types="vite/client" />
+import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
+import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
+import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
+import { meritTransport } from "./farmV2MeritTransport.ts";
+import { rankTransport } from "./farmV2RankTransport.ts";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},
@@ -276,6 +282,9 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  const isFriendOneClickProof=(path:string)=>typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&/^farm\/v2\/friends\/[a-f0-9-]{36}\/one-click-proof$/.test(path);
+  const friendBatchPath=(kind:FriendActionKind)=>"farm/v2/friends/"+kind.toLowerCase()+"-all-proof";
+  const isFriendBatch=(path:string)=>path===friendBatchPath("BORROW")||path===friendBatchPath("ASSIST");
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -323,6 +332,8 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
+        if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {
@@ -353,6 +364,9 @@ export function createFarmV2Api(input: {
         savePendingRequests();
         return result;
       } catch (error) {
+        if(isFriendBatch(path)&&error instanceof FarmV2ApiError&&error.code==="FRIEND_BATCH_LOCKED"){
+          pendingRequests.delete(operation);savePendingRequests();throw error;
+        }
         const retryable =
           error instanceof TypeError ||
           (error instanceof Error &&
@@ -376,7 +390,8 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
-            error.code.startsWith("CORE_COIN_LAND_"))
+            error.code.startsWith("CORE_COIN_LAND_") ||
+            (isFriendOneClickProof(path)&&isCertainFriendRefusal(error.code)))
         ) {
           pendingRequests.delete(operation);
           savePendingRequests();
@@ -431,6 +446,24 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    meritTransport: meritTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terraceFruitShopTransport: fruitShopTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terraceTreasureTransport: treasureTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terraceChestTransport: {
+      read: () => request<unknown>("farm/v2/terrace/chests", "GET"),
+      open: ({tier, mode, id}: import("./farmTerraceChestTransport").FarmTerraceChestCommand) =>
+        request<unknown>("farm/v2/terrace/chests", "POST", {tier, mode, id}, false, id),
+    },
     readDailyActivity: () => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity", "GET"),
     claimDailyActivity: (milestone: number) => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/claim", "POST", {milestone}),
     inspectDailyActivity: (kind: "warehouse" | "pet") => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/inspect", "POST", {kind}),
@@ -467,6 +500,22 @@ export function createFarmV2Api(input: {
       }),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
+    friendOneClickProof: (typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&farmOneClickBrowserProofAllowed("1",browserOrigin,normalizedApiBase)?{
+      read:()=>request("farm/v2/friends/one-click-proof","GET"),
+      async act(id:string,kind:FriendActionKind){
+        if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||!(kind==="BORROW"||kind==="ASSIST"))throw new Error("INVALID_FRIEND_REQUEST");
+        return assertFriendOneClickReceipt(await request(`farm/v2/friends/${id}/one-click-proof`,"POST",{kind}),kind);
+      },
+      batch:{
+        act:async(kind:FriendActionKind)=>assertFriendBatchReceipt(await request(friendBatchPath(kind),"POST",{})),
+        pending:(kind:FriendActionKind)=>pendingRequests.has(JSON.stringify([friendBatchPath(kind),{}])),
+      },
+      pending:()=>[...pendingRequests.keys()].flatMap(key=>{
+        const [path,body]=JSON.parse(key);
+        if(typeof path!=="string"||!isFriendOneClickProof(path)||(body?.kind!=="BORROW"&&body?.kind!=="ASSIST"))return [];
+        return [{id:path.split("/")[3],kind:body.kind}];
+      }),
+    }:undefined) as FriendOneClickProofTransport|undefined,
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     readFriendsStatus: (ids:readonly string[]) =>

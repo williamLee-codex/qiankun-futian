@@ -4,6 +4,7 @@ import { farmV2PlayerStateTable, farmV2MutationTable } from "@workspace/db";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { assertSynthesisMaterials } from "./farm-v2-precheck";
+import { reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
 import {
   planWorkshopMutation,
   workshopPublicState,
@@ -37,11 +38,15 @@ export async function mutateFarmV2AtomicPot(input: {
         warehouse: player.warehouseState as WorkshopWarehouse,
         grade: input.command.grade,
       });
-      const plan = planWorkshopMutation(
-        player.warehouseState as WorkshopWarehouse,
+      const plan = reconcileLinlangMutationPlan(
+        planWorkshopMutation(
+          player.warehouseState as WorkshopWarehouse,
+          input.command,
+          randomUUID(),
+          Date.now(),
+        ),
         input.command,
-        randomUUID(),
-        Date.now(),
+        process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
       );
       let result;
       try {

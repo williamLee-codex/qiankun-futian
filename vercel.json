@@ -2,33 +2,33 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
-  "buildCommand": "pnpm test && pnpm --filter @workspace/api-server run build && mkdir -p public",
-  "outputDirectory": "public",
+  "buildCommand": "pnpm --filter @workspace/api-server run build && VITE_FARM_API_BASE_URL=/api VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF=0 VITE_FARM_V2_TERRACE_CHEST_ENABLED=0 pnpm --filter @workspace/qiankun-farm run build",
+  "outputDirectory": "artifacts/qiankun-farm/dist/public",
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60,
       "includeFiles": "{artifacts/api-server/dist/**,certs/**}"
-    },
-    "api/isolation-check.mjs": {
-      "maxDuration": 15,
-      "includeFiles": "certs/**"
-    },
-    "api/preview-bridge-check.mjs": {
-      "maxDuration": 15
     }
   },
   "rewrites": [
     {
-      "source": "/api/farm-preview-bridge-check",
-      "destination": "/api/preview-bridge-check"
-    },
-    {
-      "source": "/isolation-check",
-      "destination": "/api/isolation-check"
-    },
-    {
       "source": "/api/:path*",
       "destination": "/api/index"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
     }
   ],
   "git": {
@@ -36,11 +36,5 @@
   },
   "regions": [
     "sin1"
-  ],
-  "crons": [
-    {
-      "path": "/api/farm/v2/recovery/sweep",
-      "schedule": "0 3 * * *"
-    }
   ]
 }

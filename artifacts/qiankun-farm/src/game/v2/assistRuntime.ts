@@ -13,8 +13,8 @@ export interface AssistSettlementResult {
   helperBonusQuantity: number;
 }
 
-export function isAssistableTarget(target: AssistTarget, now: number): boolean {
-  return target.landId >= 2 &&
+export function isAssistableTarget(target: AssistTarget, now: number, allowFirstField = false): boolean {
+  return target.landId >= (allowFirstField ? 1 : 2) &&
     target.landId <= 5 &&
     target.currentQuantity > 0 &&
     now >= target.maturesAt;
@@ -28,8 +28,8 @@ export function isAssistableTarget(target: AssistTarget, now: number): boolean {
  * - helper receives EXTRA ceil(actual harvest * 10%)
  * - helper reward never reduces owner's harvest
  */
-export function settleAssist(target: AssistTarget, now: number): AssistSettlementResult {
-  if (!isAssistableTarget(target, now)) {
+export function settleAssist(target: AssistTarget, now: number, allowFirstField = false): AssistSettlementResult {
+  if (!isAssistableTarget(target, now, allowFirstField)) {
     return {
       successful: false,
       landId: null,

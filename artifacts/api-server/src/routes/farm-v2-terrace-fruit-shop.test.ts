@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
+
+const actor = "11111111-1111-4111-8111-111111111111";
+const requestId = "22222222-2222-4222-8222-222222222222";
+
+function harness(options: { enabled?: boolean; actor?: string; app?: string; result?: unknown; fail?: Error } = {}) {
+  let handler: ((req: unknown, res: unknown) => Promise<void>) | undefined;
+  const router = { all: (_path: string, fn: typeof handler) => { handler = fn; } } as never;
+  const calls: { sql: string; values: unknown[] }[] = [];
+  mountFarmTerraceFruitShop(router, {
+    enabled: () => options.enabled ?? true,
+    query: async (sql, values) => {
+      calls.push({ sql, values });
+      if (options.fail) throw options.fail;
+      return { rows: [{ result: options.result ?? { status: "ok" } }] };
+    },
+  });
+  const invoke = async (method: string, body?: unknown, query?: Record<string, string>) => {
+    const out = { status: 200, headers: {} as Record<string, string>, body: undefined as unknown };
+    const res = {
+      locals: { authenticatedUserId: options.actor ?? actor, authenticatedAppId: options.app ?? "qiankun-futian" },
+      setHeader: (k: string, v: string) => { out.headers[k] = v; },
+      status(code: number) { out.status = code; return res; },
+      json(value: unknown) { out.body = value; return res; },
+    };
+    await handler!({ method, body, query: query ?? {} }, res);
+    return out;
+  };
+  return { invoke, calls };
+}
+
+describe("仙果寶閣 route", () => {
+  it("refuses a caller without the Farm identity and marks the response private", async () => {
+    const { invoke } = harness({ actor: "not-a-uuid" });
+    const response = await invoke("GET");
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "TERRACE_FRUIT_FARM_IDENTITY_REQUIRED" });
+    expect(response.headers["Cache-Control"]).toBe("private, no-store");
+    const wrongApp = harness({ app: "imperial-compass" });
+    expect((await wrongApp.invoke("GET")).status).toBe(403);
+  });
+
+  it("closes the shop while the capability flag is off", async () => {
+    const { invoke, calls } = harness({ enabled: false });
+    const response = await invoke("GET");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "TERRACE_FRUIT_CLOSED" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("reads the view from the database for the authenticated actor", async () => {
+    const { invoke, calls } = harness({ result: { balance: { zhuguo: 7, putiguo: 0, zaohuaguo: 0 } } });
+    const response = await invoke("GET");
+    expect(response.body).toEqual({ balance: { zhuguo: 7, putiguo: 0, zaohuaguo: 0 } });
+    expect(calls[0]).toMatchObject({ values: [actor] });
+    expect(calls[0]!.sql).toContain("farm_v2_terrace_fruit_shop_view");
+  });
+
+  it("orders through the database function with the client request id", async () => {
+    const { invoke, calls } = harness({ result: { status: "ordered" } });
+    const response = await invoke("POST", { sku: "double-harvest-talisman", quantity: 2, requestId });
+    expect(response.body).toEqual({ status: "ordered" });
+    expect(calls[0]).toMatchObject({ values: [actor, requestId, "double-harvest-talisman", 2] });
+    expect(calls[0]!.sql).toContain("farm_v2_terrace_fruit_shop_order");
+  });
+
+  it("rejects malformed bodies before any database call", async () => {
+    for (const body of [null, {}, { sku: "double-harvest-talisman", quantity: 1 },
+      { sku: "Double", quantity: 1, requestId }, { sku: "double-harvest-talisman", quantity: 0, requestId },
+      { sku: "double-harvest-talisman", quantity: 1.5, requestId }, { sku: "double-harvest-talisman", quantity: 1, requestId: "x" }]) {
+      const { invoke, calls } = harness();
+      const response = await invoke("POST", body);
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: "FARM_FRUIT_INPUT" });
+      expect(calls).toHaveLength(0);
+    }
+  });
+
+  it("maps the database refusals to their own status", async () => {
+    const short = harness({ fail: new Error("FARM_FRUIT_BALANCE_INSUFFICIENT") });
+    const response = await short.invoke("POST", { sku: "spirit-beast-food", quantity: 1, requestId });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "FARM_FRUIT_BALANCE_INSUFFICIENT" });
+    const broken = harness({ fail: new Error("connection reset") });
+    expect((await broken.invoke("GET")).status).toBe(503);
+    expect((await broken.invoke("GET")).body).toEqual({ error: "FARM_FRUIT_UNAVAILABLE" });
+  });
+
+  it("refuses other methods and stray query parameters", async () => {
+    const { invoke } = harness();
+    expect((await invoke("PUT")).status).toBe(405);
+    expect((await invoke("GET", undefined, { actor: "x" })).status).toBe(400);
+  });
+});

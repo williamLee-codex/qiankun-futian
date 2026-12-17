@@ -26,6 +26,7 @@ export function executeBorrowHarvestTransaction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
   targets: readonly BorrowTarget[];
   pets: BorrowPetEffects;
   rng: BorrowRandomSource;
@@ -42,6 +43,7 @@ export function executeBorrowHarvestTransaction(input: {
     now: input.now,
     mutualFriends: input.mutualFriends,
     targetFarmerActive: input.targetFarmerActive,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
     targets: input.targets,
     pets: input.pets,
     rng: input.rng,

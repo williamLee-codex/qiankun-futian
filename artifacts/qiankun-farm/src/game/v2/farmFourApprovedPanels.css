@@ -596,3 +596,18 @@
   background: #443821;
   color: #fff1cf;
 }
+
+/* Fill only the pet art's interior. The approved translucent frame and its controls stay unchanged. */
+.farm-four-pets > [role="listitem"] > picture {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+.farm-four-pets > [role="listitem"] > picture::before {
+  content: "";
+  position: absolute;
+  inset: 18% 15%;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #f8e4b6;
+}

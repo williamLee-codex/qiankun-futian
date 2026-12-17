@@ -16,3 +16,19 @@ it("keeps the whole page unknown when the server supplies a mismatched row, malf
   expect(()=>readReleasedRosterStatus({friends},[id])).toThrow("FARM_ROSTER_STATUS_UNAVAILABLE");
  }
 });
+it("rejects operation on farmer-status disagreement regardless of which verified view arrived last",()=>{
+ const withActions={...row,farmerActive:false,canBorrow:true,canAssist:true,canRecoverBorrow:true,canRecoverAssist:true};
+ const on=readReleasedRosterStatus({friends:[{id,farmerActive:true,unlockedFields:[true,true,true,false,false,false]}]},[id]);
+ const off=readReleasedRosterStatus({friends:[{id,farmerActive:false,unlockedFields:[true,true,true,false,false,false]}]},[id]);
+ const releasedOn=attachReleasedStatus(withActions,on);
+ const transactionOn=attachReleasedStatus({...withActions,farmerActive:true},off);
+ for(const actual of [releasedOn,transactionOn]){
+  expect(actual.farmerActive).toBe(true);
+  expect(actual.canBorrow).toBe(false);
+  expect(actual.canAssist).toBe(false);
+  expect(actual.canRecoverBorrow).toBe(false);
+  expect(actual.canRecoverAssist).toBe(false);
+ }
+ expect(attachReleasedStatus(withActions,off).canAssist).toBe(true);
+ expect(releasedOn.lands[5]).toBe(false);
+});

@@ -49,10 +49,13 @@ export async function readFarmV2WalletIntent(
 
 export async function applyFarmV2WalletStep(
   input: FarmWalletMutationInput,
+  requiredGrossCoins?: number,
 ): Promise<FarmWalletMutationResult> {
   const localTx = localCoinTransaction.getStore();
+  if (requiredGrossCoins !== undefined && (!localTx || input.currency !== "coin"))
+    throw new Error("FARM_LINLANG_ATOMIC_COINS_REQUIRED");
   if (localTx && input.currency === "coin") {
-    const result = await postLocalCoin(localTx, input);
+    const result = await postLocalCoin(localTx, input, requiredGrossCoins);
     const { launchToken: _credential, ...command } = input;
     await localTx
       .update(farmV2MutationTable)

@@ -5,6 +5,11 @@ import { db, farmV2MutationTable, farmV2PlayerStateTable } from "@workspace/db";
 import { journalDb } from "./farm-v2-wallet-saga";
 import { planBlocksAction } from "./farm-v2-asset-scope";
 
+export type FarmV2MutationReceiptProtocol<T> = Readonly<{
+  encode: (value: T, acquireOrderingFence: () => Promise<unknown>) => Promise<unknown>;
+  decode: (stored: T) => T;
+}>;
+
 export async function runFarmV2IdempotentMutation<T>(input: {
   requestId: string;
   userId: string;
@@ -21,6 +26,8 @@ export async function runFarmV2IdempotentMutation<T>(input: {
   isPermanentRecoveryError?: (error: unknown) => boolean;
   /** Persist the wallet reservation before crossing the Core network boundary. */
   durableWallet?: boolean;
+  /** Optional trusted completion/replay codec. Never inferred from environment or requests. */
+  receiptProtocol?: FarmV2MutationReceiptProtocol<T>;
 }): Promise<T> {
   if (!/^[A-Za-z0-9._:-]{1,120}$/.test(input.requestId))
     throw new Error("REQUEST_ID_REQUIRED");
@@ -43,6 +50,8 @@ export async function runFarmV2IdempotentMutation<T>(input: {
   ].sort();
   return db.transaction(async (tx) => {
     await assertFarmAuthorityFence(tx);
+    const acquireReceiptOrderingFence = () =>
+      tx.execute(sql`select pg_advisory_xact_lock_shared(1712211002,17408)`);
     // Serialize retries for the same user/request pair before probing the
     // mutation table. This closes the concurrent first-request race without
     // serializing unrelated Farm V2 mutations.
@@ -132,7 +141,10 @@ export async function runFarmV2IdempotentMutation<T>(input: {
           await tx
             .update(farmV2MutationTable)
             .set({
-              response: recovered as object,
+              // Outside the permanent-recovery catch: a fence failure must not compensate a wallet.
+              response: (input.receiptProtocol
+                ? await input.receiptProtocol.encode(recovered, acquireReceiptOrderingFence)
+                : recovered) as object,
               transactionState: "COMPLETED",
               updatedAt: new Date(),
             })
@@ -160,7 +172,9 @@ export async function runFarmV2IdempotentMutation<T>(input: {
             );
           return refreshed;
         }
-        return existing.response as T;
+        return input.receiptProtocol
+          ? input.receiptProtocol.decode(existing.response as T)
+          : (existing.response as T);
       }
     }
 
@@ -182,7 +196,9 @@ export async function runFarmV2IdempotentMutation<T>(input: {
     await tx
       .update(farmV2MutationTable)
       .set({
-        response: response as object,
+        response: (input.receiptProtocol
+          ? await input.receiptProtocol.encode(response, acquireReceiptOrderingFence)
+          : response) as object,
         transactionState: "COMPLETED",
         updatedAt: new Date(),
       })

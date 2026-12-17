@@ -5,9 +5,9 @@ import { runFarmV2IdempotentMutation } from "./farm-v2-idempotency";
 import { decodeFarmAccessState } from "./farm-v2-json-codecs";
 import { farmAuthorityContext } from "./farm-v2-authority-context";
 import { settleAndClaimChaosSeeds } from "../../../qiankun-farm/src/game/v2/chaosClaimTransaction";
-import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
 import {
   setFarmerLandEnabled,
+  type FarmerSettlementActivity,
   type FarmerState,
 } from "../../../qiankun-farm/src/game/v2/farmerRuntime";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
@@ -17,6 +17,17 @@ import {
   farmV2LandRowToEntity,
   farmV2LandEntityToPersistence,
 } from "./farm-v2-mappers";
+
+import { FARM_V2_LANDS } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
+import { readFarmHarvestEnrollment } from "./farm-v2-harvest-carry-policy";
+import { executeHistoricFarmerLandTransaction0051 } from "../../../qiankun-farm/src/game/v2/historicFarmerLandTransaction0051";
+import { executeFarmerLandTransaction } from "../../../qiankun-farm/src/game/v2/farmerLandTransaction";
+import { readLinlangHarvestBatch, type LinlangYieldWarehouse } from "../../../qiankun-farm/src/game/v2/linlangYieldBonus";
+import { addWholeHarvestToReceipt } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
+import { readFarmHarvestHistory0051 } from "./farm-v2-harvest-history-0051";
+import { redeemArmedDouble } from "./farm-v2-double-harvest-receipt";
+import { attachRankEarnings, farmRankCaptureEnabled, settledHarvestRank } from "./farm-v2-rank-receipt";
+import { farmerActivityWithin0051Window, requireFarmerHarvestHistory0051 } from "./farm-v2-farmer-write-guard-0051";
 
 type Input = { userId: string; requestId: string; now?: number };
 export function claimFarmV2ChaosSeeds(input: Input) {
@@ -127,20 +138,64 @@ export function settleFarmV2Farmer(input: Input) {
       if (rows.length !== 6) throw new Error("FARM_INITIALIZATION_INCOMPLETE");
       if (!player.firstFarmEnteredAt)
         throw new Error("FIRST_FARM_ENTERED_AT_REQUIRED");
-      const previousWarehouse = player.warehouseState as FarmWarehouse;
-      let warehouse = recordFarmAttendance(previousWarehouse, now);
+      const previousWarehouse = player.warehouseState as Parameters<typeof executeHistoricFarmerLandTransaction0051>[0]["warehouse"];
+      const lands = rows.map(farmV2LandRowToEntity);
+      const candidates = farmer.entitled ? lands.filter((land) => {
+        if (!land.accessActive || !farmer.enabledByLand[land.landId]) return false;
+        if ((land.lifecycle === "GROWING" || land.lifecycle === "MATURE") &&
+            land.plantedAt !== null && land.maturesAt !== null && land.maturesAt <= now) return true;
+        return (land.lifecycle === "EMPTY" || land.lifecycle === "LOCKED") &&
+          previousWarehouse.seeds[land.landId] >= FARM_V2_LANDS[land.landId - 1].capacity;
+      }) : [];
+      const { history, stampNewHarvestBatches } = await requireFarmerHarvestHistory0051({
+        userId: input.userId, now, candidates, previousWarehouse,
+      }, {
+        readEnrollment: (at) => readFarmHarvestEnrollment(tx, at),
+        readHistory: (userId, since, until) => readFarmHarvestHistory0051(tx, userId, since, until),
+      });
+      // The released pet schedule and dog-seed decision must be ported and tested
+      // before authorizing historic settlement with those features enabled.
+      if (history && (process.env.FARM_V2_FARMER_SPIRIT_HISTORY === "1" ||
+          process.env.FARM_V2_DOG_SEED_BATCH_FROM_MS)) throw new Error("FARM_FARMER_SPIRIT_SETTLEMENT_NOT_VERIFIED");
+      const farmerActivity: FarmerSettlementActivity[] = [];
+      const recordActivity = (activity: FarmerSettlementActivity) => {
+        if (farmerActivityWithin0051Window(now, activity.occurredAt)) farmerActivity.push(activity);
+      };
+      const rankings: ReturnType<typeof settledHarvestRank>[] = [];
+      const harvestCarry: Parameters<typeof addWholeHarvestToReceipt>[0][] = [];
+      const captureRank = history !== undefined && farmRankCaptureEnabled();
+      let warehouse: typeof previousWarehouse = recordFarmAttendance(previousWarehouse, now);
       let creditedQuantity = 0;
-      for (const row of rows) {
-        const land = farmV2LandRowToEntity(row);
-        const result = executeFarmerLandTransaction({
-          farmer,
-          land,
-          warehouse,
-          firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(),
-          now,
-        });
+      for (const [index, row] of rows.entries()) {
+        const land = lands[index];
+        const args = { farmer, land, warehouse, firstFarmEnteredAt: player.firstFarmEnteredAt.getTime(), now, onActivity: recordActivity };
+        const result: ReturnType<typeof executeHistoricFarmerLandTransaction0051> = history
+          ? executeHistoricFarmerLandTransaction0051({
+              ...args, harvestCutoverMs: history.epoch, harvestSourceAt: history.sourceAt,
+              growthAt: history.growthAt, stampNewHarvestBatches,
+              onRankHarvest: captureRank ? (batch) => rankings.push(settledHarvestRank(
+                input.userId, input.requestId, batch.occurredAt, `farmer:${land.landId}:${batch.occurredAt}`,
+                land.landId, batch.creditedQuantity, batch.newcomerExtraQuantity,
+              )) : undefined,
+            })
+          : readLinlangHarvestBatch(
+                (warehouse as LinlangYieldWarehouse).linlangYieldV1?.batchByLand?.[land.landId], land.plantedAt,
+              ) > 0
+            ? executeHistoricFarmerLandTransaction0051(args)
+            : executeFarmerLandTransaction(args);
         warehouse = result.warehouse;
         creditedQuantity += result.creditedHarvestQuantity;
+        let carry = result.harvestCarry;
+        if (history && result.creditedHarvestQuantity > 0) {
+          const doubled = await redeemArmedDouble(tx, { actorId: input.userId, requestId: input.requestId, landId: land.landId, warehouse });
+          warehouse = doubled.warehouse;
+          creditedQuantity += doubled.bonus;
+          if (carry) carry = addWholeHarvestToReceipt(carry, doubled.bonus);
+          if (captureRank && doubled.bonus > 0) rankings.push(settledHarvestRank(
+            input.userId, input.requestId, now, `farmer:talisman:${land.landId}`, land.landId, doubled.bonus, 0,
+          ));
+        }
+        if (carry) harvestCarry.push(carry);
         if (JSON.stringify(land) === JSON.stringify(result.land)) continue;
         await tx
           .update(farmV2LandTable)
@@ -159,7 +214,9 @@ export function settleFarmV2Farmer(input: Input) {
         .update(farmV2PlayerStateTable)
         .set({ warehouseState: warehouse, updatedAt: new Date(now) })
         .where(eq(farmV2PlayerStateTable.userId, input.userId));
-      return { warehouse, creditedQuantity };
+      return history ? attachRankEarnings({
+        warehouse, creditedQuantity, farmerActivity, ...harvestCarry.length ? { harvestCarry } : {},
+      }, rankings) : { warehouse, creditedQuantity, ...(farmerActivity.length ? { farmerActivity } : {}) };
     },
   });
 }

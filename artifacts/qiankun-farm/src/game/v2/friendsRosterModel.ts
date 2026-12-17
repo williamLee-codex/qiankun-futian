@@ -18,10 +18,13 @@ export type FarmFriendsRosterRow = FriendRosterEntry & {
   active: readonly (boolean|null)[];
   canBorrow: boolean;
   canAssist: boolean;
+  borrowDisabledReason?: string|null;
+  assistDisabledReason?: string|null;
   canRecoverBorrow?: boolean;
   canRecoverAssist?: boolean;
 };
 export interface FarmFriendsRosterData {
+ batchUnlock?: import("./farmFriendProofContract").FriendBatchUnlock|null;
   friends: readonly FarmFriendsRosterRow[];
   farmDates: readonly string[];
   capacity: RosterMetric;

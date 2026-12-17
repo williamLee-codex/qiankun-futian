@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import "./farmHarvestReceipt.css";
 import { resolveFarmSpiritPresence } from "./farmSpiritOverview";
@@ -6,9 +7,16 @@ import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
+import { FarmTerraceChestBag, type FarmTerraceChestTransport } from "./FarmTerraceChestBag";
+import { terraceChestLaunchGate } from "./terraceChestLaunchGate";
+import { FarmTerraceHub } from "./FarmTerraceHub";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
+import { useFarmV2Capabilities } from "./farmV2Capabilities";
+import { projectLinlangDisplaySlots } from "./caveLingyunSnapshot";
 import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
 import { FarmRandomYellowPotVoucherDialog } from "./FarmRandomYellowPotVoucherDialog";
+import { FarmMysticPotUpgradeDialog } from "./FarmMysticPotUpgradeDialog";
+import { useAndroidBack } from "./farmAndroidBack";
 import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventory";
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
@@ -54,7 +62,7 @@ const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
   <p role="status">開啟介面中…</p>
   <button type="button" onClick={back}>返回外觀</button>
 </div>;
-const hallInteriors:FarmHallInteriors={
+const baseHallInteriors:FarmHallInteriors={
   heaven:back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} onClose={back}/></Suspense>,
   merit:back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back}/></Suspense>,
   mountain:back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back}/></Suspense>,
@@ -90,6 +98,8 @@ function MaturityCountdown({ end }: { end: number }) {
 export function FarmV2AuthenticatedView(props: {
   apiBaseUrl: string;
   launchToken: string;
+  terraceChestReleaseFlag?: string;
+  terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
   const {
     data,
@@ -131,6 +141,45 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  // The server decides which approved surfaces render; a build flag cannot override it.
+  const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
+  const hallInteriors = useMemo<FarmHallInteriors>(() => {
+    const interiors = {...baseHallInteriors};
+    if (firstPurchaseApi?.rankTransport) {
+      const transport = firstPurchaseApi.rankTransport;
+      interiors.heaven = back => <Suspense fallback={hallLoading(back)}>
+        <HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={transport} onClose={back}/></Suspense>;
+    }
+    if (capabilities.merit && firstPurchaseApi?.meritTransport) {
+      const transport = firstPurchaseApi.meritTransport;
+      interiors.merit = back => <Suspense fallback={hallLoading(back)}>
+        <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
+    }
+    return interiors;
+  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport]);
+  useAndroidBack({
+    enabled: true,
+    layers: [
+      { name: "panel", close: () => setPanelOpen(false) },
+      { name: "hallVisit", close: () => setHallVisit(null) },
+      { name: "linlang", close: () => setLinlangOpen(false) },
+      { name: "caveBag", close: () => closeCaveBag() },
+      { name: "upgrade", close: () => setUpgradeTalisman(null) },
+      { name: "voucher", close: () => setVoucherGrade(null) },
+      { name: "charm", close: () => setSelectedCharm(null) },
+    ],
+    isOpen: name => ({
+      panel: panelOpen,
+      hallVisit: hallVisit !== null,
+      linlang: linlangOpen,
+      caveBag: caveBag !== null,
+      upgrade: upgradeTalisman !== null,
+      voucher: voucherGrade !== null,
+      charm: selectedCharm !== null,
+    })[name] ?? false,
+  });
+  const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
+  const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess
@@ -192,24 +241,10 @@ export function FarmV2AuthenticatedView(props: {
   const activeVisitAction = useRef(false);
   const [friendSettled, setFriendSettled] = useState(false);
   const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
-  const potInboxButton = useRef<HTMLButtonElement>(null);
-  const cultivationInboxButton = useRef<HTMLButtonElement | null>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
-  useEffect(() => {
-    if (!embeddedFarm) return;
-    const restore = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== window.parent ||
-          event.data?.type !== "qiankun-farm-v2:inbox-return-focus") return;
-      const inboxTrigger = cultivationInboxButton.current;
-      cultivationInboxButton.current = null;
-      if (inboxTrigger?.isConnected) inboxTrigger.focus({ preventScroll: true });
-      else potInboxButton.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("message", restore);
-    return () => window.removeEventListener("message", restore);
-  }, [embeddedFarm]);
-
-
+  // The host serves the shared mailbox under the same origin. Do not forward
+  // credentials or depend on a message listener to navigate to it.
+  const sharedInboxHref = embeddedFarm && window.location.origin !== "null" ? "/inbox" : undefined;
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
@@ -294,6 +329,7 @@ export function FarmV2AuthenticatedView(props: {
   const [charmBusy, setCharmBusy] = useState(false);
   const [upgradeEntry, setUpgradeEntry] = useState<PlanterUpgradeItem | undefined>();
   const [voucherGrade, setVoucherGrade] = useState<"黃" | "地" | null>(null);
+  const [upgradeTalisman, setUpgradeTalisman] = useState<PlanterUpgradeItem | null>(null);
   const [chaosCrystalCycle, setChaosCrystalCycle] = useState<import("./farmV2ApiClient").FarmChaosCrystalCycle | null>();
   const crystalDisplayId = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.id;
   const crystalDisplayGrade = data?.warehouse.workshop?.pots.find(pot => pot.species === 6 && pot.displayed)?.grade;
@@ -615,7 +651,9 @@ export function FarmV2AuthenticatedView(props: {
     setFriendSettled(false);
     setPanelOpen(true);
   }
-  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL) : [];
+  const linlangOwnedEnabled = capabilities.linlang.display || capabilities.linlang.commerce;
+  const displayedCave = projectLinlangDisplaySlots(data?.caveLingyun ?? null, capabilities.linlang.display);
+  const caveOptions = data && caveBag !== null ? caveDecorChoices(data.warehouse, caveBag, import.meta.env.BASE_URL, linlangOwnedEnabled) : [];
   if (visit?.startInCave) {
     return <section className="farm-v2-authenticated-view" aria-label="好友洞府">
       <FarmSceneInteractionLayer key={visit.key} plots={mapServerLands(visit.scene.lands)}
@@ -801,14 +839,14 @@ export function FarmV2AuthenticatedView(props: {
         warehouseTargetRef={warehouseButton} friendsTargetRef={friendsTarget}
         plots={data.plots}
         activeTalismans={charmInventory?.activeEffects}
-        caveLingyun={data.caveLingyun ?? null}
+        caveLingyun={displayedCave}
         onLinlangOpen={anchor=>{linlangOpener.current=anchor;setLinlangOpen(true);}}
         ownCaveDecor={{
-          label: slot => caveDecorLabel(data.warehouse, slot),
-          artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL),
+          label: slot => caveDecorLabel(data.warehouse, slot, linlangOwnedEnabled),
+          artwork: slot => caveDecorArtwork(data.warehouse, slot, import.meta.env.BASE_URL, linlangOwnedEnabled),
           acquisition: slot => caveDecorAcquisition(data.warehouse, slot),
           choose: (slot, anchor) => {
-            if (busy || !data.caveLingyun?.slots.some(s => s.slot === slot && s.unlocked)) return;
+            if (busy || !displayedCave?.slots.some(s => s.slot === slot && s.unlocked)) return;
             caveBagOpener.current = anchor;
             setPanelOpen(false);
             setCaveNotice("");
@@ -878,7 +916,11 @@ export function FarmV2AuthenticatedView(props: {
         harvestCarryOverview={data.harvestCarryOverview}
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
-      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
+      {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory, linlangOwnedEnabled)}
+        chestTab={<FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
+          chests={terraceChests}
+          fruitShop={capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined}
+          treasure={capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined} />}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"
@@ -888,13 +930,14 @@ export function FarmV2AuthenticatedView(props: {
           if (item.id==="random_yellow_pot" || item.id==="random_earth_pot") {
             setVoucherGrade(item.id==="random_earth_pot" ? "地" : "黃");
           } else if (isPlanterUpgradeItem(item.id)) {
-            openPanel("盆栽", null, item.id);
+            setUpgradeTalisman(item.id);
           } else {
             setCharmNotice("");setSelectedCharm({id:item.id as FarmTalisman,name:item.name});
           }
         }} />}
       {linlangOpen && <FarmLinlangGallery warehouse={data.warehouse} open={linlangOpen} onOpenChange={setLinlangOpen}
-        onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})} />}
+        onRestoreFocus={()=>linlangOpener.current?.focus({preventScroll:true})}
+        commerce={capabilities.linlang.commerce ? {busy,purchase:catalogId=>workshop({kind:"buyDecor",catalogId})} : undefined} />}
       {caveBag !== null && <FarmInventoryPanel key={caveBag} kind="treasure-bag" items={caveOptions.map(choice => choice.item)}
         unavailable={false} onClose={closeCaveBag}
         placement={{
@@ -929,6 +972,18 @@ export function FarmV2AuthenticatedView(props: {
           const refreshed = await refresh();
           setCharmInventory(await readCharmInventory());
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
+        }} />}
+      {upgradeTalisman && <FarmMysticPotUpgradeDialog item={upgradeTalisman}
+        pots={workshopState(data.warehouse).pots}
+        onClose={() => setUpgradeTalisman(null)}
+        onUpgrade={async potId => {
+          if (charmInventory?.planterUpgradeUsable !== true) throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_OPEN");
+          const result = await upgradePlanterPot(upgradeTalisman, potId);
+          if (!result.successful || result.potId !== potId || result.toGrade !== planterUpgradeRules[upgradeTalisman].to)
+            throw new Error("FARM_MYSTIC_POT_UPGRADE_NOT_CONFIRMED");
+          await refresh();
+          setCharmInventory(await readCharmInventory());
+          setUpgradeTalisman(null);
         }} />}
       <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
         {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
@@ -983,7 +1038,7 @@ export function FarmV2AuthenticatedView(props: {
           onRefresh={() => void refreshTasks()} onReward={refresh} />
       </FarmRewardTasksDialog>
       {panelOpen&&panelTab==="好友"&&firstPurchaseApi&&<Suspense fallback={<p role="status">開啟仙緣閣中…</p>}>
-        <FriendsReleasedEntry load={firstPurchaseApi.readFriends} loadStatus={firstPurchaseApi.readFriendsStatus} visit={firstPurchaseApi.visitCave}
+        <FriendsReleasedEntry load={firstPurchaseApi.readFriends} loadStatus={firstPurchaseApi.readFriendsStatus} visit={firstPurchaseApi.visitCave} proof={firstPurchaseApi.friendOneClickProof}
           onClose={()=>{setPanelOpen(false);requestAnimationFrame(()=>friendsTarget.current?.focus({preventScroll:true}));}}/>
       </Suspense>}
       <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "福田任務","好友"].includes(panelTab)} onOpenChange={open => {
@@ -1003,14 +1058,15 @@ export function FarmV2AuthenticatedView(props: {
           }}
         >
           <DialogTitle className={panelTab === "靈寵" || panelTab === "護陣" ? "sr-only" : undefined}>{panelTab}</DialogTitle>
-          {panelTab === "盆栽" && embeddedFarm && <button type="button" ref={potInboxButton}
-            className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信"
-            onClick={() => window.parent.postMessage({ type: "qiankun-farm-v2:open-inbox" }, window.location.origin)}>
+          {panelTab === "盆栽" && sharedInboxHref && <a href={sharedInboxHref} target="_top"
+            className="farm-v2-pot-inbox-trigger" aria-label="站內信" title="站內信">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m4 7 8 6 8-6" />
             </svg>
-          </button>}
+          </a>}
             <FarmWorkshopPanel
+              linlangCommerceEnabled={capabilities.linlang.commerce}
+              linlangDisplayEnabled={capabilities.linlang.display}
               key={focusedPetId ?? panelTab}
               tab={panelTab}
               petId={focusedPetId}
@@ -1082,10 +1138,7 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
         farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
-        openChaosInbox={embeddedFarm ? trigger => {
-          cultivationInboxButton.current = trigger;
-          window.parent.postMessage({type:"qiankun-farm-v2:open-inbox"}, window.location.origin);
-        } : undefined}
+        sharedInboxHref={sharedInboxHref}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}

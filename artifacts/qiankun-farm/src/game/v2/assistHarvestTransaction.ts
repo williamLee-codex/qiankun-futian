@@ -41,6 +41,8 @@ export function executeAssistHarvestTransaction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
+  allowFirstField?: boolean;
   target: AssistTarget;
   ownerWarehouse: FarmWarehouse;
   helperWarehouse: FarmWarehouse;
@@ -55,6 +57,8 @@ export function executeAssistHarvestTransaction(input: {
     now: input.now,
     mutualFriends: input.mutualFriends,
     targetFarmerActive: input.targetFarmerActive,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
+    allowFirstField: input.allowFirstField,
     target: input.target,
   });
 
