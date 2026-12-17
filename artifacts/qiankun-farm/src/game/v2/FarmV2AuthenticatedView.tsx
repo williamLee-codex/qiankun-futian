@@ -422,6 +422,7 @@ export function FarmV2AuthenticatedView(props: {
     { name: "wallet", open: walletOpen, close: () => setWalletOpen(false) },
     { name: "land", open: selectedLand !== null, close: () => setSelectedLand(null) },
     { name: "friendSelection", open: friendSelection !== null, close: () => setFriendSelection(null) },
+    { name: "bonus", open: bonusOpen, close: () => setBonusOpen(false) },
     { name: "quickQuote", open: quickQuote !== null, close: () => setQuickQuote(null) },
   ]);
   useAndroidBack({ enabled: true, layers: backSurface.layers, isOpen: backSurface.isOpen });

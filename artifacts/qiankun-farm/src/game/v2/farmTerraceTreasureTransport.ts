@@ -6,9 +6,12 @@ export type TreasureSnapshot = {
   owned: string[];
   pieces: string[];
 };
+/** An edit the server may already have committed; it must be retried with the same id. */
+export type TreasurePendingEdit = { slot: number; piece: string | null; requestId: string };
 export type FarmTreasureTransport = {
   read(): Promise<TreasureSnapshot>;
-  edit(slot: number, piece: string | null): Promise<TreasureSnapshot>;
+  edit(slot: number, piece: string | null, requestId?: string): Promise<TreasureSnapshot>;
+  pending?(): TreasurePendingEdit[];
 };
 
 export function parseTreasureSnapshot(raw: unknown): TreasureSnapshot {
@@ -45,14 +48,16 @@ export function terraceTreasureErrorText(code: string): string {
 }
 
 export function treasureTransport(
-  request: (path: string, method: "GET" | "POST", body?: unknown) => Promise<unknown>,
+  request: (path: string, method: "GET" | "POST", body?: unknown, originalRequestId?: string) => Promise<unknown>,
   newRequestId: () => string,
+  pending?: () => TreasurePendingEdit[],
 ): FarmTreasureTransport {
   return {
     read: async () => parseTreasureSnapshot(await request("farm/v2/terrace/treasure-display", "GET")),
-    edit: async (slot, piece) => parseTreasureSnapshot(
-      await request("farm/v2/terrace/treasure-display", "POST", { slot, piece, requestId: newRequestId() }),
+    edit: async (slot, piece, requestId = newRequestId()) => parseTreasureSnapshot(
+      await request("farm/v2/terrace/treasure-display", "POST", { slot, piece, requestId }, requestId),
     ),
+    ...(pending ? { pending } : {}),
   };
 }
 

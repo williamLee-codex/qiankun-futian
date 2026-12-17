@@ -44,6 +44,10 @@ export function FarmTerraceChestBag({transport, assetBase, pending, artwork=fals
     if (result.status!=="ok") throw Error("CHEST_UNAVAILABLE");
     const counts=object(result.sealed);
     setSealed({F:quantity(Object.hasOwn(counts,"F") ? counts.F : 0),L:quantity(Object.hasOwn(counts,"L") ? counts.L : 0),X:quantity(Object.hasOwn(counts,"X") ? counts.X : 0)});
+    // A command whose reply never arrived keeps its id in the journal, so it is
+    // replayed instead of opening a second chest after a reload.
+    const resumed=transport.pending?.()[0];
+    if (resumed) { backlog.current=resumed; setRetry(resumed); }
   }
   async function run(action:()=>Promise<void>) {
     if (locked.current) return;

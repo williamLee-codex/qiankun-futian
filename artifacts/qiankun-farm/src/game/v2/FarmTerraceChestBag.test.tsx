@@ -45,3 +45,12 @@ it("reuses the same request for an uncertain response, then opens the rest on a 
   expect(open.mock.calls[2][0].id).not.toBe(open.mock.calls[0][0].id);
   await waitFor(()=>expect((screen.getByRole("button",{name:"開啟全部"+chest}) as HTMLButtonElement).disabled).toBe(true));
 });
+it("restores a chest command the journal kept across a reload", async () => {
+  const kept = {tier:"X" as const,mode:"one" as const,id:"61000000-0000-4000-8000-000000000012"};
+  const read = vi.fn().mockResolvedValue({status:"ok",sealed:{F:0,L:0,X:1}});
+  const open = vi.fn().mockResolvedValue({status:"opened",items:[{chest_id:kept.id,reward:"T01",amount:1}],totals:{T01:1}});
+  render(<FarmTerraceChestBag transport={{read,open,pending:()=>[kept]}} assetBase="/" />);
+  await screen.findByText("玄藏天工寶箱：1 個");
+  fireEvent.click(await screen.findByRole("button",{name:"重試原開箱"}));
+  await waitFor(()=>expect(open).toHaveBeenCalledWith(kept));
+});

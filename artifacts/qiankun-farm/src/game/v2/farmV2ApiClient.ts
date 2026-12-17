@@ -111,6 +111,14 @@ export function synthesisMaterialShortages(error: unknown): SynthesisMaterialSho
   return shortages;
 }
 
+/** A 4xx refusal leaves nothing to reconcile; anything else may have been committed. */
+export function terraceWriteUnconfirmed(error: unknown): boolean {
+  if (error instanceof FarmV2ApiError) {
+    return error.status >= 500 || [401, 403, 408, 429].includes(error.status);
+  }
+  return true;
+}
+
 export function createFarmV2Api(input: {
   baseUrl: string;
   launchToken: string;
@@ -283,6 +291,9 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  const terraceShopRefusal=(code:string)=>
+    /^FARM_FRUIT_(SKU_UNKNOWN|QUANTITY|STOCK_EXHAUSTED|BALANCE_INSUFFICIENT|AMOUNT_OVERFLOW|LEDGER_DRIFT)$/.test(code) ||
+    /^FARM_TREASURE_(SLOT_INVALID|PIECE_UNKNOWN|NOT_OWNED|PIECE_IN_USE)$/.test(code);
   const isFriendOneClickProof=(path:string)=>typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&/^farm\/v2\/friends\/[a-f0-9-]{36}\/one-click-proof$/.test(path);
   const friendBatchPath=(kind:FriendActionKind)=>"farm/v2/friends/"+kind.toLowerCase()+"-all-proof";
   const isFriendBatch=(path:string)=>path===friendBatchPath("BORROW")||path===friendBatchPath("ASSIST");
@@ -394,6 +405,9 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
+            // The terrace shops validate stock, balance and ownership before
+            // they write, so these refusals leave nothing to reconcile.
+            terraceShopRefusal(error.code) ||
             error.code.startsWith("CORE_COIN_LAND_") ||
             (isFriendOneClickProof(path)&&isCertainFriendRefusal(error.code)))
         ) {
@@ -406,6 +420,15 @@ export function createFarmV2Api(input: {
       }
     }
   }
+
+  /** Unconfirmed writes for one path, with the request id the server will dedupe on. */
+  const pendingJournal = <T extends object>(path: string) =>
+    [...pendingRequests.entries()].flatMap(([key, id]) => {
+      try {
+        const [savedPath, body] = JSON.parse(key) as [unknown, T | null];
+        return savedPath === path && body && typeof body === "object" ? [[body, id] as const] : [];
+      } catch { return []; }
+    });
 
   const pendingTransfers = () =>
     [...pendingRequests.keys()].flatMap((key) => {
@@ -456,12 +479,18 @@ export function createFarmV2Api(input: {
       () => crypto.randomUUID(),
     ),
     terraceFruitShopTransport: fruitShopTransport(
-      (path, method, body) => request<unknown>(path, method, body),
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
       () => crypto.randomUUID(),
+      () => pendingJournal<{ sku?: unknown; quantity?: unknown }>("farm/v2/terrace/fruit-shop").flatMap(([body, requestId]) =>
+        typeof body?.sku === "string" && typeof body.quantity === "number"
+          ? [{ sku: body.sku, quantity: body.quantity, requestId }] : []),
     ),
     terraceTreasureTransport: treasureTransport(
-      (path, method, body) => request<unknown>(path, method, body),
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
       () => crypto.randomUUID(),
+      () => pendingJournal<{ slot?: unknown; piece?: unknown }>("farm/v2/terrace/treasure-display").flatMap(([body, requestId]) =>
+        typeof body?.slot === "number" && (body.piece === null || typeof body.piece === "string")
+          ? [{ slot: body.slot, piece: body.piece as string | null, requestId }] : []),
     ),
     terrace664Transport: terrace664Transport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),
@@ -471,6 +500,10 @@ export function createFarmV2Api(input: {
       read: () => request<unknown>("farm/v2/terrace/chests", "GET"),
       open: ({tier, mode, id}: import("./farmTerraceChestTransport").FarmTerraceChestCommand) =>
         request<unknown>("farm/v2/terrace/chests", "POST", {tier, mode, id}, false, id),
+      pending: () => pendingJournal<{ tier?: unknown; mode?: unknown }>("farm/v2/terrace/chests").flatMap(([body, id]) =>
+        (body?.tier === "F" || body?.tier === "L" || body?.tier === "X") &&
+        (body.mode === "one" || body.mode === "all")
+          ? [{ tier: body.tier, mode: body.mode, id } as import("./farmTerraceChestTransport").FarmTerraceChestCommand] : []),
     },
     readDailyActivity: () => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity", "GET"),
     claimDailyActivity: (milestone: number) => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/claim", "POST", {milestone}),

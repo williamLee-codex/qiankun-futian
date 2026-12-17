@@ -8,19 +8,29 @@ export type FruitShopRow = {
   periodKey: string; soldInPeriod: number; remaining: number;
 };
 export type FruitShopView = { balance: FruitShopBalance; catalog: FruitShopRow[] };
+/** The shop charges per fruit type with its own keys, not the wallet balance keys. */
+export type FruitShopCost = { zhu: number; bodhi: number; creation: number };
 export type FruitShopReceipt = {
   status: "ordered"; sku: string; label: string; grade: string; quantity: number;
-  periodKey: string; cost: FruitShopBalance; balance: FruitShopBalance;
+  periodKey: string; cost: FruitShopCost; balance: FruitShopBalance;
   piece: string | null; requestId: string;
 };
+/** An order the server may already have committed; it must be retried with the same id. */
+export type FruitShopPendingOrder = { sku: string; quantity: number; requestId: string };
 export type FarmFruitShopTransport = {
   read(): Promise<FruitShopView>;
-  order(sku: string, quantity: number): Promise<FruitShopReceipt>;
+  order(sku: string, quantity: number, requestId?: string): Promise<FruitShopReceipt>;
+  pending?(): FruitShopPendingOrder[];
 };
 
 function int(value: unknown, code: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error(code);
   return value;
+}
+function cost(value: unknown, code: string): FruitShopCost {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(code);
+  const row = value as Record<string, unknown>;
+  return { zhu: int(row.zhu, code), bodhi: int(row.bodhi, code), creation: int(row.creation, code) };
 }
 function balance(value: unknown, code: string): FruitShopBalance {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(code);
@@ -62,7 +72,7 @@ export function parseFruitShopReceipt(raw: unknown): FruitShopReceipt {
     status: "ordered",
     sku: text(value.sku, code), label: text(value.label, code), grade: text(value.grade, code),
     quantity: int(value.quantity, code), periodKey: text(value.periodKey, code),
-    cost: balance(value.cost, code), balance: balance(value.balance, code),
+    cost: cost(value.cost, code), balance: balance(value.balance, code),
     piece: value.piece === null ? null : text(value.piece, code),
     requestId: text(value.requestId, code),
   };
@@ -84,16 +94,16 @@ export function terraceFruitErrorText(code: string): string {
 }
 
 export function fruitShopTransport(
-  request: (path: string, method: "GET" | "POST", body?: unknown) => Promise<unknown>,
+  request: (path: string, method: "GET" | "POST", body?: unknown, originalRequestId?: string) => Promise<unknown>,
   newRequestId: () => string,
+  pending?: () => FruitShopPendingOrder[],
 ): FarmFruitShopTransport {
   return {
     read: async () => parseFruitShopView(await request("farm/v2/terrace/fruit-shop", "GET")),
-    order: async (sku, quantity) => {
-      const requestId = newRequestId();
-      const raw = await request("farm/v2/terrace/fruit-shop", "POST", { sku, quantity, requestId });
-      return parseFruitShopReceipt(raw);
-    },
+    order: async (sku, quantity, requestId = newRequestId()) => parseFruitShopReceipt(
+      await request("farm/v2/terrace/fruit-shop", "POST", { sku, quantity, requestId }, requestId),
+    ),
+    ...(pending ? { pending } : {}),
   };
 }
 
