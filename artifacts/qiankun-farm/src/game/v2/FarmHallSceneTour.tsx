@@ -7,7 +7,7 @@ const names = {heaven:"rank",merit:"merit",mountain:"mountain"} as const;
 export type FarmHallVisit = {entry:FarmExpansionEntry; source:HTMLButtonElement};
 type InteriorEntry=Exclude<FarmExpansionEntry,"terrace">;
 const doors:Record<InteriorEntry,string>={heaven:"天道榜冊",merit:"功德殿功能",mountain:"靈山六峰"};
-const commerceLabels = { fruitShop: "仙果寶閣", treasureDisplay: "仙緣珍藏", grid: "仙緣梯田" } as const;
+const commerceLabels = { fruitShop: "仙果寶閣", treasureDisplay: "仙緣珍藏", grid: "仙緣梯田", chests: "天工寶箱" } as const;
 export type FarmTerraceCommerceInteriors = Partial<Record<keyof typeof commerceLabels,(back:()=>void)=>ReactNode>>;
 export type FarmHallInteriors=Partial<Record<InteriorEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
 
@@ -26,8 +26,8 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
   </dialog>;
 }
 
-export function FarmHallSceneTour({visit,onReturn,interiors,commerce,backRef}:{
-  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;commerce?:FarmTerraceCommerceInteriors;backRef?:{current:(()=>void | false)|null};
+export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceWrites=false,backRef}:{
+  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;commerce?:FarmTerraceCommerceInteriors;terraceWrites?:boolean;backRef?:{current:(()=>void | false)|null};
 }) {
   const [inside,setInside]=useState(false);
   const [commerceDoor,setCommerceDoor]=useState<keyof typeof commerceLabels|null>(null);
@@ -84,7 +84,7 @@ export function FarmHallSceneTour({visit,onReturn,interiors,commerce,backRef}:{
         <p>開放後，同品種至少持有兩盆神級盆栽才可種植；種下後永久留在靈山，不能取回。</p>
       </div>}
       {visitId==="terrace"&&<div className="farm-v2-mountain-guide" id="farm-v2-terrace-entry-status">
-        <strong>{commerce?.grid ? "仙緣梯田提供唯讀查詢，尚未開放開荒。" : "仙緣梯田組隊與開荒尚未開放。"}</strong>
+        <strong>{terraceWrites ? "仙緣梯田已開放，請從梯田入口進入。" : commerce?.grid ? "仙緣梯田提供唯讀查詢，尚未開放開荒。" : "仙緣梯田組隊與開荒尚未開放。"}</strong>
         <p>開放後，可與仙友組隊開荒、引水灌溉並收穫仙果。</p>
       </div>}
       {stem&&<picture>

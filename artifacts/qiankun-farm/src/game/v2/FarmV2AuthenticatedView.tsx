@@ -53,6 +53,7 @@ const HeavenInterior=lazy(()=>import("./FarmRankCandidatePanel").then(m=>({defau
 const MeritInterior=lazy(()=>import("./FarmMeritDashboard").then(m=>({default:m.FarmMeritDashboard})));
 const MountainInterior=lazy(()=>import("./FarmMountainReadOnly"));
 const TerraceGridInterior=lazy(()=>import("./terrace664/FarmTerrace664").then(m=>({default:m.FarmTerrace664})));
+const TerraceChestInterior=lazy(()=>import("./FarmTerraceChestBag").then(m=>({default:m.FarmTerraceChestBag})));
 const FriendsReleasedEntry=lazy(()=>import("./FarmFriendsReleasedEntry"));
 const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
   <p role="status">開啟介面中…</p>
@@ -383,7 +384,7 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
   const [hallVisit, setHallVisit] = useState<FarmHallVisit|null>(null);
-  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean;grid664:boolean}|null>(null);
+  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean;grid664:boolean;grid664LiveRead:boolean;grid664Writes:boolean;chestOpen:boolean}|null>(null);
   const terraceVisit=hallVisit?.entry==="terrace";
   useEffect(()=>{
     let active=true;
@@ -407,7 +408,9 @@ export function FarmV2AuthenticatedView(props: {
   const readMountainState=firstPurchaseApi?.readMountainState;
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
-  const terraceGridReader=firstPurchaseApi?.readOnlyTerrace;
+  const terraceHasLiveRead=terraceCommerce?.grid664LiveRead===true;
+  const terraceGridReader=terraceHasLiveRead?firstPurchaseApi?.terrace664Transport:firstPurchaseApi?.readOnlyTerrace;
+  const terraceChests=terraceCommerce?.chestOpen ? firstPurchaseApi?.terraceChestTransport : undefined;
   const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
@@ -936,12 +939,16 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceWrites={terraceHasLiveRead && terraceCommerce?.grid664Writes===true} commerce={{
         fruitShop:fruitShopTransport ? back=><FarmFruitShopPanel transport={fruitShopTransport} onClose={back}/> : undefined,
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
+          chests:terraceChests ? back=><Suspense fallback={hallLoading(back)}>
+            <button type="button" onClick={back}>關閉天工寶箱</button>
+            <TerraceChestInterior assetBase={import.meta.env.BASE_URL} transport={terraceChests} artwork/>
+          </Suspense> : undefined,
           grid:terraceGridReader ? back=><Suspense fallback={hallLoading(back)}>
             <button type="button" onClick={back}>關閉仙緣梯田</button>
-            <TerraceGridInterior assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly/>
+            <TerraceGridInterior key={terraceHasLiveRead?"live":"layout"} assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly={!terraceHasLiveRead} writesEnabled={terraceHasLiveRead && terraceCommerce?.grid664Writes===true}/>
           </Suspense> : undefined,
       }} interiors={{
         ...hallInteriors,
