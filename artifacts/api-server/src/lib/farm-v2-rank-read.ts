@@ -25,6 +25,13 @@ export function farmRankUrlQuery(originalUrl: string): Query {
     const prior = query[key];
     query[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
   }
+  // The Farm deployment forwards /api/:path* to /api/index. Accept one
+  // matching routing capture, never use it to select the route or identity.
+  // Leave duplicate, mismatched, or other unexpected keys for strict rejection.
+  const pathname = originalUrl.slice(0, q);
+  if (pathname.startsWith("/api/farm/v2/rankings/") && query.path === pathname.slice("/api/".length)) {
+    delete query.path;
+  }
   return query;
 }
 
