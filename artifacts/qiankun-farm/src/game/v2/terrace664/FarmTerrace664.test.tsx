@@ -90,4 +90,39 @@ describe("天工仙境 664 地圖", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "手機格線" })).toBeTruthy());
     expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots);
   });
+
+  it("shows the approved seat taps and inherit-the-seat rule", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    expect(await screen.findByText(/額度記在席位/)).toBeTruthy();
+    expect(screen.getByText(/1\. 隊長.*每日 6 次（印記 3＋協力 3）/)).toBeTruthy();
+    expect(screen.getByText(/2\. 副隊長.*每日 5 次（印記 3＋協力 2）/)).toBeTruthy();
+    expect(screen.getByText(/4\. 監工.*每日 4 次（印記 3＋協力 1）/)).toBeTruthy();
+    expect(screen.getByText(/滿編每日 160 次、每週 1120 次/)).toBeTruthy();
+  });
+
+  it("browses a completed layer without re-cutting the current grid", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    const rail = screen.getByRole("list", { name: "十二層進度" });
+    const second = rail.querySelectorAll("button")[1] as HTMLButtonElement;
+    fireEvent.click(second);
+    expect(await screen.findByText(/第 2 層・/)).toBeTruthy();
+    expect(screen.getByText(/尚未開放/)).toBeTruthy();
+    expect(screen.queryByRole("grid")).toBeNull();
+    fireEvent.click(rail.querySelectorAll("button")[0] as HTMLButtonElement);
+    expect(await screen.findByRole("grid")).toBeTruthy();
+  });
+
+  it("keeps the six unreleased talismans display-only", async () => {
+    mount();
+    await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    await screen.findByText(/天工靈符/);
+    expect(screen.getAllByText("・待核定")).toHaveLength(6);
+    const t01 = screen.getByText("天工保底符").closest("li") as HTMLElement;
+    expect(t01.textContent).toContain("三次印記敲擊至少三枚");
+    expect(t01.textContent).toContain("週供 5・週用 5");
+    const t03 = screen.getByText("天工滿印符").closest("li") as HTMLElement;
+    expect(t03.textContent).toContain("週供 1・週用 1");
+  });
 });

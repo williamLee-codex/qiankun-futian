@@ -2,11 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./farmTerrace664.css";
 import {
   BOARD_THRESHOLDS,
+  FULL_TEAM_DAILY_TAPS,
   MATERIAL_LABELS,
   RANK_BANDS,
+  SEAT_ROLE_LABELS,
   TALISMANS,
+  TAP_QUOTA,
   TERRACE_LAYERS,
   TERRACE_TOTAL_BARRIER,
+  WEEKLY_TAPS,
+  dailyTapsForSeat,
+  seatAssistBonus,
+  seatRole,
+  talismanAllowed,
+  talismanConflict,
   type TalismanCode,
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, remainingBarrier, strikeable } from "./terrace664Grid";
@@ -48,6 +57,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<"T04" | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [viewLayer, setViewLayer] = useState(1);
   const locked = useRef(false);
 
   const read = useCallback(async () => {
@@ -62,6 +72,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   useEffect(() => {
     void read();
   }, [read]);
+
+  useEffect(() => {
+    if (snapshot) setViewLayer(snapshot.layer);
+  }, [snapshot?.layer]);
 
   const run = useCallback(async (action: () => Promise<void>) => {
     if (locked.current) return;
@@ -166,15 +180,29 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
 
     {tab === "map" && <>
       <ol className="terrace664__layers" aria-label="十二層進度">
-        {layers.map((layer) => <li key={layer.layer}
-          data-state={snapshot && layer.layer < snapshot.layer ? "done" : snapshot && layer.layer === snapshot.layer ? "current" : "todo"}>
-          {layer.layer}
-        </li>)}
+        {layers.map((layer) => {
+          const summary = snapshot?.layers.find((entry) => entry.layer === layer.layer);
+          const state = snapshot && layer.layer < snapshot.layer ? "done" : snapshot && layer.layer === snapshot.layer ? "current" : "todo";
+          return <li key={layer.layer} data-state={state}>
+            <button type="button" aria-pressed={viewLayer === layer.layer} className="terrace664__layer-button"
+              onClick={() => setViewLayer(layer.layer)} title={summary ? `剩餘靈障 ${summary.remaining}` : undefined}>
+              {layer.layer}
+            </button>
+          </li>;
+        })}
       </ol>
+      {viewLayer !== snapshot?.layer && <p className="terrace664__layer-note">
+        第 {viewLayer} 層・{(() => {
+          const summary = snapshot?.layers.find((entry) => entry.layer === viewLayer);
+          if (!summary) return "尚無本層紀錄";
+          return summary.cleared ? `已清空（該層靈障 ${layers[viewLayer - 1]?.barrier ?? 0} 全破）` : `剩餘靈障 ${summary.remaining}`;
+        })()}
+        {viewLayer < (snapshot?.layer ?? 1) ? "・已完成" : "・尚未開放"}
+      </p>}
 
       <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="仙緣梯田母圖" draggable={false} />
 
-      <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid" aria-label={`第 ${snapshot?.layer ?? 1} 層`}>
+      {viewLayer === snapshot?.layer && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid" aria-label={`第 ${snapshot?.layer ?? 1} 層`}>
         {order.map((slot) => {
           const cell = geometry?.slots[slot];
           if (!cell) return null;
@@ -188,7 +216,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
             disabled={!open || busy}
             onClick={() => void strike(slot)}>{cell.cleared ? "空" : cell.barrier}</button>;
         })}
-      </div>
+      </div>}
 
       <div className="terrace664__actions">
         <button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>
@@ -206,20 +234,31 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         <h4>天工靈符</h4>
         <ul>
           {snapshot?.effects.map((effect) => <li key={effect.id}>{effect.name}・剩 {effect.remaining}</li>)}
-          {TALISMANS.filter((entry) => entry.code === "T01" || entry.code === "T03" || entry.code === "T11" || entry.code === "T12").map((entry) => (
-            <li key={entry.code}>
-              <button type="button" disabled={busy || !snapshot} onClick={() => void activate(entry.code)}>
-                啟用{entry.name}{entry.state === "pending" ? "（待核定）" : ""}
-              </button>
-            </li>
-          ))}
+          {TALISMANS.map((entry) => {
+            const spendable = talismanAllowed(entry.code, snapshot?.layer ?? 1);
+            const active = snapshot?.effects.some((effect) => effect.id === entry.code) ?? false;
+            const blocked = talismanConflict(snapshot?.effects.map((effect) => effect.id) ?? [], entry.code);
+            return <li key={entry.code} data-state={entry.state}>
+              <b>{entry.name}</b>・{entry.grade}・{entry.effect}
+              <span className="terrace664__talisman-meta">（朱果 {entry.zhu}{entry.bodhi ? `／菩提 ${entry.bodhi}` : ""}・週供 {entry.weeklySupply}・週用 {entry.weeklyUseCap}）</span>
+              {spendable && !active && !blocked && <button type="button" disabled={busy || !snapshot} onClick={() => void activate(entry.code)}>啟用</button>}
+              {active && <span>・已啟用</span>}
+              {!spendable && entry.state === "closed" && <span>・待核定</span>}
+              {spendable && blocked && <span>・與{blocked}互斥</span>}
+            </li>;
+          })}
         </ul>
       </div>
 
       <div className="terrace664__team">
-        <h4>隊伍</h4>
+        <h4>隊伍・席位額度</h4>
+        <p className="terrace664__hint">額度記在席位，接手者立即沿用；滿編每日 {FULL_TEAM_DAILY_TAPS} 次、每週 {WEEKLY_TAPS} 次。</p>
         <ul>
-          {snapshot?.seats.map((seat) => <li key={seat.seat}>{seat.seat}. {seat.role}・{seat.occupant}・戰力 {seat.power}{seat.active ? "" : "・未在席"}</li>)}
+          {snapshot?.seats.map((seat) => <li key={seat.seat}>
+            {seat.seat}. {seat.role || SEAT_ROLE_LABELS[seatRole(seat.seat)]}・{seat.occupant}・戰力 {seat.power}
+            ・每日 {dailyTapsForSeat(seat.seat)} 次（印記 {TAP_QUOTA.mark}＋協力 {seatAssistBonus(seat.seat)}）
+            {seat.active ? "" : "・未在席"}
+          </li>)}
         </ul>
       </div>
 

@@ -12,13 +12,17 @@ import {
   TERRACE_EVENTS,
   TERRACE_LAYERS,
   TERRACE_SEATS,
+  SEAT_ROLE_LABELS,
   eventTier,
+  seatAssistBonus,
+  seatRole,
   type TalismanCode,
   type TerraceEvent,
 } from "./terrace664Spec";
 import {
   buildLayer,
   layerCleared,
+  remainingBarrier,
   strikeable,
   strikeableSlots,
   type LayerGeometry,
@@ -44,17 +48,6 @@ export type TerracePreviewOptions = {
   wheel?: boolean;
   week?: string;
   now?: number;
-};
-
-/** Officer assist allowance by seat, as the approved six officer slots define it. */
-export const SEAT_ASSIST_BONUS: Readonly<Record<number, number>> = { 1: 3, 2: 2, 3: 2, 4: 1, 5: 1, 6: 1 };
-export const SEAT_ROLES: Readonly<Record<number, string>> = {
-  1: "隊長",
-  2: "副隊長",
-  3: "先鋒",
-  4: "護法",
-  5: "協力",
-  6: "協力",
 };
 
 function rng(seed: number): () => number {
@@ -152,7 +145,7 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
     harmony: 0,
     gonggong: { barrier: 0, marks: 0 },
     stampRemaining: TAP_QUOTA.mark,
-    assistRemaining: SEAT_ASSIST_BONUS[1],
+    assistRemaining: seatAssistBonus(1),
     fruit: [0, 0, 0],
     bag: {},
     active: [],
@@ -239,6 +232,11 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       buzhou_open: state.layer > TERRACE_LAYERS.length,
       cleared_layers: state.clearedLayers,
       slots: geometry ? geometry.slots : [],
+      layers: state.layers.map((entry, index) => ({
+        layer: index + 1,
+        cleared: layerCleared(entry),
+        remaining: remainingBarrier(entry),
+      })),
       quota: quotaOf(state),
       marks: state.marks,
       breaks: state.breaks,
@@ -249,7 +247,7 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       seats: Array.from({ length: 6 }, (_, index) => ({
         seat: index + 1,
         occupant: `預覽席次 ${index + 1}`,
-        role: SEAT_ROLES[index + 1],
+        role: SEAT_ROLE_LABELS[seatRole(index + 1)],
         power,
         active: true,
       })),

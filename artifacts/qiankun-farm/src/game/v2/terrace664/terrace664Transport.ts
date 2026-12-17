@@ -22,6 +22,12 @@ export type TerraceQuota = {
 
 export type TerraceGonggong = { barrier: number; marks: number };
 
+export type TerraceLayerSummary = {
+  layer: number;
+  cleared: boolean;
+  remaining: number;
+};
+
 export type TerraceEventLog = {
   tier: 0 | 1 | 2 | 3 | 4;
   at: number;
@@ -38,6 +44,8 @@ export type TerraceSnapshot = {
   buzhouOpen: boolean;
   clearedLayers: number;
   slots: readonly TerraceSlot[];
+  /** Optional per-layer record so the map can browse layers without re-cutting the grid. */
+  layers: readonly TerraceLayerSummary[];
   quota: TerraceQuota;
   marks: number;
   breaks: number;
@@ -202,6 +210,10 @@ export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
     buzhouOpen: source.buzhou_open === true,
     clearedLayers: count(source.cleared_layers),
     slots: slots(source.slots),
+    layers: source.layers === undefined ? [] : list(source.layers).map((entry) => {
+      const row = object(entry);
+      return { layer: count(row.layer), cleared: row.cleared === true, remaining: count(row.remaining) };
+    }),
     quota: quota(source.quota),
     marks: count(source.marks),
     breaks: count(source.breaks),
