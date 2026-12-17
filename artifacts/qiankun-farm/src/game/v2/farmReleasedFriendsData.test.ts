@@ -16,3 +16,19 @@ it("does not invent friend names or collapse a malformed response into empty",()
  expect(()=>readReleasedFriendsData({friends:[{id},{id,displayName:"non-authoritative"}]})).toThrow();
  expect(()=>readReleasedFriendsData({friends:[{id:"<not an id>"}]})).toThrow();
 });
+it("accepts the roster whether the platform returns it bare or enveloped",()=>{
+ const when=Date.parse("2026-12-13T20:55:00Z");
+ for(const raw of [
+  [{id,displayName:"明月仙友"}],
+  {data:{friends:[{id,displayName:"明月仙友"}]}},
+  {result:{friends:[{id,displayName:"明月仙友"}]}},
+  {data:[{id,displayName:"明月仙友"}]},
+ ]) expect(readReleasedFriendsData(raw,when).friends[0]).toMatchObject({id,displayName:"明月仙友"});
+});
+
+it("keeps an authoritative empty roster distinct from an unreadable one",()=>{
+ expect(readReleasedFriendsData({friends:[]}).friends).toEqual([]);
+ expect(readReleasedFriendsData({data:{friends:[]}}).friends).toEqual([]);
+ expect(()=>readReleasedFriendsData({data:{}})).toThrow();
+ expect(()=>readReleasedFriendsData(null)).toThrow();
+});
