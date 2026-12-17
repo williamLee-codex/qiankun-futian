@@ -1,3 +1,4 @@
+export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string};
 import { friendBatchChildId } from "./farm-v2-borrow-all";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
 import { randomUUID } from "node:crypto";
@@ -12,8 +13,10 @@ export async function withFarmFriendAuthority<T>(
     launchToken: string;
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
+    // Trusted server constructor only; never an HTTP/request field.
+    candidate?:{ coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null> };
   },
-  run: () => Promise<T>,
+  run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
   if (
     !/^[0-9a-f-]{36}$/i.test(input.targetId) ||
@@ -22,13 +25,26 @@ export async function withFarmFriendAuthority<T>(
   )
     throw new Error("INVALID_FRIEND_REQUEST");
   const batch=input.batch;
-  if(batch && (process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1" ||
+  const candidate=input.candidate;
+  if(candidate && (!batch || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
+      process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="fixed664-qa" ||
+      process.env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy" ||
+      process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
+      process.env.FARM_V2_FRIEND_BATCH_OPERATOR_V1!=="0" || !await candidate.live()))
+    throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  if(batch && ((!candidate && process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="1") ||
       !process.env.FARM_V2_BRIDGE_SHARED_SECRET ||
       !/^fvs1\.[A-Za-z0-9_-]{43}$/.test(input.launchToken) ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(batch.parentId) ||
       !Number.isSafeInteger(batch.dayStart) || batch.dayStart<0 ||
       input.requestId!==`farm-${input.kind.toLowerCase()}-all:${batch.dayStart}:${friendBatchChildId(input.userId,batch.parentId,input.targetId,input.kind)}`))
     throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
+  if(candidate){
+    const bridge=farmV2PlatformConnection();
+    if(bridge.base.protocol!=="https:"||candidate.coreOrigin!==bridge.base.origin||
+       bridge.sessionSecretHeader!=="x-farm-v2-shared-secret"||!bridge.sessionSecret)
+      throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+  }
   const operationId = randomUUID(),
     targetOperationId = randomUUID(),
     participants = [
@@ -44,10 +60,13 @@ export async function withFarmFriendAuthority<T>(
     const headers=farmV2OperationBridgeHeaders(input.launchToken,secret);
     if(batch && !headers["x-farm-v2-shared-secret"]) throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
     const heldBegin=batch && phase==="begin";
+    if(candidate && (candidate.coreOrigin!==base.origin || base.protocol!=="https:" ||
+       (phase==="begin" && !await candidate.live())))throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
+    const stem=candidate?"/api/replit/farm-v2/friends/fixed664-qa":"/api/replit/farm-v2/friends";
     const payload={launchToken:input.launchToken,targetId:input.targetId,requestId:input.requestId,kind:input.kind,
       operationId,targetOperationId,...(heldBegin?{parentId:batch.parentId,dayStart:batch.dayStart}:{phase})};
     const response = await farmV2PlatformFetch(
-      new URL(heldBegin?"/api/replit/farm-v2/friends/batch-authorization":"/api/replit/farm-v2/friends/authorization", base),
+      new URL(stem+(heldBegin?"/batch-authorization":"/authorization"), base),
       {
         method: "POST",
         headers: {
@@ -75,6 +94,7 @@ export async function withFarmFriendAuthority<T>(
           : "FARM_FRIEND_AUTHORITY_UNAVAILABLE",
       );
     const data = (await response.json()) as {
+      candidateHoldValidUntil?:number;
       settled?: boolean;
       membership?: {held?: boolean; kind?:string; parentId?:string; dayStart?:number; required?:number};
       operationId?: string;
@@ -98,6 +118,13 @@ export async function withFarmFriendAuthority<T>(
       )
     )
       throw new Error("INVALID_FRIEND_AUTHORIZATION");
+    if(candidate && batch){
+      const validUntil=await candidate.verifyHeldGrant({actorId:input.userId,targetId:input.targetId,kind:input.kind,
+        parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,operationId,targetOperationId},data);
+      if(typeof validUntil!=="number"||!Number.isSafeInteger(validUntil)||validUntil<=Date.now())
+        throw new Error("INVALID_FRIEND_AUTHORIZATION");
+      return {...data,candidateHoldValidUntil:validUntil};
+    }
     return data;
   }
   try {
@@ -145,7 +172,7 @@ export async function withFarmFriendAuthority<T>(
         targetQualification: grant.targetPaidCrystals!,
         participants,
       },
-      run,
+      ()=>run(grant.candidateHoldValidUntil),
     );
     // A thrown domain result can mean COMMIT succeeded without an ACK. Keep
     // both permits and their exact journal for paired recovery in that case.
