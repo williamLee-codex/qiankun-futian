@@ -1,7 +1,8 @@
 -- Farm V2 Terrace authority boundary. Does not provision teams, player assets,
 -- an opening date, or a write API. Install first only in the designated test database.
 BEGIN;
-CREATE SCHEMA farm_v2_terrace;
+-- The separately verified sealed geometry may already own this schema.
+CREATE SCHEMA IF NOT EXISTS farm_v2_terrace;
 REVOKE ALL ON SCHEMA farm_v2_terrace FROM PUBLIC, anon, authenticated, farm_v2_runtime;
 GRANT USAGE ON SCHEMA farm_v2_terrace TO farm_v2_runtime;
 

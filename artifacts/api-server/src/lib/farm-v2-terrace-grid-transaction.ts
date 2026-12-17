@@ -45,6 +45,12 @@ export function createFarmTerraceGridTransaction(connect:()=>Promise<Connection>
     command.operation,JSON.stringify(command.parameters),SEALED_TERRAIN_SHA256])).rows;
    const receipt=rows.length===1?verifyFarmTerraceWriteReply(rows[0].receipt,command):undefined;
    if(!receipt||receipt.status==="unconfirmed")return unknown();
+   // A business refusal must never make a partial mutation durable.
+   if(receipt.status!=="ok"){
+    await c.query("ROLLBACK");
+    active=false;
+    return receipt;
+   }
    awaitingCommit=true;
    await c.query("COMMIT");
    active=false;

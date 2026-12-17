@@ -1,4 +1,5 @@
 import type { IRouter, RequestHandler } from "express";
+import { sealedLayer } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Terrain";
 import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseDamageOutcome, parseGonggongOutcome, parseStrikeOutcome } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
@@ -53,7 +54,8 @@ export function verifyFarmTerraceWriteReply(value:unknown, command:Command) {
   const legalSlot=(slot:unknown):slot is number=>typeof slot==="number"&&Number.isInteger(slot)&&
     slot>=0&&slot<(TERRACE_LAYERS[layer-1]?.slots??0);
   const validCell=(cell:Record<string,unknown>)=>legalSlot(cell.slot)&&typeof cell.cleared==="boolean"&&
-    typeof cell.barrier_left==="number"&&cell.cleared===(cell.barrier_left===0);
+    typeof cell.barrier_left==="number"&&cell.barrier_left<=sealedLayer(layer).slots[cell.slot]!.barrier&&
+    cell.cleared===(cell.barrier_left===0)&&typeof cell.damage==="number"&&cell.damage>0;
   if(value.status==="unconfirmed") return {status:"unconfirmed"};
   if(operation==="talisman") {
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
@@ -77,14 +79,20 @@ export function verifyFarmTerraceWriteReply(value:unknown, command:Command) {
          value.targets.length>(parameters.id==="T04"?1:3)||
          !value.targets.every(t=>obj(t)&&only(t,["slot","damage","barrier_left","cleared"])&&validCell(t))||
          new Set(value.targets.map(t=>t.slot)).size!==value.targets.length||
-         (parameters.id==="T04"&&!("slot" in parameters&&value.targets[0].slot===parameters.slot)))return;
+         (parameters.id==="T04"&&!("slot" in parameters&&typeof parameters.slot==="number"&&
+           value.targets[0].slot===parameters.slot&&value.targets[0].cleared===true&&
+           sealedLayer(layer).slots[parameters.slot]?.material==="rock")))return;
     }
   }
   // A server-owned receipt must match the client-visible contract. A failed
   // projection is not evidence that the write failed; the caller retries its ID.
-  if(operation==="tap") parseStrikeOutcome(value);
+  if(operation==="tap"){
+    const {quota}=parseStrikeOutcome(value);
+    if(value.status==="ok"&&(quota.stampRemaining>3||quota.assistRemaining>3||
+       quota.remaining!==quota.stampRemaining+quota.assistRemaining))return;
+  }
   else if(operation==="damage") parseDamageOutcome(value);
-  else parseGonggongOutcome(value);
+  else if(parseGonggongOutcome(value).damage===0&&value.status==="ok")return;
   return value.status==="ok" ? value : {status:value.status};
 }
 

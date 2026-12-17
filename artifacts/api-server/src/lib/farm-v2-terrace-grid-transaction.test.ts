@@ -51,3 +51,18 @@ it("does not reconnect or repeat a native mutation when a commit acknowledgement
  expect(s.query.mock.calls.filter(([sql])=>sql.includes("as receipt"))).toHaveLength(1);
  expect(s.release).toHaveBeenCalledWith(true);
 });
+
+it("rolls back a business refusal and disallows impossible successful damage receipts",async()=>{
+ const denied=fixture({status:"daily_limit"});
+ expect(await createFarmTerraceGridTransaction(denied.connect,()=>env)(command)).toEqual({status:"daily_limit"});
+ expect(denied.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
+ for(const payload of [
+    {...receipt,damage:0},
+    {...receipt,barrier_left:121,cleared:false},
+    {...receipt,quota:{stamp_remaining:2,assist_remaining:0,remaining:3}},
+ ]){
+  const broken=fixture(payload);
+  expect(await createFarmTerraceGridTransaction(broken.connect,()=>env)(command)).toEqual({status:"unconfirmed"});
+  expect(broken.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
+ }
+});
