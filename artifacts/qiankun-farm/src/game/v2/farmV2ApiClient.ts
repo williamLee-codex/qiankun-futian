@@ -1,6 +1,7 @@
 import { choicePlanterSku, fruitShopTransport, validPlanterSelection } from "./farmTerraceFruitShopTransport.ts";
 import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
+import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
@@ -441,6 +442,8 @@ export function createFarmV2Api(input: {
         : [];
     });
   return {
+    readHeavenCapability: async () => (await request<{rankRead?:unknown}>("farm/v2/capabilities", "GET"))?.rankRead === true,
+    rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readTerraceCommerce: async () => {
       const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown}}>("farm/v2/capabilities", "GET");
       return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true };

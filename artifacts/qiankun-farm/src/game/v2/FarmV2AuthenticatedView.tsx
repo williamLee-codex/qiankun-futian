@@ -392,6 +392,17 @@ export function FarmV2AuthenticatedView(props: {
     }).catch(()=>{});
     return()=>{active=false;};
   },[terraceVisit,firstPurchaseApi]);
+  const [heavenEnabled,setHeavenEnabled]=useState(false);
+  const heavenVisit=hallVisit?.entry==="heaven";
+  useEffect(()=>{
+    let active=true;
+    setHeavenEnabled(false);
+    if(heavenVisit&&firstPurchaseApi) void firstPurchaseApi.readHeavenCapability().then(enabled=>{
+      if(active)setHeavenEnabled(enabled);
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[heavenVisit,firstPurchaseApi]);
+  const heavenTransport=heavenEnabled ? firstPurchaseApi?.rankTransport : undefined;
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
   const bonusTarget = useRef<HTMLButtonElement>(null);
@@ -925,7 +936,11 @@ export function FarmV2AuthenticatedView(props: {
       {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{
         fruitShop:fruitShopTransport ? back=><FarmFruitShopPanel transport={fruitShopTransport} onClose={back}/> : undefined,
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
-      }} interiors={meritTransport ? {...hallInteriors, merit: back => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : hallInteriors} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
+      }} interiors={{
+        ...hallInteriors,
+        ...(heavenTransport ? {heaven: back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={heavenTransport} onClose={back}/></Suspense>} : {}),
+        ...(meritTransport ? {merit: back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}),
+      }} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
