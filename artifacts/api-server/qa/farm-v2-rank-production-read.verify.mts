@@ -38,7 +38,7 @@ test("qualified board and peak can read only within BEGIN READ ONLY + rollback a
     assert(!JSON.stringify(out.body).includes(id));
     assert(!JSON.stringify(out.body).includes("private"));
     assert.equal(calls[0],"BEGIN READ ONLY");
-    assert(calls[3].startsWith("SELECT public.farm_v2_rank_read_"));
+    assert(calls[4].startsWith("SELECT public.farm_v2_rank_read_"));
     assert.deepEqual(calls.slice(-2),["ROLLBACK","release:false"]);
   }
 });

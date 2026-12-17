@@ -72,6 +72,7 @@ export function createFarmV2RankProductionRead(connect:()=>Promise<Conn>, previe
     try {
       c=await connect();
       await c.query("BEGIN READ ONLY");
+      await c.query("SET LOCAL search_path=pg_catalog");
       for(const [i,sig] of signatures.entries()){
         const row=(await c.query(attest,[sig])).rows[0];
         if(row?.allowed!==true || typeof row.definition!=="string" ||
