@@ -193,7 +193,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
   database:CandidateFriendDatabase;
   readAttestedIdentityPin:Parameters<typeof makeCandidateFriendLaunchVerifier>[0]["readAttestedIdentityPin"];
   verifySignedCandidateInvocation(request:Request, launchToken:string):Promise<TrustedCandidateCall|null>;
-  openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
+  openBoundJournal(input:{request:Request;launchToken:string;actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
       registerHeldChild?:CandidateRegisterChild; runAssetTransaction?:RunRestrictedAssetTransaction;
       verifyHeldGrant?:(claim:Readonly<CandidateHeldGrantScope>,reply:unknown)=>Promise<number|null>;
@@ -221,7 +221,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
          qaActors:scope.qaActors,expiresAt:Math.min(scope.lease.expires,scope.signedCoreProofExpires,scope.sessionExpires)},
      })(request,input.launchToken);
      if(!who||who.actorId!==scope.actorId||who.appId!==scope.appId)return null;
-     const journal=await deps.openBoundJournal({actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope:Object.freeze({...scope,sessionExpires:who.expiresAt})});
+     const journal=await deps.openBoundJournal({request,launchToken:input.launchToken,actorId:scope.actorId,requestId:input.requestId,kind:input.kind,scope:Object.freeze({...scope,sessionExpires:who.expiresAt})});
      if(!journal||journal.pool!==deps.database.pool||typeof journal.checkBatchFence!=="function"||
        typeof journal.readCommittedChild!=="function"||
        (typeof journal.recordCommittedEnd==="function"&&typeof journal.readAndSignFarmEvidence!=="function"))return null;
