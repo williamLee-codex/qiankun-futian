@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)]
- [ValidateSet('Commerce','EarthVoucher','PeriodicDelivery','MountainReadOnly','ClosedTerrace','PeakMailbox','ChestDelivery','ChestRace')][string]$Mode)
+ [ValidateSet('Commerce','EarthVoucher','PeriodicDelivery','MountainReadOnly','ClosedTerrace','PeakMailbox','ChestDelivery','ChestRace','PrimaryStrike','BreakSettlement')][string]$Mode)
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $root=Join-Path $env:TEMP ('farm-forward-pg17-'+[Guid]::NewGuid().ToString('N'))
@@ -7,12 +7,13 @@ New-Item -ItemType Directory $root | Out-Null
 $encoding=[Text.UTF8Encoding]::new($false)
 $mountain=$Mode -eq 'MountainReadOnly'
 $peak=$Mode -eq 'PeakMailbox'
+$sealedProof=$Mode -in ('PrimaryStrike','BreakSettlement')
 $chest=$Mode -in ('ChestDelivery','ChestRace')
 $stem=if($mountain){'farm_mountain_forward'}elseif($peak){'farm_peak_mailbox_forward'}else{'farm_fruit_fulfillment_forward'}
-$db=$stem+'_pg17'
-$guardDatabase=if($peak){'farm_terrace_sealed_local'}else{$stem+'_pg16'}
+$db=if($sealedProof){'farm_terrace_sealed_local'}else{$stem+'_pg17'}
+$guardDatabase=if($peak -or $sealedProof){'farm_terrace_sealed_local'}else{$stem+'_pg16'}
 $testRel=if($mountain){'qa/mountain/per-pot-forward.test.sql'}
- elseif($peak){'qa/terrace-664-server/sealed-terrain.pg16.sql'}
+ elseif($peak -or $sealedProof){'qa/terrace-664-server/sealed-terrain.pg16.sql'}
  else{'qa/terrace-shops/fruit-fulfillment-forward.test.sql'}
 $testPath=Join-Path $repo $testRel
 function Convert-GeneratedLocalGuard($text) {
@@ -68,6 +69,8 @@ if($peak){
  [IO.File]::WriteAllText((Join-Path $root 'coin-fixture.sql'),$bank.Substring(0,$marker),$encoding)
  $vars=@('-v','peak_source=1','-v','peak_mailbox=1','-v','mail_original=/qa-proof/original-mail.sql',
      '-v','common_mail_fixture=/qa-proof/core-mail-fixture.sql','-v','coin_tables=/qa-proof/coin-fixture.sql')
+}elseif($sealedProof){
+ $vars=if($Mode -eq 'PrimaryStrike'){@('-v','primary_tap=1')}else{@('-v','break_snapshot=1','-v','rank_chest_preparation=1')}
 }elseif($mountain){
  $vars=@('-v','canonical_only=1')
 }else{
