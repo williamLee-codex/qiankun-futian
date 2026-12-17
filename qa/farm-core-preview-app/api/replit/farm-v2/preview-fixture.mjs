@@ -26,12 +26,14 @@ export default async function handler(req,res) {
   const record=await call("admin/users/"+id);
   if(!record.ok)throw Error("test actor missing");
   const a=await record.json();
-  if(a.id!==id||a.email!==email||a.app_metadata?.farm_preview_fixture!==tag||typeof a.email_confirmed_at!=="string")
+  const fixed=e.FARM_V2_FIXED664_SCOPE==="1";
+  const matched=fixed?(/^farm-preview-fixed664-[a-f0-9]{24}@example\.invalid$/.test(a.email??"")&&a.app_metadata?.farm_preview_audience==="oh-fixed664-acceptance-20261217"&&a.app_metadata?.synthetic_preview===true&&a.role==="authenticated"):(a.email===email&&a.app_metadata?.farm_preview_fixture===tag);
+  if(a.id!==id||!matched||typeof a.email_confirmed_at!=="string")
    throw Error("invalid test actor");
   const password=randomBytes(32).toString("base64url")+"Aa7!";
   const changed=await call("admin/users/"+id,{method:"PUT",data:{password}});
   if(!changed.ok)throw Error("test secret reset failed");
-  const login=await call("token?grant_type=password",{admin:false,method:"POST",data:{email,password}});
+  const login=await call("token?grant_type=password",{admin:false,method:"POST",data:{email:a.email,password}});
   if(!login.ok)throw Error("test actor sign-in failed");
   const b=await login.json();
   if(b.user?.id!==id||typeof b.access_token!=="string")throw Error("wrong test actor");

@@ -5,7 +5,7 @@ import exchange from "./session.mjs";
 const deadline=Date.parse("2026-12-17T05:45:18.354Z");
 const browserHash="4439b80af99c912af08e27dc0780be4cc7a4e485d73f11a043151565270d0648";
 const browserBranch="xiaowei/farm-v2-oh-fixed664-core-20261217";
-const label="farm-oh-fixed664-preview-20261217-v1";
+const label="farm-oh-fixed664-preview-20261217-v2";
 const issuer="https://jfedyxmfnhghwvszsycg.supabase.co";
 const appId="qiankun-futian";
 const sha=v=>createHash("sha256").update(v).digest("hex");
