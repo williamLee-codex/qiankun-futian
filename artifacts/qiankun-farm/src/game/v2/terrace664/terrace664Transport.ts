@@ -22,7 +22,14 @@ export type TerraceQuota = {
 
 export type TerraceGonggong = { barrier: number; marks: number };
 
+export type TerraceLayerSummary = {
+  layer: number;
+  cleared: boolean;
+  remaining: number;
+};
+
 export type TerraceEventLog = {
+  code?: string;
   tier: 0 | 1 | 2 | 3 | 4;
   at: number;
   label: string;
@@ -32,12 +39,17 @@ export type TerraceEventLog = {
  * Everything the map renders. The server owns the sealed layout, the damage and
  * the marks; this snapshot is only ever read, never recomputed on the client.
  */
+export type TerraceMutationScope = { teamId: string; week: string; layer: number };
+
 export type TerraceSnapshot = {
+  teamId?: string;
   week: string;
   layer: number;
   buzhouOpen: boolean;
   clearedLayers: number;
   slots: readonly TerraceSlot[];
+  /** Optional per-layer record so the map can browse layers without re-cutting the grid. */
+  layers: readonly TerraceLayerSummary[];
   quota: TerraceQuota;
   marks: number;
   breaks: number;
@@ -71,7 +83,8 @@ export type TerraceGonggongOutcome = {
   status: "ok" | "daily_limit" | "closed" | "unconfirmed";
   damage: number;
   marks: number;
-  barrierLeft: number;
+  /** Gonggong is unbreakable; old previews may carry a display counter. */
+  barrierLeft: number | null;
 };
 
 export type TerraceBoardsSnapshot = {
@@ -95,10 +108,15 @@ export type TerraceQuests = {
 
 export type TerraceTransport = {
   read(): Promise<unknown>;
-  strike(input: { requestId: string; slot: number | null; auto: boolean }): Promise<unknown>;
-  activate(input: { requestId: string; id: TalismanCode }): Promise<unknown>;
-  useDamage(input: { requestId: string; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
-  gonggong(input: { requestId: string }): Promise<unknown>;
+  /**
+   * Read-only authoritative terrain for the team's current layer. Absent when
+   * the deployment has not mounted `GET farm/v2/terrace/fixed-grid`.
+   */
+  fixedGrid?(): Promise<unknown>;
+  strike(input: { requestId: string; scope?: TerraceMutationScope; slot: number | null; auto: boolean }): Promise<unknown>;
+  activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
+  useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
+  gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };
@@ -182,7 +200,9 @@ function events(value: unknown): TerraceEventLog[] {
     const event = object(entry);
     const tier = count(event.tier);
     if (tier > 4) throw new Error("INVALID_TERRACE_TIER");
-    return { tier: tier as 0 | 1 | 2 | 3 | 4, at: count(event.at), label: text(event.label) };
+    const code = event.sprite_code ?? event.code ?? event.event_code;
+    return { tier: tier as 0 | 1 | 2 | 3 | 4, at: count(event.at), label: text(event.label),
+      ...(code == null ? {} : { code: typeof code === "string" ? code : "" }) };
   });
 }
 
@@ -197,11 +217,16 @@ export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
   }
   const gonggong = object(source.gonggong);
   return {
+    ...(source.teamId===undefined ? {} : {teamId:text(source.teamId)}),
     week: text(source.week),
     layer: count(source.layer),
     buzhouOpen: source.buzhou_open === true,
     clearedLayers: count(source.cleared_layers),
     slots: slots(source.slots),
+    layers: source.layers === undefined ? [] : list(source.layers).map((entry) => {
+      const row = object(entry);
+      return { layer: count(row.layer), cleared: row.cleared === true, remaining: count(row.remaining) };
+    }),
     quota: quota(source.quota),
     marks: count(source.marks),
     breaks: count(source.breaks),
@@ -264,12 +289,12 @@ export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {
   const source = object(value);
   const status = text(source.status);
   if (!["ok", "daily_limit", "closed", "unconfirmed"].includes(status)) throw new Error("UNKNOWN_GONGGONG_STATUS");
-  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: 0 };
+  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: null };
   return {
     status: "ok",
     damage: count(source.damage),
     marks: count(source.marks),
-    barrierLeft: count(source.barrier_left),
+    barrierLeft: source.barrier_left === undefined ? null : count(source.barrier_left),
   };
 }
 
