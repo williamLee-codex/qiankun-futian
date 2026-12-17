@@ -91,6 +91,10 @@ RESET SESSION AUTHORIZATION;
 \ir terrace-native-chest.test.sql
 \quit
 \endif
+\if :{?native_closed_package}
+\ir terrace-native-closed-package.test.sql
+\quit
+\endif
 \if :{?seat_marks}
 \ir terrace-seat-mark-law.test.sql
 \quit
