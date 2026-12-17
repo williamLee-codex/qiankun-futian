@@ -17,7 +17,7 @@ try{
  const journal=await source("./candidate-journal.review.sql");
  await pg.exec(journal.replace(/DO \$boundary\$[\s\S]*?END \$boundary\$;/,""));
  await pg.exec("create role neondb_owner nologin noinherit; create role farm_v2_qa_friend_runtime nologin noinherit; create role farm_v2_qa_friend_verifier nologin noinherit");
- for(const f of ["farm-journal-issuer","farm-journal-issuer-deadline","farm-child-receipt-gateway","farm-committed-end-writer","farm-register-child","farm-asset-transaction"]){
+ for(const f of ["farm-journal-issuer","farm-journal-issuer-deadline","farm-child-receipt-gateway","farm-committed-end-writer","farm-register-child","farm-asset-transaction","farm-verified-hold-ingress"]){
    await pg.exec(await source("../farm-friend-isolated-neon/"+f+".review.sql"));
  }
  const localSql=hostedSql.replace("pg_catalog.current_database()='farm_friend_trade_qa'","true")

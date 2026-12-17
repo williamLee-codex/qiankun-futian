@@ -196,6 +196,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
   openBoundJournal(input:{actorId:string;requestId:string;kind:FriendBatchKind;scope:TrustedCandidateCall}):
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
       registerHeldChild?:CandidateRegisterChild; runAssetTransaction?:RunRestrictedAssetTransaction;
+      verifyHeldGrant?:(claim:Readonly<CandidateHeldGrantScope>,reply:unknown)=>Promise<number|null>;
       recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>;
       readAndSignFarmEvidence?:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string|null>})|null>;
 }){
@@ -238,7 +239,9 @@ export function composeNativeCandidatePlayerBatch(deps:{
           },
        }),
        async verifyHeldGrant(exact,reply){
-        const until=await scope.verifyHeldGrant(exact,reply);
+        const provider=journal.runAssetTransaction?journal.verifyHeldGrant:scope.verifyHeldGrant;
+        if(typeof provider!=="function")return null;
+        const until=await provider(exact,reply);
         return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires,who.expiresAt)?until:null;
        }});
      return {...scope,...journal,...child,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,

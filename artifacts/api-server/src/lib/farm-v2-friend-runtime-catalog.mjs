@@ -9,6 +9,7 @@ const allowed=[
  api+".read_committed_child(text,uuid,bigint)",
 ];
 const forbidden=[
+ api+".bind_candidate_hold(text,jsonb,text)",
  api+".issue_bound_capability(bytea,uuid,uuid,uuid,text,bigint)",
  api+".mark_committed_child(text,uuid,bigint,uuid,uuid,text,bigint)",
  "public.farm_v2_friend_batch_bind_verified_hold_candidate_v1(jsonb,text,text,text)",

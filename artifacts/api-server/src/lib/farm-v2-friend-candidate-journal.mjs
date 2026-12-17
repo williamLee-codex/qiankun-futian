@@ -1,3 +1,4 @@
+import {makeScopedCandidateHeldVerifier} from "./farm-v2-friend-held-ingress.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { makeCommittedEndEvidenceSigner, makeCommittedEndRecorder } from "./farm-v2-friend-committed-ack.mjs";
 const app="qiankun-futian",profile="fixed664-qa";
@@ -172,9 +173,18 @@ export function makeCandidateOpenBoundJournal({
    farmSign:authority.farmSign,farmFingerprint:authority.farmFingerprint,
    readCommittedChild,now,checkPrivateScope:checkEndScope,
   }):null;
+  const held=canConfirm?makeScopedCandidateHeldVerifier({
+   pins:{...endPins,marker:p.marker,issuerOrigin:"https://"+p.coreHost,keyId:authority.fingerprint,environmentSlug:profile},
+   key:authority.key,cap,attestedVerifierQuery:authority.attestedVerifierQuery,checkScope:checkEndScope,now,
+  }):null;
+  const verifyHeldGrant=held?async (claim,reply)=>{
+   if(claim?.actorId!==actorId||claim.parentId!==requestId||claim.kind!==kind||
+      !scope.qaActors.includes(claim.targetId)||!await checkEndScope())return null;
+   return held(claim,reply);
+  }:undefined;
   // Do not pass the launch token into the signed pair or database verifier.
   const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
   const readAndSignFarmEvidence=signer?(challenge,{launchToken:_,...pair})=>signer(challenge,pair):undefined;
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,runAssetTransaction,recordCommittedEnd,readAndSignFarmEvidence});
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,runAssetTransaction,verifyHeldGrant,recordCommittedEnd,readAndSignFarmEvidence});
  }
 }
