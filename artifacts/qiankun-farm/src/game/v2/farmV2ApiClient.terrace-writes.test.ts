@@ -59,7 +59,7 @@ it("replays a pending fruit order with the same id and clears it on the receipt"
   vi.stubGlobal("fetch", fetcher);
   const api = createFarmV2Api({ baseUrl: "https://farm.example/api", launchToken: "launch" });
   await api.terraceFruitShopTransport.read();
-  await expect(api.terraceFruitShopTransport.order("sku-1", 2)).rejects.toThrow("network down");
+  await expect(api.terraceFruitShopTransport.order("sku-1", 2, receipt.requestId)).rejects.toThrow("network down");
   const [pending] = api.terraceFruitShopTransport.pending!();
 
   await api.terraceFruitShopTransport.order(pending.sku, pending.quantity, pending.requestId);
@@ -140,3 +140,76 @@ it("restores a pending order after a reload so the retry keeps the same id", asy
     { sku: "sku-1", quantity: 1, requestId: kept.requestId });
   expect(after.terraceFruitShopTransport.pending!()).toEqual([]);
 });
+
+const originalId = "52000000-0000-4000-8000-000000000077";
+const otherId = "52000000-0000-4000-8000-000000000078";
+const fruitReceipt = {
+  status:"ordered", sku:"sku-1", label:"Item 1", grade:"F", quantity:2, periodKey:"W2026-12-14",
+  cost:{zhu:2,bodhi:0,creation:0}, balance:{zhuguo:98,putiguo:50,zaohuaguo:5},
+  piece:null, requestId:originalId,
+};
+const treasureReceipt = {...snapshot, slots:[null,"01",null]};
+const chestReceipt = {status:"opened",items:[{chest_id:otherId,reward:"T01",amount:1}],totals:{T01:1}};
+type Api = ReturnType<typeof createFarmV2Api>;
+const cases: Array<{
+  name:string; invalid:unknown; valid:unknown;
+  read:(api:Api)=>Promise<unknown>; write:(api:Api)=>Promise<unknown>; pending:(api:Api)=>unknown[];
+}> = [
+  ...[
+    {name:"fruit missing cost", invalid:{...fruitReceipt,cost:null}},
+    {name:"fruit different SKU", invalid:{...fruitReceipt,sku:"sku-2"}},
+    {name:"fruit different quantity", invalid:{...fruitReceipt,quantity:3}},
+    {name:"fruit different request ID", invalid:{...fruitReceipt,requestId:otherId}},
+  ].map(value=>({...value,valid:fruitReceipt,
+    read:(api:Api)=>api.terraceFruitShopTransport.read(),
+    write:(api:Api)=>api.terraceFruitShopTransport.order("sku-1",2,originalId),
+    pending:(api:Api)=>api.terraceFruitShopTransport.pending!()})),
+  {
+    name:"fruit correct lifetime SKU but wrong collectible", invalid:{...fruitReceipt,sku:"amethyst-tree",quantity:1,piece:"02"},
+    valid:{...fruitReceipt,sku:"amethyst-tree",quantity:1,piece:"01"},
+    read:(api:Api)=>api.terraceFruitShopTransport.read(),
+    write:(api:Api)=>api.terraceFruitShopTransport.order("amethyst-tree",1,originalId),
+    pending:(api:Api)=>api.terraceFruitShopTransport.pending!(),
+  },
+  ...[
+    {name:"treasure malformed slots", invalid:{...treasureReceipt,slots:[]}},
+    {name:"treasure different piece", invalid:snapshot},
+    {name:"treasure different echoed ID", invalid:{...treasureReceipt,requestId:otherId}},
+  ].map(value=>({...value,valid:treasureReceipt,
+    read:(api:Api)=>api.terraceTreasureTransport.read(),
+    write:(api:Api)=>api.terraceTreasureTransport.edit(2,"01",originalId),
+    pending:(api:Api)=>api.terraceTreasureTransport.pending!()})),
+  ...[
+    {name:"chest malformed reward", invalid:{...chestReceipt,items:[{}]}},
+    {name:"chest inconsistent totals", invalid:{...chestReceipt,totals:{T01:2}}},
+    {name:"chest different echoed ID", invalid:{...chestReceipt,id:otherId}},
+  ].map(value=>({...value,valid:chestReceipt,
+    read:(api:Api)=>api.terraceChestTransport.read(),
+    write:(api:Api)=>api.terraceChestTransport.open({tier:"X",mode:"one",id:originalId}),
+    pending:(api:Api)=>api.terraceChestTransport.pending!()})),
+];
+for(const test of cases) {
+  it(`retains the original journal through reload on a 2xx with ${test.name}`,async()=>{
+    const makeApi = () => createFarmV2Api({baseUrl:"https://farm.example/api",launchToken:"launch"});
+    const reading = test.name.startsWith("fruit") ? view :
+      test.name.startsWith("treasure") ? snapshot : {status:"ok",sealed:{F:0,L:0,X:1}};
+    const first=vi.fn().mockResolvedValueOnce(signIn()).mockResolvedValueOnce(Response.json(reading))
+      .mockResolvedValueOnce(Response.json(test.invalid));
+    vi.stubGlobal("fetch",first);
+    const before=makeApi();
+    await test.read(before);
+    await expect(test.write(before)).rejects.toThrow(/RESPONSE_INVALID|RECEIPT_INVALID/);
+    expect(test.pending(before)).toHaveLength(1);
+    const second=vi.fn().mockResolvedValueOnce(signIn()).mockResolvedValueOnce(Response.json(reading))
+      .mockResolvedValueOnce(Response.json(test.valid));
+    vi.stubGlobal("fetch",second);
+    const after=makeApi();
+    await test.read(after);
+    expect(test.pending(after)).toEqual(test.pending(before));
+    await test.write(after);
+    expect(first.mock.calls[2][1].headers["x-request-id"]).toBe(originalId);
+    expect(second.mock.calls[2][1].headers["x-request-id"]).toBe(originalId);
+    expect(second.mock.calls[2][1].body).toEqual(first.mock.calls[2][1].body);
+    expect(test.pending(after)).toEqual([]);
+  });
+}
