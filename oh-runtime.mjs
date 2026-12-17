@@ -3,7 +3,7 @@ const FARM_HOST = /^farm-v2-integration-release-c6f3778-[a-z0-9]+(?:-williamlee-
 const CORE_ORIGIN = /^https:\/\/farm-v2-test-core-20261216-[a-z0-9]+-williamlee-codexs-projects\.vercel\.app$/;
 const DB_HOST = "ep-dry-water-bimkql5d.c-5.ap-southeast-1.aws.neon.tech";
 const PROJECT = "prj_yHLoOaazys2QKouxgRwWox4czYRy";
-const BRANCH = "xiaowei/farm-v2-oh-long-preview-20261217";
+const BRANCH = "xiaowei/farm-v2-oh-roster-preview-20261217";
 
 export function resolveOhPreviewRuntime(env, now = Date.now()) {
   const deadline = Date.parse(env.FARM_V2_OH_UNTIL ?? "");
