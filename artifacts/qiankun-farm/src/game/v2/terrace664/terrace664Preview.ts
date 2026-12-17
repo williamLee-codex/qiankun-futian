@@ -24,13 +24,13 @@ import {
   type TerraceEvent,
 } from "./terrace664Spec";
 import {
-  buildLayer,
   layerCleared,
   remainingBarrier,
   strikeable,
   strikeableSlots,
   type LayerGeometry,
 } from "./terrace664Grid";
+import terrain from "./terrain-664-v1.json";
 import type { PlayerTeamRow } from "./terrace664Boards";
 import type {
   TerraceBoardsSnapshot,
@@ -69,16 +69,6 @@ function shuffle<T>(items: T[], random: () => number): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
-}
-
-function sealedMaterials(layer: number, random: () => number): { material: "soil" | "root" | "rock"; barrier: number }[] {
-  const spec = TERRACE_LAYERS.find((entry) => entry.layer === layer)!;
-  const bag: ("soil" | "root" | "rock")[] = [
-    ...Array<"soil">(spec.soil).fill("soil"),
-    ...Array<"root">(spec.root).fill("root"),
-    ...Array<"rock">(spec.rock).fill("rock"),
-  ];
-  return shuffle(bag, random).map((material) => ({ material, barrier: MATERIAL_BARRIER[material] }));
 }
 
 export function terraceBaseDamage(power: number, random: () => number): number {
@@ -130,16 +120,13 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
   const random = rng(options.seed ?? 919);
   const power = options.power ?? 48;
   const week = options.week ?? "preview";
-  const layers = TERRACE_LAYERS.map((spec) => {
-    const sealed = sealedMaterials(spec.layer, random);
-    const geometry = buildLayer(spec.layer);
-    geometry.slots = geometry.slots.map((cell, index) => ({
-      ...cell,
-      ...sealed[index],
-      cleared: sealed[index].barrier <= 0,
-    }));
-    return geometry;
-  });
+  const layers: LayerGeometry[] = terrain.layers.map(({ layer, columns, rows, tiles }) => ({
+    layer, cols: columns, rows,
+    slots: tiles.map(({ slot, row, col, kind }) => {
+      if (kind !== "soil" && kind !== "root" && kind !== "rock") throw new Error("UNKNOWN_TERRACE_MATERIAL");
+      return { slot, row, col, material: kind, barrier: MATERIAL_BARRIER[kind], cleared: false };
+    }),
+  }));
   const state: PreviewState = {
     layers,
     layer: 1,

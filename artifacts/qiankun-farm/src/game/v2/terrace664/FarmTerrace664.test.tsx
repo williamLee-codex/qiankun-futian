@@ -30,7 +30,12 @@ describe("天工仙境 664 地圖", () => {
     const before = Number(cells[0].textContent);
     fireEvent.click(cells[0]);
     await waitFor(() => expect(screen.getByText(/破障 \d+，印記 \+/)).toBeTruthy());
-    await waitFor(() => expect(Number(screen.getAllByRole("gridcell")[0].textContent)).toBeLessThan(before));
+    expect(before).toBeGreaterThan(0);
+    await waitFor(() => {
+      const cell = screen.getAllByRole("gridcell")[0];
+      const remaining = cell.getAttribute("data-cleared") === "yes" ? 0 : Number(cell.textContent);
+      expect(remaining).toBeLessThan(before);
+    });
   });
 
   it("auto 開荒 strikes without picking a cell and reports the quota", async () => {
