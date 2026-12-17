@@ -112,3 +112,31 @@ export function calculateFriendAssets(input:{
   }
   return {actorNext,ownerNext,nextInteractions,changedLands,successful,spiritBorrowDoubled};
 }
+
+/** No player JSON snapshot crosses the write boundary. Only the changes
+ * computed by the native engine and the original locked versions are sent. */
+export function createFriendAssetPatch(
+  plan:ReturnType<typeof calculateFriendAssets>,
+  input:Pick<Parameters<typeof calculateFriendAssets>[0],"rows"|"actorWarehouse"|"ownerWarehouse"|"kind"|"targetId"|"oneClick">,
+){
+  const invalid=()=>{throw new Error("FARM_FRIEND_QA_ASSET_PLAN_INVALID");};
+  if(!input.oneClick || plan.successful!==(plan.changedLands.length>0) ||
+     plan.changedLands.length>(input.kind==="ASSIST"?5:2))invalid();
+  const seen=new Set<number>();
+  const lands=plan.changedLands.map(land=>{
+    const id=land.landId;
+    const [row,...duplicated]=input.rows.filter(r=>r.landId===id);
+    if(!row || duplicated.length || row.userId!==input.targetId ||
+       seen.has(id) || id<(input.kind==="ASSIST"?1:2) || id>5)invalid();
+    seen.add(id);
+    const credit=(plan.actorNext.crops[id]??0)-(input.actorWarehouse.crops[id]??0);
+    const ownerCredit=(plan.ownerNext.crops[id]??0)-(input.ownerWarehouse.crops[id]??0);
+    if(![row.version,land.plantedQuantity,credit,ownerCredit].every(Number.isSafeInteger) ||
+       row.version<0||land.plantedQuantity<0||land.plantedQuantity>=row.plantedQuantity||
+       credit<1||ownerCredit<0||
+       (input.kind==="BORROW"&&ownerCredit!==0)||
+       (input.kind==="ASSIST"&&(land.plantedQuantity!==0||land.lifecycle!=="EMPTY")))invalid();
+    return {id,version:row.version,remaining:land.plantedQuantity,credit,ownerCredit};
+  });
+  return {lands,interaction:plan.nextInteractions};
+}

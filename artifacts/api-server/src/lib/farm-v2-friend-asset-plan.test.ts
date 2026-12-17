@@ -1,6 +1,6 @@
 import { createEmptyFarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import { expect, test } from "vitest";
-import { calculateFriendAssets } from "./farm-v2-friend-asset-plan";
+import { calculateFriendAssets, createFriendAssetPatch } from "./farm-v2-friend-asset-plan";
 import { createFriendInteractionState } from "../../../qiankun-farm/src/game/v2/friendInteractionRuntime";
 const now = Date.parse("2026-12-17T09:00:00+08:00");
 const hour = 3600000;
@@ -34,4 +34,17 @@ test("same snapshot only borrows from qualifying land and does not change target
  expect(plan.changedLands[0].plantedQuantity).toBe(7);
  expect(plan.ownerNext.crops).toEqual(warehouse.crops);
  expect(plan.nextInteractions.borrowSuccessCount).toBe(1);
+});
+
+test("scoped SQL receives only explicitly changed land versions, crop deltas and the daily receipt state",()=>{
+ const input={...base,kind:"ASSIST" as const};
+ const plan=calculateFriendAssets(input);
+ const patch=createFriendAssetPatch(plan,input);
+ expect(patch.lands).toEqual([
+  {id:1,version:0,remaining:0,credit:1,ownerCredit:10},
+  {id:2,version:0,remaining:0,credit:1,ownerCredit:10},
+ ]);
+ expect(patch.interaction.assistCooldownUntilByFriend[targetId]).toBe(now+24*hour);
+ expect(Object.keys(patch).sort()).toEqual(["interaction","lands"]);
+ expect(()=>createFriendAssetPatch(plan,{...input,rows:input.rows.slice(1)})).toThrow("FARM_FRIEND_QA_ASSET_PLAN_INVALID");
 });
