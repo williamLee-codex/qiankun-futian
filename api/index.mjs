@@ -4,7 +4,7 @@ const e = process.env;
 const runtime = resolveOhPreviewRuntime({
   ...e,
   FARM_V2_OH_UNTIL: "2026-12-17T05:45:18.354Z",
-  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-9bo8mb3gl-williamlee-codexs-projects.vercel.app",
+  FARM_V2_OH_CORE_ORIGIN: "https://farm-v2-test-core-20261216-proo7yu0h-williamlee-codexs-projects.vercel.app",
 });
 let application;
 if (runtime) {
