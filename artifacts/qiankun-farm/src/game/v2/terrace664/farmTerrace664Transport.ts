@@ -1,0 +1,72 @@
+import type { TalismanCode } from "./terrace664Spec";
+import type { TerraceTransport } from "./terrace664Transport";
+
+/**
+ * Client binding for the 664 grid. The paths mirror the approved prototype
+ * function names (`perform_tap`, `tian_mark_activate_at`, `tian_damage_use_at`,
+ * 共工 and the three boards); they are only reachable while the deployment sets
+ * FARM_V2_TERRACE_GRID_664_ENABLED, so no live request happens before the
+ * server side is released.
+ */
+export const TERRACE_664_BASE = "farm/v2/terrace/grid";
+
+type Scope = import("./terrace664Transport").TerraceMutationScope;
+const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot_not_strikeable",
+  "rock_required","no_obstacles","closed"]);
+
+export function terrace664PostPath(path:string) {
+  return ["tap","talisman","talisman/damage","gonggong"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
+}
+export function terrace664TerminalReceipt(result:unknown) {
+  return Boolean(result && typeof result==="object" && terminal.has(String((result as {status?:unknown}).status)));
+}
+
+export function terrace664Transport(
+  request: (path: string, method: "GET" | "POST", body?: unknown, originalRequestId?: string) => Promise<unknown>,
+  newRequestId: () => string,
+): TerraceTransport {
+  // One client instance is bound to its authenticated Farm session. Keep an
+  // ambiguous command separate from every other team/week/layer/target.
+  const pending = new Map<string,{id:string; flight?:Promise<unknown>}>();
+  function post(suffix:string,scope:Scope|undefined,body:object,offeredId:string) {
+    const maxLayer = suffix === "gonggong" || suffix === "talisman" ? 13 : 12;
+    if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) ||
+       scope.layer<1 || scope.layer>maxLayer || (suffix==="gonggong" && scope.layer!==13))
+      return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
+    const context={teamId:scope.teamId,week:scope.week,layer:scope.layer};
+    const key=JSON.stringify([suffix,context,body]);
+    let entry=pending.get(key);
+    if(!entry) {
+      if(pending.size>=128) return Promise.reject(new Error("FARM_TERRACE_PENDING_LIMIT"));
+      let id=offeredId || newRequestId();
+      if([...pending.values()].some(prior=>prior.id===id)) id=newRequestId();
+      if([...pending.values()].some(prior=>prior.id===id)) return Promise.reject(new Error("FARM_TERRACE_REQUEST_ID_COLLISION"));
+      entry={id};
+      pending.set(key,entry);
+    }
+    if(entry.flight) return entry.flight;
+    const record=entry;
+    record.flight=Promise.resolve().then(()=>request(
+      `${TERRACE_664_BASE}/${suffix}`,"POST",{requestId:record.id,...body,scope:context},record.id,
+    )).then(result=>{
+      if(terrace664TerminalReceipt(result)) {
+        pending.delete(key);
+      }
+      return result;
+    }).finally(()=>{record.flight=undefined;});
+    return record.flight;
+  }
+  return {
+    read: () => request(TERRACE_664_BASE, "GET"),
+    fixedGrid: () => request(`${TERRACE_664_BASE}/fixed-grid`, "GET"),
+    strike: ({ requestId, slot, auto,scope }) => post("tap",scope,{slot,auto},requestId),
+    activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
+    useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),
+    gonggong: ({ requestId,scope }) => post("gonggong",scope,{},requestId),
+    boards: () => request(`${TERRACE_664_BASE}/boards`, "GET"),
+    quests: () => request(`${TERRACE_664_BASE}/quests`, "GET"),
+  };
+}
+
+/** The only talismans with an approved effect may be spent from the map. */
+export const TERRACE_664_SPENDABLE: readonly TalismanCode[] = ["T01", "T03", "T04", "T06", "T11", "T12"];

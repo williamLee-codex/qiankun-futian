@@ -1,0 +1,195 @@
+.terrace664 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  color: #f3e7c9;
+}
+
+.terrace664__head h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+
+.terrace664__state {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #d8c7a1;
+}
+
+.terrace664__preview {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid #c08b3a;
+  border-radius: 0.25rem;
+  color: #c08b3a;
+  font-size: 0.7rem;
+}
+
+.terrace664__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.terrace664__tabs button,
+.terrace664__actions button {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #6b5a3a;
+  border-radius: 0.3rem;
+  background: #241d13;
+  color: inherit;
+  font-size: 0.78rem;
+}
+
+.terrace664__tabs button[aria-selected="true"],
+.terrace664__actions button[aria-pressed="true"] {
+  border-color: #c08b3a;
+  color: #f0c777;
+}
+
+.terrace664__layers {
+  display: flex;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.7rem;
+}
+
+.terrace664__layers li {
+  flex: 1;
+  padding: 0.1rem 0;
+  border: 1px solid #4a3d28;
+  border-radius: 0.2rem;
+  text-align: center;
+}
+
+.terrace664__layers li[data-state="done"] {
+  background: #3a2f1d;
+  color: #8c7c58;
+}
+
+.terrace664__layers li[data-state="current"] {
+  border-color: #c08b3a;
+  color: #f0c777;
+}
+
+.terrace664__art {
+  width: 100%;
+  max-height: 8rem;
+  object-fit: cover;
+  border-radius: 0.3rem;
+  opacity: 0.85;
+}
+
+.terrace664__terrain {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #9fd0a8;
+}
+
+.terrace664__terrain[data-terrain="unavailable"] {
+  color: #c8b58c;
+}
+
+.terrace664__terrain[data-terrain="drift"] {
+  color: #e28b7a;
+}
+
+.terrace664__grid {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.terrace664__grid[data-readonly="yes"] .terrace664__cell {
+  opacity: 0.86;
+}
+
+.terrace664__cell[data-water="yes"] {
+  border-color: #4a7f8c;
+}
+
+.terrace664__cell {
+  aspect-ratio: 1;
+  border: 1px solid #3d3222;
+  border-radius: 0.2rem;
+  background: #241d13;
+  color: inherit;
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.terrace664__cell[data-material="soil"] {
+  background: #4a3a22;
+}
+
+.terrace664__cell[data-material="root"] {
+  background: #3d2f1c;
+  border-color: #6b5330;
+}
+
+.terrace664__cell[data-material="rock"] {
+  background: #2c2c30;
+  border-color: #55555c;
+}
+
+.terrace664__cell[data-cleared="yes"] {
+  background: #1a1610;
+  color: #6a5c42;
+}
+
+.terrace664__cell:disabled {
+  opacity: 0.55;
+}
+
+.terrace664__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.terrace664__quota,
+.terrace664__message {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #d8c7a1;
+}
+
+.terrace664__message {
+  min-height: 1rem;
+  color: #f0c777;
+}
+
+.terrace664 h4 {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 0.8rem;
+  color: #c08b3a;
+}
+
+.terrace664 ul,
+.terrace664 ol {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+}
+
+.terrace664__boards,
+.terrace664__quests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* 手機：同一批格位轉置，中文不截字 */
+@media (max-width: 480px) {
+  .terrace664__cell {
+    min-width: 1.5rem;
+    font-size: 0.58rem;
+  }
+
+  .terrace664__tabs button,
+  .terrace664__actions button {
+    min-height: 2rem;
+  }
+}

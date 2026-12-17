@@ -2,6 +2,7 @@ import { choicePlanterSku, fruitShopTransport, validPlanterSelection } from "./f
 import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
+import type { TerraceTransport } from "./terrace664/terrace664Transport";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
@@ -445,9 +446,18 @@ export function createFarmV2Api(input: {
     readHeavenCapability: async () => (await request<{rankRead?:unknown}>("farm/v2/capabilities", "GET"))?.rankRead === true,
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    readOnlyTerrace: {
+      read: () => request<unknown>("farm/v2/terrace/grid", "GET"),
+      boards: () => request<unknown>("farm/v2/terrace/grid/boards", "GET"),
+      quests: () => request<unknown>("farm/v2/terrace/grid/quests", "GET"),
+      strike: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
+      activate: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
+      useDamage: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
+      gonggong: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
+    } satisfies TerraceTransport,
     readTerraceCommerce: async () => {
-      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown}}>("farm/v2/capabilities", "GET");
-      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true };
+      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown}}>("farm/v2/capabilities", "GET");
+      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true };
     },
     terraceFruitShopTransport: fruitShopTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),

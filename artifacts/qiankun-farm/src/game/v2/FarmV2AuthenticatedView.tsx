@@ -52,6 +52,7 @@ import { getSeedPack } from "./canonicalEconomyData";
 const HeavenInterior=lazy(()=>import("./FarmRankCandidatePanel").then(m=>({default:m.FarmRankCandidatePanel})));
 const MeritInterior=lazy(()=>import("./FarmMeritDashboard").then(m=>({default:m.FarmMeritDashboard})));
 const MountainInterior=lazy(()=>import("./FarmMountainReadOnly"));
+const TerraceGridInterior=lazy(()=>import("./terrace664/FarmTerrace664").then(m=>({default:m.FarmTerrace664})));
 const FriendsReleasedEntry=lazy(()=>import("./FarmFriendsReleasedEntry"));
 const hallLoading=(back:()=>void)=><div className="farm-v2-hall-loading">
   <p role="status">開啟介面中…</p>
@@ -382,7 +383,7 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
   const [hallVisit, setHallVisit] = useState<FarmHallVisit|null>(null);
-  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean}|null>(null);
+  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean;grid664:boolean}|null>(null);
   const terraceVisit=hallVisit?.entry==="terrace";
   useEffect(()=>{
     let active=true;
@@ -406,6 +407,7 @@ export function FarmV2AuthenticatedView(props: {
   const readMountainState=firstPurchaseApi?.readMountainState;
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
+  const terraceGridReader=firstPurchaseApi?.readOnlyTerrace;
   const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
   const [farmerOpen, setFarmerOpen] = useState(false);
@@ -937,6 +939,10 @@ export function FarmV2AuthenticatedView(props: {
       {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{
         fruitShop:fruitShopTransport ? back=><FarmFruitShopPanel transport={fruitShopTransport} onClose={back}/> : undefined,
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
+          grid:terraceGridReader ? back=><Suspense fallback={hallLoading(back)}>
+            <button type="button" onClick={back}>關閉仙緣梯田</button>
+            <TerraceGridInterior assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly/>
+          </Suspense> : undefined,
       }} interiors={{
         ...hallInteriors,
         ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState}/></Suspense>} : {}),
