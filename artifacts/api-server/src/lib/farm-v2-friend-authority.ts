@@ -111,6 +111,8 @@ export async function withFarmFriendAuthority<T>(
         [input.userId,input.requestId,"FRIEND:"+input.kind]);
       if(pending.rowCount) throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
     }
+    if(batch) await client.query("BEGIN");
+    try {
     await client.query(
       "INSERT INTO farm_v2_authorization_attempt(id,user_id,request_id,action,state) VALUES($1,$2,$5,$6,'OPEN'),($3,$4,$5,$6,'OPEN')",
       [
@@ -122,6 +124,17 @@ export async function withFarmFriendAuthority<T>(
         "FRIEND:" + input.kind,
       ],
     );
+    if(batch){
+      await client.query(
+        "INSERT INTO public.farm_v2_friend_batch_pair_v1(operation_id,target_operation_id,actor_id,target_id,parent_id,request_id,kind,day_start) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+        [operationId,targetOperationId,input.userId,input.targetId,batch.parentId,input.requestId,input.kind,batch.dayStart]);
+      // Ambiguous local COMMIT never proceeds to Core. Recovery can use this exact pair if it committed.
+      await client.query("COMMIT");
+    }
+    } catch(error) {
+      if(batch) await client.query("ROLLBACK").catch(()=>{});
+      throw error;
+    }
     registered = true;
     const grant = await call("begin");
     batchBeginResolved=true;
