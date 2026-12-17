@@ -17,6 +17,10 @@ BEGIN;
 COMMIT;
 \ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-delivery-v1-up.sql
 
+\if :{?native_layer_fruit}
+\ir terrace-native-layer-fruit.test.sql
+\quit
+\endif
 \if :{?native_mark_effects}
 \ir terrace-native-mark-effects.test.sql
 \quit

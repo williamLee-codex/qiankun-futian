@@ -31,6 +31,7 @@ DECLARE
  code text; label text; max_targets int; barrier_min int; barrier_max int; c record;
  v_occurrence uuid; picked record; plan jsonb:='[]'; before_count int; cleared_count int:=0;
  hit int; points int:=0; applied_rows int; receipt jsonb; previous farm_v2_terrace.native_obstacle_event_v1%ROWTYPE;
+ final_hit boolean; payout_ok boolean;
 BEGIN
  IF p_actor IS NULL OR p_team IS NULL OR p_week IS NULL OR p_at IS NULL OR NOT isfinite(p_at)
  OR p_layer IS NULL OR p_layer NOT BETWEEN 1 AND 12 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9._:-]{1,120}$'
@@ -70,12 +71,20 @@ BEGIN
  END LOOP;
  -- Refuse the entire triggering tap until the native layer-reward producer is
  -- present; do not consume the event or invalidate the initial tap.
- IF plan='[]'::jsonb OR cleared_count=before_count THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_LAYER_PAYOUT_REQUIRED'; END IF;
+ final_hit:=cleared_count=before_count;
+ IF plan='[]'::jsonb OR (final_hit
+   AND to_regprocedure('farm_v2_terrace.settle_native_layer_fruit_v1(uuid,text,uuid,date,smallint,timestamptz)') IS NULL)
+ THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_LAYER_PAYOUT_REQUIRED'; END IF;
  UPDATE farm_v2_terrace.live_tiles_v1 AS t SET barrier=(j->>'barrier_left')::int
  FROM jsonb_array_elements(plan) j WHERE (t.week,t.team_id,t.layer_no)=(p_week,p_team,p_layer)
  AND t.slot=(j->>'slot')::int AND t.barrier=(j->>'barrier_left')::int+(j->>'damage')::int;
  GET DIAGNOSTICS applied_rows=ROW_COUNT;
  IF applied_rows<>jsonb_array_length(plan) THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_TARGET_DRIFT'; END IF;
+ IF final_hit THEN
+  EXECUTE 'select farm_v2_terrace.settle_native_layer_fruit_v1($1,$2,$3,$4,$5,$6)'
+   INTO payout_ok USING p_actor,p_key,p_team,p_week,p_layer,p_at;
+  IF payout_ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_LAYER_SETTLEMENT_FAILED'; END IF;
+ END IF;
  INSERT INTO farm_v2_terrace.live_team_scores_v1 AS s(week,team_id,harmony) VALUES(p_week,p_team,points)
  ON CONFLICT(week,team_id) DO UPDATE SET harmony=s.harmony+excluded.harmony;
  v_occurrence:=gen_random_uuid();

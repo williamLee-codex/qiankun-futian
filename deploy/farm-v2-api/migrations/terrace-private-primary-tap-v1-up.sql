@@ -1,6 +1,6 @@
 -- Commit a canonical primary tap under the existing seat, receipt, team and
 -- score locks. The exact owner-owned effect resolver must be separately
--- installed and must settle event, treasure and layer payout in this same
+-- installed and must settle event and treasure in this same
 -- transaction. A missing or unverified resolver never spends a hit.
 BEGIN;
 CREATE FUNCTION farm_v2_terrace.commit_private_primary_tap_v1(
@@ -11,7 +11,7 @@ DECLARE
  atime timestamptz; day_key date; locked_slot smallint; seat_id smallint;
  barrier_before integer; barrier_after integer; base integer; rolled integer; hit integer;
  gain integer; score integer; marks_used integer; assist_used integer; assist_limit integer;
- primary_kind text; last_tile boolean; stamps_left integer; assists_left integer;
+ primary_kind text; last_tile boolean; payout_ok boolean; stamps_left integer; assists_left integer;
 BEGIN
  locked:=farm_v2_terrace.begin_clock_safe_tap_v1(p_actor,p_key,p_team,p_week,p_layer,p_slot,p_auto);
  IF locked->>'status'='replay' THEN RETURN locked->'receipt'; END IF;
@@ -69,7 +69,8 @@ BEGIN
  THEN RAISE EXCEPTION 'TERRACE_PRIMARY_AUTHORITY_UNCONFIRMED'; END IF;
  hit:=least(barrier_before,rolled);
  barrier_after:=barrier_before-hit;
- IF hit<=0 OR (last_tile AND barrier_after=0 AND effect->'layerRewardSettled' IS DISTINCT FROM 'true'::jsonb)
+ IF hit<=0 OR (last_tile AND barrier_after=0
+  AND to_regprocedure('farm_v2_terrace.settle_native_layer_fruit_v1(uuid,text,uuid,date,smallint,timestamptz)') IS NULL)
  THEN RAISE EXCEPTION 'TERRACE_PRIMARY_LAYER_PAYOUT_UNCONFIRMED'; END IF;
 
  score:=farm_v2_terrace.reserve_personal_score_v1(
@@ -80,6 +81,11 @@ BEGIN
  UPDATE farm_v2_terrace.live_tiles_v1 SET barrier=barrier_after
   WHERE (week,team_id,layer_no,slot,barrier)=(p_week,p_team,p_layer,locked_slot,barrier_before);
  IF NOT FOUND THEN RAISE EXCEPTION 'TERRACE_PRIMARY_TILE_CHANGED'; END IF;
+ IF last_tile AND barrier_after=0 THEN
+  EXECUTE 'select farm_v2_terrace.settle_native_layer_fruit_v1($1,$2,$3,$4,$5,$6)'
+   INTO payout_ok USING p_actor,p_key,p_team,p_week,p_layer,atime;
+  IF payout_ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'TERRACE_PRIMARY_LAYER_PAYOUT_UNCONFIRMED'; END IF;
+ END IF;
  stamps_left:=3-marks_used-CASE WHEN primary_kind='mark' THEN 1 ELSE 0 END;
  assists_left:=greatest(0,assist_limit-assist_used-CASE WHEN primary_kind='assist' THEN 1 ELSE 0 END);
  INSERT INTO farm_v2_terrace.live_seat_day_v1 AS q(week,team_id,seat_no,day,mark_taps,assist_taps)

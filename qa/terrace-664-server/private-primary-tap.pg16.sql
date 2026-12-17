@@ -7,6 +7,9 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-personal-score-receipts-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-clock-safe-tap-v1-up.sql
 \ir ../../lib/db/migrations/0002_farm_v2_game_baseline.sql
+\ir ../../lib/db/migrations/0015_farm_v2_terrace_fruit_shop.sql
+\ir ../../lib/db/migrations/0016_farm_v2_terrace_treasure_display.sql
+\ir ../../lib/db/migrations/0025_farm_v2_terrace_treasure_display_window.sql
 CREATE TABLE public.core_wallets(owner_id uuid PRIMARY KEY);
 \ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-awards-v1-up.sql
 CREATE FUNCTION public.farm_v2_resolve_verified_wallet_owner(p_user_id text) RETURNS uuid
@@ -18,6 +21,8 @@ $fixture$;
 REVOKE ALL ON FUNCTION public.farm_v2_resolve_verified_wallet_owner(text) FROM PUBLIC;
 \ir ../../deploy/farm-v2-api/migrations/terrace-native-chest-tap-source-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-break-week-snapshot-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-private-gonggong-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-private-layer-fruit-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-primary-tap-v1-up.sql
 
 DO $setup$
@@ -53,7 +58,7 @@ BEGIN
   PERFORM terrace_chest.seal_native_tap_v1(p_actor,p_key,NULL,NULL,NULL);
  END IF;
  RETURN jsonb_build_object('primaryOnly',true,'treasureSettled',p_key<>'bad-treasure','eventSettled',true,
-  'layerRewardSettled',p_key<>'last-without-reward','event',NULL,'baseStrike',136,'primaryDamage',204,
+  'event',NULL,'baseStrike',136,'primaryDamage',204,
   'marks',CASE WHEN p_kind='mark' THEN 2 ELSE 0 END);
 END $fixture$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.resolve_primary_tap_commit_authority_v1(
@@ -61,6 +66,7 @@ REVOKE ALL ON FUNCTION farm_v2_terrace.resolve_primary_tap_commit_authority_v1(
 DO $proof$
 DECLARE a constant uuid:='d3000000-0000-4000-8000-000000000010';
  t constant uuid:='d3000000-0000-4000-8000-000000000001';
+ missing_player constant uuid:='d3000000-0000-4000-8000-000000000011';
  w date; r jsonb;
 BEGIN
  SELECT week INTO w FROM farm_v2_terrace.live_clock_v1(clock_timestamp());
@@ -95,14 +101,20 @@ BEGIN
  THEN RAISE EXCEPTION 'PRIMARY_SCORE_OR_ROLLBACK_DRIFT'; END IF;
 
  UPDATE farm_v2_terrace.live_tiles_v1 SET barrier=0 WHERE week=w AND team_id=t AND layer_no=1 AND slot<>1;
+ INSERT INTO farm_v2_terrace.team_seats_v1(week,team_id,seat_no,occupant_id,occupant_team_lane,seated_at)
+ VALUES(w,t,2,missing_player,1,clock_timestamp());
  BEGIN
   PERFORM farm_v2_terrace.commit_private_primary_tap_v1(a,'last-without-reward',t,w,1::smallint,1::smallint,false);
   RAISE EXCEPTION 'UNSETTLED_LAYER_ACCEPTED';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_PRIMARY_LAYER_PAYOUT_UNCONFIRMED' THEN RAISE; END IF;
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_LAYER_PLAYER_UNVERIFIED' THEN RAISE; END IF;
  END;
- IF (SELECT count(*) FROM pg_temp.fixture_treasure_draw)<>2 THEN RAISE EXCEPTION 'PRIMARY_LAYER_ROLLBACK_LEAK'; END IF;
+ IF (SELECT count(*) FROM pg_temp.fixture_treasure_draw)<>2
+ OR EXISTS(SELECT FROM public.farm_v2_terrace_fruit_grants)
+ THEN RAISE EXCEPTION 'PRIMARY_LAYER_ROLLBACK_LEAK'; END IF;
+ DELETE FROM farm_v2_terrace.team_seats_v1 WHERE (week,team_id,occupant_id)=(w,t,missing_player);
  r:=farm_v2_terrace.commit_private_primary_tap_v1(a,'last-with-reward',t,w,1::smallint,1::smallint,false);
  IF r->>'damage' IS DISTINCT FROM '46' OR r#>>'{quota,stamp_remaining}' IS DISTINCT FROM '0'
+ OR (SELECT zhu FROM public.farm_v2_terrace_fruit_grants WHERE user_id=a) IS DISTINCT FROM 6
  THEN RAISE EXCEPTION 'PRIMARY_LAST_TILE_WRONG'; END IF;
  r:=farm_v2_terrace.commit_private_primary_tap_v1(a,'assist',t,w,2::smallint,NULL,true);
  IF r->>'kind' IS DISTINCT FROM 'assist' OR r->>'marks' IS DISTINCT FROM '0' OR

@@ -18,7 +18,7 @@ CREATE FUNCTION farm_v2_terrace.commit_private_damage_spell_v1(
 DECLARE
  clock_row record; atime timestamptz; target record; expected smallint;
  q jsonb; old jsonb; item text; plan jsonb:='[]'::jsonb; hit int; total_damage int:=0;
- complete_count int; active_count int; used int; left_ int; used_cap int;
+ complete_count int; active_count int; used int; left_ int; used_cap int; final_hit boolean; payout_ok boolean;
 BEGIN
  IF p_layer IS NULL OR p_layer NOT BETWEEN 1 AND 12 OR p_spell IS NULL OR p_spell NOT IN('T04','T06')
  OR (p_spell='T04')<>(p_slot IS NOT NULL) OR (p_slot IS NOT NULL AND p_slot<0)
@@ -55,7 +55,9 @@ BEGIN
   plan:=plan||jsonb_build_array(jsonb_build_object('slot',target.slot,'damage',hit,'barrier_left',left_,'cleared',left_=0));
  END LOOP;
  IF plan='[]'::jsonb THEN RETURN jsonb_build_object('status',CASE WHEN p_spell='T04' THEN 'rock_required' ELSE 'no_obstacles' END); END IF;
- IF complete_count=active_count THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
+ final_hit:=complete_count=active_count;
+ IF final_hit AND to_regprocedure('farm_v2_terrace.settle_native_layer_fruit_v1(uuid,text,uuid,date,smallint,timestamptz)') IS NULL
+ THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
  used_cap:=CASE WHEN p_spell='T04' THEN 3 ELSE 2 END;
  SELECT count(*) INTO used FROM farm_v2_terrace.native_damage_spell_uses_v1
   WHERE (actor_id,week,spell)=(p_actor,p_week,p_spell);
@@ -73,6 +75,11 @@ BEGIN
   AND t.slot=(j->>'slot')::int AND t.barrier=(j->>'barrier_left')::int+(j->>'damage')::int;
  GET DIAGNOSTICS complete_count=ROW_COUNT;
  IF complete_count<>jsonb_array_length(plan) THEN RAISE EXCEPTION 'TERRACE_DAMAGE_TARGET_DRIFT'; END IF;
+ IF final_hit THEN
+  EXECUTE 'select farm_v2_terrace.settle_native_layer_fruit_v1($1,$2,$3,$4,$5,$6)'
+   INTO payout_ok USING p_actor,p_key,p_team,p_week,p_layer,atime;
+  IF payout_ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'TERRACE_DAMAGE_LAYER_PAYOUT_UNCONFIRMED'; END IF;
+ END IF;
  INSERT INTO farm_v2_terrace.live_team_scores_v1 AS s(week,team_id,harmony) VALUES(p_week,p_team,total_damage)
   ON CONFLICT(week,team_id) DO UPDATE SET harmony=s.harmony+excluded.harmony;
  INSERT INTO farm_v2_terrace.native_damage_spell_uses_v1 VALUES(p_actor,p_key,p_week,p_team,p_spell,atime);
