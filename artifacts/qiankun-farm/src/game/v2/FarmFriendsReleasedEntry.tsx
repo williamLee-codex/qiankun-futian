@@ -101,7 +101,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
  async function batch(kind:FriendActionKind) {
   const transport=proof?.batch;
   if(!transport||sending.current||visiting.current||
-     (!transport.pending(kind)&&(data?.batchUnlock?.effectiveFriendCount??-1)<friendBatchRequired[kind]))return;
+     (!transport.pending(kind)&&(data?.batchUnlock?.effectiveFriendCount??data?.friends.length??0)<friendBatchRequired[kind]))return;
   sending.current=true;setActionBusy(true);setNotice("");
   try{
    const r=await transport.act(kind);

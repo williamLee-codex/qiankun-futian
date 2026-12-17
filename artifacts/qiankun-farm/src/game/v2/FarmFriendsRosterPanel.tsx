@@ -7,7 +7,6 @@ import {FarmFriendsRosterRules} from "./FarmFriendsRosterRules";
 import "./farmFriendsRosterPanel.css";
 import rosterDesktop from "./roster-art/desktop.webp";
 import rosterMobile from "./roster-art/mobile.webp";
-import { farmFriendThreshold } from "./farmFriendThresholds";
 
 type Mode = "desktop" | "mobile";
 type Destination = "cave" | "BORROW" | "ASSIST";
@@ -56,6 +55,8 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
   const originalPage=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query});
   const page=props.verifiedStatusById?{...originalPage,rows:originalPage.rows.map(row=>attachReleasedStatus(row,props.verifiedStatusById))}:originalPage;
   const summary=mutualVisitSummary(props.verifiedStatusById?data.friends.map(row=>attachReleasedStatus(row,props.verifiedStatusById)):data.friends);
+  const batchCount=data.batchUnlock?.effectiveFriendCount??summary.friendCount;
+  const assistOpen=batchCount>=friendBatchRequired.ASSIST, borrowOpen=batchCount>=friendBatchRequired.BORROW;
   const [tab,setTab]=useState<"roster"|"rules">("roster");
   const [focusedDay,setFocusedDay]=useState<{id:string;date:string}|null>(null);
   const dayIndex=focusedDay ? data.farmDates.indexOf(focusedDay.date) : -1;
@@ -128,17 +129,19 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
     <label className="farm-friend-search"><span className="sr-only">搜尋仙友</span><input value={props.query} placeholder="搜尋仙友" type="search" onChange={e=>props.onSearch(e.currentTarget.value)}/></label>
     <button className="farm-friends-invite farm-friends-hit" type="button" disabled={busy||!data.invitationEnabled||!props.onInvite} aria-label="一鍵邀請來訪" onClick={props.onInvite}/>
     <button className="farm-friends-refresh farm-friends-hit" type="button" disabled={busy} aria-label="重新讀取" onClick={props.onRefresh}/>
-    {props.batch&&<div className="farm-friends-batch" aria-label="好友批次操作">
+    <div className="farm-friends-batch" aria-label="好友批次操作">
       {(["ASSIST","BORROW"] as const).map(kind=>{
         const label=kind==="ASSIST"?"一鍵協助收成":"一鍵借運";
-        const count=data.batchUnlock?.effectiveFriendCount, needed=friendBatchRequired[kind];
-        const pending=props.batch!.pending(kind), locked=count===undefined||count<needed;
-        return <button type="button" key={kind} data-friend-batch={kind} disabled={busy||(locked&&!pending)}
-          onClick={()=>props.batch!.act(kind)}>
-          {label}{pending?" · 查核":locked?` · 鎖定 ${count??"—"}/${needed}`:""}
+        const needed=friendBatchRequired[kind], open=batchCount>=needed, missing=needed-batchCount;
+        const pending=props.batch?.pending(kind)??false;
+        const reason=open?label+"全部符合資格的仙友":`需 ${needed} 位仙友，目前 ${batchCount} 位，尚差 ${missing} 位`;
+        return <button type="button" key={kind} data-friend-batch={kind} data-batch-state={open?"open":"locked"}
+          disabled={busy||!open||!props.batch} aria-label={`${label}：${reason}`} title={reason}
+          onClick={()=>props.batch?.act(kind)}>
+          {label}{pending?" · 查核":open?"":` · ${batchCount}/${needed}`}
         </button>;
       })}
-    </div>}
+    </div>
     {mode==="desktop" ? <table className="farm-friends-table farm-friends-rows" aria-label="仙友名冊">
       <thead className="sr-only"><tr>{headings.map((name)=><th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{slots(page.slots).map(i=>{
@@ -155,7 +158,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
       <button className="farm-friends-hit" type="button" aria-label="上一頁" disabled={page.page<=1} onClick={()=>props.onPage(page.page-1)}/>
       <output aria-live="polite" aria-label="目前與總頁數"><span>{page.page}</span><span className="sr-only">／</span><span>{page.totalPages}</span></output>
       <button className="farm-friends-hit" type="button" aria-label="下一頁" disabled={page.page>=page.totalPages} onClick={()=>props.onPage(page.page+1)}/>
-      <span className="sr-only" data-friend-threshold={props.statsVerified===false?"unverified":farmFriendThreshold(summary.friendCount).openMet?"open":"closed"}>有效仙友 {props.statsVerified===false?"未核對":summary.friendCount+" 位，"+farmFriendThreshold(summary.friendCount).label}</span>
+      <span className="sr-only" data-friend-threshold={props.statsVerified===false?"unverified":borrowOpen?"borrow-open":assistOpen?"assist-open":"locked"}>有效仙友 {props.statsVerified===false?"未核對":`${batchCount} 位，一鍵協助收成${assistOpen?"已開啟":`尚差 ${friendBatchRequired.ASSIST-batchCount} 位`}，一鍵借運${borrowOpen?"已開啟":`尚差 ${friendBatchRequired.BORROW-batchCount} 位`}`}</span>
     </div>
     <span className={"farm-friend-day-result"+(message?"":" sr-only")} role="status">{message}</span>
     </>}
