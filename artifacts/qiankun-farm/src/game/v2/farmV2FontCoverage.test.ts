@@ -19,6 +19,8 @@ function sourceFiles(path: string): string[] {
   return readdirSync(path).flatMap(name => {
     const next = join(path, name);
     if (statSync(next).isDirectory()) return name === "node_modules" ? [] : sourceFiles(next);
+    // Test names never reach the screen, so they must not inflate the subset.
+    if (/\.test\.(ts|tsx)$/.test(name)) return [];
     return /\.(ts|tsx|css|html)$/.test(name) ? [next] : [];
   });
 }

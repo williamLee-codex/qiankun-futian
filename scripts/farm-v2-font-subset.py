@@ -32,7 +32,7 @@ def charset() -> set[str]:
         for table in font["cmap"].tables:
             chars |= {chr(cp) for cp in table.cmap}
     for path in (ROOT / "artifacts/qiankun-farm/src").rglob("*"):
-        if path.suffix in {".ts", ".tsx", ".css", ".html"}:
+        if path.suffix in {".ts", ".tsx", ".css", ".html"} and not path.name.endswith((".test.ts", ".test.tsx")):
             chars |= set(path.read_text(encoding="utf-8", errors="ignore"))
     return {c for c in chars if c.isprintable() and c not in "\n\r\t"}
 
