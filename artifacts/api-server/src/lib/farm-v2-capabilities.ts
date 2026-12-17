@@ -15,7 +15,7 @@ export type FarmV2Capabilities = {
   talisman: boolean;
   merit: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean; grid664LiveRead: boolean; grid664Writes: boolean; chestOpen: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean; grid664LiveRead: boolean; grid664Writes: boolean; chestOpen: boolean; eventLive: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -51,6 +51,7 @@ export function readFarmV2Capabilities(
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
       grid664LiveRead: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED),
+      eventLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED),
       grid664Writes: enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && farmTerraceGridWritePin(env) !== undefined,
       chestOpen: enabled(env.FARM_V2_TERRACE_CHEST_ENABLED) &&
         (env.VERCEL_ENV === "production" || (env.VERCEL_ENV === "preview" && enabled(env.FARM_V2_TERRACE_CHEST_NATIVE_ONLY))) &&
