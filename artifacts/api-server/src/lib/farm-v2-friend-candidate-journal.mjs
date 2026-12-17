@@ -88,6 +88,23 @@ export function makeCandidateOpenBoundJournal({pool,ambientPools,verifyPoolBindi
    const c=state.client;
    return (await call("check-lock",null,c))===true;
   }
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence});
+  // Internal receipt recovery read only. No app-table privileges are needed.
+  async function readCommittedChild(targetId,dayStart){
+   if(!id.test(targetId??"")||targetId===actorId||!scope.qaActors.includes(targetId)||
+      !Number.isSafeInteger(dayStart)||dayStart<0||!await live())deny();
+   const q=await pool.query("select farm_v2_friend_candidate_journal_v1.read_committed_child($1,$2::uuid,$3::bigint) as out",
+     [opaque,targetId,dayStart]);
+   if(q.rows?.length!==1||!await live())deny();
+   const x=q.rows[0].out;
+   if(x===null)return null;
+   const r=x?.receipt;
+   if(!id.test(x?.operationId??"")||!id.test(x?.targetOperationId??"")||x.operationId===x.targetOperationId||
+      typeof x.coreSettled!=="boolean"||r?.oneClick!==true||typeof r.successful!=="boolean"||
+      !Array.isArray(r.landIds)||r.landIds.length>(kind==="ASSIST"?5:2)||r.successful!==(r.landIds.length>0)||
+      r.landIds.some(v=>!Number.isInteger(v)||v<(kind==="ASSIST"?1:2)||v>5)||new Set(r.landIds).size!==r.landIds.length)deny();
+   return Object.freeze({operationId:x.operationId,targetOperationId:x.targetOperationId,coreSettled:x.coreSettled,
+      receipt:Object.freeze({oneClick:true,successful:r.successful,landIds:Object.freeze([...r.landIds])})});
+  }
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild});
  }
 }

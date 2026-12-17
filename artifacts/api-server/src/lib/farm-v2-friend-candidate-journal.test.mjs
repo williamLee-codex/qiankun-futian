@@ -66,3 +66,23 @@ for(const mode of ["success","failed-callback","contended","lost-lock"])test(mod
  assert.deepEqual(calls.at(-2),["tx",mode==="success"?"COMMIT":"ROLLBACK"]);
  assert.deepEqual(calls.at(-1),["tx","release:"+(mode==="failed-callback"||mode==="lost-lock")]);
 });
+
+test("bound receipt read sends only issued credential, target and day, and rejects swapped target",async()=>{
+ const targetId="55222222-aaaa-4aaa-8222-111111111111";
+ const operationId="55777777-aaaa-4aaa-8777-111111111111",targetOperationId="55888888-aaaa-4aaa-8888-111111111111";
+ const day=Date.UTC(2026,11,16,21), calls=[];
+ const pool={connect(){throw Error("not needed");},async query(sql,args){
+  assert.match(sql,/read_committed_child\(\$1,\$2::uuid,\$3::bigint\)/);
+  calls.push(args);
+  return {rows:[{out:{operationId,targetOperationId,coreSettled:true,
+    receipt:{successful:true,oneClick:true,landIds:[1]}}}]};
+ }};
+ const open=makeCandidateOpenBoundJournal({pool,ambientPools:[{},{}],now:()=>n,
+   loadPinnedScope:async()=>p,verifyPoolBinding:async()=>true,
+   issueJournalCapability:async()=>({opaque,actorId,requestId,kind:"ASSIST",marker,expiresAt:n+12000})});
+ const bound=await open({actorId,requestId,kind:"ASSIST",scope:{...scope,qaActors:[actorId,targetId]}});
+ await assert.rejects(bound.readCommittedChild(actorId,day));
+ assert.deepEqual(await bound.readCommittedChild(targetId,day),
+  {operationId,targetOperationId,coreSettled:true,receipt:{oneClick:true,successful:true,landIds:[1]}});
+ assert.deepEqual(calls,[[opaque,targetId,day]]);
+});
