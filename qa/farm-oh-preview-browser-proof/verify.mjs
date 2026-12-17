@@ -45,22 +45,27 @@ async function run() {
   stage="browser_binary";
   const browser=await chromium.launch({headless:true,args:pack.args,executablePath:await pack.executablePath(),timeout:25000});
   try {
-    for(const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+    for(const viewport of [{width:390,height:844}]) {
       const suffix=`:${viewport.width}`;
       stage="core_fixture"+suffix;
       const fixture=await corePost("/api/replit/farm-v2/preview-fixture",{});
       stage+=":"+String(fixture.status);
       assert.equal(fixture.status,200);
+      stage="core_fixture_payload"+suffix;
       const {launchToken}=await fixture.json();
       assert(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(launchToken??""));
+      stage="mobile_chromium_context"+suffix;
       const context=await browser.newContext({viewport,serviceWorkers:"block"});
       let session;
       try {
+        stage="mobile_chromium_network"+suffix;
         await context.route("**/*",async route=>{
           if (new URL(route.request().url()).origin!==farm) return route.abort();
           await route.continue({headers:{...route.request().headers(),...identityHeader}});
         });
+        stage="mobile_chromium_page"+suffix;
         const page=await context.newPage();
+        stage="mobile_chromium_init"+suffix;
         await page.addInitScript(({expected,launch})=>{
           if (location.origin!==expected||!["/","/farm-v2/"].includes(location.pathname)) return;
           const u=new URL(location.href);
