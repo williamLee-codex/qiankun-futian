@@ -1,9 +1,9 @@
 
 import assert from "node:assert/strict"; import {createHmac} from "node:crypto"; import {getVercelOidcToken} from "@vercel/oidc"; import pack from "@sparticuz/chromium"; import {chromium} from "playwright-core";
-const e=process.env,F="https://farm-v2-integration-release-c6f3778-2qu1s53wd.vercel.app",C="https://farm-v2-test-core-20261216-6b7cmztyt-williamlee-codexs-projects.vercel.app", expires=Date.parse("2026-12-17T05:16:42.470Z"); let stage="guard";
+const e=process.env,F="https://farm-v2-integration-release-c6f3778-li4hm608u.vercel.app",C="https://farm-v2-test-core-20261216-4latylphx-williamlee-codexs-projects.vercel.app", expires=Date.parse("2026-12-17T05:16:42.470Z"); let stage="guard";
 try{
 assert.equal(e.VERCEL_ENV,"preview");assert.equal(e.VERCEL_PROJECT_ID,"prj_yHLoOaazys2QKouxgRwWox4czYRy");assert.equal(e.VERCEL_GIT_COMMIT_REF,"xiaowei/farm-v2-oh-long-proof-20261217");assert(expires-Date.now()>60*60000);
-const oidc={"x-vercel-trusted-oidc-idp-token":await getVercelOidcToken()};const t=createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update("farm-oh-neon-preview-20261217-v1:2:"+expires).digest("base64url");
+const oidc={"x-vercel-trusted-oidc-idp-token":await getVercelOidcToken()};const t=createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update("farm-oh-neon-preview-20261217-v1:3:"+expires).digest("base64url");
 const path="/api/oh/access",session="/api/farm/v2/session",state="/api/farm/v2/state";
 const raw=(h,p,init={})=>fetch(h+p,{...init,headers:{...oidc,...init.headers},redirect:"error",signal:AbortSignal.timeout(16000)});
 stage="ready";let ready=false;for(let i=0;i<25&&!ready;i++){ready=(await raw(F,"/api/healthz/ready").catch(()=>null))?.status===200;if(!ready)await new Promise(r=>setTimeout(r,4000));} assert(ready);
