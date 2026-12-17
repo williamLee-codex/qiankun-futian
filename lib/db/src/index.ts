@@ -1,3 +1,4 @@
+import {farmFriendQaConnectionConfig,type FarmFriendQaRole} from "./farm-friend-qa-connection";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
@@ -31,6 +32,17 @@ export function createDatabaseConnection(
   });
   pool.on("error", () => console.error("PG_POOL_IDLE_CONNECTION_FAILED"));
   return { pool, db: drizzle(pool, { schema }) };
+}
+
+/** Keeps candidate pool sizes separate from the one-client production pool. */
+export function createDedicatedFarmFriendQaConnection(role:FarmFriendQaRole) {
+  const config=farmFriendQaConnectionConfig(process.env,role);
+  if(!config)return null;
+  const scopedPool=new Pool(config);
+  // These diagnostics must never include the driver's connection metadata.
+  scopedPool.on("connect",(c)=>c.on("error",()=>console.error("FARM_QA_CLIENT_ERROR")));
+  scopedPool.on("error",()=>console.error("FARM_QA_POOL_ERROR"));
+  return {pool:scopedPool,db:drizzle(scopedPool,{schema})};
 }
 
 export const { pool, db } = createDatabaseConnection();
