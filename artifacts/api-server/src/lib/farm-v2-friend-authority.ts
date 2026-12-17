@@ -1,4 +1,5 @@
 export type CandidateHeldGrantScope={actorId:string;targetId:string;kind:"ASSIST"|"BORROW";parentId:string;requestId:string;dayStart:number;operationId:string;targetOperationId:string;nonce:string};
+export type CandidateHeldEndScope=Omit<CandidateHeldGrantScope,"nonce">&{launchToken:string};
 import { friendBatchChildId } from "./farm-v2-borrow-all";
 import { farmV2PlatformFetch } from "./farm-v2-platform-fetch";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -14,7 +15,7 @@ export async function withFarmFriendAuthority<T>(
     kind: "BORROW" | "ASSIST";
     batch?: { parentId:string; dayStart:number };
     // Trusted server constructor only; never an HTTP/request field.
-    candidate?:{ coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null> };
+    candidate?:{ coreOrigin:string; live:()=>Promise<boolean>; verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>; settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean> };
   },
   run: (candidateHoldValidUntil?:number) => Promise<T>,
 ) {
@@ -26,7 +27,7 @@ export async function withFarmFriendAuthority<T>(
     throw new Error("INVALID_FRIEND_REQUEST");
   const batch=input.batch;
   const candidate=input.candidate;
-  if(candidate && (!batch || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
+  if(candidate && (!batch || typeof candidate.settleHeldChild!=="function" || process.env.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1!=="1" ||
       process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="fixed664-qa" ||
       process.env.VERCEL_PROJECT_ID!=="prj_yHLoOaazys2QKouxgRwWox4czYRy" ||
       process.env.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1!=="0" ||
@@ -60,6 +61,7 @@ export async function withFarmFriendAuthority<T>(
     const { base, secret } = farmV2PlatformConnection();
     const headers=farmV2OperationBridgeHeaders(input.launchToken,secret);
     if(batch && !headers["x-farm-v2-shared-secret"]) throw new Error("FARM_FRIEND_AUTHORITY_UNAVAILABLE");
+    if(candidate && phase==="end")throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
     const heldBegin=batch && phase==="begin";
     if(candidate && (candidate.coreOrigin!==base.origin || base.protocol!=="https:" ||
        (phase==="begin" && !await candidate.live())))throw new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
@@ -84,7 +86,7 @@ export async function withFarmFriendAuthority<T>(
       const denied=await response.json().catch(()=>null) as {error?:string}|null;
       if(denied?.error && ["FRIEND_BATCH_LOCKED","FARM_BATCH_MEMBERSHIP_BUSY","BORROW_ALL_FARM_DAY_ROLLED"].includes(denied.error)){
         // Core explicitly reports a rolled-back RPC. End can tombstone these exact IDs.
-        batchMaySettle=true;
+        if(!candidate)batchMaySettle=true;
         throw new Error(denied.error);
       }
     }
@@ -186,7 +188,16 @@ export async function withFarmFriendAuthority<T>(
           "UPDATE farm_v2_authorization_attempt SET state='SETTLED',settled_at=now() WHERE id=ANY($1::uuid[]) AND state='OPEN'",
           [participants.map((p) => p.operationId)],
         );
-        await call("end");
+        if(candidate && batch){
+          const settled=await candidate.settleHeldChild(Object.freeze({
+            actorId:input.userId,targetId:input.targetId,kind:input.kind,
+            parentId:batch.parentId,dayStart:batch.dayStart,requestId:input.requestId,
+            operationId,targetOperationId,launchToken:input.launchToken,
+          }));
+          if(settled!==true)throw new Error("FARM_FRIEND_BATCH_RECOVERY_REQUIRED");
+        }else{
+          await call("end");
+        }
         await client.query(
           "UPDATE farm_v2_authorization_attempt SET core_settled_at=now() WHERE id=ANY($1::uuid[])",
           [participants.map((p) => p.operationId)],

@@ -1,7 +1,7 @@
 import {pool} from "@workspace/db";
 import {startOfFarmDay} from "../../../qiankun-farm/src/game/v2/timeRuntime";
 import {friendBatchChildId,type BatchChildAction,type FriendBatchKind} from "./farm-v2-borrow-all";
-import {withFarmFriendAuthority,type CandidateHeldGrantScope} from "./farm-v2-friend-authority";
+import {withFarmFriendAuthority,type CandidateHeldGrantScope,type CandidateHeldEndScope} from "./farm-v2-friend-authority";
 import {mutateFarmV2FriendBatchCandidate,type FriendBatchCandidateLease} from "./farm-v2-friend-actions";
 import {makeFriendBatchPlayerService,type FriendBatchInvocation} from "./farm-v2-friend-player-batch";
 
@@ -24,6 +24,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
   qaActors:ReadonlySet<string>;
   coreOrigin:string; lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   checkPrivateScope:()=>Promise<boolean>;
+  settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
 }):Pick<FriendBatchInvocation,"mutateHeldChild"|"readChildReceipt">{
  const {actorId,launchToken,requestId,kind,qaActors}=input;
@@ -59,7 +60,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
    const op={userId:actorId,targetId:a.targetId,kind,launchToken,requestId:key,
     expectedFarmDayStart:a.expectedFarmDayStart,
     batch:{parentId:requestId,dayStart:a.expectedFarmDayStart},
-    candidate:{coreOrigin:input.coreOrigin,live:input.checkPrivateScope,verifyHeldGrant:input.verifyHeldGrant}};
+    candidate:{coreOrigin:input.coreOrigin,live:input.checkPrivateScope,verifyHeldGrant:input.verifyHeldGrant,settleHeldChild:input.settleHeldChild}};
    try{
     return result(await withFarmFriendAuthority(op,validUntil=>{
       if(!validUntil||validUntil<=Date.now())throw refused();
@@ -80,6 +81,7 @@ type TrustedCandidateCall=Pick<FriendBatchInvocation,
   coreOrigin:string;
   lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
+  settleHeldChild:(scope:Readonly<CandidateHeldEndScope>)=>Promise<boolean>;
 };
 /** Composition root for an exact candidate only. The issuer and persistent
  * RLS journal/lock are mandatory server adapters, not options supplied by the
@@ -107,6 +109,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
      if(!journal)return null;
      const child=bindNativeCandidateFriendBatchChild({...input,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope:scope.checkPrivateScope,
+       settleHeldChild:scope.settleHeldChild,
        async verifyHeldGrant(exact,reply){
         const until=await scope.verifyHeldGrant(exact,reply);
         return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires)?until:null;
