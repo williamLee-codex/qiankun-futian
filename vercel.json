@@ -12,6 +12,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/farm/v2/terrace/fixed-grid",
+      "destination": "/api/index"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index"
     }

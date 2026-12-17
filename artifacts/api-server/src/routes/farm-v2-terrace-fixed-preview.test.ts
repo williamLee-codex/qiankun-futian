@@ -1,6 +1,6 @@
 import express from "express";
 import { once } from "node:events";
-import { get } from "node:http";
+import { request } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import { createFarmTerraceFixedPreviewRead } from "./farm-v2-terrace-fixed-preview";
 import { fixed664ReadPoolConfig } from "../../../../lib/db/src/fixed664-preview-pool";
@@ -23,9 +23,11 @@ const snapshot = {
   effects: [], bag: {}, seats: [], events: [],
 };
 type Query = Parameters<typeof createFarmTerraceFixedPreviewRead>[1];
-async function call(query: Query, options: { env?: NodeJS.ProcessEnv; actor?: string; host?: string; path?: string } = {}) {
+async function call(query: Query, options: { env?: NodeJS.ProcessEnv; actor?: string; host?: string; path?: string; injectedBody?: unknown; rawBody?: string; headers?: Record<string, string> } = {}) {
   const app = express();
-  app.get("/", (_req, res, next) => {
+  app.use(express.json(), express.urlencoded({ extended: true }));
+  app.get("/", (req, res, next) => {
+    if ("injectedBody" in options) req.body = options.injectedBody;
     res.locals.authenticatedUserId = options.actor ?? actor;
     res.locals.authenticatedAppId = "qiankun-futian";
     next();
@@ -36,7 +38,7 @@ async function call(query: Query, options: { env?: NodeJS.ProcessEnv; actor?: st
     const a = server.address();
     if (!a || typeof a === "string") throw new Error("TEST_SERVER_NOT_READY");
     return await new Promise<{ status: number | undefined; body: unknown; cache: string | undefined }>((resolve, reject) => {
-      get({ host: "127.0.0.1", port: a.port, path: "/" + (options.path ?? ""), headers: { host: options.host ?? binding.host } }, (res) => {
+      const req = request({ method: "GET", host: "127.0.0.1", port: a.port, path: "/" + (options.path ?? ""), headers: { host: options.host ?? binding.host, ...options.headers } }, (res) => {
         let raw = "";
         res.setEncoding("utf8").on("data", (chunk) => { raw += chunk; });
         res.on("end", () => {
@@ -45,6 +47,7 @@ async function call(query: Query, options: { env?: NodeJS.ProcessEnv; actor?: st
         });
         res.on("error", reject);
       }).on("error", reject);
+      req.end(options.rawBody);
     });
   } finally { server.closeAllConnections(); server.close(); }
 }
@@ -61,6 +64,24 @@ describe("fixed 664 separate read-only Preview HTTP boundary", () => {
     expect((await call(db, { env: { FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED: "1" } })).status).toBe(404);
     expect((await call(db, { actor: "8d4355a2-dd91-4392-b1f8-12b9ec52d4fc" })).status).toBe(403);
     expect((await call(db, { path: "?team=untrusted" })).status).toBe(400);
+    expect(db).not.toHaveBeenCalled();
+  });
+  it("accepts only empty platform placeholders on an empty GET", async () => {
+    const db = vi.fn<Query>().mockResolvedValue({ rows: [] });
+    for (const injectedBody of [undefined, "", {}, Object.create(null), Buffer.alloc(0)]) {
+      expect((await call(db, { injectedBody })).status).toBe(503);
+    }
+    expect((await call(db, { injectedBody: {}, headers: { "content-length": "0" } })).status).toBe(503);
+  });
+  it("rejects all caller queries and framed GET bodies, even when parsed empty", async () => {
+    const db = vi.fn<Query>();
+    for (const path of ["?", "?&&", "?path=farm/v2/terrace/fixed-grid", "?team=untrusted"]) {
+      expect((await call(db, { path })).status).toBe(400);
+    }
+    expect((await call(db, { rawBody: "{}", headers: { "content-type": "application/json", "content-length": "2" } })).status).toBe(400);
+    expect((await call(db, { rawBody: "abc", headers: { "content-length": "3" } })).status).toBe(400);
+    expect((await call(db, { headers: { "transfer-encoding": "chunked" } })).status).toBe(400);
+    expect((await call(db, { injectedBody: { unexpected: true } })).status).toBe(400);
     expect(db).not.toHaveBeenCalled();
   });
   it("sends only pinned actor, audience and build; preserves exact wire shape", async () => {

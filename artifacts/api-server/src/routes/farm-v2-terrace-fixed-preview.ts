@@ -29,7 +29,18 @@ export function createFarmTerraceFixedPreviewRead(binding: Binding, query: Query
       res.status(403).json({ error: "FARM_TERRACE_IDENTITY_REQUIRED" });
       return;
     }
-    if (Object.keys(req.query).length || req.body != null) {
+    const length = req.headers["content-length"];
+    // Vercel may attach a parsed empty-body placeholder. Require the raw
+    // request to be unframed (or explicitly zero length) before accepting one.
+    const body: unknown = req.body;
+    const emptyParsedBody = body == null || body === "" ||
+      (Buffer.isBuffer(body) && body.length === 0) ||
+      (typeof body === "object" && body !== null &&
+        (Object.getPrototypeOf(body) === Object.prototype || Object.getPrototypeOf(body) === null) &&
+        Reflect.ownKeys(body).length === 0);
+    if (req.originalUrl.includes("?") || Object.keys(req.query).length ||
+      req.headers["transfer-encoding"] !== undefined || (length !== undefined && length !== "0") ||
+      !emptyParsedBody) {
       res.status(400).json({ error: "INVALID_FARM_TERRACE_GRID_REQUEST" });
       return;
     }
