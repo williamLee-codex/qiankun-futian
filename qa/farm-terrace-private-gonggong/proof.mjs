@@ -37,16 +37,20 @@ run(`INSERT INTO farm_v2_terrace.weeks_v1 VALUES('${week}');
  INSERT INTO farm_v2_terrace.live_tile_geometry_v1 VALUES ${terra.map(([layer,n,slot,kind,row,col,water])=>`(${scoped},${layer},${slot},${row},${col},${water})`).join(",")};`);
 const hit=(key,who=actor)=>`select farm_v2_terrace.commit_private_gonggong_v1('${who}','${key}','${team}','${week}');`;
 assert.deepEqual(JSON.parse(run(hit("no-mountain"))),{status:"unconfirmed"});
-run(`INSERT INTO farm_v2_terrace.live_gonggong_v1(week,team_id,remaining_barrier) VALUES(${scoped},300);`);
+run(`INSERT INTO farm_v2_terrace.live_gonggong_v1(week,team_id,is_open,committed_strikes) VALUES(${scoped},true,0);`);
 assert.deepEqual(JSON.parse(run(hit("no-authority"))),{status:"unconfirmed"});
 assert.equal(run("select count(*) from farm_v2_terrace.mutation_receipts_v1"),"0");
 run(file("./fixture-authority.sql"));
 assert.deepEqual(JSON.parse(run(hit("wrong-member",other))),{status:"unconfirmed"});
+const priorWeek=run(`select '${week}'::date-7`);
+run(`INSERT INTO farm_v2_terrace.weeks_v1 VALUES('${priorWeek}');
+ INSERT INTO farm_v2_terrace.team_weeks_v1 VALUES('${priorWeek}','${team}');`);
+assert.deepEqual(JSON.parse(run(`SELECT farm_v2_terrace.commit_private_gonggong_v1('${actor}','prior-week','${team}','${priorWeek}');`)),{status:"closed"});
 run("update farm_v2_terrace.live_tiles_v1 set barrier=1 where layer_no=12 and slot=119");
 assert.deepEqual(JSON.parse(run(hit("terraces-not-cleared"))),{status:"closed"});
 run("update farm_v2_terrace.live_tiles_v1 set barrier=0 where layer_no=12 and slot=119");
 const state=()=>run(`select
- (select remaining_barrier from farm_v2_terrace.live_gonggong_v1)||':'||
+ (select is_open::text||':'||committed_strikes from farm_v2_terrace.live_gonggong_v1)||':'||
  coalesce((select mark_taps from farm_v2_terrace.live_seat_day_v1),0)||':'||
  coalesce((select assist_taps from farm_v2_terrace.live_seat_day_v1),0)||':'||
  coalesce((select marks from farm_v2_terrace.live_actor_team_scores_v1),0)||':'||
@@ -55,15 +59,15 @@ const state=()=>run(`select
  (select count(*) from farm_v2_terrace.personal_score_receipts_v1)||':'||
  (select count(*) from farm_v2_terrace.mutation_receipts_v1)||':'||
  (select count(*) from gonggong_fixture.simulated_draws);`);
-assert.equal(state(),"300:0:0:0:0:0:0:0:0");
+assert.equal(state(),"true:0:0:0:0:0:0:0:0:0");
 assert.match(run(`BEGIN; ${hit("rollback")} ROLLBACK;`),/"damage": 136/);
-assert.equal(state(),"300:0:0:0:0:0:0:0:0");
+assert.equal(state(),"true:0:0:0:0:0:0:0:0:0");
 for(const name of ["unsupported-t02","treasure-not-settled"]){
  run(`DO $failure$ BEGIN BEGIN PERFORM farm_v2_terrace.commit_private_gonggong_v1('${actor}','${name}','${team}','${week}');
  RAISE EXCEPTION 'EXPECTED_REFUSAL'; EXCEPTION WHEN raise_exception THEN
  IF SQLERRM<>'GONGGONG_AUTHORITY_UNCONFIRMED' THEN RAISE; END IF;
  END;END $failure$;`);
- assert.equal(state(),"300:0:0:0:0:0:0:0:0");
+ assert.equal(state(),"true:0:0:0:0:0:0:0:0:0");
 }
 function session(name) {
  const proc=spawn(psql,opts,{env:{...env,PGAPPNAME:name}});
@@ -98,19 +102,21 @@ try{
  assert.equal(await wait(),"advisory");
  await a.call("COMMIT;");
  assert.deepEqual(JSON.parse(await replay),first);
- assert.deepEqual(first,{status:"ok",damage:136,marks:2,barrier_left:164});
- assert.equal(state(),"164:1:0:2:136:0:1:1:1");
+ assert.deepEqual(first,{status:"ok",damage:136,marks:2});
+ assert.equal(state(),"true:1:1:0:2:136:0:1:1:1");
  await a.call("BEGIN;");
- assert.deepEqual(JSON.parse(await a.call(hit("distinct-a"))),{status:"ok",damage:136,marks:2,barrier_left:28});
+ assert.deepEqual(JSON.parse(await a.call(hit("distinct-a"))),{status:"ok",damage:136,marks:2});
  const distinct=b.call(hit("distinct-b"));
  assert.notEqual(await wait(),"advisory");
  await a.call("COMMIT;");
- assert.deepEqual(JSON.parse(await distinct),{status:"ok",damage:28,marks:2,barrier_left:0});
- assert.equal(state(),"0:3:0:6:300:0:3:3:3");
- // A synthetic positive HP re-fixture proves assist cannot replace exhausted
- // mark quota independently of a depleted mountain; never run on hosted DB.
- run("update farm_v2_terrace.live_gonggong_v1 set remaining_barrier=300");
+ assert.deepEqual(JSON.parse(await distinct),{status:"ok",damage:136,marks:2});
+ assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
  assert.deepEqual(JSON.parse(run(hit("no-assist-conversion"))),{status:"daily_limit"});
- assert.equal(state(),"300:3:0:6:300:0:3:3:3");
- console.log("PASS PG16 native Gonggong: absent authority closed, rollback including simulated draw, concurrent exact replay and distinct-key CAS, 3 marks only, capped base score 300, no team harmony, no runtime execute");
+ assert.equal(state(),"true:3:3:0:6:408:0:3:3:3");
+ assert.equal(run("select count(*) from information_schema.columns where table_schema='farm_v2_terrace' and table_name='live_gonggong_v1' and column_name ~ 'barrier|hit_points|health'"),"0");
+ run("update farm_v2_terrace.live_gonggong_v1 set is_open=false");
+ assert.deepEqual(JSON.parse(run(hit("lifecycle-closed"))),{status:"closed"});
+ assert.deepEqual(JSON.parse(run(hit("same"))),first);
+ assert.equal(state(),"false:3:3:0:6:408:0:3:3:3");
+ console.log("PASS PG16 native unbreakable Gonggong: all 3 mark hits scored 136, no HP/assist/harmony, native closure and replay, concurrent exact/other keys and complete rollback, unavailable authority refused");
 }finally{clearTimeout(timeout);a.close();b.close();}

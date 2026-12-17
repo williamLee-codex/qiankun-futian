@@ -10,7 +10,7 @@ CREATE TABLE gonggong_fixture.simulated_draws (
  actor uuid NOT NULL, request_key text NOT NULL, PRIMARY KEY(actor,request_key)
 );
 CREATE FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(
- p_actor uuid,p_key text,p_team uuid,p_week date,p_at timestamptz,p_before integer
+ p_actor uuid,p_key text,p_team uuid,p_week date,p_at timestamptz
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $proof$
 BEGIN
  IF current_database()<>'farm_gonggong_atomic_fixture' OR session_user<>'postgres'
@@ -21,5 +21,5 @@ BEGIN
  RETURN jsonb_build_object('baseStrike',136,'marks',2,
    'primaryOnly',p_key<>'unsupported-t02','treasureSettled',p_key<>'treasure-not-settled');
 END $proof$;
-REVOKE ALL ON FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamptz,integer)
+REVOKE ALL ON FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamptz)
  FROM PUBLIC,anon,authenticated,farm_v2_runtime;

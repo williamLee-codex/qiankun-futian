@@ -2,7 +2,8 @@
 -- Dependencies: team/seat clock, tile geometry, mutation and score receipts.
 BEGIN;
 CREATE TABLE farm_v2_terrace.live_gonggong_v1 (
- week date NOT NULL, team_id uuid NOT NULL, remaining_barrier integer NOT NULL CHECK(remaining_barrier>=0),
+ week date NOT NULL, team_id uuid NOT NULL, is_open boolean NOT NULL,
+ committed_strikes bigint NOT NULL CHECK(committed_strikes>=0),
  PRIMARY KEY(week,team_id), FOREIGN KEY(week,team_id) REFERENCES farm_v2_terrace.team_weeks_v1
 );
 ALTER TABLE farm_v2_terrace.live_gonggong_v1 ENABLE ROW LEVEL SECURITY;
@@ -13,7 +14,7 @@ CREATE FUNCTION farm_v2_terrace.commit_private_gonggong_v1(
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $hit$
 DECLARE
  c record; s farm_v2_terrace.team_seats_v1%ROWTYPE;
- atime timestamptz; before_hp integer; used_marks integer; base integer; marks integer; hit integer; points integer;
+ atime timestamptz; stone_open boolean; strikes_before bigint; used_marks integer; base integer; marks integer; points integer;
  proof jsonb; receipt jsonb; o oid; resolver regprocedure;
 BEGIN
  -- Same order as ordinary taps: request -> team -> actor/week -> seat/day
@@ -45,23 +46,23 @@ BEGIN
  ) THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
  IF EXISTS(SELECT 1 FROM farm_v2_terrace.live_tiles_v1 WHERE (week,team_id)=(p_week,p_team) AND barrier>0)
  THEN RETURN jsonb_build_object('status','closed'); END IF;
- SELECT remaining_barrier INTO before_hp FROM farm_v2_terrace.live_gonggong_v1
+ SELECT is_open,committed_strikes INTO stone_open,strikes_before FROM farm_v2_terrace.live_gonggong_v1
  WHERE (week,team_id)=(p_week,p_team) FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
- IF before_hp=0 THEN RETURN jsonb_build_object('status','closed'); END IF;
+ IF NOT stone_open THEN RETURN jsonb_build_object('status','closed'); END IF;
  IF used_marks>=3 THEN RETURN jsonb_build_object('status','daily_limit'); END IF;
 
  -- No empty/no-drop fallback. The reviewed owner-side authority must resolve
  -- actor-bound power, effects (only primary damage in v1), and atomically
  -- settle the real natural treasure draw and any award. This migration does
  -- NOT install it. A fixture may implement that contract only in isolation.
- resolver:=to_regprocedure('farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamp with time zone,integer)');
+ resolver:=to_regprocedure('farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamp with time zone)');
  SELECT relowner INTO o FROM pg_class WHERE oid='farm_v2_terrace.live_gonggong_v1'::regclass;
  IF resolver IS NULL OR NOT EXISTS(SELECT 1 FROM pg_proc WHERE oid=resolver AND proowner=o
     AND prokind='f' AND NOT prosecdef AND prorettype='jsonb'::regtype)
  THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
- EXECUTE 'SELECT farm_v2_terrace.resolve_gonggong_commit_authority_v1($1,$2,$3,$4,$5,$6)'
-  INTO proof USING p_actor,p_key,p_team,p_week,atime,before_hp;
+ EXECUTE 'SELECT farm_v2_terrace.resolve_gonggong_commit_authority_v1($1,$2,$3,$4,$5)'
+  INTO proof USING p_actor,p_key,p_team,p_week,atime;
  IF jsonb_typeof(proof) IS DISTINCT FROM 'object' OR proof->'treasureSettled' IS DISTINCT FROM 'true'::jsonb
  OR proof->'primaryOnly' IS DISTINCT FROM 'true'::jsonb OR jsonb_typeof(proof->'baseStrike') IS DISTINCT FROM 'number'
  OR jsonb_typeof(proof->'marks') IS DISTINCT FROM 'number'
@@ -70,11 +71,13 @@ BEGIN
  base:=(proof->>'baseStrike')::int;
  marks:=(proof->>'marks')::int;
  IF base NOT BETWEEN 30 AND 157 THEN RAISE EXCEPTION 'GONGGONG_AUTHORITY_UNCONFIRMED'; END IF;
- hit:=least(base,before_hp);
- points:=farm_v2_terrace.reserve_personal_score_v1(p_actor,p_key,p_team,p_week,13::smallint,atime,'mark',base,before_hp);
- UPDATE farm_v2_terrace.live_gonggong_v1 SET remaining_barrier=before_hp-hit
- WHERE (week,team_id)=(p_week,p_team) AND remaining_barrier=before_hp;
- IF NOT FOUND THEN RAISE EXCEPTION 'GONGGONG_BARRIER_CHANGED'; END IF;
+
+ -- The shared score helper takes a finite-grid cap. Gonggong is unbreakable,
+ -- so pass base as the cap and count the full effective natural base strike.
+ points:=farm_v2_terrace.reserve_personal_score_v1(p_actor,p_key,p_team,p_week,13::smallint,atime,'mark',base,base);
+ UPDATE farm_v2_terrace.live_gonggong_v1 SET committed_strikes=strikes_before+1
+ WHERE (week,team_id)=(p_week,p_team) AND is_open AND committed_strikes=strikes_before;
+ IF NOT FOUND THEN RAISE EXCEPTION 'GONGGONG_LIFECYCLE_CHANGED'; END IF;
  INSERT INTO farm_v2_terrace.live_seat_day_v1 AS q (week,team_id,seat_no,day,mark_taps)
  VALUES(p_week,p_team,s.seat_no,c.day,1)
  ON CONFLICT(week,team_id,seat_no,day) DO UPDATE SET mark_taps=q.mark_taps+1
@@ -84,7 +87,7 @@ BEGIN
  VALUES(p_week,p_team,p_actor,marks,points)
  ON CONFLICT(week,team_id,actor_id) DO UPDATE
  SET marks=a.marks+excluded.marks,effective_base_breaks=a.effective_base_breaks+excluded.effective_base_breaks;
- receipt:=jsonb_build_object('status','ok','damage',hit,'marks',marks,'barrier_left',before_hp-hit);
+ receipt:=jsonb_build_object('status','ok','damage',base,'marks',marks);
  RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,13,'gonggong','{}',receipt);
 END $hit$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.commit_private_gonggong_v1(uuid,text,uuid,date)

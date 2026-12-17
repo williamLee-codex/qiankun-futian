@@ -9,8 +9,8 @@ type LockedGonggong = Readonly<{
   layer: number;
   /** Complete native counts and remaining HP (never HUD, fixture or caller data). */
   terraces: readonly Readonly<{layer:number; tileCount:number; remaining:number}>[];
-  /** Canonical locked mountain row required; never synthesize its initial HP. */
-  mountain: Readonly<{barrier:number}> | null;
+  /** Locked native lifecycle flag; missing authority is not the same as closed. */
+  stoneActive: boolean | null;
   /** Remaining seat/day mark quota, not quota including assistance. */
   stampRemaining: number;
   /** Native score receipt reservation: same actor/team/week; daily and weekly limits enforced there. */
@@ -45,9 +45,9 @@ export function planLockedGonggongTap(state:LockedGonggong) {
      }))
     return unavailable;
   if(!gonggongOpen(state.terraces.filter(l=>l.remaining===0).length)) return {status:"closed"} as const;
-  if(!state.mountain || !int(state.mountain.barrier,0,Number.MAX_SAFE_INTEGER) || !int(state.stampRemaining,0,3))
+  if(typeof state.stoneActive!=="boolean" || !int(state.stampRemaining,0,3))
     return unavailable;
-  if(state.mountain.barrier===0) return {status:"closed"} as const;
+  if(!state.stoneActive) return {status:"closed"} as const;
   if(state.stampRemaining===0) return {status:"daily_limit"} as const;
   if((state.personalScore!=="reserved" && state.personalScore!=="limit_reached") ||
      !int(state.baseStrike,TIAN_POWER.base,maxBase) || state.hasUnsupportedDamageEffects!==false ||
@@ -60,7 +60,7 @@ export function planLockedGonggongTap(state:LockedGonggong) {
   // Never consume T02 or publish a partial hit when the server cannot commit
   // its derived extra damage in the same native transaction.
   if(effects.extraHit) return unavailable;
-  const damage=Math.min(state.baseStrike,state.mountain.barrier);
+  const damage=state.baseStrike;
   return {
     status:"ok" as const,
     delta:{
@@ -68,6 +68,6 @@ export function planLockedGonggongTap(state:LockedGonggong) {
       personalBreaks:state.personalScore==="reserved"?damage:0,
       marks:effects.primaryMarks,charges:effects.charges,
     },
-    receipt:{status:"ok" as const, damage,marks:effects.primaryMarks,barrier_left:state.mountain.barrier-damage},
+    receipt:{status:"ok" as const, damage,marks:effects.primaryMarks},
   };
 }

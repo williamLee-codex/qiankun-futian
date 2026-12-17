@@ -9,11 +9,11 @@ database/host/major version before installing any objects. The test must run
 outside the Taipei weekly rest window.
 
 The exact pinned approved 664 tile layout starts cleared **solely in the
-fixture**; 300 mountain HP, fixed samples and the simulated draw table are
+fixture**; The explicit open fixture row, fixed samples and simulated draw table are
 synthetic, not product defaults or accepted real treasure issuance. The test
 observes real blocked connections before releasing locks. It proves replay,
-distinct request serialization, capped effective damage and personal score,
-mark-only consumption, guard refusal and rollback through the last receipt.
+distinct request serialization, all valid hits credit their actual base strike,
+mark-only consumption, lifecycle closure and rollback through the last receipt. The stone never has HP, a damage cap from remaining stone durability, or HP on its receipt.
 
 The deliverable is `farm_v2_terrace.commit_private_gonggong_v1(actor,request,team,week)`.
 It is an unmounted owner primitive with no writer grant, no initializer and no
