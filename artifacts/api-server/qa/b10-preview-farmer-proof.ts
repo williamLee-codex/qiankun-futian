@@ -47,6 +47,7 @@ async function prove() {
         case when to_regprocedure('public.farm_v2_task_snapshot(text,timestamp with time zone,text)') is null then false
           else has_function_privilege(current_user,to_regprocedure('public.farm_v2_task_snapshot(text,timestamp with time zone,text)'),'EXECUTE') end as can_read_history`)).rows[0];
       guard(s?.target, "WRONG_TEST_PROJECT");
+      guard(s.farmer_trigger, "CANONICAL_FARMER_TRIGGER_MISSING");
       console.log("FARM_FARMER_NEON_SCOPE_OK canonical_trigger=" + s.farmer_trigger + " historical_snapshot_acl=" + s.can_read_history);
     } finally { await client.query("ROLLBACK"); }
     stage = "load_product";
@@ -150,20 +151,16 @@ async function prove() {
         assert.deepEqual(finalPlayer.warehouse_state.linlangYieldV1.carryByLand["1"], manualPlayer.warehouse_state.linlangYieldV1.carryByLand["1"]);
         assert.deepEqual(await count(),{n:3,done:3});
         stage = "canonical_cutover";
-        const canRead = (await q(`select case when to_regprocedure('public.farm_v2_task_snapshot(text,timestamp with time zone,text)') is null then false
-          else has_function_privilege(current_user,to_regprocedure('public.farm_v2_task_snapshot(text,timestamp with time zone,text)'),'EXECUTE') end as allowed`)).rows[0]?.allowed;
-        let canonicalHistoricalCounts = false;
-        if (canRead) {
-          const taskState = async (t:number) => (await q("select public.farm_v2_task_snapshot($1,$2,'ready') AS state",[owner,new Date(t)])).rows[0].state;
-          const old = await taskState(at), next = await taskState(returnAt);
-          assert.equal(old.weeklyKey,"2026-12-07"); assert.equal(next.weeklyKey,"2026-12-14");
-          assert.equal(old.dailyKey,"2026-12-13"); assert.equal(next.dailyKey,"2026-12-14");
-          assert.equal(old.daily.find((a:{id:string})=>a.id==="plant").progress,1);
-          assert.equal(old.daily.find((a:{id:string})=>a.id==="harvest").progress,0);
-          assert.equal(next.daily.find((a:{id:string})=>a.id==="plant").progress,1);
-          assert.equal(next.daily.find((a:{id:string})=>a.id==="harvest").progress,1);
-          canonicalHistoricalCounts=true;
-        }
+        const {qa} = (await q("select farm_v2_rewards.b10_farmer_qa_exact_snapshot() AS qa")).rows[0];
+        const {before: old, after: next, events} = qa;
+        assert.equal(events,4);
+        assert.equal(old.weeklyKey,"2026-12-07"); assert.equal(next.weeklyKey,"2026-12-14");
+        assert.equal(old.dailyKey,"2026-12-13"); assert.equal(next.dailyKey,"2026-12-14");
+        assert.equal(old.daily.find((a:{id:string})=>a.id==="plant").progress,1);
+        assert.equal(old.daily.find((a:{id:string})=>a.id==="harvest").progress,0);
+        assert.equal(next.daily.find((a:{id:string})=>a.id==="plant").progress,1);
+        assert.equal(next.daily.find((a:{id:string})=>a.id==="harvest").progress,1);
+        const canonicalHistoricalCounts = true;
         output={growthManualAutoIdentical:true,legalHarvestCarryIdentical:true,cutoverActivityTimestamps:true,canonicalHistoricalCounts,duplicateNoStockChange:true,seedsDebited:40,cropsCredited:40,automaticReceipts:3};
         throw barrier;
       });
