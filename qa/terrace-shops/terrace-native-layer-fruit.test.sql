@@ -11,6 +11,10 @@
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-layer-fruit-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-damage-spells-v1-up.sql
 \ir ../../deploy/farm-v2-api/migrations/terrace-private-obstacle-events-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-clock-safe-tap-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-private-primary-tap-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-private-mark-effects-v1-up.sql
+\ir ../../deploy/farm-v2-api/migrations/terrace-grid-native-write-authority-v1-up.sql
 DO $proof$
 DECLARE a uuid:='b1000000-0000-4000-8000-000000000001'; b uuid:='b1000000-0000-4000-8000-000000000002';
  unknown uuid:='d6300000-0000-4000-8000-000000000008';
@@ -109,3 +113,57 @@ BEGIN
  THEN RAISE EXCEPTION 'LAYER_REJOIN_OR_SCOPE_REGRESSION'; END IF;
 END $proof$;
 SELECT 'TERRACE_NATIVE_LAYER_FRUIT_FULFILLMENT_PG16_PASS';
+
+-- The only runtime grant is the same existing adapter signature. In QA,
+-- the GUCs below retain non-secret actor/team fixture IDs across role switch.
+SELECT set_config('farm_qa.grid_week',(SELECT week::text FROM farm_v2_terrace.weeks_v1),false);
+INSERT INTO public.farm_v2_consumable_balances(user_id,item_id,quantity)
+ VALUES(:'other','farm_tian_gong_t01',1),(:'other','farm_tian_gong_t08',1);
+DO $permission$
+DECLARE sig text:='farm_v2_terrace.apply_grid_action_v1(uuid,uuid,date,integer,text,text,jsonb,text)';
+BEGIN
+ IF EXISTS(SELECT FROM (VALUES('anon'),('authenticated'),('service_role')) r(x)
+   WHERE has_function_privilege(r.x,sig,'EXECUTE'))
+ OR NOT has_function_privilege('farm_v2_runtime',sig,'EXECUTE')
+ OR has_table_privilege('farm_v2_runtime','farm_v2_terrace.grid_write_control_v1','UPDATE')
+ OR has_function_privilege('farm_v2_runtime','farm_v2_terrace.activate_native_fruit_talisman_v1(uuid,text,uuid,date,smallint,text)','EXECUTE')
+ THEN RAISE EXCEPTION 'GRID_NATIVE_ACL_REGRESSION'; END IF;
+END $permission$;
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $off$
+DECLARE a uuid:='b1000000-0000-4000-8000-000000000002'; t uuid:='d6300000-0000-4000-8000-000000000002';
+ w date:=current_setting('farm_qa.grid_week')::date;
+ sha text:='7286baf03867a36908ee74b409767446536d6252651f5e290dce8d965a7b402a';
+BEGIN
+ IF farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-disabled','talisman','{"id":"T08"}',sha)
+ IS DISTINCT FROM '{"status":"unconfirmed"}'::jsonb THEN RAISE EXCEPTION 'GRID_WRITES_ENABLED_BY_DEFAULT'; END IF;
+END $off$;
+RESET SESSION AUTHORIZATION;
+UPDATE farm_v2_terrace.grid_write_control_v1 SET enabled=true WHERE singleton;
+SET SESSION AUTHORIZATION farm_v2_runtime;
+DO $wire$
+DECLARE a uuid:='b1000000-0000-4000-8000-000000000002'; t uuid:='d6300000-0000-4000-8000-000000000002';
+ w date:=current_setting('farm_qa.grid_week')::date; r jsonb;
+ sha text:='7286baf03867a36908ee74b409767446536d6252651f5e290dce8d965a7b402a';
+BEGIN
+ IF farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-geometry','talisman','{"id":"T08"}',repeat('0',64))->>'status'<>'unconfirmed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-override','talisman','{"id":"T08","actor":"override"}',sha)->>'status'<>'unconfirmed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-auto','tap','{"auto":"true","slot":null}',sha)->>'status'<>'unconfirmed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-mixed','damage','{"id":"T06","slot":1}',sha)->>'status'<>'unconfirmed'
+ OR farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-no-resolver','tap','{"auto":false,"slot":0}',sha)->>'status'<>'unconfirmed'
+ THEN RAISE EXCEPTION 'GRID_WIRE_ACCEPTED_UNATTESTED'; END IF;
+ r:=farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-t08','talisman','{"id":"T08"}',sha);
+ IF r IS DISTINCT FROM '{"status":"ok","activation":"queued","layer":2}'::jsonb
+ OR r IS DISTINCT FROM farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-t08','talisman','{"id":"T08"}',sha)
+ THEN RAISE EXCEPTION 'GRID_WIRE_T08_RECEIPT'; END IF;
+ r:=farm_v2_terrace.apply_grid_action_v1(a,t,w,2,'wire-t01','talisman','{"id":"T01"}',sha);
+ IF r IS DISTINCT FROM '{"status":"ok"}'::jsonb THEN RAISE EXCEPTION 'GRID_WIRE_T01_RECEIPT'; END IF;
+END $wire$;
+RESET SESSION AUTHORIZATION;
+DO $assets$
+BEGIN
+ IF (SELECT count(*) FROM public.farm_v2_consumable_ledger WHERE source_key LIKE 'wire-%')<>2
+ OR (SELECT count(*) FROM farm_v2_terrace.mutation_receipts_v1 WHERE request_key LIKE 'wire-%')<>2
+ THEN RAISE EXCEPTION 'GRID_WIRE_SIDE_EFFECTS'; END IF;
+END $assets$;
+SELECT 'TERRACE_NATIVE_GRID_WRITE_AUTHORITY_PG16_PASS';

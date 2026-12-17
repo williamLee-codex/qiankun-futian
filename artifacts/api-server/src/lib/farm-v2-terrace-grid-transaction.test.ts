@@ -66,3 +66,13 @@ it("rolls back a business refusal and disallows impossible successful damage rec
   expect(broken.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
  }
 });
+
+it("commits a valid native fruit queue but rolls back an internally mismatched layer",async()=>{
+ const action:TerraceGridWriteCommand={...command,operation:"talisman",parameters:{id:"T08"}};
+ const good=fixture({status:"ok",activation:"queued",layer:12});
+ expect(await createFarmTerraceGridTransaction(good.connect,()=>env)(action)).toEqual({status:"ok"});
+ expect(good.query.mock.calls.at(-1)?.[0]).toBe("COMMIT");
+ const bad=fixture({status:"ok",activation:"queued",layer:11});
+ expect(await createFarmTerraceGridTransaction(bad.connect,()=>env)(action)).toEqual({status:"unconfirmed"});
+ expect(bad.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
+});

@@ -104,3 +104,21 @@ it("accepts the exact native Gonggong receipt, not a fabricated barrier requirem
   expect((await call(handler,action)).status).toBe(503);
   expect((await call(handler,action)).status).toBe(503);
 });
+
+it("maps only a matching native fruit queue to client success without exposing private queue fields",async()=>{
+ const run=vi.fn<()=>Promise<unknown>>().mockResolvedValueOnce({status:"ok",activation:"queued",layer:12})
+  .mockResolvedValueOnce({status:"ok",activation:"queued",layer:11})
+  .mockResolvedValueOnce({status:"ok",activation:"queued",layer:12,fruit:"hidden"})
+  .mockResolvedValueOnce({status:"no_eligible_fruit"})
+  .mockResolvedValueOnce({status:"layer_talisman_already_queued"})
+  .mockResolvedValueOnce({status:"weekly_limit"})
+  .mockResolvedValueOnce({status:"ok",activation:"queued",layer:12});
+ const handler=createFarmTerraceGridWrite("talisman",()=>true,run);
+ const action={requestId:"known",scope,id:"T07"};
+ expect(await call(handler,action)).toEqual({status:200,data:{status:"ok"}});
+ expect((await call(handler,action)).status).toBe(503);
+ expect((await call(handler,action)).status).toBe(503);
+ for(const status of ["closed","closed","daily_limit"])
+   expect(await call(handler,action)).toEqual({status:200,data:{status}});
+ expect((await call(handler,{...action,id:"T01"})).status).toBe(503);
+});

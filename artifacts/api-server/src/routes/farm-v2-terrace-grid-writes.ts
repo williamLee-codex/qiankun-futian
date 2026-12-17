@@ -7,6 +7,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const key = /^[A-Za-z0-9._:-]{1,120}$/;
 const grade = /^T(?:0[1-9]|1[0-2])$/;
 const mountainTalisman = new Set(["T01","T02","T03","T11","T12"]);
+const fruitTalisman = new Set(["T07","T08","T09","T10"]);
 const paths = {tap:"tap",talisman:"talisman",damage:"talisman/damage",gonggong:"gonggong"} as const;
 type Operation = keyof typeof paths;
 type Params = {slot:number|null;auto:boolean} | {id:string;slot:number|null} | {id:string} | Record<never,never>;
@@ -58,6 +59,15 @@ export function verifyFarmTerraceWriteReply(value:unknown, command:Command) {
     cell.cleared===(cell.barrier_left===0)&&typeof cell.damage==="number"&&cell.damage>0;
   if(value.status==="unconfirmed") return {status:"unconfirmed"};
   if(operation==="talisman") {
+    const isFruit="id" in parameters && fruitTalisman.has(parameters.id);
+    // A native reward is queued for this exact layer, not paid by activation.
+    // The existing client only needs the outcome; never return ledger detail.
+    if(isFruit && value.status==="ok" && value.activation==="queued" && value.layer===layer &&
+       only(value,["status","activation","layer"])) return {status:"ok"};
+    if(isFruit && only(value,["status"])) {
+      if(value.status==="no_eligible_fruit" || value.status==="layer_talisman_already_queued") return {status:"closed"};
+      if(value.status==="weekly_limit") return {status:"daily_limit"};
+    }
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
   }
   const fields=operation==="tap" ? ["status","slot","kind","damage","barrier_left","cleared","marks","quota","event"]
