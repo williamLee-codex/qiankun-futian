@@ -29,7 +29,7 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
   const hash=sha(b.ticket), key=e.SUPABASE_SERVICE_ROLE_KEY;
   if(!key||!e.FARM_V2_TEST_ACTOR_ID)return fail(503,"OH_ISSUER_UNAVAILABLE");
   const proof=createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":"+deadline).digest("base64url");
-  if(action==="claim"&&!safe(hash,browserHash)&&!safe(hash,sha(proof))&&!safe(hash,sha(createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":2:"+deadline).digest("base64url"))))return fail(401,"OH_INVALID_OR_EXPIRED");
+  if(action==="claim"&&!safe(hash,browserHash)&&!safe(hash,sha(proof))&&!safe(hash,sha(createHmac("sha256",e.FARM_V2_BRIDGE_SHARED_SECRET).update(label+":3:"+deadline).digest("base64url"))))return fail(401,"OH_INVALID_OR_EXPIRED");
   try {
    const headers={apikey:key,"content-type":"application/json","content-profile":"public"};
    if(!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
@@ -38,20 +38,23 @@ export function createHandler({env=process.env,now=Date.now,insert=fetch,issue=f
      redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),body:JSON.stringify(body)});
    const record=(token_hash,used_at)=>({token_hash,user_id:e.FARM_V2_TEST_ACTOR_ID,app_id:appId,expires_at:new Date(deadline).toISOString(),used_at});
    const ts=new Date(now()).toISOString();
+   const resume=async(act,g)=>{
+    const q=await insert(issuer+"/rest/v1/rpc/farm_oh_preview_resume_grant",{
+     method:"POST",headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),
+     body:JSON.stringify({p_action:act,p_audience:"farm-oh-preview-v1",p_digest:grantFor(g),p_actor:e.FARM_V2_TEST_ACTOR_ID,p_expires:new Date(deadline).toISOString()})
+    });
+    if(!q.ok){const detail=await q.json().catch(()=>({}));console.warn("OH_RPC_FAIL",q.status,/^[A-Z0-9]{5,10}$/.test(detail.code??"")?detail.code:"UNKNOWN");throw Error("OH scoped grant RPC unavailable");}
+    return (await q.json())===true;
+   };
    let grant=b.ticket;
    if(action==="claim"){
      const used=await db("POST","",record(sha("oh-preview-spent:"+hash),ts),"return=minimal");
      if(used.status===409)return fail(409,"OH_ALREADY_USED");
      if(used.status!==201)return fail(503,"OH_RECEIPT_NOT_COMMITTED");
      grant=randomBytes(32).toString("base64url");
-     if((await db("POST","",record(grantFor(grant),null),"return=minimal")).status!==201)return fail(503,"OH_ISSUER_UNAVAILABLE");
+     if(!await resume("issue",grant))return fail(503,"OH_ISSUER_UNAVAILABLE");
    }else{
-     const q="?token_hash=eq."+grantFor(grant)+"&user_id=eq."+e.FARM_V2_TEST_ACTOR_ID+"&app_id=eq.qiankun-futian&revoked_at=is.null&expires_at=gt."+encodeURIComponent(ts);
-     const cool="&or="+encodeURIComponent("(used_at.is.null,used_at.lt."+new Date(now()-15000).toISOString()+")");
-     const check=await db("PATCH",q+(action==="renew"?cool:""),action==="renew"?{used_at:ts}:{revoked_at:ts},"return=representation");
-     if(!check.ok){const d=await check.json().catch(()=>({}));console.warn("OH_GRANT_PATCH_FAIL",check.status,/^[A-Z0-9]{5,10}$/.test(d.code??"")?d.code:"UNKNOWN");return fail(503,"OH_ISSUER_UNAVAILABLE");}
-     const rows=await check.json();
-     if(!Array.isArray(rows)||rows.length!==1)return fail(401,"OH_INVALID_OR_EXPIRED");
+     if(!await resume(action,grant))return fail(401,"OH_INVALID_OR_EXPIRED");
      if(action==="revoke")return res.status(200).json({revoked:true});
    }
    const native=await runLocal(issue,{method:"POST",headers:req.headers,body:{}});
