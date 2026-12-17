@@ -41,7 +41,7 @@ CREATE FUNCTION farm_v2_terrace.commit_native_event_interaction_v1(
 DECLARE
  c record; atime timestamptz; joined timestamptz; current_layer int; team_used int; all_used int;
  e farm_v2_terrace.native_mark_effects_v1%ROWTYPE; old jsonb; params jsonb;
- treasure jsonb; wheel boolean; tier text; degree int; result jsonb; applied jsonb;
+ treasure jsonb; wheel boolean; tier text; result jsonb;
 BEGIN
  IF p_layer IS NULL OR p_layer NOT BETWEEN 1 AND 13 OR p_ambient IS NULL OR p_ambient !~ '^ambient-0[1-6]$'
  THEN RETURN jsonb_build_object('status','invalid_input'); END IF;
@@ -86,15 +86,10 @@ BEGIN
 
  result:=jsonb_build_object('status',CASE WHEN tier='none' THEN 'none' ELSE 'pending' END,
   'tier',tier,'ambient_id',p_ambient,'remaining',least(2-team_used,8-all_used),'day_key',c.day,'week_key',p_week);
- degree:=array_position(ARRAY['initial','resonance','manifest','descent'],tier);
- IF p_layer<=12 AND ((p_ambient,degree) IN (('ambient-04',1),('ambient-01',2),('ambient-01',3),('ambient-01',4))) THEN
-  BEGIN
-   applied:=farm_v2_terrace.apply_obstacle_event_v1(p_actor,p_key,p_team,p_week,p_layer,p_ambient,degree,atime);
-   result:=result||jsonb_build_object('status','ok','event',applied->'event');
-  EXCEPTION WHEN raise_exception THEN
-   IF SQLERRM<>'TERRACE_OBSTACLE_EVENT_LAYER_PAYOUT_REQUIRED' THEN RAISE; END IF;
-  END;
- END IF;
+ -- The reviewed ambient art names describe input interactions only. The tier
+ -- roll does not choose an outcome code, and a row in the art sheet can never
+ -- select a reward. Preserve pending privately until approved outcome
+ -- selection is available, rather than awarding even a known obstacle event.
  INSERT INTO farm_v2_terrace.native_event_interactions_v1
  VALUES(p_actor,p_key,p_week,p_team,c.day,p_ambient,tier,e.request_key,wheel,atime);
  RETURN farm_v2_terrace.complete_mutation_receipt_v1(p_actor,p_key,p_team,p_week,p_layer,'event',params,result);

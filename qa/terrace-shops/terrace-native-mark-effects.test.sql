@@ -116,7 +116,7 @@ END $amp$;
 DO $event$
 DECLARE a uuid:='b1000000-0000-4000-8000-000000000001';
  t uuid:='d6100000-0000-4000-8000-000000000001'; w date;
- r jsonb; stored_count int; total int[];
+ r jsonb; stored_count int; total int[]; sample int; seed double precision;
 BEGIN
  SELECT week INTO w FROM farm_v2_terrace.live_clock_v1(clock_timestamp());
  IF farm_v2_terrace.commit_native_event_interaction_v1(a,'paused',t,w,1::smallint,'ambient-06')->>'status' IS DISTINCT FROM 'closed'
@@ -129,9 +129,18 @@ BEGIN
  THEN RAISE EXCEPTION 'NATIVE_EVENT_T11_OR_FIRST_REPLAY'; END IF;
  IF farm_v2_terrace.activate_native_mark_effect_v1(a,'t12-native',t,w,1::smallint,'T12')->>'status' IS DISTINCT FROM 'ok'
  THEN RAISE EXCEPTION 'NATIVE_EVENT_T12_AFTER_T11'; END IF;
- r:=farm_v2_terrace.commit_native_event_interaction_v1(a,'daily-guaranteed',t,w,1::smallint,'ambient-06');
+ -- Force a high-tier ticket without selecting a concrete result. Ambient 01
+ -- historically implied a free obstacle result; it must not change the draw.
+ FOR sample IN 0..100 LOOP
+  PERFORM setseed(sample::double precision/100);
+  IF random()>=0.9 THEN seed:=sample::double precision/100; EXIT; END IF;
+ END LOOP;
+ IF seed IS NULL THEN RAISE EXCEPTION 'NATIVE_EVENT_HIGH_TIER_FIXTURE'; END IF;
+ PERFORM setseed(seed);
+ r:=farm_v2_terrace.commit_native_event_interaction_v1(a,'daily-guaranteed',t,w,1::smallint,'ambient-01');
  IF r->>'remaining' IS DISTINCT FROM '1' OR r->>'status' IS DISTINCT FROM 'pending' OR r?'event'
- OR r->>'tier'='none'
+ OR r->>'tier' NOT IN ('manifest','descent')
+ OR EXISTS(SELECT FROM farm_v2_terrace.native_obstacle_event_v1 WHERE request_key='daily-guaranteed')
  OR (SELECT remaining FROM farm_v2_terrace.native_mark_effects_v1 WHERE request_key='t12-native')<>0
  THEN RAISE EXCEPTION 'NATIVE_EVENT_T12_GUARANTEE_OR_INVENTED_REWARD'; END IF;
  r:=farm_v2_terrace.commit_native_event_interaction_v1(a,'daily-third',t,w,1::smallint,'ambient-06');

@@ -19,7 +19,7 @@ BEGIN
  VALUES(w,t,1,a,1,atime-interval '1 minute');
  PERFORM farm_v2_terrace.seed_sealed_team_grid_v1(w,t);
  SELECT sum(barrier) INTO before_sum FROM farm_v2_terrace.live_tiles_v1 WHERE (week,team_id,layer_no)=(w,t,1);
- r:=farm_v2_terrace.apply_obstacle_event_v1(a,'event-test',t,w,1::smallint,'ambient-01',4,atime);
+ r:=farm_v2_terrace.apply_obstacle_event_v1(a,'event-test',t,w,1::smallint,'descent-01',4,atime);
  SELECT sum(barrier) INTO after_sum FROM farm_v2_terrace.live_tiles_v1 WHERE (week,team_id,layer_no)=(w,t,1);
  IF r#>>'{event,sprite_code}' IS DISTINCT FROM 'descent-01' OR jsonb_array_length(r->'targets')<>3
  OR r#>>'{event,event_id}' IS NULL OR (SELECT count(DISTINCT x->>'slot') FROM jsonb_array_elements(r->'targets') x)<>3
@@ -31,15 +31,20 @@ BEGIN
    jsonb_build_object('status','ok','damage',90,'event',r->'event'));
  SET CONSTRAINTS ALL IMMEDIATE;
  SET CONSTRAINTS ALL DEFERRED;
- IF r IS DISTINCT FROM farm_v2_terrace.apply_obstacle_event_v1(a,'event-test',t,w,1::smallint,'ambient-01',4,atime)
+ IF r IS DISTINCT FROM farm_v2_terrace.apply_obstacle_event_v1(a,'event-test',t,w,1::smallint,'descent-01',4,atime)
  THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_REPLAY'; END IF;
  BEGIN
-  PERFORM farm_v2_terrace.apply_obstacle_event_v1(a,'unmapped-test',t,w,1::smallint,'ambient-06',4,atime);
+  PERFORM farm_v2_terrace.apply_obstacle_event_v1(a,'unmapped-test',t,w,1::smallint,'ambient-01',4,atime);
   RAISE EXCEPTION 'UNKNOWN_ART_EVENT_APPLIED';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_OBSTACLE_EVENT_MAPPING_UNVERIFIED' THEN RAISE; END IF;
  END;
  BEGIN
-  reply:=farm_v2_terrace.apply_obstacle_event_v1(a,'bad-receipt',t,w,1::smallint,'ambient-01',2,atime);
+  PERFORM farm_v2_terrace.apply_obstacle_event_v1(a,'wrong-tier-test',t,w,1::smallint,'descent-01',2,atime);
+  RAISE EXCEPTION 'OBSTACLE_EVENT_ACCEPTED_WRONG_TIER';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TERRACE_OBSTACLE_EVENT_MAPPING_UNVERIFIED' THEN RAISE; END IF;
+ END;
+ BEGIN
+  reply:=farm_v2_terrace.apply_obstacle_event_v1(a,'bad-receipt',t,w,1::smallint,'resonance-01',2,atime);
   PERFORM farm_v2_terrace.complete_mutation_receipt_v1(a,'bad-receipt',t,w,1,'tap','{}',
    jsonb_build_object('status','ok','damage',90,'event',jsonb_set(reply->'event','{sprite_code}','"manifest-01"')));
   SET CONSTRAINTS farm_v2_terrace.obstacle_event_verified_at_commit IMMEDIATE;

@@ -102,7 +102,7 @@ BEGIN
  INSERT INTO farm_v2_terrace.team_seats_v1(week,team_id,seat_no,occupant_id,occupant_team_lane,seated_at)
  VALUES(w,second_team,2,a,1,clock_timestamp());
  UPDATE farm_v2_terrace.live_tiles_v1 SET barrier=CASE WHEN slot=0 THEN 1 ELSE 0 END WHERE (week,team_id,layer_no)=(w,second_team,1);
- layer_receipt:=farm_v2_terrace.apply_obstacle_event_v1(b,'second-layer-1',second_team,w,1::smallint,'ambient-01',3,clock_timestamp());
+ layer_receipt:=farm_v2_terrace.apply_obstacle_event_v1(b,'second-layer-1',second_team,w,1::smallint,'manifest-01',3,clock_timestamp());
  IF layer_receipt #>> '{event,sprite_code}' IS DISTINCT FROM 'manifest-01'
  OR layer_receipt #>> '{targets,0,damage}' IS DISTINCT FROM '1'
  THEN RAISE EXCEPTION 'LAST_EVENT_DID_NOT_SETTLE'; END IF;

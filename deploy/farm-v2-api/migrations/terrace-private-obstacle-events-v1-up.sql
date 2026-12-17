@@ -24,8 +24,9 @@ CREATE CONSTRAINT TRIGGER obstacle_event_verified_at_commit AFTER INSERT ON farm
 CREATE TRIGGER obstacle_event_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON farm_v2_terrace.native_obstacle_event_v1
  FOR EACH STATEMENT EXECUTE FUNCTION farm_v2_terrace.guard_obstacle_event_v1();
 
+-- Only an already resolved, explicit event code reaches this private effect.
 CREATE FUNCTION farm_v2_terrace.apply_obstacle_event_v1(
- p_actor uuid,p_key text,p_team uuid,p_week date,p_layer smallint,p_ambient text,p_tier integer,p_at timestamptz
+ p_actor uuid,p_key text,p_team uuid,p_week date,p_layer smallint,p_outcome_code text,p_tier integer,p_at timestamptz
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog AS $apply$
 DECLARE
  code text; label text; max_targets int; barrier_min int; barrier_max int; c record;
@@ -38,11 +39,11 @@ BEGIN
  THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_SCOPE'; END IF;
  SELECT v.sprite,v.name,v.n,v.lo,v.hi INTO code,label,max_targets,barrier_min,barrier_max
  FROM (VALUES
-  ('ambient-04',1,'initial-04','水脈初通',1,80,120),
-  ('ambient-01',2,'resonance-01','地脈共鳴',1,160,240),
-  ('ambient-01',3,'manifest-01','天雷破障',1,NULL,NULL),
-  ('ambient-01',4,'descent-01','九霄雷動',3,NULL,NULL)
- ) v(ambient,tier,sprite,name,n,lo,hi) WHERE (v.ambient,v.tier)=(p_ambient,p_tier);
+  ('initial-04',1,'水脈初通',1,80,120),
+  ('resonance-01',2,'地脈共鳴',1,160,240),
+  ('manifest-01',3,'天雷破障',1,NULL,NULL),
+  ('descent-01',4,'九霄雷動',3,NULL,NULL)
+ ) v(sprite,tier,name,n,lo,hi) WHERE (v.sprite,v.tier)=(p_outcome_code,p_tier);
  IF NOT FOUND THEN RAISE EXCEPTION 'TERRACE_OBSTACLE_EVENT_MAPPING_UNVERIFIED'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-terrace-receipt-v1:'||p_actor::text||':'||p_key,0));
  SELECT * INTO previous FROM farm_v2_terrace.native_obstacle_event_v1 WHERE actor_id=p_actor AND request_key=p_key;
