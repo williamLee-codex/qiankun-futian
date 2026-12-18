@@ -1,4 +1,4 @@
-import {allowedHost,friendPreviewRejections,logFriendQaRefusal,serveFriendQaAttestation} from "../lib/friend-qa-attestation.mjs";
+import {allowedHost,friendPreviewRejections,logFriendQaRefusal,pinnedFriendProofPath,serveFriendQaAttestation} from "../lib/friend-qa-attestation.mjs";
 
 const e = process.env;
 const originHost = e.VERCEL_URL ?? "";
@@ -41,4 +41,15 @@ export default function isolatedBrowserCandidate(req, res) {
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify({error:"FARM_BROWSER_PREVIEW_NOT_CONFIGURED"}));
+}
+
+export function dispatchFixedFriendProof(req,res,path) {
+  const exact = pinnedFriendProofPath(path,req);
+  if (!hostedFriend || !application || !exact) {
+    logFriendQaRefusal(e,rejectedFriendPreview.length ? rejectedFriendPreview : ["request-route-or-method"]);
+    res.writeHead(503,{"cache-control":"private, no-store","content-type":"application/json"});
+    return res.end(JSON.stringify({error:"FARM_BROWSER_PREVIEW_NOT_CONFIGURED"}));
+  }
+  req.url=exact;
+  return application(req,res);
 }

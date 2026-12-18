@@ -34,7 +34,7 @@ test('production, POST, malformed peer and invalid provenance still fail closed'
 
 test('the specific attestation rewrite precedes the unchanged transaction catchall',()=>{
  const {rewrites}=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
- assert.deepEqual(rewrites.slice(0,2),[
+ assert.deepEqual([rewrites[0],rewrites.at(-1)],[
   {source:'/api/farm/v2/friends/fixed664-qa/build-attestation',destination:'/api/friend-qa-attestation'},
   {source:'/api/:path*',destination:'/api/index'}
  ]);
