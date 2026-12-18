@@ -536,7 +536,8 @@ router.get(
       });
     const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
     let activityRecorded = false;
-    if (!recurring) try {
+    // Weekly tasks and daily activity track different rewards.
+    try {
       const recorded = await pool.query(
         "select farm_v2_rewards.activity_visit($1,$2) as result",
         [String(res.locals.authenticatedUserId), String(req.params.targetId)],
@@ -1053,9 +1054,11 @@ router.post("/farm/v2/tasks/claim", async (req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     if (!recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) { res.status(409).json({ status: "legacy" }); return; }
     const {period, taskId, periodKey} = req.body ?? {};
+    // Daily rewards use the three activity milestones, not the retired daily catalogue.
+    if (period === "daily") { res.status(409).json({ status: "replaced_by_daily_activity" }); return; }
     const parsed = typeof periodKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(periodKey)
       ? new Date(periodKey + "T00:00:00Z") : null;
-    if ((period !== "daily" && period !== "weekly") || typeof taskId !== "string" ||
+    if (period !== "weekly" || typeof taskId !== "string" ||
         !/^(plant|harvest|trade|visit|borrow|feed|talisman|synthesize|assist|all)$/.test(taskId) ||
         !parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== periodKey) {
       res.status(400).json({status: "invalid_claim"}); return;
@@ -1076,9 +1079,6 @@ router.get("/farm/v2/activity", async (_req, res, next) => {
 });
 router.post("/farm/v2/activity/claim", async (req, res, next) => {
   try {
-    if (recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) {
-      res.status(409).json({status: "replaced_by_farm_tasks"}); return;
-    }
     const milestone = req.body?.milestone;
     if (![30,60,100].includes(milestone)) {
       res.status(400).json({error:"INVALID_ACTIVITY_MILESTONE"}); return;
@@ -1090,9 +1090,6 @@ router.post("/farm/v2/activity/claim", async (req, res, next) => {
 });
 router.post("/farm/v2/activity/inspect", async (req, res, next) => {
   try {
-    if (recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT)) {
-      res.status(409).json({status: "replaced_by_farm_tasks"}); return;
-    }
     const kind = req.body?.kind;
     if (kind !== "warehouse" && kind !== "pet") {
       res.status(400).json({error:"INVALID_ACTIVITY_INSPECTION"}); return;
