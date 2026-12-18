@@ -100,7 +100,8 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
   const src=s.shownDay?dayArt(plan.id,s.shownDay):planArt(plan.id);
   const failed=artFailures[src];
   const canNavigate=!!data && !error && !busy;
-  return <article aria-label={`${plan.id} 方案 ${plan.name} 首儲獎勵`} style={{position:"relative",minWidth:0}}>
+  return <article aria-label={`${plan.id} 方案 ${plan.name} 首儲獎勵`} style={{minWidth:0}}>
+   <div style={{position:"relative"}}>
    {!failed && <div style={{position:"relative"}}>
      <img src={src} alt={`${plan.name}${s.shownDay?`第 ${s.shownDay} 天`:""}三日獎勵`}
        onError={()=>setArtFailures(current=>({...current,[src]:true}))}
@@ -150,6 +151,8 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
            ? <span style={{display:"block",width:"100%",aspectRatio:1}} aria-hidden="true" />
            : <img src={RECHARGE_ICON} alt="" onError={()=>setIconFailures(current=>({...current,[plan.id]:true}))} style={{display:"block",width:"100%",height:"100%"}} />}
    </a>
+   </div>
+   {s.purchased && <p style={{margin:"6px 0 0",color:"#ffe9a8",fontSize:13,fontWeight:700}}>已享首儲</p>}
   </article>;
  }
  const loadError=error && <p role="alert" style={{margin:0,fontSize:14,color:"#ffd0c0"}}>{message}{" "}
@@ -168,12 +171,12 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
    <PlanCard index={selected} />
    <div role="tablist" aria-label="首儲方案切換" style={{display:"grid",gap:8}}>
     {plans.map((plan,i)=>
-     <button type="button" role="tab" key={plan.id} aria-selected={i===selected} aria-label={`${plan.name} ${plan.price}`}
+     <button type="button" role="tab" key={plan.id} aria-selected={i===selected} aria-label={`${plan.name} ${plan.price}${i!==selected && data?.plans.some(p=>p.plan_id===plan.id)?" · 已享首儲":""}`}
        onClick={()=>setSelected(i)}
        style={{padding:0,border:i===selected?"2px solid #f0c14b":"2px solid transparent",borderRadius:9,background:"transparent",cursor:"pointer",position:"relative"}}>
        <img src={planArt(plan.id)} alt="" style={{display:"block",width:"100%",height:"auto",borderRadius:7}} />
        <span style={{position:"absolute",left:0,right:0,bottom:0,padding:"2px 4px",fontSize:12,fontWeight:800,
-         color:"#ffe9a8",background:"rgba(10,18,14,.72)",borderRadius:"0 0 7px 7px"}}>{plan.price}</span>
+         color:"#ffe9a8",background:"rgba(10,18,14,.72)",borderRadius:"0 0 7px 7px"}}>{plan.price}{i!==selected && data?.plans.some(p=>p.plan_id===plan.id)?" · 已享首儲":""}</span>
      </button>)}
    </div>
   </div>

@@ -112,3 +112,19 @@ it("links all three mobile cards to their existing top-up amount without submitt
   });
   expect(container.querySelector('form[action="/api/checkout/create"]')).toBeNull();
 });
+
+it.each([false, true])("shows the server-entitled tier without blocking another top-up (wide=%s)", async (wide) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: wide, addEventListener() {}, removeEventListener() {} }));
+  readFirstPurchase.mockResolvedValue(eligibleA());
+  render(<FarmFirstPurchaseRewards api={api} />);
+  const badge = await screen.findByText("已享首儲");
+  const article = screen.getByRole("article", { name: /^A / });
+  expect(article.contains(badge)).toBe(true);
+  expect(screen.getAllByText("已享首儲")).toHaveLength(1);
+  expect(within(article).getByRole("link", {name: /我要儲值/}).getAttribute("href")).toBe("/top-up#package-crystal_60");
+  if (wide) {
+    fireEvent.click(screen.getByRole("tab", { name: /990/ }));
+    expect(screen.getByRole("tab", { name: /390.*已享首儲/ })).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: /^B / })).queryByText("已享首儲")).toBeNull();
+  }
+});
