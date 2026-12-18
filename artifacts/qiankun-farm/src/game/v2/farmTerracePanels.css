@@ -48,9 +48,26 @@
   border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
 }
 .terrace-panel__choice select:focus-visible { outline: 2px solid #e2c784; outline-offset: 2px; }
-.terrace-panel__slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.terrace-panel__products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.terrace-panel--shop, .terrace-panel--treasure { inline-size: min(100%, 68rem); box-sizing: border-box; }
+.terrace-panel--treasure { inline-size: min(100%, 54rem); }
+.terrace-panel__products > .terrace-panel__item {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  border-color: rgba(226, 199, 132, 0.28);
+  overflow-wrap: anywhere;
+}
+.terrace-panel__products .terrace-panel__stock { text-align: start; }
+.terrace-panel__products .terrace-panel__actions > * { max-inline-size: 100%; box-sizing: border-box; }
+.terrace-panel__products .terrace-panel__choice { min-inline-size: 0; }
+.terrace-panel__products .terrace-panel__choice select { min-inline-size: 0; max-inline-size: 100%; }
+.terrace-panel__slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .terrace-panel__slot { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 12px;
-  border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px dashed rgba(226, 199, 132, 0.35); }
+  justify-content: center; min-block-size: 9rem; box-sizing: border-box; text-align: center;
+  overflow-wrap: anywhere; border-radius: 10px; background: linear-gradient(170deg, rgba(226, 199, 132, 0.15), transparent);
+  border: 1px solid rgba(226, 199, 132, 0.48); color: #f0d9a2; }
+.terrace-panel__slot button { max-inline-size: 100%; }
+.terrace-panel__collection > .terrace-panel__item { grid-template-columns: minmax(0, 1fr); }
 
 /* Phone layout: one column, larger tap targets, no horizontal scroll. */
 @media (max-width: 719px) {
@@ -60,7 +77,11 @@
   .terrace-panel__stock { text-align: left; }
   .terrace-panel__actions button { flex: 1 1 100%; min-height: 44px; }
   .terrace-panel__choice select { min-height: 44px; }
-  .terrace-panel__slots { grid-template-columns: 1fr; }
+  .terrace-panel__products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .terrace-panel__products > .terrace-panel__item { padding: 8px; }
+  .terrace-panel__slots { gap: 6px; }
+  .terrace-panel__slot { padding: 6px; }
+  .terrace-panel__slot button { min-height: 44px; padding: 0 6px; }
 }
 
 .terrace-hub { display: flex; flex-direction: column; gap: 10px; }

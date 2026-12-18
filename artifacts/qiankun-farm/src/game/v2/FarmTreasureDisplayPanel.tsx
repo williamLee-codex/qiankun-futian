@@ -55,7 +55,7 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
   };
 
   return (
-    <section className="terrace-panel" aria-label="仙緣珍藏">
+    <section className="terrace-panel terrace-panel--treasure" aria-label="仙緣珍藏">
       <header className="terrace-panel__head">
         <h2>仙緣珍藏</h2>
         {props.onClose && <button type="button" className="terrace-panel__close" onClick={props.onClose}>關閉</button>}
@@ -78,7 +78,7 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
       {!snapshot && !error && <p className="terrace-panel__loading">載入中…</p>}
       {snapshot && (
         <>
-          <ol className="terrace-panel__slots">
+          <ol className="terrace-panel__slots" aria-label="陳設位置">
             {snapshot.slots.map((piece, index) => (
               <li key={index} className="terrace-panel__slot">
                 <span>第 {index + 1} 位</span>
@@ -91,20 +91,20 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
               </li>
             ))}
           </ol>
-          <h3>已收藏</h3>
+          <h3>收藏總覽</h3>
           {snapshot.owned.length === 0 && <p className="terrace-panel__empty">尚未收藏任何陳設物</p>}
-          <ul className="terrace-panel__list">
-            {snapshot.owned.map(piece => (
+          <ul className="terrace-panel__list terrace-panel__collection">
+            {[...new Set([...pieceLabels.keys(), ...snapshot.owned])].map(piece => (
               <li key={piece} className="terrace-panel__item">
                 <div className="terrace-panel__label"><strong>{pieceLabel(piece)}</strong></div>
-                <div className="terrace-panel__actions">
+                {snapshot.owned.includes(piece) ? <div className="terrace-panel__actions">
                   {snapshot.slots.map((current, index) => (
                     <button key={index} type="button" disabled={busy || pending !== null || current === piece}
                       onClick={() => void edit(index + 1, piece)}>
                       {pieceLabel(piece)} 放入第 {index + 1} 位
                     </button>
                   ))}
-                </div>
+                </div> : <span className="terrace-panel__grade">尚未收藏</span>}
               </li>
             ))}
           </ul>

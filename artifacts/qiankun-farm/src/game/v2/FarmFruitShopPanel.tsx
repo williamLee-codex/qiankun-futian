@@ -97,7 +97,7 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
   };
 
   return (
-    <section className="terrace-panel" data-layout={mobile ? "mobile" : "desktop"} aria-label="仙果寶閣">
+    <section className="terrace-panel terrace-panel--shop" data-layout={mobile ? "mobile" : "desktop"} aria-label="仙果寶閣">
       <header className="terrace-panel__head">
         <h2>仙果寶閣</h2>
         {props.onClose && <button type="button" className="terrace-panel__close" onClick={props.onClose}>關閉</button>}
@@ -125,7 +125,7 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
         </p>
       )}
       {!view && !error && <p className="terrace-panel__loading">載入中…</p>}
-      <ul className="terrace-panel__list">
+      <ul className="terrace-panel__list terrace-panel__products">
         {rows.map(row => {
           const quantity = quantities[row.sku] ?? 1;
           const choice = row.sku === choicePlanterSku;
