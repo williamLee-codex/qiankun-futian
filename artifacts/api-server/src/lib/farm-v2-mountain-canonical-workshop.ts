@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {farmAuthorityContext} from "./farm-v2-authority-context";
 
 const signature="public.farm_v2_merit_workshop(uuid,text,text,jsonb,boolean)";
-const sourceHash="6bfb8864671d5853d43129ebef8ecbff57d84bf6633fc0125022ca355f5e15d9";
+const sourceHash="0707298f6a54c88f2649478993a4c4e88e9114253a46fdd1626d92837edbca42";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const id=/^[A-Za-z0-9._:-]{1,120}$/;
 const plan="select public.farm_v2_merit_workshop($1::uuid,$2::text,$3::text,$4::jsonb,false) as receipt";
