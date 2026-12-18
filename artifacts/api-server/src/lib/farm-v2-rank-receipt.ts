@@ -19,9 +19,14 @@ export function tagFarmCultivationReceipt<T>(result: T, proof: unknown) {
 export function farmRankCaptureEnabled() {
   return process.env.FARM_V2_RANK_EARNINGS_CAPTURE === "1";
 }
+function allowedRankCaptureMember(memberId: string) {
+  const actor = process.env.FARM_V2_RANK_EARNINGS_TEST_ACTOR;
+  if (actor === undefined) return process.env.FARM_V2_RANK_EARNINGS_TEST_ONLY !== "1";
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(actor) && actor === memberId;
+}
 export function attachRankEarnings<T>(result: T, earnings: readonly Earnings[]) {
   if (!farmRankCaptureEnabled()) return result;
-  const present = earnings.filter((e) => e !== null);
+  const present = earnings.filter((e) => e !== null && allowedRankCaptureMember(e.memberId));
   if (present.length !== 0) Object.defineProperty(result, evidence, { value: present, enumerable: false });
   return result;
 }
@@ -42,7 +47,7 @@ export function readPublicFarmReceipt<T>(receipt: T): T {
   return copy;
 }
 export function settledHarvestRank(memberId: string, requestId: string, occurredAt: number, part: string, landId: number, creditedQuantity: number, newcomerExtraQuantity?: number) {
-  return farmRankCaptureEnabled() ? harvestRankEvent(
+  return farmRankCaptureEnabled() && allowedRankCaptureMember(memberId) ? harvestRankEvent(
     { memberId, requestId, occurredAt, completed: true },
     { landId, creditedQuantity, newcomerExtraQuantity },
     part
