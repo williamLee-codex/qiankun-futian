@@ -1,3 +1,4 @@
+import { canonicalMountainWorkshop } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
 import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
@@ -556,9 +557,21 @@ router.get(
     res.json({...view, activityRecorded, taskEvent});
   }),
 );
+const commitMountainWorkshop = canonicalMountainWorkshop(() => pool.connect());
 router.post(
   "/farm/v2/workshop",
   authorizedRoute(async (req, res) => {
+    if (req.body?.kind === "plantMountain") {
+      res.setHeader("Cache-Control", "private, no-store");
+      if (process.env.FARM_V2_MOUNTAIN_CANONICAL_WORKSHOP_ENABLED !== "1") {
+        res.status(503).json({error:"FARM_MOUNTAIN_PLANT_CLOSED"}); return;
+      }
+      const result = await commitMountainWorkshop(
+        String(res.locals.authenticatedUserId),String(req.header("x-request-id")),req.body);
+      if (!result) {res.status(503).json({error:"FARM_MOUNTAIN_UNCONFIRMED"}); return;}
+      res.json(result);return;
+    }
+
     const missionId = String(req.body?.missionId ?? "");
     const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
     if (req.body?.kind === "claimMission" && (/^MISSION_D/.test(missionId) || (recurring && /^MISSION_W/.test(missionId)))) {
