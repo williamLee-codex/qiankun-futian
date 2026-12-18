@@ -5,6 +5,14 @@
   "buildCommand": "pnpm --filter @workspace/api-server run build && VITE_FARM_API_BASE_URL=/api VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF=0 VITE_FARM_V2_TERRACE_CHEST_ENABLED=0 pnpm --filter @workspace/qiankun-farm run build",
   "outputDirectory": "artifacts/qiankun-farm/dist/public",
   "functions": {
+    "api/friend-qa-assist.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "{artifacts/api-server/dist/**,certs/**}"
+    },
+    "api/friend-qa-borrow.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "{artifacts/api-server/dist/**,certs/**}"
+    },
     "api/index.mjs": {
       "maxDuration": 60,
       "includeFiles": "{artifacts/api-server/dist/**,certs/**}"
@@ -14,6 +22,14 @@
     {
       "source": "/api/farm/v2/friends/fixed664-qa/build-attestation",
       "destination": "/api/friend-qa-attestation"
+    },
+    {
+      "source": "/api/farm/v2/friends/assist-all-proof",
+      "destination": "/api/friend-qa-assist"
+    },
+    {
+      "source": "/api/farm/v2/friends/borrow-all-proof",
+      "destination": "/api/friend-qa-borrow"
     },
     {
       "source": "/api/:path*",
