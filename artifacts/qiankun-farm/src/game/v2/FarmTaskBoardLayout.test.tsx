@@ -47,3 +47,22 @@ it("reserves the seventh weekly art slot but never invents eligibility or calls 
   expect(button).toHaveProperty("disabled",true);
   fireEvent.click(button);expect(claim).not.toHaveBeenCalled();
 });
+
+it("keeps daily progress and reconciles a rejected claim without sending it again",async()=>{
+  const ds:DailyActivitySnapshot={status:"ready",day:"2026-12-18",points:60,maximum:120,
+    tasks:Array.from({length:6},(_,i)=>({id:String(i),label:`每日任務${i}`,target:1,progress:i<3?1:0,complete:i<3})),
+    milestones:[{activity:60,reward:"隨機黃階盆栽",eligible:true,claimed:false}]};
+  const read=vi.fn(async()=>ds).mockResolvedValueOnce(ds).mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce({...ds,milestones:[{...ds.milestones[0]!,claimed:true}]});
+  const claim=vi.fn(async()=>{throw new Error("same request result unknown");});
+  const reward=vi.fn();
+  render(<FarmDailyActivityPanel read={read} claim={claim} onReward={reward}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"領取 60 活躍獎勵"}));
+  await screen.findByRole("alert");
+  expect(screen.getByText("每日任務0")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"領取 60 活躍獎勵"})).toHaveProperty("disabled",true);
+  fireEvent.click(screen.getByRole("button",{name:"重新讀取每日活躍"}));
+  await screen.findByRole("button",{name:"60 活躍獎勵已領取"});
+  expect(claim).toHaveBeenCalledOnce();
+  expect(reward).not.toHaveBeenCalled();
+});

@@ -26,6 +26,7 @@ export function FarmDailyActivityPanel(props: {
   const [snapshot, setSnapshot] = useState<DailyActivitySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [readRequired, setReadRequired] = useState(true);
   const [notice,setNotice]=useState("");
   const sequence = useRef(0);
   const claiming = useRef(false);
@@ -38,16 +39,18 @@ export function FarmDailyActivityPanel(props: {
       if (result.status !== "ready" || result.tasks.length !== 6) throw new Error("not_ready");
       setSnapshot(result);
       props.onSnapshot?.(result);
+      setReadRequired(false);
       setError("");
+      return result;
     } catch {
       if (current !== sequence.current) return;
-      setSnapshot(null);
+      setReadRequired(true);
       setError("每日活躍資料暫時無法讀取，請重新讀取後再領獎");
     } finally { if (current === sequence.current) setBusy(false); }
   }, [props.read, props.onSnapshot]);
   useEffect(() => { void refresh(); return () => { sequence.current += 1; }; }, [refresh]);
   const claim = async (milestone: number) => {
-    if (claiming.current || busy || !snapshot?.milestones.some(tier => tier.activity === milestone && tier.eligible && !tier.claimed)) return;
+    if (claiming.current || busy || readRequired || !snapshot?.milestones.some(tier => tier.activity === milestone && tier.eligible && !tier.claimed)) return;
     claiming.current = true;
     const current = ++sequence.current;
     setBusy(true);
@@ -63,12 +66,21 @@ export function FarmDailyActivityPanel(props: {
       setError("");
       if (result.status === "claimed") {
         setNotice(milestone===60 ? "已取得隨機黃階盆栽券 ×1，請到乾坤寶囊使用。" : "獎勵已領取。");
-        await props.onReward();
+        void Promise.resolve().then(() => props.onReward()).catch(() => undefined);
       }
     } catch {
       if (current !== sequence.current) return;
-      setSnapshot(null);
-      setError("尚未確認領獎結果，請重新讀取；同一階段不會重複發獎");
+      setReadRequired(true);
+      // An ambiguous response is reconciled by a read, never by another claim.
+      const updated = await refresh();
+      if (sequence.current !== current+1) return;
+      if (!updated || updated.day !== snapshot.day) {
+        setError("尚未確認領獎結果，請重新讀取；同一階段不會重複發獎");
+      } else if (updated.milestones.some(tier => tier.activity === milestone && tier.claimed)) {
+        setNotice("已確認這個階段的獎勵已領取。");
+      } else {
+        setError("目前未確認領取成功，請確認最新的每日任務狀態。");
+      }
     } finally {
       claiming.current=false;
       if (current === sequence.current) setBusy(false);
@@ -97,7 +109,7 @@ export function FarmDailyActivityPanel(props: {
           return <article key={milestone.activity}>
             <span><FarmTaskRewardArt item={milestone.activity === 30 ? "coins" : milestone.activity === 60 ? "random_yellow_pot" : "spirit_sand"} />
               <span className="farm-task-milestone-copy">{milestone.activity} 活躍・{rewardLabel(milestone.activity,milestone.reward)}</span></span>
-            <button type="button" data-claim-state={state} disabled={busy || state !== "eligible"}
+            <button type="button" data-claim-state={state} disabled={busy || readRequired || state !== "eligible"}
               aria-label={state === "eligible" ? "領取 " + milestone.activity + " 活躍獎勵" : milestone.activity + " 活躍獎勵" + label}
               onClick={() => void claim(milestone.activity)}>{label}</button>
           </article>;

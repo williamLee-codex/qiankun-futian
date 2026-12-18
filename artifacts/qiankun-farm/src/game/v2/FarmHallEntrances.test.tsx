@@ -50,8 +50,18 @@ it.each([false,true])("puts the mountain at the existing southwest blossoms, lef
   expect(y).toBeGreaterThanOrEqual(86); expect(y).toBeLessThanOrEqual(94);
   const heaven=screen.getByRole("button",{name:"天道殿"}) as HTMLButtonElement;
   const merit=screen.getByRole("button",{name:"功德殿"}) as HTMLButtonElement;
-  expect(heaven.style.top).toBe(desktop?"4.35%":"9.9%");
-  expect(merit.style.top).toBe(desktop?"5.1%":"21.25%");
+  const meritX=parseFloat(merit.style.left), heavenX=parseFloat(heaven.style.left);
+  const meritWidth=parseFloat(merit.style.width), heavenWidth=parseFloat(heaven.style.width);
+  expect(meritX-meritWidth/2).toBeGreaterThanOrEqual(0);
+  expect(meritX+meritWidth/2).toBeLessThan(heavenX-heavenWidth/2);
+  expect(Math.abs(parseFloat(merit.style.top)-parseFloat(heaven.style.top))).toBeLessThan(2);
+  if (!desktop) {
+    const viewport = 320;
+    const meritTarget=Math.max(meritWidth*viewport/100,44);
+    const heavenTarget=Math.max(heavenWidth*viewport/100,44);
+    expect(meritX*viewport/100-meritTarget/2).toBeGreaterThanOrEqual(0);
+    expect((heavenX-meritX)*viewport/100).toBeGreaterThan((meritTarget+heavenTarget)/2);
+  }
   const terrace=container.querySelector<HTMLImageElement>(".farm-v2-mountain-terrace");
   expect(terrace?.getAttribute("src")).toContain("/mountain-terrace/"+(desktop?"desktop":"mobile")+"-v2.webp");
   expect(terrace?.getAttribute("alt")).toBe("");
