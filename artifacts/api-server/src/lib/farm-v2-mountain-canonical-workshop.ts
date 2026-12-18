@@ -18,6 +18,19 @@ const attest=`select pg_get_functiondef(p.oid) definition,
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v&&typeof v==="object"&&!Array.isArray(v));
 type Client={query(sql:string,values?:unknown[]):Promise<{rows:Record<string,unknown>[]}>;release(destroy?:boolean):void};
 
+export function canonicalMountainWorkshopReady(connect:()=>Promise<Client>, pinned=sourceHash){
+ return async ()=>{
+  const c=await connect();
+  let destroy=false;
+  try {
+   const src=(await c.query(attest,[signature])).rows;
+   return src.length===1&&src[0].ready===true&&typeof src[0].definition==="string"&&
+      createHash("sha256").update(src[0].definition).digest("hex")===pinned;
+  } catch {destroy=true;return false;}
+  finally {c.release(destroy);}
+ };
+}
+
 /** Called only inside the existing authorized POST:/farm/v2/workshop.
  * The shipped Supabase RPC validates that exact permit and atomically owns the
  * pot, merit, permanent aura, and achievement sources. Never dual-write. */
