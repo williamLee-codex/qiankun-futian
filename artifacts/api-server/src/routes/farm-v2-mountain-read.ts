@@ -1,7 +1,7 @@
 import type { IRouter } from "express";
 import { projectMountainReadOnly } from "../lib/farm-v2-mountain-read-projection";
 
-type ReadVerifiedMountain = (ownerId: string) => Promise<{ ownerId: string; snapshot: unknown } | null>;
+type ReadVerifiedMountain = (ownerId: string) => Promise<{ ownerId: string; snapshot: unknown; plantReady?: boolean } | null>;
 const farmSession = /^fvs1\.[A-Za-z0-9_-]{43}$/;
 const ownerId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
@@ -27,7 +27,7 @@ export function mountFarmV2MountainRead(router: IRouter, readVerified?: ReadVeri
       if (verified?.ownerId === owner) {
         const { status, ...data } = projectMountainReadOnly(verified.snapshot);
         if (status === "ok") {
-          res.json(data);
+          res.json(verified.plantReady === true ? {...data,plantEnabled:true,plantMode:"workshop"} : data);
           return;
         }
       }

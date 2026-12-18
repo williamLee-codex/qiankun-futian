@@ -44,3 +44,9 @@ it("returns no totals when authority is unavailable, incomplete, legacy, or thro
     expect(await use()).toEqual({status:503,body:{error:"MOUNTAIN_AUTHORITY_UNAVAILABLE"}});
   }
 });
+it("advertises canonical Mountain workshop only after verified readiness", async () => {
+  expect((await harness(async () => ({ownerId:owner,snapshot,plantReady:true}))()).body)
+    .toMatchObject({plantEnabled:true,plantMode:"workshop"});
+  expect((await harness(async () => ({ownerId:owner,snapshot,plantReady:false}))()).body)
+    .not.toHaveProperty("plantEnabled");
+});
