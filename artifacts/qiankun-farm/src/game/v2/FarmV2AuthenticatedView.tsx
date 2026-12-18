@@ -394,17 +394,8 @@ export function FarmV2AuthenticatedView(props: {
     }).catch(()=>{});
     return()=>{active=false;};
   },[terraceVisit,firstPurchaseApi]);
-  const [heavenEnabled,setHeavenEnabled]=useState(false);
-  const heavenVisit=hallVisit?.entry==="heaven";
-  useEffect(()=>{
-    let active=true;
-    setHeavenEnabled(false);
-    if(heavenVisit&&firstPurchaseApi) void firstPurchaseApi.readHeavenCapability().then(enabled=>{
-      if(active)setHeavenEnabled(enabled);
-    }).catch(()=>{});
-    return()=>{active=false;};
-  },[heavenVisit,firstPurchaseApi]);
-  const heavenTransport=heavenEnabled ? firstPurchaseApi?.rankTransport : undefined;
+  // The existing authenticated ranking routes independently enforce the server rollout gate.
+  const heavenTransport = firstPurchaseApi?.rankTransport;
   const readMountainState=firstPurchaseApi?.readMountainState;
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
