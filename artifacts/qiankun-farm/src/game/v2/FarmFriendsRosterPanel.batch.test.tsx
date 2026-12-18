@@ -34,7 +34,7 @@ function roster(count: number, unverifiedCount = false): FarmFriendsRosterData {
   };
 }
 
-function renderRoster(data: FarmFriendsRosterData, onBatch = vi.fn()) {
+function renderRoster(data: FarmFriendsRosterData, onBatch = vi.fn(), hasPending = () => false) {
   render(
     <FarmFriendsRosterPanel
       data={data}
@@ -43,7 +43,7 @@ function renderRoster(data: FarmFriendsRosterData, onBatch = vi.fn()) {
       query=""
       statsVerified
       busy={false}
-      batch={{ act: onBatch, pending: () => false }}
+      batch={{ act: onBatch, pending: hasPending }}
       onAction={() => {}}
       onRefresh={() => {}}
       onPage={() => {}}
@@ -119,4 +119,14 @@ describe("仙緣閣 batch thresholds", () => {
     expect(screen.getByRole("button", { name: /一鍵借運/ }).hasAttribute("disabled")).toBe(true);
     cleanup();
   });
+});
+
+it("permits only a pending batch replay after the roster drops below its threshold", () => {
+  const {assist,borrow,onBatch}=renderRoster(roster(29),vi.fn(),()=>true);
+  expect(assist.disabled).toBe(false);
+  expect(borrow.disabled).toBe(false);
+  expect(assist.getAttribute("data-batch-state")).toBe("locked");
+  assist.click();
+  expect(onBatch).toHaveBeenCalledWith("ASSIST");
+  cleanup();
 });

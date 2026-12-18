@@ -136,7 +136,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
         const pending=props.batch?.pending(kind)??false;
         const reason=open?label+"全部符合資格的仙友":`需 ${needed} 位仙友，目前 ${batchCount} 位，尚差 ${missing} 位`;
         return <button type="button" key={kind} data-friend-batch={kind} data-batch-state={open?"open":"locked"}
-          disabled={busy||!open||!props.batch} aria-label={`${label}：${reason}`} title={reason}
+          disabled={busy||(!open&&!pending)||!props.batch} aria-label={`${label}：${reason}`} title={reason}
           onClick={()=>props.batch?.act(kind)}>
           {label}{pending?" · 查核":open?"":` · ${batchCount}/${needed}`}
         </button>;
