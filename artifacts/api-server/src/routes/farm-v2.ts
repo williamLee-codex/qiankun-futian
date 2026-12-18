@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createFarmTerraceGridTransaction } from "../lib/farm-v2-terrace-grid-transaction";
@@ -330,6 +331,41 @@ router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
 mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
 mountFarmTerraceGridQuests(router,terraceBreakMedalSource((sql,params)=>pool.query(sql,params)));
 mountFarmTerraceGridWrites(router,createFarmTerraceGridTransaction(()=>pool.connect()));
+// This candidate-only path has no committing mode and may not be promoted.
+// Vercel's deployment URL is protected independently from the app identity.
+async function runTerraceHostedRollback(
+  req: Request, res: Response, actor: string, statement: string, parameters: unknown[],
+) {
+  const expectedActor = process.env.FARM_V2_TERRACE_VERIFICATION_ACTOR;
+  const expectedHost = process.env.VERCEL_URL;
+  const id = req.header("x-request-id") ?? "";
+  if (!expectedActor || actor !== expectedActor || !expectedHost ||
+      req.get("host")?.toLowerCase() !== expectedHost.toLowerCase() ||
+      !/^terrace-verify-[A-Za-z0-9._:-]{16,90}$/.test(id)) {
+    throw new Error("FARM_TERRACE_VERIFICATION_ONLY");
+  }
+  const client = await pool.connect();
+  let rollbackConfirmed = false;
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL statement_timeout='12s'");
+    const authority = await client.query("SELECT session_user = 'farm_v2_runtime' AS scoped");
+    if (authority.rows[0]?.scoped !== true) throw new Error("FARM_TERRACE_VERIFICATION_AUTHORITY");
+    const first = await client.query(statement, parameters);
+    const replay = await client.query(statement, parameters);
+    if (!isDeepStrictEqual(first.rows, replay.rows)) throw new Error("FARM_TERRACE_VERIFICATION_REPLAY_MISMATCH");
+    await client.query("ROLLBACK");
+    rollbackConfirmed = true;
+    res.setHeader("x-farm-terrace-verification", "same-request-replayed-and-rolled-back");
+    return first;
+  } finally {
+    if (!rollbackConfirmed) {
+      try { await client.query("ROLLBACK"); rollbackConfirmed = true; } catch {}
+    }
+    client.release(!rollbackConfirmed);
+  }
+}
+
 router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
   if(process.env.FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED!=="1"){
@@ -350,7 +386,7 @@ router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
     res.status(403).json({error:"FARM_TERRACE_TEAM_IDENTITY_REQUIRED"});return;
   }
   try {
-    const {rows}=await pool.query(
+    const {rows}=await runTerraceHostedRollback(req,res,actor,
       "select farm_v2_terrace.join_direct_friend_team_v1($1::uuid,$2::uuid,$3::text,$4::uuid) as result",
       [actor,access.operationId,req.header("x-request-id"),req.body.teamId]);
     const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
@@ -389,7 +425,7 @@ router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
     res.status(403).json({error:"FARM_TERRACE_TEAM_IDENTITY_REQUIRED"});return;
   }
   try {
-    const {rows}=await pool.query(
+    const {rows}=await runTerraceHostedRollback(req,res,actor,
       "select farm_v2_terrace.create_ordinary_team_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::smallint) as result",
       [actor,access.operationId,req.header("x-request-id"),req.body.name,req.body.badge]);
     const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
@@ -430,7 +466,7 @@ router.post("/farm/v2/terrace/grid/event",(req,res,next)=>{
   }
   const {scope,ambient,requestId}=req.body;
   try {
-    const {rows}=await pool.query(
+    const {rows}=await runTerraceHostedRollback(req,res,actor,
       "select farm_v2_terrace.interact_with_authorization_v1($1::uuid,$2::uuid,$3::text,$4::uuid,$5::date,$6::smallint,$7::text) as result",
       [actor,access.operationId,requestId,scope.teamId,scope.week,scope.layer,ambient]);
     const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
