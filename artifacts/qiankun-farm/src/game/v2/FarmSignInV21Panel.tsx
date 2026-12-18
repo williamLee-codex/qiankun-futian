@@ -15,6 +15,15 @@ const icons: Record<string, typeof Gem> = {
   farm_protection_1h: Shield, yellow_upgrade: Sprout, mystic_upgrade: Sprout, random_pot: Sprout,
 };
 
+// Reuse approved item art on phones; never put a fixed reward table behind the
+// live snapshot. Grades without matching artwork keep their existing icon.
+const mobileItemArt: Record<string, string> = {
+  coins: "reward-coins.webp", instant_harvest: "instant-harvest.webp",
+  double_harvest: "double-harvest.webp", farm_protection_1h: "farm-protection-1h.webp",
+  yellow_upgrade: "yellow-upgrade.webp", mystic_upgrade: "mystic-upgrade.webp",
+  random_pot_yellow: "random-yellow-pot.webp", random_pot_earth: "random-earth-pot.png",
+};
+
 type Props = {
   snapshot: SignInSnapshot;
   busy: boolean;
@@ -29,7 +38,10 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
   const nextDay = snapshot.nextMakeupDay;
   return (
     <div className="farm-signin-v21-panel">
-      <header><h2>30 日簽到</h2><button type="button" onClick={onClose}>關閉</button></header>
+      <header>
+        <h2><img className="farm-signin-mobile-title-art" alt="" src={`${import.meta.env.BASE_URL}images/farm/30-day-signin-icon.png`} />30 日簽到</h2>
+        <button type="button" onClick={onClose}>關閉</button>
+      </header>
       <FarmSignInRewardPreview
         data={{
           cycleNumber: progress.cycleNumber, completedCycles: progress.completedCycles,
@@ -39,12 +51,17 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
           perfectCycleNumber: progress.perfectCycleNumber ?? undefined,
         }}
         rewardLabel={(item, grade) => grade ? `隨機${grades[grade]}級盆栽` : labels[item] ?? item}
-        rewardIcon={(item) => {
+        rewardIcon={(item, grade) => {
           const Icon = icons[item] ?? Sparkles;
           if (item === "spirit_sand" || item === "jade_marrow") {
             return <img alt="" src={`${import.meta.env.BASE_URL}images/farm/items/${labels[item]}.png`} />;
           }
-          return <Icon size={20} strokeWidth={1.6} />;
+          const art = mobileItemArt[item === "random_pot" ? `${item}_${grade ?? ""}` : item];
+          if (!art) return <Icon size={20} strokeWidth={1.6} />;
+          return <>
+            <img className="farm-signin-mobile-art" alt="" src={`${import.meta.env.BASE_URL}images/farm/items/${art}`} />
+            <Icon className="farm-signin-desktop-icon" size={20} strokeWidth={1.6} />
+          </>;
         }}
       />
       <footer>
