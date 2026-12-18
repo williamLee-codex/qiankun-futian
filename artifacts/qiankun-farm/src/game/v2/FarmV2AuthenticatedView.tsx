@@ -939,7 +939,7 @@ export function FarmV2AuthenticatedView(props: {
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
       }} interiors={{
         ...hallInteriors,
-        ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState}/></Suspense>} : {}),
+        ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState} planting={firstPurchaseApi?.mountainPlant}/></Suspense>} : {}),
         ...(heavenTransport ? {heaven: back=><Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={heavenTransport} onClose={back}/></Suspense>} : {}),
         ...(meritTransport ? {merit: back=><Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}),
       }} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}

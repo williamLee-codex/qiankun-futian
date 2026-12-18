@@ -157,6 +157,8 @@ export function createFarmV2Api(input: {
   let reauthenticateUrl: string | null = null;
   const pendingRequests = new Map<string, string>();
   let journalKey: string | null = null;
+  let mountainPlantGeneration=0;
+  let mountainWorkshopOpen=false;
   let transferInFlight = false;
   function savePendingRequests() {
     if (!journalKey) return;
@@ -341,6 +343,11 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if(method==="POST"&&path==="farm/v2/workshop"&&(body as {kind?:string}|undefined)?.kind==="plantMountain"){
+          const receipt=result as {status?:unknown;kind?:unknown;requestId?:unknown;species?:unknown}|null;
+          if(receipt?.status!=="committed"||receipt.kind!=="plantMountain"||receipt.requestId!==requestId||
+             receipt.species!==(body as {species?:unknown}).species)throw Error("MOUNTAIN_PLANT_UNCONFIRMED");
+        }
         if (method === "POST" && requestId && (path === "farm/v2/terrace/fruit-shop" || path === "farm/v2/terrace/treasure-display")) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (donation) {
           const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
@@ -444,7 +451,26 @@ export function createFarmV2Api(input: {
   return {
     readHeavenCapability: async () => (await request<{rankRead?:unknown}>("farm/v2/capabilities", "GET"))?.rankRead === true,
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
-    readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    readMountainState: async () => {
+      const generation=++mountainPlantGeneration;
+      mountainWorkshopOpen=false;
+      const state=await request<{plantEnabled?:unknown;plantMode?:unknown}|null>("farm/v2/mountain/state","GET");
+      if(generation===mountainPlantGeneration)
+        mountainWorkshopOpen=state?.plantEnabled===true&&state.plantMode==="workshop";
+      return state;
+    },
+    mountainPlant: {
+      pending: () => mountainWorkshopOpen ? pendingJournal<{species?:unknown;kind?:unknown}>("farm/v2/workshop").flatMap(([b,id])=>
+        b.kind==="plantMountain"&&typeof b.species==="number"&&Number.isInteger(b.species)&&b.species>=1&&b.species<=6
+          ? [{species:b.species,requestId:id}]:[]) : [],
+      commit: (species:number,requestId:string) => {
+        if(!mountainWorkshopOpen)throw Error("MOUNTAIN_PLANT_CLOSED");
+        if(!Number.isInteger(species)||species<1||species>6)throw Error("MOUNTAIN_INPUT");
+        if(pendingJournal<{requestId?:unknown}>("farm/v2/mountain/plant").some(([b,id])=>b.requestId===id))
+          throw Error("MOUNTAIN_PRIOR_AUTHORITY_UNCONFIRMED");
+        return request<unknown>("farm/v2/workshop","POST",{kind:"plantMountain",species},false,requestId);
+      },
+    },
     readTerraceCommerce: async () => {
       const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown}}>("farm/v2/capabilities", "GET");
       return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true };
