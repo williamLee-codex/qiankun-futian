@@ -21,14 +21,14 @@ it("directs an expired session to the normal farm entry and blocks checkout", as
   const link = within(alert).getByRole("link", { name: "重新進入福田" });
   expect(link.getAttribute("href")).toBe("/futian");
   expect(link.getAttribute("target")).toBe("_top");
-  expect(screen.getByRole("button", { name: /我要儲值/ })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("link", { name: /我要儲值/ }).getAttribute("href")).toBeNull();
   expect(within(alert).queryByRole("button", { name: "重新讀取" })).toBeNull();
 });
 
 it("enables checkout after a valid first-purchase status is loaded", async () => {
   readFirstPurchase.mockResolvedValue({ plans: [], claimedDays: [] });
   render(<FarmFirstPurchaseRewards api={api} />);
-  await vi.waitFor(() => expect(screen.getByRole("button", { name: /我要儲值/ })).toHaveProperty("disabled", false));
+  await vi.waitFor(() => expect(screen.getByRole("link", { name: /我要儲值/ }).getAttribute("href")).toBe("/top-up#package-crystal_60"));
 });
 
 it.each(["original launch", "browser-session"])("uses the verified farm session after %s", async (mode) => {
@@ -61,7 +61,7 @@ it.each(["original launch", "browser-session"])("uses the verified farm session 
   });
   await farmApi.readState();
   render(<FarmFirstPurchaseRewards api={farmApi} />);
-  await vi.waitFor(() => expect(screen.getByRole("button", { name: /我要儲值/ })).toHaveProperty("disabled", false));
+  await vi.waitFor(() => expect(screen.getByRole("link", { name: /我要儲值/ }).getAttribute("href")).toBe("/top-up#package-crystal_60"));
   expect(requests.map(path => path.split("/").at(-1))).toEqual(
     mode === "browser-session" ? ["state", "first-purchase"] : ["session", "state", "first-purchase"],
   );
@@ -82,7 +82,7 @@ it("keeps the session recovery message if refreshing after a successful claim re
   expect(alert.textContent).toContain("福田登入已失效");
   expect(alert.textContent).not.toContain("領取成功");
   expect(within(alert).getByRole("link", { name: "重新進入福田" }).getAttribute("href")).toBe("/futian");
-  expect(screen.getByRole("button", { name: /我要儲值/ })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("link", { name: /我要儲值/ }).getAttribute("href")).toBeNull();
 });
 
 it("reports confirmed success and shows the server's claimed state after refresh", async () => {
@@ -97,4 +97,18 @@ it("reports confirmed success and shows the server's claimed state after refresh
   expect((await screen.findByRole("status")).textContent).toBe("領取成功");
   expect(screen.getByRole("button", { name: /第1天已領取/ })).toHaveProperty("disabled", true);
   expect(claim).toHaveBeenCalledExactlyOnceWith("A", 1);
+});
+
+it("links all three mobile cards to their existing top-up amount without submitting checkout", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  readFirstPurchase.mockResolvedValue({ plans: [], claimedDays: [] });
+  const { container } = render(<FarmFirstPurchaseRewards api={api} />);
+  await vi.waitFor(() => {
+    for (const [id, price, packageId] of [["A", "390", "crystal_60"], ["B", "990", "crystal_180"], ["C", "1,790", "crystal_360"]]) {
+      const link = screen.getByRole("link", { name: new RegExp(id + ".*" + price) });
+      expect(link.getAttribute("href")).toBe("/top-up#package-" + packageId);
+      expect(link.getAttribute("target")).toBe("_top");
+    }
+  });
+  expect(container.querySelector('form[action="/api/checkout/create"]')).toBeNull();
 });
