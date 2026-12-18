@@ -99,6 +99,7 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
   const s=state(plan.id);
   const src=s.shownDay?dayArt(plan.id,s.shownDay):planArt(plan.id);
   const failed=artFailures[src];
+  const canNavigate=!!data && !error && !busy;
   return <article aria-label={`${plan.id} 方案 ${plan.name} 首儲獎勵`} style={{position:"relative",minWidth:0}}>
    {!failed && <div style={{position:"relative"}}>
      <img src={src} alt={`${plan.name}${s.shownDay?`第 ${s.shownDay} 天`:""}三日獎勵`}
@@ -137,19 +138,18 @@ export function FarmFirstPurchaseRewards({ api }: { api: FirstPurchaseApi }){
        <strong style={{color:"#ffd76a"}}>{label}</strong><p style={{fontSize:13}}>{reward}</p>
      </div>)}
    </div>}
-   <form action="/api/checkout/create" method="post" target="_top" style={iconFailures[plan.id]?{margin:0}:{position:"absolute",left:`${ICON_BOX[plan.id].left}%`,top:`${ICON_BOX[plan.id].top}%`,width:`${ICON_BOX[plan.id].width}%`,zIndex:2,margin:0}}>
-     <input name="packageId" type="hidden" value={plan.packageId} />
-     <button type="submit" disabled={!data || !!error || busy} aria-label={`我要儲值（${plan.id} 方案 ${plan.price}）`}
-       style={iconFailures[plan.id]
-         ? {marginTop:8,padding:"8px 14px",border:0,borderRadius:8,background:"#d6b76c",color:"#14221c",fontWeight:700,cursor:"pointer"}
-         : {display:"block",width:"100%",aspectRatio:1,padding:0,border:0,background:"transparent",cursor:"pointer"}}>
+   <a href={canNavigate ? `/top-up#package-${plan.packageId}` : undefined} target="_top"
+     role={canNavigate ? undefined : "link"} aria-disabled={canNavigate ? undefined : true}
+     aria-label={`我要儲值（${plan.id} 方案 ${plan.price}）`}
+     style={iconFailures[plan.id]
+       ? {display:"inline-block",marginTop:8,padding:"8px 14px",borderRadius:8,background:"#d6b76c",color:"#14221c",fontWeight:700,textDecoration:"none",cursor:canNavigate?"pointer":"default"}
+       : {display:"block",position:"absolute",left:`${ICON_BOX[plan.id].left}%`,top:`${ICON_BOX[plan.id].top}%`,width:`${ICON_BOX[plan.id].width}%`,zIndex:2,aspectRatio:1,cursor:canNavigate?"pointer":"default"}}>
        {iconFailures[plan.id]
          ? `我要儲值（${plan.id} 方案 ${plan.price}）`
          : BAKED_ART[plan.id]
            ? <span style={{display:"block",width:"100%",aspectRatio:1}} aria-hidden="true" />
            : <img src={RECHARGE_ICON} alt="" onError={()=>setIconFailures(current=>({...current,[plan.id]:true}))} style={{display:"block",width:"100%",height:"100%"}} />}
-     </button>
-   </form>
+   </a>
   </article>;
  }
  const loadError=error && <p role="alert" style={{margin:0,fontSize:14,color:"#ffd0c0"}}>{message}{" "}
