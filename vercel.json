@@ -12,6 +12,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/farm/v2/friends/fixed664-qa/build-attestation",
+      "destination": "/api/friend-qa-attestation"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index"
     }
