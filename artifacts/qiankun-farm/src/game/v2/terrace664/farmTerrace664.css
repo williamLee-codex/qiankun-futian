@@ -49,13 +49,16 @@
 }
 
 .terrace664__layers {
-  display: flex;
-  gap: 0.2rem;
+  display: grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap: 0.3rem;
+  padding: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.7rem;
 }
+.terrace664__layers .terrace664__layer-button {inline-size:100%; min-block-size:2.75rem; color:inherit;}
 
 .terrace664__layers li {
   flex: 1;
@@ -75,12 +78,17 @@
   color: #f0c777;
 }
 
+.terrace664__map {
+  position:relative; isolation:isolate; display:grid; align-content:center;
+  box-sizing:border-box; min-inline-size:0; inline-size:100%; min-block-size:clamp(16rem,48dvh,38rem);
+  border:1px solid #a68546; border-radius:.85rem; overflow:clip;
+  padding:clamp(.45rem,2vw,1.75rem);
+  background:radial-gradient(ellipse,#354f35,#19261c 75%);
+}
 .terrace664__art {
-  width: 100%;
-  max-height: 8rem;
-  object-fit: cover;
-  border-radius: 0.3rem;
-  opacity: 0.85;
+  position:absolute; inset:0; z-index:-1;
+  inline-size:100%; block-size:100%; object-fit:cover;
+  opacity:.7; pointer-events:none;
 }
 
 .terrace664__terrain {
@@ -99,7 +107,8 @@
 
 .terrace664__grid {
   display: grid;
-  gap: 0.15rem;
+  inline-size:100%; min-inline-size:0; gap:clamp(.12rem,.38vw,.4rem);
+  grid-auto-rows:clamp(2.1rem,6.5dvh,4.4rem);
 }
 
 .terrace664__grid[data-readonly="yes"] .terrace664__cell {
@@ -111,26 +120,26 @@
 }
 
 .terrace664__cell {
-  aspect-ratio: 1;
+  min-inline-size:0; padding:0;
   border: 1px solid #3d3222;
   border-radius: 0.2rem;
-  background: #241d13;
+  background: #241d13dd;
   color: inherit;
-  font-size: 0.62rem;
+  font-size: clamp(.7rem,1vw,1rem);
   font-variant-numeric: tabular-nums;
 }
 
 .terrace664__cell[data-material="soil"] {
-  background: #4a3a22;
+  background: #4a3a22dc;
 }
 
 .terrace664__cell[data-material="root"] {
-  background: #3d2f1c;
+  background: #3d2f1ce0;
   border-color: #6b5330;
 }
 
 .terrace664__cell[data-material="rock"] {
-  background: #2c2c30;
+  background: #2c2c30e0;
   border-color: #55555c;
 }
 
@@ -142,6 +151,9 @@
 .terrace664__cell:disabled {
   opacity: 0.55;
 }
+.terrace664__grid[data-readonly="yes"] .terrace664__cell:disabled { color:#ffeed2; }
+.terrace664__cell:focus-visible,.terrace664__layer-button:focus-visible,
+.terrace664__tabs button:focus-visible {outline:2px solid #ffdf86;outline-offset:1px;}
 
 .terrace664__actions {
   display: flex;
@@ -182,14 +194,16 @@
 }
 
 /* 手機：同一批格位轉置，中文不截字 */
-@media (max-width: 480px) {
+@media (max-width: 767px) {
+  .terrace664__layers {grid-template-columns:repeat(6,minmax(0,1fr));}
+  .terrace664__map {min-block-size:clamp(18rem,51dvh,36rem);}
+  .terrace664__grid {grid-auto-rows:clamp(2.4rem,7dvh,3.4rem);}
   .terrace664__cell {
-    min-width: 1.5rem;
-    font-size: 0.58rem;
+    font-size: .75rem;
   }
 
   .terrace664__tabs button,
   .terrace664__actions button {
-    min-height: 2rem;
+    min-height: 2.75rem;
   }
 }

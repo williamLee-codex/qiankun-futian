@@ -11,7 +11,7 @@ const commerceLabels = { fruitShop: "仙果寶閣", treasureDisplay: "仙緣珍�
 export type FarmTerraceCommerceInteriors = Partial<Record<keyof typeof commerceLabels,(back:()=>void)=>ReactNode>>;
 export type FarmHallInteriors=Partial<Record<InteriorEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
 
-function HallInterior({label,back,children}:{label:string;back:()=>void;children:ReactNode}) {
+function HallInterior({label,back,children,terraceGrid=false}:{label:string;back:()=>void;children:ReactNode;terraceGrid?:boolean}) {
   const room=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=room.current;
@@ -20,7 +20,7 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
     else dialog.setAttribute("open","");
     return()=>{if(dialog.open&&typeof dialog.close==="function")dialog.close();};
   },[]);
-  return <dialog className="farm-v2-hall-interior" aria-label={label} ref={room}
+  return <dialog className="farm-v2-hall-interior" data-terrace-grid={terraceGrid ? "yes" : undefined} aria-label={label} ref={room}
     onCancel={event=>{if(event.target===event.currentTarget){event.preventDefault();back();}}}>
     {children}
   </dialog>;
@@ -49,8 +49,7 @@ export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceWrit
     return () => { if (backRef.current === close) backRef.current = null; };
   }, [backRef, inside, interior, label]);
   if(inside&&interior&&label) {
-    const back=()=>{opening.current=false;returning.current=true;setInside(false);};
-    return <HallInterior label={label} back={backToExterior}>{interior(backToExterior)}</HallInterior>;
+    return <HallInterior label={label} back={backToExterior} terraceGrid={visitId==="terrace" && commerceDoor==="grid"}>{interior(backToExterior)}</HallInterior>;
   }
   return <Dialog open onOpenChange={open=>{if(!open)onReturn();}}>
     <DialogContent aria-describedby={description} className="farm-v2-hall-tour [&>button.absolute]:hidden" data-hall={visitId}
@@ -87,6 +86,10 @@ export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceWrit
         <strong>{terraceWrites ? "仙緣梯田已開放，請從梯田入口進入。" : commerce?.grid ? "仙緣梯田提供唯讀查詢，尚未開放開荒。" : "仙緣梯田組隊與開荒尚未開放。"}</strong>
         <p>開放後，可與仙友組隊開荒、引水灌溉並收穫仙果。</p>
       </div>}
+      {visitId==="terrace"&&<picture className="farm-v2-terrace-door-art">
+        <source media="(max-width: 767px)" srcSet={(import.meta.env.BASE_URL??"/")+"images/farm/mountain-terrace/mobile-v2.webp"}/>
+        <img src={(import.meta.env.BASE_URL??"/")+"images/farm/mountain-terrace/desktop-v2.webp"} alt="" decoding="async" draggable={false}/>
+      </picture>}
       {stem&&<picture>
         <source media="(max-width:767px)" width={941} height={1672} srcSet={stem+"-mobile.webp"}/>
         <img width={1672} height={941} src={stem+"-desktop.webp"} alt={title+"場景"} decoding="async" draggable={false}/>

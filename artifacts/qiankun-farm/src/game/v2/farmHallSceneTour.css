@@ -49,7 +49,36 @@
 }
 
 [role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
-  width:min(380px,calc(100vw - 16px));
+  inline-size:88dvw; block-size:88dvh; max-block-size:calc(100dvh - 8px);
+  grid-template-rows:auto auto minmax(0,1fr); align-content:stretch;
+  overflow:auto; overscroll-behavior:contain;
+  border:1px solid #b89554; border-radius:1rem;
+  background:#17291f; box-shadow:0 0 2rem #0d170eaa, inset 0 0 1.5rem #cd9d3729;
+}
+
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading {
+  flex-wrap:wrap; align-items:center; gap:.75rem 1.5rem; padding:.75rem clamp(.75rem,2vw,2rem);
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading h2 {
+  flex:none; white-space:nowrap; writing-mode:horizontal-tb;
+  font-size:clamp(1.3rem,3vw,2.3rem); color:#f7de9b;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {
+  flex:1 1 28rem; flex-wrap:wrap; justify-content:flex-end;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions button {
+  min-block-size:2.75rem; padding-inline:.85rem; border-radius:.55rem;
+  background:linear-gradient(#2b4333,#182b21); color:#f9e5b4;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-mountain-guide {
+  padding:.6rem clamp(.75rem,2vw,2rem);
+}
+.farm-v2-hall-tour picture.farm-v2-terrace-door-art {
+  position:relative; aspect-ratio:auto; min-block-size:10rem; min-inline-size:0;
+  background:radial-gradient(ellipse at center,#395533,#18271d 76%);
+}
+.farm-v2-hall-tour picture.farm-v2-terrace-door-art img {
+  position:absolute; inset:0; object-fit:contain;
 }
 
 .farm-v2-hall-tour-actions {
@@ -67,4 +96,30 @@
 }
 .farm-v2-hall-interior[open] { display:grid; place-items:center; }
 .farm-v2-hall-interior::backdrop { background:rgba(2,12,20,.9); }
+.farm-v2-hall-interior[data-terrace-grid="yes"] {
+  inline-size:88dvw; block-size:88dvh; margin:auto;
+  padding:clamp(.6rem,1.5vw,1.5rem); border:1px solid #b89554; border-radius:1rem;
+  background:linear-gradient(155deg,#20392b,#111b16 65%);
+  color:#ffebba; overflow:auto; overscroll-behavior:contain;
+}
+.farm-v2-hall-interior[data-terrace-grid="yes"][open] {
+  display:block;
+}
+.farm-v2-terrace-grid-close {
+  display:block; margin:0 0 .65rem auto; min-block-size:2.75rem; padding:.45rem .85rem;
+  border:1px solid #d4ad63; border-radius:.55rem;
+  background:linear-gradient(#f3d89d,#cca052); color:#261c12;
+}
+.farm-v2-hall-interior[data-terrace-grid="yes"]::backdrop {overscroll-behavior:contain;}
+@media (max-width:767px) {
+  [role="dialog"].farm-v2-hall-tour[data-hall="terrace"],
+  .farm-v2-hall-interior[data-terrace-grid="yes"] {
+    inline-size:calc(100dvw - 12px); block-size:calc(100dvh - 12px); border-radius:.7rem;
+  }
+  .farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading h2 {inline-size:100%;}
+  .farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions button {padding-inline:.25rem;}
+}
 .farm-v2-hall-loading { padding:16px; background:#18221c; border:1px solid #bb8a40; }

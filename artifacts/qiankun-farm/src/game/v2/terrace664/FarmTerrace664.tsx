@@ -66,8 +66,20 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<"T04" | null>(null);
-  // Phones open on the approved mobile line so the 19-column layers never scroll sideways.
-  const [mobile, setMobile] = useState(() => globalThis.matchMedia?.("(max-width: 600px)").matches === true);
+  // Transpose the same slots below the responsive breakpoint, including when rotated or resized.
+  const [mobile, setMobile] = useState(() => globalThis.matchMedia?.("(max-width: 767px)").matches === true);
+  useEffect(() => {
+    const query = globalThis.matchMedia?.("(max-width: 767px)");
+    if (!query) return;
+    const sync = () => setMobile(query.matches);
+    sync();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", sync);
+      return () => query.removeEventListener("change", sync);
+    }
+    query.addListener?.(sync);
+    return () => query.removeListener?.(sync);
+  }, []);
   const [viewLayer, setViewLayer] = useState(1);
   const [terrain, setTerrain] = useState<"checking" | "verified" | "drift" | "unavailable">("checking");
   const [drift, setDrift] = useState<readonly string[]>([]);
@@ -257,7 +269,6 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
       {!layoutOnly && <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>}
       {!layoutOnly && <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>}
-      <button type="button" onClick={() => setMobile((value) => !value)} aria-pressed={mobile}>{mobile ? "手機格線" : "桌機格線"}</button>
     </div>
 
     {tab === "map" && <>
@@ -288,9 +299,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
         {viewLayer < (snapshot?.layer ?? 1) ? "・已完成" : "・尚未開放"}
       </p>}
 
-      <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="仙緣梯田母圖" draggable={false} />
-
-      {geometry && terrain !== "drift" && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid"
+      <div className="terrace664__map" data-layout={mobile ? "portrait" : "landscape"}>
+      <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="" draggable={false} />
+      {geometry && terrain !== "drift" && <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} role="grid"
         data-readonly={live && !readOnly ? "no" : "yes"}
         aria-label={`第 ${geometry.layer} 層${live && !readOnly ? "" : "（唯讀核定地形）"}`}>
         {order.map((slot) => {
@@ -299,6 +310,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
           const open = !readOnly && live && strikeable(geometry, slot) && !cell.cleared;
           return <button key={slot} type="button" role="gridcell"
             className="terrace664__cell"
+            style={{gridColumn:(mobile ? cell.row : cell.col)+1,gridRow:(mobile ? cell.col : cell.row)+1}}
             data-material={cell.material}
             data-cleared={cell.cleared ? "yes" : "no"}
             data-water={cell.row === 0 ? "yes" : "no"}
@@ -308,6 +320,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
             onClick={() => void strike(slot)}>{cell.cleared ? "空" : cell.barrier}</button>;
         })}
       </div>}
+      </div>
 
       {!layoutOnly && <><div className="terrace664__actions">
         <button type="button" onClick={() => void auto()} disabled={readOnly || busy || !live || !geometry}>自動開荒</button>

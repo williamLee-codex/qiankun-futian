@@ -1140,6 +1140,15 @@ span.farm-v2-cave-formation { pointer-events: none; }
   border-radius: .22em;
   white-space: nowrap;
 }
+.farm-v2-canvas.exterior button.farm-v2-hall-entry[data-expansion-entry="terrace"] {
+  min-inline-size: clamp(4.5rem,9vw,9rem);
+  font-size: clamp(.87rem,1.5vw,1.32rem);
+}
+.farm-v2-hall-entry[data-expansion-entry="terrace"] > span {
+  padding:.24em .63em;
+  background:linear-gradient(#314334,#222a1b);
+  border-color:#e0b760;
+}
 
 /* The patched cliff art fills only the measured bridge-side rectangle. Its
    transparent edges keep the original bridge, other falls and fields intact. */

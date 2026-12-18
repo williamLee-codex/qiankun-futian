@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FarmTerrace664 } from "./FarmTerrace664";
 import { createTerracePreviewTransport } from "./terrace664Preview";
 import { TERRACE_LAYERS } from "./terrace664Spec";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function mount(options: Parameters<typeof createTerracePreviewTransport>[0] = {}) {
   const transport = createTerracePreviewTransport({ power: 106, seed: 77, ...options });
@@ -118,12 +118,19 @@ describe("天工仙境 664 地圖", () => {
     expect(screen.getByText("破障勳章")).toBeTruthy();
   });
 
-  it("switches to the phone grid and keeps every slot", async () => {
+  it("automatically transposes the same terrain on resize and removes manual mode buttons", async () => {
+    let change: (() => void) | undefined;
+    const media = {matches:false,addEventListener:(_name:string,listener:()=>void)=>{change=listener;},removeEventListener:vi.fn()};
+    vi.stubGlobal("matchMedia",()=>media);
     mount();
     await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
-    fireEvent.click(screen.getByRole("button", { name: "桌機格線" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "手機格線" })).toBeTruthy());
-    expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots);
+    const contents = () => screen.getAllByRole("gridcell").map(cell=>cell.getAttribute("aria-label")).sort();
+    const desktop = contents();
+    expect(screen.getByRole("grid").parentElement?.dataset.layout).toBe("landscape");
+    act(()=>{media.matches=true;change?.();});
+    expect(screen.getByRole("grid").parentElement?.dataset.layout).toBe("portrait");
+    expect(contents()).toEqual(desktop);
+    expect(screen.queryByRole("button",{name:/桌機格線|手機格線/})).toBeNull();
   });
 
   it("shows the approved seat taps and inherit-the-seat rule", async () => {
@@ -204,7 +211,7 @@ it("browses all sealed layers without calling any player or transaction route",(
   const expected=[16,19,22,25,36,44,54,64,76,88,100,120];
   let total=0;
   for(const [index,n] of expected.entries()){
-    fireEvent.click(within(selector).getByRole("button",{name:String(index+1),exact:true}));
+    fireEvent.click(within(selector).getByRole("button",{name:String(index+1)}));
     const cells=screen.getAllByRole("gridcell") as HTMLButtonElement[];
     expect(cells).toHaveLength(n);
     expect(cells.every(cell=>cell.disabled)).toBe(true);

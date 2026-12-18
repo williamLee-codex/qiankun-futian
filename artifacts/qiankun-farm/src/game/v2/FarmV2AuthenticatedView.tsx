@@ -947,7 +947,7 @@ export function FarmV2AuthenticatedView(props: {
             <TerraceChestInterior assetBase={import.meta.env.BASE_URL} transport={terraceChests} artwork/>
           </Suspense> : undefined,
           grid:terraceGridReader ? back=><Suspense fallback={hallLoading(back)}>
-            <button type="button" onClick={back}>關閉仙緣梯田</button>
+            <button type="button" className="farm-v2-terrace-grid-close" onClick={back}>關閉仙緣梯田</button>
             <TerraceGridInterior key={terraceHasLiveRead?"live":"layout"} assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly={!terraceHasLiveRead} writesEnabled={terraceHasLiveRead && terraceCommerce?.grid664Writes===true} eventsEnabled={terraceHasLiveRead && terraceCommerce?.eventLive===true} teamCreate={terraceCommerce?.teamCreate===true ? firstPurchaseApi?.terraceTeamCreate : undefined}/>
           </Suspense> : undefined,
       }} interiors={{
