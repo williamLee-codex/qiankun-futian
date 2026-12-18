@@ -125,3 +125,17 @@ it("does not mislabel the closed terrace as an available interior",()=>{
   expect(screen.queryByRole("button",{name:"功德殿功能"})).toBeNull();
   expect(screen.queryByRole("button",{name:"靈山六峰"})).toBeNull();
 });
+
+it("opens both commerce doors independently while the public terrace map is withheld",()=>{
+  const source=document.createElement("button");
+  const panel=(label:string)=>(back:()=>void)=><section><h2>{label}</h2><button onClick={back}>返回外觀</button></section>;
+  render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={()=>{}}
+    commerce={{fruitShop:panel("仙果寶閣"),treasureDisplay:panel("仙緣珍藏")}}/>);
+  expect(screen.queryByRole("button",{name:"仙緣梯田"})).toBeNull();
+  for(const label of ["仙果寶閣","仙緣珍藏"]){
+    fireEvent.click(screen.getByRole("button",{name:label}));
+    expect(screen.getByRole("dialog",{name:label})).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"返回外觀"}));
+  }
+  expect(screen.getByRole("dialog",{name:"天工仙境"})).toBeTruthy();
+});

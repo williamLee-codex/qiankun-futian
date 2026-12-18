@@ -409,7 +409,12 @@ export function FarmV2AuthenticatedView(props: {
   const fruitShopTransport=terraceCommerce?.fruitShop?firstPurchaseApi?.terraceFruitShopTransport:undefined;
   const treasureDisplayTransport=terraceCommerce?.treasureDisplay?firstPurchaseApi?.terraceTreasureTransport:undefined;
   const terraceHasLiveRead=terraceCommerce?.grid664LiveRead===true;
-  const terraceGridReader=terraceHasLiveRead?firstPurchaseApi?.terrace664Transport:firstPurchaseApi?.readOnlyTerrace;
+  // Commerce releases independently. Keep the existing terrain and team code
+  // wired for a future release, but do not expose or load it for this rollout.
+  const terracePublicEntry = false;
+  const terraceGridReader=terracePublicEntry
+    ? (terraceHasLiveRead ? firstPurchaseApi?.terrace664Transport : firstPurchaseApi?.readOnlyTerrace)
+    : undefined;
   const terraceChests=terraceCommerce?.chestOpen ? firstPurchaseApi?.terraceChestTransport : undefined;
   const bonusTarget = useRef<HTMLButtonElement>(null);
   const [cultivationPacks, setCultivationPacks] = useState<Partial<Record<number, number>>>({});
@@ -939,7 +944,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceWrites={terraceHasLiveRead && terraceCommerce?.grid664Writes===true} commerce={{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceWrites={Boolean(terraceGridReader) && terraceHasLiveRead && terraceCommerce?.grid664Writes===true} commerce={{
         fruitShop:fruitShopTransport ? back=><FarmFruitShopPanel transport={fruitShopTransport} onClose={back}/> : undefined,
         treasureDisplay:treasureDisplayTransport ? back=><FarmTreasureDisplayPanel transport={treasureDisplayTransport} onClose={back}/> : undefined,
           chests:terraceChests ? back=><Suspense fallback={hallLoading(back)}>
