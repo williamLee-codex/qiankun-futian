@@ -39,6 +39,10 @@ export type FarmTerrace664Props = {
   writesEnabled?: boolean;
   layoutOnly?: boolean;
   eventsEnabled?: boolean;
+  teamCreate?: {
+    pending(): {name:string;badge:number}|undefined;
+    create(name:string,badge:number):Promise<{status:"created";charged:88;teamId:string;week:string}>;
+  };
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -54,7 +58,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, writesEnabled = false, layoutOnly = false, eventsEnabled = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, writesEnabled = false, layoutOnly = false, eventsEnabled = false, teamCreate }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
@@ -217,6 +221,28 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
 
   const barrier = snapshot ? snapshot.slots.reduce((sum, cell) => sum + Math.max(0, cell.barrier), 0) : 0;
 
+  const [teamName,setTeamName]=useState("");
+  const [teamBadge,setTeamBadge]=useState(1);
+  const [confirmTeam,setConfirmTeam]=useState(false);
+  const [teamBusy,setTeamBusy]=useState(false);
+  const [teamCreated,setTeamCreated]=useState(false);
+  const [teamFeedback,setTeamFeedback]=useState("");
+  const teamLock=useRef(false);
+  const pendingTeam=teamCreate?.pending();
+  const draftTeam=pendingTeam??{name:teamName.trim(),badge:teamBadge};
+  async function createTeam() {
+    if (!teamCreate||teamLock.current||!draftTeam.name||teamCreated) return;
+    teamLock.current=true;
+    setTeamBusy(true);setTeamFeedback("");
+    try {
+      await teamCreate.create(draftTeam.name,draftTeam.badge);
+      setTeamCreated(true);setConfirmTeam(false);
+      setTeamFeedback("已建立隊伍，扣除 88 金幣。");
+      void read();
+    } catch {
+      setTeamFeedback("尚未確認建隊結果。若有待確認紀錄，請重試同一筆。");
+    } finally {teamLock.current=false;setTeamBusy(false);}
+  }
   return <section className="terrace664" aria-label="天工仙境 664 格">
     <header className="terrace664__head">
       <h3>天工仙境・仙緣梯田</h3>
@@ -321,6 +347,20 @@ export function FarmTerrace664({ transport, assetBase, preview = false, writesEn
       </div>
 
       <div className="terrace664__team">
+        {teamCreate&&(pendingTeam||(!snapshot?.teamId&&!teamCreated))&&<div aria-label="建立隊伍">
+          {confirmTeam||pendingTeam ? <>
+            <p>隊伍「{draftTeam.name}」，隊徽 {draftTeam.badge}。建立隊伍將扣除 88 金幣。</p>
+            <button type="button" disabled={teamBusy} onClick={()=>void createTeam()}>{pendingTeam?"重試確認同一筆":"確認建立並支付 88 金幣"}</button>
+            {!pendingTeam&&<button type="button" disabled={teamBusy} onClick={()=>setConfirmTeam(false)}>取消</button>}
+          </>:<>
+            <label>隊伍名稱 <input maxLength={40} value={teamName} onChange={e=>setTeamName(e.target.value)}/></label>
+            <label>隊徽 <select value={teamBadge} onChange={e=>setTeamBadge(Number(e.target.value))}>
+              {Array.from({length:24},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}
+            </select></label>
+            <button type="button" disabled={!draftTeam.name} onClick={()=>setConfirmTeam(true)}>建立隊伍（88 金幣）</button>
+          </>}
+        </div>}
+        {teamFeedback&&<p role="status">{teamFeedback}</p>}
         <h4>隊伍・席位額度</h4>
         <p className="terrace664__hint">額度記在席位，接手者立即沿用；滿編每日 {FULL_TEAM_DAILY_TAPS} 次、每週 {WEEKLY_TAPS} 次。</p>
         <ul>

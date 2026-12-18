@@ -257,3 +257,28 @@ test("merit journal binds receipt, refuses a second amount and reuses UUID after
   assert.deepEqual(writes,[writes[0],writes[0]]);
   assert.equal(reloaded.meritTransport.pendingAmount(),undefined);
 });
+test("terrace team create requires same-origin capability and replays the same charge intent on invalid receipt", async () => {
+  globalThis.location = {origin:"https://farm.example"};
+  const storage = new Map();
+  globalThis.sessionStorage = {getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  const ids = [];
+  globalThis.fetch = async (url,o) => {
+    if (url.endsWith("/session")) return Response.json({userId:"u",sessionToken:"cookie-session",reauthenticateUrl:"https://farm.example/launch"});
+    if (url.endsWith("/capabilities")) return Response.json({terrace:{teamCreate:true}});
+    assert.ok(url.endsWith("/terrace/team/create"));
+    assert.deepEqual(JSON.parse(o.body),{name:"Example",badge:4});
+    ids.push(o.headers["x-request-id"]);
+    return Response.json({ status:"created", charged:ids.length===1?87:88, teamId:"51000000-0000-4000-8000-000000000088", week:"2026-12-14" });
+  };
+  const opts={baseUrl:"https://farm.example/api/farm-backend/",launchToken:"browser-session"};
+  const api=createFarmV2Api(opts);
+  assert.equal((await api.readTerraceCommerce()).teamCreate,true);
+  await assert.rejects(api.terraceTeamCreate.create("Example",4),/RECEIPT_INVALID/);
+  const resumed=createFarmV2Api(opts);
+  await resumed.readTerraceCommerce();
+  assert.deepEqual(resumed.terraceTeamCreate.pending(),{name:"Example",badge:4});
+  await assert.rejects(resumed.terraceTeamCreate.create("Different",4),/TEAM_PENDING/);
+  assert.equal((await resumed.terraceTeamCreate.create("Example",4)).charged,88);
+  assert.deepEqual(ids,[ids[0],ids[0]]);
+  assert.equal(resumed.terraceTeamCreate.pending(),undefined);
+});

@@ -384,7 +384,7 @@ export function FarmV2AuthenticatedView(props: {
   const [cultivationOpen, setCultivationOpen] = useState(false);
   const [bonusOpen, setBonusOpen] = useState(false);
   const [hallVisit, setHallVisit] = useState<FarmHallVisit|null>(null);
-  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean;grid664:boolean;grid664LiveRead:boolean;grid664Writes:boolean;chestOpen:boolean;eventLive:boolean}|null>(null);
+  const [terraceCommerce,setTerraceCommerce]=useState<{fruitShop:boolean;treasureDisplay:boolean;grid664:boolean;grid664LiveRead:boolean;grid664Writes:boolean;chestOpen:boolean;eventLive:boolean;teamCreate:boolean}|null>(null);
   const terraceVisit=hallVisit?.entry==="terrace";
   useEffect(()=>{
     let active=true;
@@ -948,7 +948,7 @@ export function FarmV2AuthenticatedView(props: {
           </Suspense> : undefined,
           grid:terraceGridReader ? back=><Suspense fallback={hallLoading(back)}>
             <button type="button" onClick={back}>關閉仙緣梯田</button>
-            <TerraceGridInterior key={terraceHasLiveRead?"live":"layout"} assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly={!terraceHasLiveRead} writesEnabled={terraceHasLiveRead && terraceCommerce?.grid664Writes===true} eventsEnabled={terraceHasLiveRead && terraceCommerce?.eventLive===true}/>
+            <TerraceGridInterior key={terraceHasLiveRead?"live":"layout"} assetBase={import.meta.env.BASE_URL} transport={terraceGridReader} layoutOnly={!terraceHasLiveRead} writesEnabled={terraceHasLiveRead && terraceCommerce?.grid664Writes===true} eventsEnabled={terraceHasLiveRead && terraceCommerce?.eventLive===true} teamCreate={terraceCommerce?.teamCreate===true ? firstPurchaseApi?.terraceTeamCreate : undefined}/>
           </Suspense> : undefined,
       }} interiors={{
         ...hallInteriors,

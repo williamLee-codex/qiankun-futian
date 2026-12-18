@@ -350,6 +350,13 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if (method === "POST" && path === "farm/v2/terrace/team/create") {
+          const receipt = result as {status?:string;charged?:number;teamId?:unknown;week?:unknown} | null;
+          if (receipt?.status !== "created" || receipt.charged !== 88 ||
+              typeof receipt.teamId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt.teamId) ||
+              typeof receipt.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(receipt.week))
+            throw new Error("FARM_TERRACE_TEAM_RECEIPT_INVALID");
+        }
         if (terraceWrite && !terrace664TerminalReceipt(result)) return result;
         if (chestWrite) {
           const receipt=result as {status?:unknown;items?:unknown;totals?:unknown}|null;
@@ -507,8 +514,20 @@ export function createFarmV2Api(input: {
       gonggong: () => Promise.reject(new Error("FARM_TERRACE_WRITE_CLOSED")),
     } satisfies TerraceTransport,
     readTerraceCommerce: async () => {
-      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown; grid664LiveRead?:unknown; grid664Writes?:unknown; chestOpen?:unknown; eventLive?:unknown}}>("farm/v2/capabilities", "GET");
-      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true, grid664LiveRead: caps?.terrace?.grid664LiveRead === true, grid664Writes: caps?.terrace?.grid664Writes === true, chestOpen: caps?.terrace?.chestOpen === true, eventLive: caps?.terrace?.eventLive === true };
+      const caps = await request<{terrace?: {fruitShop?:unknown; treasureDisplay?:unknown; grid664?:unknown; grid664LiveRead?:unknown; grid664Writes?:unknown; chestOpen?:unknown; eventLive?:unknown;teamCreate?:unknown}}>("farm/v2/capabilities", "GET");
+      return { fruitShop: caps?.terrace?.fruitShop === true, treasureDisplay: caps?.terrace?.treasureDisplay === true, grid664: caps?.terrace?.grid664 === true, grid664LiveRead: caps?.terrace?.grid664LiveRead === true, grid664Writes: caps?.terrace?.grid664Writes === true, chestOpen: caps?.terrace?.chestOpen === true, eventLive: caps?.terrace?.eventLive === true,
+        teamCreate: caps?.terrace?.teamCreate === true && normalizedApiBase.origin === globalThis.location?.origin };
+    },
+    terraceTeamCreate: {
+      pending: () => pendingJournal<{name:string;badge:number}>("farm/v2/terrace/team/create")[0]?.[0],
+      create: async (name: string, badge: number) => {
+        if (normalizedApiBase.origin !== globalThis.location?.origin) throw new Error("FARM_TERRACE_TEAM_SAME_ORIGIN_REQUIRED");
+        await session();
+        const path = "farm/v2/terrace/team/create";
+        const pending = pendingJournal<{name:string;badge:number}>(path)[0]?.[0];
+        if (pending && (pending.name !== name || pending.badge !== badge)) throw new Error("FARM_TERRACE_TEAM_PENDING");
+        return request<{status:"created";charged:88;teamId:string;week:string}>(path,"POST",{name,badge});
+      },
     },
     terraceFruitShopTransport: fruitShopTransport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),
