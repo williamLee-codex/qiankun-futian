@@ -1,6 +1,10 @@
 .terrace664 {
   display: flex;
   flex-direction: column;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:none;
+  box-sizing:border-box;
   gap: 0.6rem;
   color: #f3e7c9;
 }

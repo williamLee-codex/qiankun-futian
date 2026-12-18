@@ -82,7 +82,7 @@ it("lets the owner read the terrace status and return without entering unapprove
   const close=vi.fn();
   render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={close}/>);
   const dialog=screen.getByRole("dialog",{name:"天工仙境"});
-  expect(dialog.textContent).toContain("仙緣梯田尚未開放");
+  expect(dialog.textContent).toContain("仙緣梯田組隊與開荒尚未開放");
   expect(screen.queryByRole("img")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"返回福田"}));
   expect(close).toHaveBeenCalledOnce();

@@ -96,6 +96,13 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
     }
   };
 
+  const productIcons: Readonly<Record<string, string>> = {
+    "spirit-beast-food":"pet-food.png", "protection-talisman":"farm-protection-1h.webp",
+    "random-yellow-planter":"random-yellow-pot.webp", "yellow-upgrade-talisman":"yellow-upgrade.webp",
+    "double-harvest-talisman":"double-harvest.webp", "instant-harvest-talisman":"instant-harvest.webp",
+    "mystic-upgrade-talisman":"mystic-upgrade.webp", "spirit-sand":"spirit-sand.webp",
+    "sky-jade":"jade-marrow.webp", "random-earth-planter":"random-earth-pot.png",
+  };
   return (
     <section className="terrace-panel terrace-panel--shop" data-layout={mobile ? "mobile" : "desktop"} aria-label="仙果寶閣">
       <header className="terrace-panel__head">
@@ -129,10 +136,12 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
         {rows.map(row => {
           const quantity = quantities[row.sku] ?? 1;
           const choice = row.sku === choicePlanterSku;
+          const icon = productIcons[row.sku];
           const selected = species.slice(0, quantity);
           const max = Math.max(1, Math.min(choice ? 2 : 99, row.remaining));
           return <li key={row.sku} className="terrace-panel__item" data-grade={row.grade}>
             <div className="terrace-panel__label">
+              {icon && <img className="terrace-panel__product-art" src={`${import.meta.env.BASE_URL}images/farm/items/${icon}`} width={44} height={44} alt="" loading="lazy" decoding="async"/>}
               <strong>{row.label}</strong>
               <span className="terrace-panel__grade">{row.grade}</span>
             </div>
