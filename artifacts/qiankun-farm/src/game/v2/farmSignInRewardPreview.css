@@ -138,3 +138,71 @@
   }
   .farm-signin-v21-panel > footer button:disabled { opacity: .6; }
 }
+
+/* The original board is a 1536x1024 image. Only its preprinted reward
+   fields are covered; artwork, day plates, rules and controls stay aligned. */
+.farm-signin-desktop-art {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 3 / 2;
+  color: #fff2ce;
+}
+.farm-signin-art-backdrop { display: block; inline-size: 100%; block-size: auto; }
+.farm-signin-mobile-layout { display: none; }
+.farm-signin-art-list { list-style: none; padding: 0; margin: 0; }
+.farm-signin-art-day { position: absolute; }
+.farm-signin-art-cell-reward {
+  position: absolute;
+  inset: 27% 2% 2%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  background: linear-gradient(#ffd1ad, #fff0cc);
+  border-radius: 0 0 .65cqi .65cqi;
+  color: #351b24;
+  font: 750 clamp(7px, 1.2cqi, 20px)/1.15 "Noto Sans TC", sans-serif;
+  text-align: center;
+  padding: 2% 0 3%;
+}
+.farm-signin-art-cell-reward > .farm-signin-mobile-art { inline-size: 60%; block-size: 100%; min-block-size: 0; object-fit: contain; }
+.farm-signin-desktop-art .farm-signin-mark { right: 2%; top: 3%; transform: none; }
+.farm-signin-art-progress, .farm-signin-art-perfect {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  background: linear-gradient(145deg, #552260, #2c123f);
+  border: 1px solid #f1b778;
+  border-radius: 1cqi;
+  text-align: center;
+  font: 700 clamp(9px, 1.5cqi, 24px)/1.14 "Noto Sans TC", sans-serif;
+}
+.farm-signin-art-progress { align-content: space-evenly; }
+.farm-signin-art-progress strong { font-size: 1.9cqi; color: #ffe29a; }
+.farm-signin-art-perfect {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: .25cqi .5cqi;
+  gap: .15cqi;
+  font-size: clamp(7px, 1.12cqi, 18px);
+}
+.farm-signin-art-perfect h3 { margin: 0; color: #ffe29a; }
+.farm-signin-art-perfect ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.farm-signin-art-perfect li { display:flex; gap:.18cqi; align-items:center; justify-content:center; }
+.farm-signin-art-perfect .farm-signin-mobile-art { inline-size: 2.2cqi; block-size: 2.2cqi; object-fit: contain; }
+.farm-signin-art-perfect button {
+  justify-self: center; padding: .15cqi .55cqi; border: 1px solid #e6af59;
+  border-radius: .4cqi; background: #782b6c; color: #fff4ce;
+}
+.farm-signin-art-hotspot { position: absolute; inset: 0 auto auto 0; border: 0; padding: 0; background: transparent; border-radius: .7cqi; }
+.farm-signin-art-day .farm-signin-art-hotspot { inset: 0; box-shadow: inset 0 0 0 2px #ffe17b; }
+.farm-signin-art-hotspot:focus-visible, .farm-signin-art-perfect button:focus-visible { outline: 2px solid #fff3b1; outline-offset: 2px; }
+.farm-signin-art-hotspot:not(:disabled), .farm-signin-art-perfect button:not(:disabled) { cursor: pointer; }
+.farm-signin-art-hotspot:disabled { cursor: default; background: #21122955; }
+.farm-signin-art-perfect button:disabled { opacity: .65; }
+.farm-signin-art-makeup-count {
+  position: absolute; display: grid; place-items: center; pointer-events: none;
+  background: #631c78; border-radius: .5cqi; font: 800 1.65cqi/1 "Noto Sans TC", sans-serif;
+}
+@media (max-width: 600px) {
+  .farm-signin-desktop-art { display: none; }
+  .farm-signin-mobile-layout { display: block; }
+}
