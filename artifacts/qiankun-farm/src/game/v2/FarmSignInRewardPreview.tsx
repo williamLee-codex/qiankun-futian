@@ -44,10 +44,12 @@ export function FarmSignInRewardPreview({ data, rewardLabel, rewardIcon }: Props
       <ol aria-label="每日獎勵" className="farm-signin-reward-preview__daily">
         {data.daily.map(({ day, item, quantity, grade }) => (
           <li key={day} aria-label={`第 ${day} 天，${rewardLabel(item, grade)} ×${quantity}`}>
-            <span>{day}</span>
+            <span className="farm-signin-day-line">
+              <span>{day}</span>
+              {(madeUp.has(day) || signed.has(day)) && <FarmSignInDayBadge makeup={madeUp.has(day)} />}
+            </span>
             <span aria-hidden="true">{rewardIcon(item, grade)}</span>
             <span>×{quantity}</span>
-            {(madeUp.has(day) || signed.has(day)) && <FarmSignInDayBadge makeup={madeUp.has(day)} />}
           </li>
         ))}
       </ol>
