@@ -9,7 +9,7 @@ describe("Farm V2 server capability authority", () => {
       talisman: false,
       merit: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, grid664LiveRead: false, grid664Writes: false, chestOpen: false, eventLive: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, grid664LiveRead: false, grid664Writes: false, chestOpen: false, eventLive: false, teamCreate: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -42,4 +42,12 @@ it("exposes live Terrace controls only when their separate server authority is c
   const live={...base,FARM_V2_TERRACE_GRID_READ_V1_ENABLED:"1",FARM_V2_TERRACE_GRID_WRITE_AUTHORITY_SHA256:"a".repeat(64),FARM_V2_TERRACE_CHEST_NATIVE_SHA256:"b".repeat(64)};
   expect(readFarmV2Capabilities(live).terrace).toMatchObject({grid664LiveRead:true,grid664Writes:true,chestOpen:true});
   expect(readFarmV2Capabilities({...live,VERCEL_ENV:"preview"}).terrace.chestOpen).toBe(false);
+});
+
+it("publishes ordinary team creation only from its exact existing route flag", () => {
+  const grid = {FARM_V2_TERRACE_GRID_664_ENABLED:"1", FARM_V2_TERRACE_GRID_READ_V1_ENABLED:"1"};
+  expect(readFarmV2Capabilities(grid).terrace.teamCreate).toBe(false);
+  expect(readFarmV2Capabilities({...grid,FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED:"true"}).terrace.teamCreate).toBe(false);
+  const result = readFarmV2Capabilities({...grid,FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED:"1"});
+  expect(result.terrace).toMatchObject({teamCreate:true,grid664Writes:false,eventLive:false,chestOpen:false});
 });

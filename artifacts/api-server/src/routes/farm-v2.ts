@@ -20,7 +20,7 @@ import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
-import { readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
+import { farmTerraceOrdinaryCreateEnabled, readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
 import {
   readFarmCoinBalances,
   transferFarmCoins,
@@ -379,7 +379,7 @@ router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
 }));
 router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
-  if(process.env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED!=="1"){
+  if(!farmTerraceOrdinaryCreateEnabled(process.env)){
     res.status(404).json({error:"FARM_TERRACE_TEAM_CREATE_CLOSED"});return;
   }
   const body=req.body;
