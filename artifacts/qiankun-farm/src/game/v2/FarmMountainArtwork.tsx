@@ -50,7 +50,7 @@ interface Props {
  onRequest:()=>void;
  onConfirm:()=>void;
  onExit:()=>void;
- onHelpEntry:()=>void;
+ onHelpEntry?:()=>void;
  onImageError:()=>void;
  meritEntryRef?:Ref<HTMLButtonElement>;
 }
@@ -202,7 +202,7 @@ export function FarmMountainArtwork({readOnly=false,data,message,species,busy,pe
     <p>累計貢獻功德僅計入靈山種植，不含捐獻。種植效益預覽則顯示角色累計功德與永久靈韻。</p>
     <div className="farm-mountain-art-sheet-actions">
      <button type="button" onClick={closeSheet}>關閉</button>
-     {!readOnly&&<button type="button" ref={meritEntryRef} onClick={onHelpEntry}>前往功德殿</button>}
+     {!readOnly&&onHelpEntry&&<button type="button" ref={meritEntryRef} onClick={onHelpEntry}>前往功德殿</button>}
     </div>
    </>}
   </Sheet>}

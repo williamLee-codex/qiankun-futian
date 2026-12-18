@@ -417,3 +417,28 @@ it("reuses the exact Terrace and chest request IDs after an unconfirmed response
   expect(sent.map(record=>record.header)).toEqual([first,first,first,first]);
   expect(sent.map(record=>record.body.requestId??record.body.id)).toEqual([first,first,first,first]);
 });
+
+it("allows only attested canonical Mountain planting and retains unconfirmed receipt ID", async () => {
+ const id="12345678-1234-4234-8234-123456789abc";
+ const fetchMock=vi.fn()
+  .mockResolvedValueOnce(Response.json(session))
+  .mockResolvedValueOnce(Response.json({plantEnabled:true,plantMode:"prototype"}))
+  .mockResolvedValueOnce(Response.json({plantEnabled:true,plantMode:"workshop"}))
+  .mockResolvedValueOnce(Response.json({status:"committed",kind:"plantMountain",species:2,requestId:"wrong"}))
+  .mockResolvedValueOnce(Response.json({status:"committed",kind:"plantMountain",species:2,requestId:id}));
+ vi.stubGlobal("fetch",fetchMock);
+ const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+ expect(()=>api.mountainPlant.commit(2,id)).toThrow("MOUNTAIN_PLANT_CLOSED");
+ await api.readMountainState();
+ expect(()=>api.mountainPlant.commit(2,id)).toThrow("MOUNTAIN_PLANT_CLOSED");
+ await api.readMountainState();
+ await expect(api.mountainPlant.commit(2,id)).rejects.toThrow("MOUNTAIN_PLANT_UNCONFIRMED");
+ expect(api.mountainPlant.pending()).toEqual([{species:2,requestId:id}]);
+ await expect(api.mountainPlant.commit(2,id)).resolves.toMatchObject({requestId:id});
+ expect(api.mountainPlant.pending()).toEqual([]);
+ for(const [url,request] of fetchMock.mock.calls.slice(3)){
+  expect(url).toBe("https://example.test/api/farm/v2/workshop");
+  expect(JSON.parse(request.body)).toEqual({kind:"plantMountain",species:2});
+  expect(new Headers(request.headers).get("x-request-id")).toBe(id);
+ }
+});
