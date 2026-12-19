@@ -68,3 +68,8 @@
 .farm-v2-hall-interior[open] { display:grid; place-items:center; }
 .farm-v2-hall-interior::backdrop { background:rgba(2,12,20,.9); }
 .farm-v2-hall-loading { padding:16px; background:#18221c; border:1px solid #bb8a40; }
+.farm-v2-terrace-interior {
+  box-sizing:border-box; inline-size:100%; block-size:100%; max-inline-size:100%; max-block-size:100%;
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:6px; padding:6px 8px; overflow:auto;
+}
+.farm-v2-terrace-interior > .terrace-hub { min-block-size:0; overflow:auto; }

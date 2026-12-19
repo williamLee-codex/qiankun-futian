@@ -144,6 +144,17 @@ export function FarmV2AuthenticatedView(props: {
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   // The server decides which approved surfaces render; a build flag cannot override it.
   const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
+  const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
+  const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
+  const terraceHub = useMemo(() => {
+    const fruitShop = capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined;
+    const treasure = capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined;
+    const grid664 = capabilities.terrace.grid664 ? firstPurchaseApi?.terrace664Transport : undefined;
+    if (!terraceChests && !fruitShop && !treasure && !grid664) return null;
+    return <FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
+      chests={terraceChests} fruitShop={fruitShop} treasure={treasure} grid664={grid664} />;
+  }, [terraceChests, capabilities.terrace.fruitShop, capabilities.terrace.treasureDisplay, capabilities.terrace.grid664,
+      firstPurchaseApi?.terraceFruitShopTransport, firstPurchaseApi?.terraceTreasureTransport, firstPurchaseApi?.terrace664Transport]);
   const hallInteriors = useMemo<FarmHallInteriors>(() => {
     const interiors = {...baseHallInteriors};
     if (firstPurchaseApi?.rankTransport) {
@@ -161,10 +172,16 @@ export function FarmV2AuthenticatedView(props: {
       interiors.merit = back => <Suspense fallback={hallLoading(back)}>
         <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
     }
+    if (terraceHub) {
+      interiors.terrace = back => <div className="farm-v2-terrace-interior">
+        <div className="farm-v2-hall-tour-actions">
+          <button type="button" onClick={back}>返回天工仙境</button>
+        </div>
+        {terraceHub}
+      </div>;
+    }
     return interiors;
-  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState]);
-  const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
-  const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
+  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState, terraceHub]);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess
@@ -927,11 +944,7 @@ export function FarmV2AuthenticatedView(props: {
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory, linlangOwnedEnabled)}
-        chestTab={<FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
-          chests={terraceChests}
-          fruitShop={capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined}
-          treasure={capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined}
-          grid664={capabilities.terrace.grid664 ? firstPurchaseApi?.terrace664Transport : undefined} />}
+        chestTab={terraceHub}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"

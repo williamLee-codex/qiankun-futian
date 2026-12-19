@@ -5,8 +5,8 @@ import "./farmHallSceneTour.css";
 
 const names = {heaven:"rank",merit:"merit",mountain:"mountain"} as const;
 export type FarmHallVisit = {entry:FarmExpansionEntry; source:HTMLButtonElement};
-type InteriorEntry=Exclude<FarmExpansionEntry,"terrace">;
-const doors:Record<InteriorEntry,string>={heaven:"天道榜冊",merit:"功德殿功能",mountain:"靈山六峰"};
+type InteriorEntry=FarmExpansionEntry;
+const doors:Record<InteriorEntry,string>={heaven:"天道榜冊",merit:"功德殿功能",mountain:"靈山六峰",terrace:"天工仙境功能"};
 export type FarmHallInteriors=Partial<Record<InteriorEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
 
 function HallInterior({label,back,children}:{label:string;back:()=>void;children:ReactNode}) {
@@ -33,11 +33,11 @@ export function FarmHallSceneTour({visit,onReturn,interiors,backRef}:{
   const door=useRef<HTMLButtonElement>(null);
   const visitId=visit.entry;
   const mountain=visitId==="mountain";
-  const label=visitId!=="terrace"?doors[visitId]:undefined;
-  const interior=visitId!=="terrace"?interiors?.[visitId]:undefined;
+  const label=doors[visitId];
+  const interior=interiors?.[visitId];
   const title=mountain?"靈山":expansionEntryNames[visitId];
   const stem=visitId==="terrace"?null:(import.meta.env.BASE_URL??"/")+"images/farm/halls/"+names[visitId];
-  const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"?"farm-v2-terrace-entry-status":undefined;
+  const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"&&!interior?"farm-v2-terrace-entry-status":undefined;
   const backToExterior = () => { opening.current=false; returning.current=true; setInside(false); };
   useEffect(() => {
     if (!backRef || !inside || !interior || !label) return;
@@ -74,9 +74,9 @@ export function FarmHallSceneTour({visit,onReturn,interiors,backRef}:{
         <strong>目前可參觀靈山，種植尚未開放。</strong>
         <p>開放後，同品種至少持有兩盆神級盆栽才可種植；種下後永久留在靈山，不能取回。</p>
       </div>}
-      {visitId==="terrace"&&<div className="farm-v2-mountain-guide" id="farm-v2-terrace-entry-status">
-        <strong>仙緣梯田尚未開放。</strong>
-        <p>開放後，可與仙友組隊開荒、引水灌溉並收穫仙果。</p>
+      {visitId==="terrace"&&!interior&&<div className="farm-v2-mountain-guide" id="farm-v2-terrace-entry-status">
+        <strong>天工仙境尚未開啟。</strong>
+        <p>伺服器目前未提供仙緣梯田、天工寶箱或仙果寶閣權限，開啟後可直接進入。</p>
       </div>}
       {stem&&<picture>
         <source media="(max-width:767px)" width={941} height={1672} srcSet={stem+"-mobile.webp"}/>
