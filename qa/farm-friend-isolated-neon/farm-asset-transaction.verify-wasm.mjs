@@ -126,5 +126,20 @@ try{
  await pg.exec("commit; set session authorization postgres");
  const bState=await one("select jsonb_build_object('borrowed',(select warehouse_state->'crops'->'2' from public.farm_v2_player_state where user_id=$1),'target2',(select planted_quantity from public.farm_v2_land where user_id=$2 and land_id=2),'targetWarehouse',(select warehouse_state->'crops' from public.farm_v2_player_state where user_id=$2)) as out",[actor,target]);
  assert.deepEqual(bState,{borrowed:3,target2:7,targetWarehouse:{"1":10}});
- console.log("FARM_RESTRICTED_ASSET_ATOMIC_PASS");
+ await pg.exec("set session authorization farm_v2_qa_friend_runtime");
+ const receiptSql="select farm_v2_friend_candidate_journal_v1.read_committed_child($1,$2,$3) as out";
+ for(const [cap,op,peerOp,land] of [[secret,left,right,1],[bSecret,bLeft,bRight,2]]){
+   const r=[cap,target,day], expected={operationId:op,targetOperationId:peerOp,coreSettled:false,
+    receipt:{oneClick:true,successful:true,landIds:[land]}};
+   assert.deepEqual(await one(receiptSql,r),expected);
+   assert.deepEqual(await one(receiptSql,r),expected,"retry returns the same committed child");
+   assert.equal(await one(receiptSql,[cap,other,day]),null,"other players are not addressable");
+ }
+ assert.equal(await one(call,[...bArgs,null]),null,"a committed borrow cannot prepare a second write");
+ assert.equal(await one(call,[...bArgs,JSON.stringify(bPatch)]),null,"a committed borrow cannot apply a second write");
+ await pg.exec("set session authorization postgres");
+ assert.deepEqual(await snapshot(),{actor:{"1":1,"2":3},owner:{"1":10},land:0,other:99,receipts:1});
+ assert.equal(await one("select count(*)::integer as out from public.farm_v2_mutation where user_id=$1 and request_id=$2",[actor,bKey]),1);
+ assert.equal(await one("select planted_quantity as out from public.farm_v2_land where user_id=$1 and land_id=2",[target]),7);
+ console.log("FARM_RESTRICTED_ASSET_ATOMIC_AND_RECEIPT_REPLAY_PASS");
 }finally{await pg.close()}
