@@ -8,8 +8,14 @@ import type { FarmFruitShopTransport } from "./farmTerraceFruitShopTransport";
 import type { FarmTreasureTransport } from "./farmTerraceTreasureTransport";
 import type { TerraceTransport } from "./terrace664/terrace664Transport";
 import { FarmTerrace664 } from "./terrace664/FarmTerrace664";
+import { TiangongSceneBackdrop } from "./TiangongSceneBackdrop";
+import type { TiangongSceneCode } from "./tiangongScenes";
 
 type Tab = "chests" | "fruit" | "treasure" | "grid";
+
+const sceneByTab: Record<Tab, TiangongSceneCode> = {
+  chests: "TG-08", fruit: "TG-10", treasure: "TG-11", grid: "TG-02",
+};
 
 /**
  * One terrace surface: the released chest bag plus the two shops that are only
@@ -35,22 +41,24 @@ export function FarmTerraceHub(props: {
 
   return (
     <div className="terrace-hub">
-      {tabs.length > 1 && (
-        <div className="terrace-hub__tabs" role="tablist" aria-label="天工仙境">
-          {tabs.map(entry => (
-            <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id}
-              className={tab === entry.id ? "is-active" : undefined} onClick={() => setTab(entry.id)}>
-              {entry.label}
-            </button>
-          ))}
-        </div>
-      )}
-      {tab === "chests" && props.chests && (
-        <FarmTerraceChestBag pending={props.pending} assetBase={props.assetBase} {...props.chests} />
-      )}
-      {tab === "fruit" && props.fruitShop && <FarmFruitShopPanel transport={props.fruitShop} />}
-      {tab === "treasure" && props.treasure && <FarmTreasureDisplayPanel transport={props.treasure} />}
-      {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} />}
+      <TiangongSceneBackdrop scene={sceneByTab[tab]} className="terrace-hub__scene">
+        {tabs.length > 1 && (
+          <div className="terrace-hub__tabs" role="tablist" aria-label="天工仙境">
+            {tabs.map(entry => (
+              <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id}
+                className={tab === entry.id ? "is-active" : undefined} onClick={() => setTab(entry.id)}>
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === "chests" && props.chests && (
+          <FarmTerraceChestBag pending={props.pending} assetBase={props.assetBase} {...props.chests} />
+        )}
+        {tab === "fruit" && props.fruitShop && <FarmFruitShopPanel transport={props.fruitShop} />}
+        {tab === "treasure" && props.treasure && <FarmTreasureDisplayPanel transport={props.treasure} />}
+        {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} />}
+      </TiangongSceneBackdrop>
     </div>
   );
 }

@@ -48,8 +48,17 @@
   }
 }
 
+/* Terrace: the 入口 painting plus an optional capability note under it. */
 [role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
-  width:min(380px,calc(100vw - 16px));
+  width:min(1120px,calc(100vw - 12px),calc((100dvh - 96px) * 1.776833));
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+.farm-v2-hall-tour-scene {min-block-size:0;}
+@media (max-width:767px) {
+  [role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
+    width:min(calc(100vw - 8px),calc((100dvh - 96px) * .562799));
+    max-height:calc(100dvh - 8px);
+  }
 }
 
 .farm-v2-hall-tour-actions {
@@ -72,4 +81,5 @@
   box-sizing:border-box; inline-size:100%; block-size:100%; max-inline-size:100%; max-block-size:100%;
   display:grid; grid-template-rows:auto minmax(0,1fr); gap:6px; padding:6px 8px; overflow:auto;
 }
-.farm-v2-terrace-interior > .terrace-hub { min-block-size:0; overflow:auto; }
+.farm-v2-terrace-interior > .terrace-hub { min-block-size:0; }
+.terrace-hub__scene { flex:1 1 auto; min-block-size:0; }

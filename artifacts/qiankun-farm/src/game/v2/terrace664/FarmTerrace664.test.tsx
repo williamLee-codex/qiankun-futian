@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { FarmTerrace664 } from "./FarmTerrace664";
 import { createTerracePreviewTransport } from "./terrace664Preview";
 import { TERRACE_LAYERS } from "./terrace664Spec";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function mount(options: Parameters<typeof createTerracePreviewTransport>[0] = {}) {
   const transport = createTerracePreviewTransport({ power: 106, seed: 77, ...options });
@@ -88,12 +88,24 @@ describe("天工仙境 664 地圖", () => {
     expect(screen.getByText("破障勳章")).toBeTruthy();
   });
 
-  it("switches to the phone grid and keeps every slot", async () => {
+  it("follows the viewport for the grid line and keeps every slot", async () => {
     mount();
     await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
-    fireEvent.click(screen.getByRole("button", { name: "桌機格線" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "手機格線" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "手機格線" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "桌機格線" })).toBeNull();
+    expect(document.querySelector(".terrace664")?.getAttribute("data-layout")).toBe("desktop");
     expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots);
+  });
+
+  it("uses the phone grid on a phone viewport without asking the player", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("min-width: 768px") ? false : true,
+      media: query, addEventListener() {}, removeEventListener() {},
+    }));
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("gridcell").length).toBe(TERRACE_LAYERS[0].slots));
+    expect(document.querySelector(".terrace664")?.getAttribute("data-layout")).toBe("mobile");
+    expect(screen.queryByRole("button", { name: "桌機格線" })).toBeNull();
   });
 
   it("shows the approved seat taps and inherit-the-seat rule", async () => {

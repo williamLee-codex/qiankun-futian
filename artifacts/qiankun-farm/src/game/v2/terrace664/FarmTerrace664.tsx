@@ -21,6 +21,7 @@ import {
   type TalismanCode,
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, strikeable } from "./terrace664Grid";
+import { useTiangongLayout } from "../useTiangongLayout";
 import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
   TerraceBoardsSnapshot,
@@ -59,8 +60,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<"T04" | null>(null);
-  // Phones open on the approved mobile line so the 19-column layers never scroll sideways.
-  const [mobile, setMobile] = useState(() => globalThis.matchMedia?.("(max-width: 600px)").matches === true);
+  // Phones get the approved mobile line so the 19-column layers never scroll sideways.
+  const layout = useTiangongLayout();
+  const mobile = layout === "mobile";
   const [viewLayer, setViewLayer] = useState(1);
   const [terrain, setTerrain] = useState<"checking" | "verified" | "drift" | "unavailable">("checking");
   const [drift, setDrift] = useState<readonly string[]>([]);
@@ -190,7 +192,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   const barrier = snapshot ? snapshot.slots.reduce((sum, cell) => sum + Math.max(0, cell.barrier), 0) : 0;
   const progress = snapshot ? Math.round((1 - barrier / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
-  return <section className="terrace664" aria-label="天工仙境 664 格">
+  return <section className="terrace664" data-layout={layout} aria-label="天工仙境 664 格">
     <header className="terrace664__head">
       <h3>天工仙境・仙緣梯田</h3>
       <p role="status" className="terrace664__state">
@@ -204,7 +206,6 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
       <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
       <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>
-      <button type="button" onClick={() => setMobile((value) => !value)} aria-pressed={mobile}>{mobile ? "手機格線" : "桌機格線"}</button>
     </div>
 
     {tab === "map" && <>

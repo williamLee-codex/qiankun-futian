@@ -6,7 +6,8 @@
   max-height: 100%;
   overflow: auto;
   color: #f4ecdc;
-  background: linear-gradient(160deg, #1d2330 0%, #10141c 100%);
+  /* Translucent so the approved scene painting stays visible behind the rows. */
+  background: linear-gradient(160deg, rgba(23,29,42,.88) 0%, rgba(12,16,24,.92) 100%);
   border: 1px solid rgba(226, 199, 132, 0.35);
   border-radius: 14px;
 }
