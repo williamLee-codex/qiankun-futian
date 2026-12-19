@@ -81,11 +81,14 @@ describe("天工仙境 664 地圖", () => {
     expect(screen.getAllByText("不新增")).toHaveLength(3);
   });
 
-  it("shows the 尋寶 and 勳章 lines on demand", async () => {
+  it("gives 尋寶 and 勳章 their own scene screens", async () => {
     mount();
-    fireEvent.click(screen.getByRole("tab", { name: "尋寶與勳章" }));
+    fireEvent.click(screen.getByRole("tab", { name: "尋寶" }));
     await waitFor(() => expect(screen.getByText("天工尋寶")).toBeTruthy());
-    expect(screen.getByText("破障勳章")).toBeTruthy();
+    expect(screen.queryByText("破障勳章")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "勳章" }));
+    await waitFor(() => expect(screen.getByText("破障勳章")).toBeTruthy());
+    expect(screen.queryByText("天工尋寶")).toBeNull();
   });
 
   it("follows the viewport for the grid line and keeps every slot", async () => {
@@ -111,6 +114,7 @@ describe("天工仙境 664 地圖", () => {
   it("shows the approved seat taps and inherit-the-seat rule", async () => {
     mount();
     await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "隊伍" }));
     expect(await screen.findByText(/額度記在席位/)).toBeTruthy();
     expect(screen.getByText(/1\. 隊長.*每日 6 次（印記 3＋協力 3）/)).toBeTruthy();
     expect(screen.getByText(/2\. 副隊長.*每日 5 次（印記 3＋協力 2）/)).toBeTruthy();
@@ -166,6 +170,7 @@ describe("天工仙境 664 地圖", () => {
   it("renders all twelve approved talismans with their original art", async () => {
     mount({ assetBase: "/" } as never);
     await waitFor(() => expect(screen.getByText(/1 \/ 12 層/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "靈符" }));
     await screen.findByText(/天工靈符/);
     const rows = screen.getAllByRole("listitem").filter((item) => item.querySelector(".terrace664__talisman-art"));
     expect(rows).toHaveLength(12);

@@ -146,13 +146,15 @@ export function FarmV2AuthenticatedView(props: {
   const capabilities = useFarmV2Capabilities({ baseUrl: props.apiBaseUrl, launchToken: props.launchToken });
   const terraceChests = props.terraceChests ?? terraceChestLaunchGate(props.terraceChestReleaseFlag, firstPurchaseApi?.terraceChestTransport);
   const chestRequest = useRef<Parameters<FarmTerraceChestTransport["open"]>[0] | null>(null);
+  const terraceSceneBack = useRef<(() => boolean) | null>(null);
   const terraceHub = useMemo(() => {
     const fruitShop = capabilities.terrace.fruitShop ? firstPurchaseApi?.terraceFruitShopTransport : undefined;
     const treasure = capabilities.terrace.treasureDisplay ? firstPurchaseApi?.terraceTreasureTransport : undefined;
     const grid664 = capabilities.terrace.grid664 ? firstPurchaseApi?.terrace664Transport : undefined;
     if (!terraceChests && !fruitShop && !treasure && !grid664) return null;
     return <FarmTerraceHub pending={chestRequest} assetBase={import.meta.env.BASE_URL}
-      chests={terraceChests} fruitShop={fruitShop} treasure={treasure} grid664={grid664} />;
+      chests={terraceChests} fruitShop={fruitShop} treasure={treasure} grid664={grid664}
+      sceneBackRef={terraceSceneBack} />;
   }, [terraceChests, capabilities.terrace.fruitShop, capabilities.terrace.treasureDisplay, capabilities.terrace.grid664,
       firstPurchaseApi?.terraceFruitShopTransport, firstPurchaseApi?.terraceTreasureTransport, firstPurchaseApi?.terrace664Transport]);
   const hallInteriors = useMemo<FarmHallInteriors>(() => {
@@ -436,7 +438,11 @@ export function FarmV2AuthenticatedView(props: {
   useAndroidFarmBack(androidBack, [
     { name: "cave", open: ownCaveBack !== null && visit === null, close: () => ownCaveBack?.close() },
     { name: "panel", open: panelOpen, close: () => setPanelOpen(false) },
-    { name: "hall", open: hallVisit !== null, close: () => { if (hallBack.current) return hallBack.current(); setHallVisit(null); return; } },
+    { name: "hall", open: hallVisit !== null, close: () => {
+      if (terraceSceneBack.current?.()) return;
+      if (hallBack.current) return hallBack.current();
+      setHallVisit(null); return;
+    } },
     { name: "linlang", open: linlangOpen, close: () => setLinlangOpen(false) },
     { name: "caveBag", open: caveBag !== null, close: () => { if (caveSubmitting.current) return false; closeCaveBag(); return; } },
     { name: "cultivation", open: cultivationOpen, close: () => setCultivationOpen(false) },

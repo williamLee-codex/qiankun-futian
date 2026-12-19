@@ -22,6 +22,10 @@ import {
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, strikeable } from "./terrace664Grid";
 import { useTiangongLayout } from "../useTiangongLayout";
+import { TiangongSceneBackdrop } from "../TiangongSceneBackdrop";
+import type { TiangongSceneCode } from "../tiangongScenes";
+import { TiangongTeamJoinPanel } from "./TiangongTeamJoinPanel";
+import { TiangongRulesPanel } from "./TiangongRulesPanel";
 import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
   TerraceBoardsSnapshot,
@@ -39,7 +43,20 @@ export type FarmTerrace664Props = {
   preview?: boolean;
 };
 
-type Tab = "map" | "boards" | "quests";
+type SceneTab = "map" | "team" | "talismans" | "events" | "boards" | "hunt" | "medals" | "join" | "rules";
+
+/** Every 天工仙境 surface carries its own approved painting. */
+export const SCENE_TABS: readonly { id: SceneTab; label: string; scene: TiangongSceneCode }[] = [
+  { id: "map", label: "地圖", scene: "TG-02" },
+  { id: "team", label: "隊伍", scene: "TG-04" },
+  { id: "talismans", label: "靈符", scene: "TG-06" },
+  { id: "events", label: "天道事件", scene: "TG-05" },
+  { id: "boards", label: "三榜", scene: "TG-09" },
+  { id: "hunt", label: "尋寶", scene: "TG-07" },
+  { id: "medals", label: "勳章", scene: "TG-12" },
+  { id: "join", label: "建隊加入", scene: "TG-03" },
+  { id: "rules", label: "規則", scene: "TG-13" },
+];
 
 const STATUS_TEXT: Record<string, string> = {
   daily_limit: "今日敲擊已用完",
@@ -52,11 +69,14 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, sceneBackRef }: FarmTerrace664Props & {
+  /** Android back consumes one scene at a time: a module screen returns to the map first. */
+  sceneBackRef?: { current: (() => boolean) | null };
+}) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
-  const [tab, setTab] = useState<Tab>("map");
+  const [tab, setTab] = useState<SceneTab>("map");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<"T04" | null>(null);
@@ -180,19 +200,34 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
   });
 
   const openBoards = () => run(async () => {
-    setTab("boards");
-    setBoards(parseBoards(await transport.boards()));
+    if (!boards) setBoards(parseBoards(await transport.boards()));
   });
 
   const openQuests = () => run(async () => {
-    setTab("quests");
-    setQuests(parseQuests(await transport.quests()));
+    if (!quests) setQuests(parseQuests(await transport.quests()));
   });
+
+  useEffect(() => {
+    if (tab === "boards") void openBoards();
+    if (tab === "hunt" || tab === "medals") void openQuests();
+  }, [tab]);
 
   const barrier = snapshot ? snapshot.slots.reduce((sum, cell) => sum + Math.max(0, cell.barrier), 0) : 0;
   const progress = snapshot ? Math.round((1 - barrier / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
-  return <section className="terrace664" data-layout={layout} aria-label="天工仙境 664 格">
+  useEffect(() => {
+    if (!sceneBackRef) return;
+    sceneBackRef.current = () => {
+      if (tab === "map") return false;
+      setTab("map");
+      return true;
+    };
+    return () => { if (sceneBackRef) sceneBackRef.current = null; };
+  }, [sceneBackRef, tab]);
+
+  const active = SCENE_TABS.find(entry => entry.id === tab) ?? SCENE_TABS[0];
+
+  return <section className="terrace664" data-layout={layout} data-scene-tab={tab} data-scene={active.scene} aria-label="天工仙境 664 格">
     <header className="terrace664__head">
       <h3>天工仙境・仙緣梯田</h3>
       <p role="status" className="terrace664__state">
@@ -202,11 +237,14 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       <progress max={100} value={snapshot ? Math.max(0, Math.min(100, progress)) : 0} aria-label="靈障進度" />
     </header>
 
-    <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
-      <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
-      <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
-      <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>
+    <div className="terrace664__tabs" role="tablist" aria-label="天工仙境場景">
+      {SCENE_TABS.map(entry => <button key={entry.id} type="button" role="tab"
+        aria-selected={tab === entry.id} data-scene={entry.scene} onClick={() => setTab(entry.id)}>
+        {entry.label}
+      </button>)}
     </div>
+    {tab !== "map" && <button type="button" className="terrace664__back" onClick={() => setTab("map")}>返回地圖</button>}
+    <TiangongSceneBackdrop scene={active.scene} className="terrace664__scene">
 
     {tab === "map" && <>
       <ol className="terrace664__layers" aria-label="十二層進度">
@@ -269,6 +307,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       </p>
       <p role="status" className="terrace664__message">{message}</p>
 
+    </>}
+
+    {tab === "talismans" && <>
       <div className="terrace664__talents">
         <h4>天工靈符</h4>
         <ul>
@@ -288,6 +329,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         </ul>
       </div>
 
+    </>}
+
+    {tab === "team" && <>
       <div className="terrace664__team">
         <h4>隊伍・席位額度</h4>
         <p className="terrace664__hint">額度記在席位，接手者立即沿用；滿編每日 {FULL_TEAM_DAILY_TAPS} 次、每週 {WEEKLY_TAPS} 次。</p>
@@ -300,6 +344,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         </ul>
       </div>
 
+    </>}
+
+    {tab === "events" && <>
       <div className="terrace664__events">
         <h4>天道事件</h4>
         <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => {
@@ -335,10 +382,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
       </section>
     </div>}
 
-    {tab === "quests" && <div className="terrace664__quests">
+    {tab === "hunt" && <div className="terrace664__quests">
       <section><h4>天工尋寶</h4>
         <ul>{quests?.treasureHunt.map((line) => <li key={line.code}>{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
       </section>
+    </div>}
+
+    {tab === "medals" && <div className="terrace664__quests">
       <section><h4>破障勳章</h4>
         <ul>{quests?.medals.map((line) => {
           const art = TERRACE_ART.medal(assetBase, line.label);
@@ -349,5 +399,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false }: FarmTe
         }) ?? <li>讀取中</li>}</ul>
       </section>
     </div>}
+
+    {tab === "join" && <TiangongTeamJoinPanel/>}
+    {tab === "rules" && <TiangongRulesPanel/>}
+    </TiangongSceneBackdrop>
   </section>;
 }

@@ -29,6 +29,7 @@ export function FarmTerraceHub(props: {
   treasure?: FarmTreasureTransport;
   /** 664 grid; only bound while the server reports the capability. */
   grid664?: TerraceTransport;
+  sceneBackRef?: { current: (() => boolean) | null };
 }) {
   const tabs: { id: Tab; label: string }[] = [
     ...(props.chests ? [{ id: "chests" as const, label: "寶箱" }] : []),
@@ -57,7 +58,8 @@ export function FarmTerraceHub(props: {
         )}
         {tab === "fruit" && props.fruitShop && <FarmFruitShopPanel transport={props.fruitShop} />}
         {tab === "treasure" && props.treasure && <FarmTreasureDisplayPanel transport={props.treasure} />}
-        {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase} />}
+        {tab === "grid" && props.grid664 && <FarmTerrace664 transport={props.grid664} assetBase={props.assetBase}
+          sceneBackRef={props.sceneBackRef} />}
       </TiangongSceneBackdrop>
     </div>
   );

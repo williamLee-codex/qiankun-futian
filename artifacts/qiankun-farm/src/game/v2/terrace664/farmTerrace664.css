@@ -3,6 +3,9 @@
   flex-direction: column;
   gap: 0.6rem;
   color: #f3e7c9;
+  /* Fill the frame the terrace gives us so the scene scrolls inside it, not the page. */
+  block-size: 100%;
+  min-block-size: 0;
 }
 
 .terrace664__head h3 {
@@ -56,6 +59,7 @@
 
 .terrace664__layers {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
   margin: 0;
   padding: 0;
@@ -64,7 +68,8 @@
 }
 
 .terrace664__layers li {
-  flex: 1;
+  flex: 1 1 1.5rem;
+  min-inline-size: 0;
   padding: 0.1rem 0;
   border: 1px solid #4a3d28;
   border-radius: 0.2rem;
@@ -198,4 +203,72 @@
   .terrace664__actions button {
     min-height: 2rem;
   }
+}
+
+/* Each scene screen: the approved painting sits behind a readable scrim. */
+.terrace664__scene { flex: 1 1 auto; min-block-size: 0; }
+.terrace664__layer-button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: 0.1rem;
+}
+/* Readability comes from cards on top of the painting, not a full-surface veil,
+   so the approved art stays visible around the content. */
+.terrace664__scene .tiangong-scene__surface > * {
+  background: rgba(18, 22, 18, 0.86);
+  border: 1px solid rgba(226, 199, 132, 0.22);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.6rem;
+}
+.terrace664__scene .tiangong-scene__surface > .terrace664__actions,
+.terrace664__scene .tiangong-scene__surface > .terrace664__layers,
+.terrace664__scene .tiangong-scene__surface > .terrace664__quota,
+.terrace664__scene .tiangong-scene__surface > .terrace664__message,
+.terrace664__scene .tiangong-scene__surface > .terrace664__terrain,
+.terrace664__scene .tiangong-scene__surface > .terrace664__layer-note {
+  background: none;
+  padding: 0;
+}
+.terrace664__back {
+  align-self: flex-start;
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #6b5a3a;
+  border-radius: 0.3rem;
+  background: #241d13;
+  color: inherit;
+  cursor: pointer;
+}
+.terrace664__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.terrace664__rulelist {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  line-height: 1.5;
+}
+.terrace664__thresholds { width: 100%; border-collapse: collapse; }
+.terrace664__thresholds th,
+.terrace664__thresholds td {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid rgba(226, 199, 132, 0.25);
+  text-align: start;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .terrace664__thresholds th,
+  .terrace664__thresholds td { padding: 0.2rem 0.3rem; font-size: 0.82rem; }
+}
+
+/* Touch targets: the layer strip and the talisman switches must be tappable,
+   including on a phone held sideways (coarse pointer, short viewport). */
+@media (max-width: 767px), (pointer: coarse), (max-height: 500px) {
+  .terrace664__layer-button,
+  .terrace664__talents button,
+  .terrace664__back { min-block-size: 2rem; }
+  .terrace664__layer-button { font-size: 0.8rem; }
 }
