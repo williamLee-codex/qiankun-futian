@@ -1,0 +1,74 @@
+import express from "express";
+import { once } from "node:events";
+import { get } from "node:http";
+import { describe, expect, it, vi } from "vitest";
+import { createFarmTerraceFixedPreviewRead } from "./farm-v2-terrace-fixed-preview";
+
+const actor = "27c600af-0d47-402f-bcb8-ad34679a2acc";
+const binding = { host: "farm-v2-integration-release-fixed-example.vercel.app", buildSha: "1".repeat(40), branch: "qa/farm-fixed-terrain-preview" };
+const env = {
+  VERCEL_ENV: "preview", VERCEL_URL: binding.host, VERCEL_GIT_COMMIT_SHA: binding.buildSha,
+  VERCEL_GIT_COMMIT_REF: binding.branch, FARM_V2_TERRACE_FIXED_PREVIEW_ENABLED: "1",
+};
+const snapshot = {
+  status: "ok", teamId: "00000000-0000-4000-8000-000000000201",
+  week: "2026-12-14", layer: 1, cleared_layers: 0, buzhou_open: false,
+  slots: Array.from({ length: 16 }, (_, slot) => ({
+    slot, row: Math.floor(slot / 7), col: slot % 7, material: "soil", barrier: 120, cleared: false,
+  })),
+  layers: [{ layer: 1, remaining: 1920, cleared: false }],
+  quota: { stamp_remaining: 3, assist_remaining: 0, remaining: 3 },
+  marks: 0, breaks: 0, harmony: 0, gonggong: { barrier: 0, marks: 0 },
+  effects: [], bag: {}, seats: [], events: [],
+};
+type Query = Parameters<typeof createFarmTerraceFixedPreviewRead>[1];
+async function call(query: Query, options: { env?: NodeJS.ProcessEnv; actor?: string; host?: string; path?: string } = {}) {
+  const app = express();
+  app.get("/", (_req, res, next) => {
+    res.locals.authenticatedUserId = options.actor ?? actor;
+    res.locals.authenticatedAppId = "qiankun-futian";
+    next();
+  }, createFarmTerraceFixedPreviewRead(binding, query, { ...env, ...options.env }));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const a = server.address();
+    if (!a || typeof a === "string") throw new Error("TEST_SERVER_NOT_READY");
+    return await new Promise<{ status: number | undefined; body: unknown; cache: string | undefined }>((resolve, reject) => {
+      get({ host: "127.0.0.1", port: a.port, path: "/" + (options.path ?? ""), headers: { host: options.host ?? binding.host } }, (res) => {
+        let raw = "";
+        res.setEncoding("utf8").on("data", (chunk) => { raw += chunk; });
+        res.on("end", () => {
+          try { resolve({ status: res.statusCode, body: JSON.parse(raw), cache: res.headers["cache-control"] }); }
+          catch (err) { reject(err); }
+        });
+        res.on("error", reject);
+      }).on("error", reject);
+    });
+  } finally { server.closeAllConnections(); server.close(); }
+}
+
+describe("fixed 664 separate read-only Preview HTTP boundary", () => {
+  it("rejects foreign environment, branch, host, old OH actor and caller team input", async () => {
+    const db = vi.fn<Query>();
+    expect((await call(db, { env: { VERCEL_ENV: "production" } })).status).toBe(404);
+    expect((await call(db, { env: { VERCEL_GIT_COMMIT_REF: "other" } })).status).toBe(404);
+    expect((await call(db, { env: { VERCEL_GIT_COMMIT_SHA: "2".repeat(40) } })).status).toBe(404);
+    expect((await call(db, { host: "other.vercel.app" })).status).toBe(404);
+    expect((await call(db, { env: { FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED: "1" } })).status).toBe(404);
+    expect((await call(db, { actor: "8d4355a2-dd91-4392-b1f8-12b9ec52d4fc" })).status).toBe(403);
+    expect((await call(db, { path: "?team=untrusted" })).status).toBe(400);
+    expect(db).not.toHaveBeenCalled();
+  });
+  it("sends only pinned actor, audience and build; preserves exact wire shape", async () => {
+    const db = vi.fn<Query>().mockResolvedValue({ rows: [{ result: snapshot }] });
+    expect(await call(db)).toEqual({ status: 200, body: snapshot, cache: "private, no-store" });
+    expect(db).toHaveBeenCalledWith(expect.stringContaining("read_bound_direct_grid_v1"), [actor, binding.host, binding.buildSha]);
+  });
+  it("fails closed when native data are absent or private fields appear", async () => {
+    const db = vi.fn<Query>().mockResolvedValueOnce({ rows: [{ result: { status: "not_published" } }] })
+      .mockResolvedValueOnce({ rows: [{ result: { ...snapshot, slots: [{ ...snapshot.slots[0], canHit: true }, ...snapshot.slots.slice(1)] } }] });
+    expect((await call(db)).status).toBe(503);
+    expect((await call(db)).status).toBe(503);
+  });
+});

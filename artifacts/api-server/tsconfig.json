@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "incremental": true,
+    "rewriteRelativeImportExtensions": true,
     "tsBuildInfoFile": ".tsbuildinfo",
     "outDir": "dist",
     "rootDir": "../",
@@ -12,7 +13,8 @@
     "../qiankun-farm/src/game/v2/**/*.ts"
   ],
   "exclude": [
-    "../qiankun-farm/src/game/v2/**/*.test.ts"
+    "../qiankun-farm/src/game/v2/**/*.test.ts",
+    "../qiankun-farm/src/game/v2/farmAndroidBack.ts"
   ],
   "references": [
     {

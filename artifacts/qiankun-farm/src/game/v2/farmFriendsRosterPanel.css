@@ -133,3 +133,14 @@
 .farm-friends-rules-pages{display:grid;grid-template-columns:auto minmax(4ch,1fr) auto;gap:.4em;align-items:center;text-align:center}
 .farm-friends-rules-pages button{min-block-size:44px;padding:.25em .7em;border:1px solid #94756a;border-radius:6px;background:#3b2a41}
 .farm-friends-rules-pages button:disabled{opacity:.55}
+.farm-friends-batch{
+ position:absolute;inset:40.7% 4.5% auto;block-size:5.4%;display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;z-index:1;
+}
+.farm-friends-batch button{
+ background:#3b273d;border:1px solid #b79979;border-radius:5px;padding:0 .15em;
+ min-inline-size:0;line-height:1.1;font-weight:650;
+}
+.farm-friends-batch button:disabled{background:#34273a;color:#eae0d3;border-color:#947b84}
+.farm-friends-roster.is-mobile .farm-friends-batch{inset:32.5% 5% auto;block-size:5.1%;gap:.3rem;font-size:clamp(.65rem,3.2cqw,.8rem)}
+.farm-friends-roster.is-mobile:has(.farm-friends-batch) .farm-friends-mobile{inset-block-start:37.8%;block-size:48.1%;background:#322539}

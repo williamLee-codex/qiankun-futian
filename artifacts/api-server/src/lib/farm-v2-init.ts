@@ -1,7 +1,9 @@
 import { localCoinsEnabled } from "./farm-v2-local-coins";
 import { assertFarmAuthorityFence } from "./farm-v2-authority-context";
 import { eq, sql } from "drizzle-orm";
-import { db, farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
+import { db, pool, farmV2LandTable, farmV2PlayerStateTable } from "@workspace/db";
+import { createOrdinaryChaosMailbox } from "./farm-v2-chaos-mail-0051";
+import { ordinaryChaosSnapshotFeatures } from "./farm-v2-ordinary-chaos-delivery";
 import { createInitialFarmAccess } from "../../../qiankun-farm/src/game/v2/accessRuntime";
 import { createInitialLandEntities } from "../../../qiankun-farm/src/game/v2/landRuntime";
 import { createMissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -100,7 +102,10 @@ export async function ensureFarmV2PlayerInitialized(input: {
     if (lands.length !== 6) throw new Error("FARM_INITIALIZATION_INCOMPLETE");
     return { player, lands };
   });
-  return localCoinsEnabled()
-    ? { ...snapshot, features: { localCoins: true } }
-    : snapshot;
+  const features = await ordinaryChaosSnapshotFeatures({
+    localCoins: localCoinsEnabled(), chaosCrystalMail: process.env.FARM_V2_CHAOS_MAIL_V2 === "1",
+    alreadyTracked: Boolean(snapshot.player.chaosSeedState),
+    readMode: () => createOrdinaryChaosMailbox((query, params) => pool.query(query, params)).mode(),
+  });
+  return features ? {...snapshot, features} : snapshot;
 }

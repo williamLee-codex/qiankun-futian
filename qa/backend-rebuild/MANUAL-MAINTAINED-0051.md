@@ -1,0 +1,7 @@
+# Maintained manual harvest recovery, isolated
+The existing authenticated Farm route calls this service; the default path still uses the previous settlement. On an explicitly set FARM_V2_MANUAL_HARVEST_0051=1 the original batch/spirit rules, pure owner settlement, native double-harvest finalizer and rank tagging execute inside the original owner/idempotency transaction. Historical private receipt keys are always stripped on replay, including after turning the switch off. The existing spirit, talisman and rank-capture switches retain their independent behavior. Do not enable any hosted switch based on this test.
+
+Local proof:
+    pwsh -File artifacts/api-server/qa/run-manual-maintained-native-0051.ps1 -OriginalStoppedFixture C:\Users\willi\farm-v2-dec09-double-pg -ProofNodeModules NODE_MODULES
+
+The harness copies the stopped synthetic historical cluster, uses genuine Drizzle tables, production harvest/idempotency services and middleware behind a QA HTTP envelope, and injects a rollback just before commit. The runtime DB module is isolated to the loopback adapter and any wallet call is blocked. It checks opt-in 21 with 48 carry and 60 private points, legacy 18 with no carry/evidence, second actor isolation, rollback of the original arm and receipt, and same-key replay after the feature flag is disabled. No independent provider, production router deployment, exact hosted talisman SQL or hosted role claims were tested. Source and prior QA branches remain untouched.

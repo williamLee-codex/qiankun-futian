@@ -1,9 +1,21 @@
+import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
+import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
+import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
+import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
+import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
+import { readFarmHarvestEnrollment } from "../lib/farm-v2-harvest-carry-policy";
+import { readCommittedFarmV2SpiritStatus } from "../lib/farm-v2-spirit-status";
+import { createFarmTerraceStageHud } from "./farm-v2-terrace-stage-hud";
+import { timingSafeEqual as chaosTimingSafeEqual } from "node:crypto";
+import { createOrdinaryChaosMailbox, createFarmPlanterRewards, FarmPlanterRewardError } from "../lib/farm-v2-chaos-mail-0051";
+import { ordinaryChaosClaim } from "../lib/farm-v2-ordinary-chaos-delivery";
 import { useFarmV2Talisman } from "../lib/farm-v2-talisman";
 import { recurringTasksOpen } from "../rewards/recurringTaskRelease";
 import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
+import { readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
 import {
   readFarmCoinBalances,
   transferFarmCoins,
@@ -13,10 +25,25 @@ import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
 import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
-import { pool } from "@workspace/db";
+import { db, pool } from "@workspace/db";
+import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
+import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
+import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
+import { mountFarmV2Merit } from "./farm-v2-merit";
+import { realmsCrossed } from "../lib/farm-v2-merit";
+import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
+import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
+import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
+import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
+import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
+import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
+import { readFarmV2Consumables } from "./farm-v2-consumables-read";
+import { useFarmV2PlanterUpgrade, useFarmV2MysticPotUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
 import { mutateFarmV2Friend } from "../lib/farm-v2-friend-actions";
 import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
-import { readFarmV2Friends, visitFarmV2Cave } from "../lib/farm-v2-friends";
+import { readFarmV2Friends, readReleasedFriendRosterStatus, visitFarmV2Cave } from "../lib/farm-v2-friends";
+import { projectFarmV2BonusSources } from "../lib/farm-v2-bonus-sources";
+import { mountFarmV2ReleasedRosterStatus } from "./farm-v2-released-roster";
 import { mutateFarmV2Workshop } from "../lib/farm-v2-workshop";
 import {
   claimFarmV2ChaosSeeds,
@@ -69,6 +96,8 @@ const ensureFarmV2PlayerInitialized = timeFarmV2Function(
   rawensureFarmV2PlayerInitialized,
 );
 const router: IRouter = Router();
+
+const countFarmTask = makeTaskCounter((sql, values) => pool.query(sql, values as unknown[]));
 const paidRefreshRequestId = "farm-v2:core-paid-refresh:v1";
 
 async function hasRecentPaidQualification(userId: string) {
@@ -83,6 +112,24 @@ async function hasRecentPaidQualification(userId: string) {
   return result.rows.length === 1;
 }
 
+async function withCurrentSpiritStatus<T extends {player:{userId:string;petState:unknown;effectivePaidCrystals:number;firstFarmEnteredAt:unknown;warehouseState:unknown}}>(state:T) {
+  const {userId,petState,effectivePaidCrystals}=state.player;
+  const authority=farmAuthorityContext.getStore();
+  const now=Date.now();
+  const spiritOverview=await readCommittedFarmV2SpiritStatus(db,{
+    userId,petState,effectivePaidCrystals:authority?.userId===userId ? authority.qualification : effectivePaidCrystals,
+    now,
+  });
+  const harvestCarryOverview=projectFarmHarvestCarryOverview({
+    active:process.env.FARM_V2_ADDITIVE_HARVEST_ENABLED==="1" && await readFarmHarvestEnrollment(db,now)!==undefined,
+    now,firstFarmEnteredAt:state.player.firstFarmEnteredAt instanceof Date ? state.player.firstFarmEnteredAt.getTime() : 0,
+    warehouse:state.player.warehouseState as Parameters<typeof projectFarmHarvestCarryOverview>[0]["warehouse"],
+    spiritYieldPercent:spiritOverview.fixedYieldEnabled ?
+      spiritOverview.active?.id==="\u5c0b\u661f\u72ac" ? 10 : spiritOverview.active?.id==="\u4e7e\u5764\u9e92\u9e9f" ? 15 : 0 : 0,
+  });
+  return {...state,spiritOverview,...harvestCarryOverview ? {harvestCarryOverview} : {}};
+}
+
 async function mutationResponse<T extends object>(
   includeSnapshot: boolean,
   userId: string,
@@ -93,7 +140,7 @@ async function mutationResponse<T extends object>(
     mutate: async () => result,
     settle: () =>
       settleFarmV2Farmer({ userId, requestId: "login-settle:" + randomUUID() }),
-    read: () => ensureFarmV2PlayerInitialized({ userId }),
+    read: async () => withCurrentSpiritStatus(await ensureFarmV2PlayerInitialized({ userId })),
   });
 }
 // Scheduled recovery sweep. It runs without a player session because it repairs
@@ -116,6 +163,38 @@ const farmRecoverySweep: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+const chaosMailOn = () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1";
+const ordinaryChaosMailbox = createOrdinaryChaosMailbox((sql, params) => pool.query(sql, params));
+const farmPlanterRewards = createFarmPlanterRewards((sql, params) => pool.query(sql, params));
+router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!chaosMailOn()) {
+    res.status(404).json({ error: "FARM_CHAOS_MAIL_DISABLED" });
+    return;
+  }
+  const expected = Buffer.from(process.env.CRON_SECRET ?? "");
+  const provided = Buffer.from(req.header("authorization")?.match(/^Bearer ([^\s]{1,256})$/i)?.[1] ?? "");
+  if (!expected.length || expected.length !== provided.length || !chaosTimingSafeEqual(expected, provided)) {
+    res.status(403).json({ error: "FARM_CHAOS_MAIL_SWEEP_FORBIDDEN" });
+    return;
+  }
+  const settled = await Promise.allSettled([ordinaryChaosMailbox.sweep(), farmPlanterRewards.sweepChaosInbox()]);
+  const result = settled.map((outcome) => outcome.status === "fulfilled" ? outcome.value : void 0);
+  if (result.some((value) => value === void 0)) {
+    res.status(503).json({ error: "FARM_CHAOS_MAIL_SWEEP_UNAVAILABLE" });
+    return;
+  }
+  res.json({ ordinary: result[0], crystal: result[1] });
+});
+router.get("/farm/v2/rank-settlement/sweep", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const result = await runFarmV2RankMailSweep({execute:statement=>db.execute(statement)},req.header("authorization"));
+    res.status(result.status).json(result.body);
+  } catch(error) {
+    next(error);
+  }
+});
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
 // Operator-only transaction health. Closed unless an operator key is set, and
@@ -228,7 +307,111 @@ router.post("/farm/v2/session", async (req, res, next) => {
   }
 });
 
+router.use("/farm/v2/bonuses", (_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+});
+router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+mountFarmV2MountainRead(router);
+router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
+  () => process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1",
+  (sql, params) => pool.query(sql, params),
+));
+router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
+mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
+// No attested final championship provider is present yet; do not project from live boards.
+mountFarmTerraceGridQuests(router);
+// Installed routes are closed until the attested atomic authority is wired.
+mountFarmTerraceGridWrites(router);
+mountFarmTerraceChest(router, pool);
+mountFarmTerraceFruitShop(router, {
+  query: (sql, values) => pool.query(sql, values as unknown[]),
+  enabled: () => process.env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED === "1",
+});
+mountFarmTerraceTreasureDisplay(router, {
+  query: (sql, values) => pool.query(sql, values as unknown[]),
+  enabled: () => process.env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED === "1",
+});
+mountFarmV2RandomPot(router, {
+  enabled: () => process.env.FARM_V2_RANDOM_POT_ENABLED === "1",
+  redeem: async (actor, grade, requestId, species) => {
+    const { rows } = await pool.query(
+      "select farm_v2_random_pot_redeem($1::uuid,$2::uuid,$3::text,$4::int) as result", [actor, requestId, grade, species]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing_item" }) as never;
+  },
+});
+mountFarmV2Merit(router, {
+  enabled: () => process.env.FARM_V2_MERIT_ENABLED === "1",
+  now: () => Date.now(),
+  wallet: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_wallet($1::uuid) as coins", [actor]);
+    const coins = (rows[0] as { coins?: unknown } | undefined)?.coins;
+    if (typeof coins !== "number" || !Number.isSafeInteger(coins) || coins < 0) throw new Error("MERIT_WALLET_UNAVAILABLE");
+    return coins;
+  },
+  donations: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_donations($1::uuid) as result", [actor]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
+  },
+  mountains: async actor => {
+    const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
+    return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
+  },
+  // The debit, the merit entry and the receipt are one SQL statement. Keep the
+  // write path closed until the operator opens it after real-database acceptance.
+  commitMerit: process.env.FARM_V2_MERIT_DONATION_ENABLED !== "1" ? undefined : async (actor, command) => {
+    if (command.kind === "plantMountain") {
+      const { rows } = await pool.query(
+        "select farm_v2_merit_record_mountain($1::uuid,$2::int,$3::timestamptz) as result",
+        [actor, command.species, new Date().toISOString()]);
+      return ((rows[0] as { result?: unknown } | undefined)?.result ?? { status: "missing" }) as never;
+    }
+    const { rows } = await pool.query(
+      "select farm_v2_merit_donate($1::uuid,$2::uuid,$3::int,$4::timestamptz) as result",
+      [actor, command.requestId, command.amount, new Date().toISOString()]);
+    const receipt = (rows[0] as { result?: Record<string, unknown> } | undefined)?.result;
+    if (!receipt || receipt.status !== "committed") return receipt as never;
+    const total = Number(receipt.meritTotal);
+    const gain = Number(receipt.merit);
+    return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
+  },
+});
+registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);
+router.get("/farm/v2/capabilities", (_req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(readFarmV2Capabilities(process.env));
+});
+router.get("/farm/v2/bonuses", async (_req, res) => {
+  try {
+    const { friends } = await readFarmV2Friends(String(res.locals.launchToken));
+    res.json(projectFarmV2BonusSources(friends, String(res.locals.authenticatedUserId)));
+  } catch {
+    res.status(503).json({ error: "FARM_BONUS_AUTHORITY_UNAVAILABLE" });
+  }
+});
+mountFarmV2ReleasedRosterStatus(router, readReleasedFriendRosterStatus);
+router.post("/farm/v2/chaos-crystal/sync", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!chaosMailOn()) {
+    res.status(404).json({ error: "FARM_CHAOS_MAIL_DISABLED" });
+    return;
+  }
+  if (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length !== 0)) {
+    res.status(400).json({ error: "INVALID_FARM_CHAOS_CRYSTAL_REQUEST" });
+    return;
+  }
+  try {
+    res.json(await farmPlanterRewards.settleChaos(String(res.locals.authenticatedUserId ?? "")));
+  } catch (error) {
+    if (error instanceof FarmPlanterRewardError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
 router.get("/farm/v2/first-purchase", async (_req,res,next) => {
  try {
   const result=await farmFirstPurchasePlatformRequest(String(res.locals.launchToken),"status");
@@ -337,7 +520,7 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json(state);
+      res.json(await withCurrentSpiritStatus(state));
     } catch (error) {
       next(error);
     }
@@ -378,7 +561,9 @@ router.get(
           [String(res.locals.authenticatedUserId), String(req.params.targetId), visitId]);
       } catch { console.warn("FARM_RECURRING_TASK_VISIT_RECORD_FAILED"); }
     }
-    res.json({...view, activityRecorded});
+    const taskEvent = await countFarmTask(String(res.locals.authenticatedUserId),
+      String(req.query.taskVisit ?? ""), "visit", [null]);
+    res.json({...view, activityRecorded, taskEvent});
   }),
 );
 router.post(
@@ -396,14 +581,18 @@ router.post(
         return;
       }
     }
-    res.json(
-      await mutateFarmV2Workshop({
-        userId: String(res.locals.authenticatedUserId),
-        requestId: String(req.header("x-request-id")),
-        launchToken: String(res.locals.launchToken),
-        command: req.body,
-      }),
-    );
+    const result = await mutateFarmV2Workshop({
+      userId: String(res.locals.authenticatedUserId),
+      requestId: String(req.header("x-request-id")),
+      launchToken: String(res.locals.launchToken),
+      command: req.body,
+    });
+    const weekly = req.body?.kind === "feedPet" ? "feed"
+      : req.body?.kind === "synthesize" ? "synthesize" : null;
+    const taskEvent = weekly
+      ? await countFarmTask(String(res.locals.authenticatedUserId), String(req.header("x-request-id")), weekly, [null])
+      : undefined;
+    res.json(taskEvent ? { ...(result as Record<string, unknown>), taskEvent } : result);
   }),
 );
 
@@ -416,12 +605,13 @@ router.post(
       launchToken: String(res.locals.launchToken),
       requestId: "farm-v2:core-paid-refresh:v1",
     });
-    res.json(
-      await claimFarmV2ChaosSeeds({
-        userId,
-        requestId: String(req.header("x-request-id")),
-      }),
+    const mail = chaosMailOn();
+    if (mail) res.setHeader("Cache-Control", "no-store");
+    const result = await ordinaryChaosClaim(mail, userId,
+      (actor) => ordinaryChaosMailbox.queue(actor),
+      () => claimFarmV2ChaosSeeds({userId, requestId: String(req.header("x-request-id"))}),
     );
+    res.status(result.status).json(result.body);
   }),
 );
 router.post(
@@ -460,7 +650,10 @@ router.post("/farm/v2/friends/:targetId/actions", async (req, res, next) => {
     const result = await withFarmFriendAuthority(input, () =>
       mutateFarmV2Friend(input),
     );
-    res.json(result);
+    const land = Number.isSafeInteger(input.landId) && input.landId > 0 ? input.landId : null;
+    const taskEvent = await countFarmTask(input.userId, input.requestId,
+      kind === "BORROW" ? "borrow" : "assist", [land]);
+    res.json({ ...(result as Record<string, unknown>), taskEvent });
   } catch (error) {
     next(error);
   }
@@ -496,7 +689,11 @@ router.post(
       const result = await measureFarmV2Stage("domain_quick_action", () => runFarmV2QuickAction({
         userId, launchToken, requestId, action: action as FarmV2QuickAction, approval,
       }), requestId);
-      res.json(await mutationResponse(true, userId, result));
+      const taskEvents = [
+        await countFarmTask(userId, requestId, "harvest", result.harvested),
+        await countFarmTask(userId, requestId, "sow", result.sown),
+      ];
+      res.json({ ...(await mutationResponse(true, userId, result)), taskEvents });
     } catch (error) {
       next(error);
     }
@@ -535,10 +732,12 @@ router.post(
         userId,
         landId: Number(req.params.landId),
       });
+      const taskEvent = await countFarmTask(userId, requestId, "sow", [Number(req.params.landId)]);
       res.setHeader("Cache-Control", "no-store");
-      res.json(
-        await mutationResponse(req.query.snapshot === "1", userId, result),
-      );
+      res.json({
+        ...(await mutationResponse(req.query.snapshot === "1", userId, result)),
+        taskEvent,
+      });
     } catch (error) {
       next(error);
     }
@@ -578,10 +777,12 @@ router.post(
         userId,
         landId: Number(req.params.landId),
       });
+      const taskEvent = await countFarmTask(userId, requestId, "harvest", [Number(req.params.landId)]);
       res.setHeader("Cache-Control", "no-store");
-      res.json(
-        await mutationResponse(req.query.snapshot === "1", userId, result),
-      );
+      res.json({
+        ...(await mutationResponse(req.query.snapshot === "1", userId, result)),
+        taskEvent,
+      });
     } catch (error) {
       next(error);
     }
@@ -735,7 +936,8 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
       await reconcileFarmV2PaidAccessFromCore({userId,launchToken:String(res.locals.launchToken),requestId:paidRefreshRequestId});
     }
     const result=await useFarmV2Talisman({userId,requestId,item,landId});
-    res.json(result);
+    const taskEvent=await countFarmTask(userId,requestId,"talisman",[landId ?? null]);
+    res.json({...(result as Record<string, unknown>), taskEvent});
   } catch(error) {
     const cause=error as {message?:string; cause?:{message?:string}};
     const reason=cause.cause?.message ?? cause.message;
@@ -746,15 +948,85 @@ router.post("/farm/v2/consumables/use", authorizedRoute(async (req,res,next) => 
   }
 },true));
 
+const mysticPotUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_mystic_pot(text,text,text)'),'EXECUTE'),false)";
+const planterUpgradePermission = "coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.upgrade_planter_pot(text,text,text,text)'),'EXECUTE'),false) AND coalesce(has_function_privilege(current_user,to_regprocedure('farm_v2_rewards.read_planter_upgrades(text)'),'EXECUTE'),false)";
+const planterUpgradeConflicts = ["FARM_MYSTIC_POT_NOT_ELIGIBLE", "FARM_TALISMAN_NO_STOCK", "WORKSHOP_RECOVERY_REQUIRED", "REQUEST_ID_ACTION_MISMATCH", "MUTATION_IN_PROGRESS", "MUTATION_RECOVERY_REQUIRED", "FARM_PLANTER_UPGRADE_USE_NEW_CLIENT"];
+router.post("/farm/v2/consumables/planter-upgrade", authorizedRoute(async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const { potId, itemId } = req.body ?? {};
+  if (!validFarmMysticPotId(potId) || !validFarmPlanterUpgradeItem(itemId) || Object.keys(req.body ?? {}).length !== 2) {
+    res.status(400).json({ error: "INVALID_FARM_MYSTIC_POT_UPGRADE" });
+    return;
+  }
+  const requestId = String(req.header("x-request-id") ?? "").trim();
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) {
+    res.status(400).json({ error: "REQUEST_ID_REQUIRED" });
+    return;
+  }
+  try {
+    const capability = await pool.query("select " + planterUpgradePermission + " as enabled");
+    if (capability.rows[0]?.enabled !== true) {
+      res.status(404).json({ error: "FARM_MYSTIC_POT_UPGRADE_NOT_OPEN" });
+      return;
+    }
+    res.json(await useFarmV2PlanterUpgrade({ userId: String(res.locals.authenticatedUserId), requestId, potId, itemId }));
+  } catch (error) {
+    const cause = error as {message?: string; cause?: {message?: string}};
+    const reason = cause.cause?.message ?? cause.message;
+    if (reason && planterUpgradeConflicts.includes(reason)) {
+      res.status(409).json({ error: reason });
+      return;
+    }
+    next(error);
+  }
+}, true));
+router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  const potId = req.body?.potId;
+  if (!validFarmMysticPotId(potId) || Object.keys(req.body).length !== 1) {
+    res.status(400).json({ error: "INVALID_FARM_MYSTIC_POT_UPGRADE" });
+    return;
+  }
+  const requestId = String(req.header("x-request-id") ?? "").trim();
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) {
+    res.status(400).json({ error: "REQUEST_ID_REQUIRED" });
+    return;
+  }
+  try {
+    const capability = await pool.query("select " + mysticPotUpgradePermission + " as enabled");
+    if (capability.rows[0]?.enabled !== true) {
+      res.status(404).json({ error: "FARM_MYSTIC_POT_UPGRADE_NOT_OPEN" });
+      return;
+    }
+    res.json(await useFarmV2MysticPotUpgrade({ userId: String(res.locals.authenticatedUserId), requestId, potId }));
+  } catch (error) {
+    const cause = error as {message?: string; cause?: {message?: string}};
+    const reason = cause.cause?.message ?? cause.message;
+    if (reason && ["FARM_MYSTIC_POT_NOT_ELIGIBLE", "FARM_TALISMAN_NO_STOCK", "WORKSHOP_RECOVERY_REQUIRED", "REQUEST_ID_ACTION_MISMATCH"].includes(reason)) {
+      res.status(409).json({ error: reason });
+      return;
+    }
+    next(error);
+  }
+}, true));
+
+mountFarmV2PlanterVouchers(router, (sql, params) => pool.query(sql, params),
+  () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1");
+
 router.get("/farm/v2/consumables", async (_req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
-    const read = await pool.query("select farm_v2_rewards.read_consumables($1) as result", [String(res.locals.authenticatedUserId)]);
-    const data = read.rows[0]?.result;
-    if (data?.status !== "ready") {
-      res.status(409).json({status:"unverified_identity"}); return;
-    }
-    res.json({...data.items,usable:process.env.FARM_V2_TALISMAN_ENABLED === "1"});
+    const result = await readFarmV2Consumables(
+      String(res.locals.authenticatedUserId),
+      (sql, params) => pool.query(sql, params),
+      planterUpgradePermission,
+      {
+        talismans: process.env.FARM_V2_TALISMAN_ENABLED === "1",
+        taskGate: () => recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT),
+        chaosMail: process.env.FARM_V2_CHAOS_MAIL_V2 === "1",
+      },
+    );
+    res.status(result.status).json(result.body);
   } catch (error) { next(error); }
 });
 
@@ -766,6 +1038,26 @@ router.get("/farm/v2/tasks", async (_req, res, next) => {
     const data = lookup.rows[0]?.result ?? {status: "not_initialized"};
     res.status(data.status === "unverified_identity" ? 409 : 200).json(data);
   } catch (error) { next(error); }
+});
+router.get("/farm/v2/tasks/counts", async (_req, res, next) => {
+  try {
+    const userId = String(res.locals.authenticatedUserId);
+    const bounds = periodBounds(Date.now());
+    const read = async (from: number, to: number) => {
+      const { rows } = await pool.query(
+        "select farm_v2_task_event_counts($1::uuid,$2::timestamptz,$3::timestamptz) as result",
+        [userId, new Date(from).toISOString(), new Date(to).toISOString()],
+      );
+      return ((rows[0] as { result?: unknown } | undefined)?.result ?? {}) as Record<string, number>;
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      daily: await read(bounds.dayStart, bounds.dayEnd),
+      weekly: await read(bounds.weekStart, bounds.weekEnd),
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 router.post("/farm/v2/tasks/claim", async (req, res, next) => {
   try {
@@ -857,4 +1149,3 @@ router.post("/farm/v2/signin/:action", async (req, res, next) => {
 router.use("/farm/v2", farmV2ErrorHandler);
 
 export default router;
-

@@ -1,0 +1,10 @@
+{
+  "commit": "3b333386436f1cb866194587d7657ef296c9c8f0",
+  "files": {
+    "lib/db/migrations/0001_farm_v2_authority_reconciliation.sql": "610703c49f57890dc7b176ce1df69f252f0507b93dd7a66f1af04061277d7a87",
+    "lib/db/migrations/0002_farm_v2_game_baseline.sql": "ec2027f41da1170cd7698c692ff2fcf30b084fbc7ce7d35198678101ccbb09b5",
+    "qa/farm-friend-core-fence-stage/farm-batch-pair-discovery.review.sql": "7099612118836f8df64232cf9bdbacba84e928273af947e6a0f9ff62f299750f",
+    "deploy/farm-v2-api/migrations/farm-friend-batch-pair-candidate-v1-up.sql": "84380564ef64c5f6a43bf5cb9aa26d91fc1c36248652617411c59b8c92cf7dc9",
+    "deploy/farm-v2-api/migrations/farm-friend-batch-held-owner-sink-v1-up.sql": "0ebed5725af9eaf3e69753edfed1986ee1e44683f510127db640b0279eb2d645"
+  }
+}

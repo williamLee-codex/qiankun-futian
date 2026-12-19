@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+base="$here/native"
+daily="$base/handoff/auto-daily-transaction-20261214"
+p="${TERRACE_PG_PREFIX:-$base/../farm-v2-click-latency/pg17-pkg/prefix/usr}"
+bin="$p/lib/postgresql/17/bin"
+tmp="$(mktemp -d /tmp/terrace-display-proof.XXXXXXXX)"
+bridge=""
+cleanup(){ if [[ -n "$bridge" ]]; then kill -TERM "$bridge" 2>/dev/null || true; wait "$bridge" 2>/dev/null || true; fi; "$bin/pg_ctl" -D "$tmp" -m fast -w stop >/dev/null 2>&1 || true; rm -rf -- "$tmp"; }
+trap cleanup EXIT
+unset DATABASE_URL PGHOST PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGOPTIONS
+"$bin/initdb" -L "$p/share/postgresql/17" -D "$tmp" -A trust -U postgres --no-sync --wal-segsize=1 >/dev/null
+port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
+"$bin/pg_ctl" -D "$tmp" -l "$tmp/server.log" -w -o "-c listen_addresses=127.0.0.1 -c max_wal_size=5MB -c min_wal_size=2MB -c fsync=off -c unix_socket_directories= -p $port" start >/dev/null || { cat "$tmp/server.log"; exit 1; }
+q(){ "$bin/psql" -X -h 127.0.0.1 -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+q -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE terrace_auto_picker_qa NOLOGIN; CREATE ROLE anonymous_probe NOLOGIN;'
+dir="$base/handoff/release-preflight/source/artifacts/api-server/docs/sql/terrace"
+mode="SET farm_v2.terrace_isolated='synthetic-proof-only'"
+q -c "$mode" -f "$dir/terrace-progression.sql"
+q -c "$mode" -f "$dir/terrace-treasure-display.sql"
+q -c "$mode" -f "$dir/terrace-auto-hits.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-law-20261214/terrace-law.sql"
+if [[ -f "$dir/terrace-fruit-shop.sql" ]]; then
+ if q -f "$dir/terrace-fruit-shop.sql" >"$tmp/shop-guard.log" 2>&1; then exit 90; fi
+ grep -q TERRACE_SHOP_SYNTHETIC_ONLY "$tmp/shop-guard.log"
+ q -c "$mode" -f "$dir/terrace-fruit-shop.sql"
+fi
+q -c "$mode" -f "$dir/terrace-events.sql" -f "$dir/terrace-hud.sql"
+q -c "$mode" -f "$base/handoff/final-four-rank-20261214/terrace-ranking.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-law-20261214/terrace-law-endpoints.sql"
+# Apply the exact checked-in native inventory schema subset only to this disposable database.
+q -f "$base/handoff/release-preflight/source/lib/db/migrations/0002_farm_v2_game_baseline.sql"
+sed '/^create or replace function/,$d' "$base/handoff/release-preflight/source/artifacts/api-server/docs/sql/farm-v2-signin-consumables.sql" > "$tmp/native-inventory.sql"
+q -f "$tmp/native-inventory.sql"
+if [[ -f "$dir/terrace-periodic-shop.sql" ]]; then
+ if q -f "$dir/terrace-periodic-shop.sql" >"$tmp/denied" 2>&1; then exit 91; fi
+ grep -q TERRACE_PERIODIC_SHOP_SYNTHETIC_ONLY "$tmp/denied"
+ q -c "$mode" -f "$dir/terrace-periodic-shop.sql"
+fi
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-shop-20261214/install.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-native-bag-20261214/install-native.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-mark-20261214/install-combined.sql"
+if true; then
+ if q -f "$base/handoff/tian-gong-talismans-final-hits-20261214/install.sql" >"$tmp/unmarked.log" 2>&1; then exit 76; fi
+ grep -q TERRACE_TIAN_HIT_APPROVED_SYNTHETIC_ONLY "$tmp/unmarked.log"
+ q -c "$mode" -f "$base/handoff/tian-gong-talismans-final-hits-20261214/install.sql"
+fi
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-fruit-approved-20261214/install-fruit.sql"   -f "$base/handoff/tian-gong-talismans-events-approved-20261214/install-combined.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-fruit-mixed-approved-20261214/install-mixed.sql"  -f "$base/handoff/tian-gong-talismans-event-final-20261214/expire-schema.sql"
+if [[ "${1:-}" != expiry-red ]]; then q -c "$mode" -f "$base/handoff/tian-gong-talismans-final-integrated-20261214/member-expire.sql"; fi
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-final-integrated-20261214/dispatch.sql"
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-final-hits-20261214/proof.sql" -f "$base/handoff/tian-gong-talismans-final-integrated-20261214/proof.sql"
+
+q -c "$mode" -f "$base/handoff/tian-gong-talismans-final-integrated-20261214/leave-proof.sql"
+
+test -d "$here/base" && test -d "$here/atomic" && test -d "$here/buzhou" && test -d "$here/bag" && test -d "$here/rank"
+q -c 'CREATE ROLE terrace_tap_worker_qa NOLOGIN; CREATE ROLE terrace_rank_break_reader_qa NOLOGIN; CREATE ROLE terrace_rank_break_settler_qa NOLOGIN;'
+mode="$mode; SET terrace_chest.qa='disposable'"
+q -c "$mode" -f "$here/base/break-native.sql"
+python3 - "$here/atomic/chest-source.sql" >"$tmp/chest-joint.sql" <<'PY'
+import sys
+from pathlib import Path
+s=Path(sys.argv[1]).read_text()
+a="current_database()<>'terrace_chest_qa'"
+assert s.count(a)==1
+print(s.replace(a,"(current_database()<>'postgres' OR NOT terrace_spirit_qa.isolated())"))
+PY
+q -c "$mode" -f "$tmp/chest-joint.sql" -f "$here/atomic/atomic.sql" -f "$here/buzhou/buzhou.sql"
+node --input-type=module - "$here" >"$tmp/auto-buzhou.sql" <<'JS'
+import {readFile} from 'node:fs/promises';
+const root=process.argv[2];
+const {route}=await import(root+'/buzhou/buzhou-auto-overlay.mjs');
+console.log(route(await readFile(root+'/native/handoff/tian-gong-law-20261214/terrace-law-endpoints.sql','utf8')));
+JS
+q -c "$mode" -f "$tmp/auto-buzhou.sql" -f "$here/bag/bag.sql" -f "$here/rank/rank.sql"
+q -c "$mode" -f "$here/fixtures.sql"
+export TERRACE_PG_MODULE="${TERRACE_PG_MODULE:-/workspace/scratch/96c087fb1d4b/farm-v2-click-latency/api/node_modules/.pnpm/pg@8.22.0/node_modules/pg}"
+if [[ "${1:-}" != quota-red ]]; then
+ if q -f "$here/ordinary-quota.sql" > "$tmp/seat-denied.log" 2>&1; then exit 96; fi
+ grep -q TERRACE_ORDINARY_SEAT_QA_ONLY "$tmp/seat-denied.log"
+ q -c "$mode" -f "$here/ordinary-quota.sql"
+fi
+q -c "$mode" -f "$here/quota-proof.sql"
+q -c "$mode" -f "$here/quota-race-fixture.sql"
+if [[ "${1:-}" != progress-red ]]; then
+ if q -f "$here/progression.sql" > "$tmp/progress-denied.log" 2>&1; then exit 96; fi
+ grep -q TERRACE_PROGRESS_QA_ONLY "$tmp/progress-denied.log"
+ q -c "$mode" -f "$here/progression.sql"
+fi
+q -c "$mode" -f "$here/progression-proof.sql"
+q -c "$mode" -f "$here/progression-race-fixture.sql"
+q -c "$mode" -f "$here/authority-ddl-test.sql" -f "$here/authority-0125.sql" -f "$here/authority-friends.sql"
+if [[ "${1:-}" != authority-red ]]; then
+ if q -f "$here/power-authority.sql" > "$tmp/authority-denied.log" 2>&1; then exit 96; fi
+ grep -q TERRACE_POWER_AUTHORITY_QA_ONLY "$tmp/authority-denied.log"
+ q -c "$mode" -f "$here/power-authority.sql"
+fi
+q -c "$mode" -f "$here/power-authority-proof.sql"
+if [[ "${1:-}" != mod-red ]]; then
+ if q -f "$here/damage-modifiers.sql" > "$tmp/mod-denied.log" 2>&1; then exit 96; fi
+ grep -q TERRACE_DAMAGE_MODIFIER_QA_ONLY "$tmp/mod-denied.log"
+ q -c "$mode" -f "$here/damage-modifiers.sql"
+fi
+q -c "$mode" -f "$here/modifier-proof.sql"
+if [[ "${1:-}" != cross-red ]]; then
+ if q -f "$here/cross-effects.sql" > "$tmp/cross-denied.log" 2>&1; then exit 97; fi
+ grep -q TERRACE_CROSS_EFFECTS_QA_ONLY "$tmp/cross-denied.log"
+ q -c "$mode" -f "$here/cross-effects.sql"
+fi
+q -c "$mode" -f "$here/cross-effects-proof.sql"
+if [[ "${1:-}" != t02-red ]]; then
+ if q -f "$here/t02.sql" > "$tmp/t02-denied.log" 2>&1; then exit 98; fi
+ grep -q TERRACE_T02_QA_ONLY "$tmp/t02-denied.log"
+ q -c "$mode" -f "$here/t02.sql"
+fi
+q -c "$mode" -f "$here/t02-proof.sql"
+if [[ "${1:-}" != team-red ]]; then
+ if q -f "$here/team-score.sql" > "$tmp/team-denied.log" 2>&1; then exit 99; fi
+ grep -q TERRACE_TEAM_RANK_QA_ONLY "$tmp/team-denied.log"
+ q -c "$mode" -f "$here/team-score.sql"
+fi
+q -c "$mode" -f "$here/team-score-proof.sql"
+if [[ "${1:-}" != late-red ]]; then
+ if q -f "$here/late-rank.sql" > "$tmp/late-denied.log" 2>&1; then exit 99; fi
+ grep -q TERRACE_LATE_RANK_QA_ONLY "$tmp/late-denied.log"
+ q -c "$mode" -f "$here/late-rank.sql"
+fi
+q -c "$mode" -f "$here/late-rank-proof.sql"
+if [[ "${1:-}" != source-red ]]; then
+ if q -f "$here/sourced-rules.sql" > "$tmp/source-denied.log" 2>&1; then exit 99; fi
+ grep -q TERRACE_SOURCED_RULES_QA_ONLY "$tmp/source-denied.log"
+ q -c "$mode" -f "$here/sourced-rules.sql"
+fi
+q -c "$mode" -f "$here/sourced-rules-proof.sql"
+if q -f "$here/shared-grid.sql" > "$tmp/grid-denied.log" 2>&1; then exit 99; fi
+grep -q TERRACE_SHARED_GRID_QA_ONLY "$tmp/grid-denied.log"
+q -c "$mode" -f "$here/shared-grid.sql" -f "$here/shared-grid-proof.sql"
+
+cp /dev/null "$tmp/slots-denied.log"
+if q -f "$here/../slot-664-overlay.sql" >"$tmp/slots-denied.log" 2>&1; then exit 88; fi
+grep -q TERRACE_664_SLOTS_DISPOSABLE_ONLY "$tmp/slots-denied.log"
+q -c "$mode" -f "$here/../slot-664-overlay.sql" -f "$here/../slot-664-proof.sql"
+
+if q -c "$mode" -f "$here/../slot-664-route-proof.sql" > "$tmp/route-red.log" 2>&1; then exit 89; fi
+grep -q ROUTE_SLOT119_MANUAL "$tmp/route-red.log"
+if q -f "$here/../slot-664-route-overlay.sql" >"$tmp/route-denied.log" 2>&1; then exit 87; fi
+grep -q TERRACE_664_ROUTES_DISPOSABLE_ONLY "$tmp/route-denied.log"
+q -c "$mode" -f "$here/../slot-664-route-overlay.sql" -f "$here/../slot-664-route-proof.sql"

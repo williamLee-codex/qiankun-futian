@@ -16,6 +16,19 @@ function fetchWithSession(response: object) {
 }
 
 describe("Farm V2 API contract", () => {
+  it("reads mountain state through the authenticated GET without issuing a workshop mutation", async () => {
+    const state = { merit: "0", mountains: [] };
+    const fetchMock = fetchWithSession(Response.json(state));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({baseUrl:"https://example.test/api", launchToken:"token"});
+    expect(await api.readMountainState()).toEqual(state);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toBe("https://example.test/api/farm/v2/mountain/state");
+    const options = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(options.method).toBe("GET");
+    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer fvs1.session");
+    expect(options.body).toBeUndefined();
+  });
   it("reads activity and sends only the selected server milestone or inspection", async () => {
     const activity = {status:"ready",day:"2026-11-14",tasks:[],points:0,maximum:120,milestones:[]};
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session))
@@ -379,4 +392,22 @@ it("retains the request ID after an invalid acknowledgement rather than risk a s
   await expect(api.upgradePlanterPot(itemId,potId)).rejects.toThrow("FARM_PLANTER_RECEIPT_INVALID");
   expect((await api.upgradePlanterPot(itemId,potId)).toGrade).toBe("天");
   expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe(fetchMock.mock.calls[2][1].headers["x-request-id"]);
+});
+
+it("reuses the authenticated persisted terrace identifier after page reload, including the body/header pair",async()=>{
+ const storage=new Map<string,string>();
+ vi.stubGlobal("sessionStorage",{getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,v:string)=>storage.set(key,v)});
+ const replies=["unconfirmed","ok","ok"];
+ const calls:{id:string|null;body:{requestId:string}}[]=[];
+ vi.stubGlobal("fetch",async(url:unknown,init:RequestInit)=>{
+  if(String(url).endsWith("/session"))return Response.json(session);
+  calls.push({id:new Headers(init.headers).get("x-request-id"),body:JSON.parse(String(init.body))});
+  return Response.json({status:replies.shift()});
+ });
+ const make=()=>createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"}).terrace664Transport;
+ const scope={teamId:"team-a",week:"2026-12-14",layer:5};
+ await make().strike({requestId:"initial",scope,slot:4,auto:false});
+ await make().strike({requestId:"after-reload",scope,slot:4,auto:false});
+ await make().strike({requestId:"new",scope,slot:4,auto:false});
+ expect(calls.map(({id,body})=>[id,body.requestId])).toEqual([["initial","initial"],["initial","initial"],["new","new"]]);
 });

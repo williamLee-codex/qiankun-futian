@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "Noto Sans TC";
-  src: url("./farm-v2-noto-sans-tc.woff2") format("woff2");
-  font-weight: 500 700;
-  font-display: swap;
-}
 .farm-four-dialog,
 .farm-v2-pet-dialog.farm-v2-operation-dialog.farm-four-dialog {
   animation: none;
@@ -570,8 +564,16 @@
 }
 .farm-four-cultivation-footer .farm-four-recover-seeds {
   position: static;
-  min-height: 24px;
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
   transform: none;
+  padding: .34em .95em;
+  font: 700 clamp(11px, 1.15cqw, 15px)/1.15 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  border: 1px solid #b99357;
+  border-radius: 6px;
+  background: #2b241de6;
+  overflow: visible;
 }
 .farm-four-dialog.farm-four-farmer-receipt { width: min(92vw, 470px); }
 .farm-four-farmer-receipt-card {
@@ -595,4 +597,19 @@
   border-radius: 5px;
   background: #443821;
   color: #fff1cf;
+}
+
+/* Fill only the pet art's interior. The approved translucent frame and its controls stay unchanged. */
+.farm-four-pets > [role="listitem"] > picture {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+.farm-four-pets > [role="listitem"] > picture::before {
+  content: "";
+  position: absolute;
+  inset: 18% 15%;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #f8e4b6;
 }

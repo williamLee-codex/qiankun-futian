@@ -1,0 +1,50 @@
+--- a/grid-ui/terraceBoardProjection.ts
++++ b/grid-ui/terraceBoardProjection.ts
+@@ -1,4 +1,5 @@
+ export type SpiritGridTile=Readonly<{slot:number;row:number;col:number;hp:number;waterEdge:boolean;canHit:boolean}>;
++const maxGridSlots=120;
+ export function projectSpiritBoard<T extends SpiritGridTile>(board:readonly T[],variant:"desktop"|"mobile"){
+  if(variant!=="desktop"&&variant!=="mobile")throw new RangeError("invalid terrace display");
+  const slots=new Set<number>(),cells=new Set<string>();
+@@ -6,7 +7,7 @@
+  let rows=0,columns=0;
+  const tiles=board.map(t=>{
+   const key=t.row+":"+t.col;
+-  if(!bounded(t.slot,1,110)||!bounded(t.row,0,109)||!bounded(t.col,0,109)||!bounded(t.hp,0,400)
++  if(!bounded(t.slot,1,maxGridSlots)||!bounded(t.row,0,maxGridSlots-1)||!bounded(t.col,0,maxGridSlots-1)||!bounded(t.hp,0,400)
+    ||typeof t.waterEdge!=="boolean"||typeof t.canHit!=="boolean"||t.waterEdge&&t.row!==0
+    ||t.canHit&&t.hp===0||slots.has(t.slot)||cells.has(key))throw new RangeError("invalid terrace board snapshot");
+   slots.add(t.slot);cells.add(key);
+--- a/grid-ui/terraceBoardProjection.test.mts
++++ b/grid-ui/terraceBoardProjection.test.mts
+@@ -2,15 +2,20 @@
+ import assert from "node:assert/strict";
+ import {projectSpiritBoard} from "./terraceBoardProjection.ts";
+ import {obstacleTracks} from "./terraceSceneLayout.ts";
+-const counts=[16,19,22,25,31,36,41,46,49,50,53,56];
++const counts=[16,19,22,25,36,44,54,64,76,88,100,120];
+ const adjacent=(a:{row:number;col:number},b:{row:number;col:number})=>Math.abs(a.row-b.row)+Math.abs(a.col-b.col)===1;
+-test("all 444 tiles preserve exactly the same neighbors, IDs and server permissions",()=>{
++test("all 664 tiles preserve exactly the same neighbors, IDs and server permissions",()=>{
++ assert.equal(counts.reduce((sum,n)=>sum+n,0),664);
+  for(const n of counts){
+   const {columns}=obstacleTracks(n,"desktop");
+   const board=Array.from({length:n},(_,i)=>({slot:i+1,row:Math.floor(i/columns),col:i%columns,hp:i===0?0:120,waterEdge:i<columns,canHit:i>0&&(i<columns||i===columns)}));
+   const d=projectSpiritBoard(board,"desktop"),m=projectSpiritBoard(board.slice().reverse(),"mobile");
+-  assert.deepEqual(d.tiles.map(x=>[x.slot,x.canHit]),m.tiles.map(x=>[x.slot,x.canHit]));
++  assert.deepEqual(d.tiles.map(x=>[x.slot,x.hp,x.canHit,x.waterEdge]),m.tiles.map(x=>[x.slot,x.hp,x.canHit,x.waterEdge]));
+   assert.equal(m.columns,d.rows); assert.equal(m.rows,d.columns);
++  if(n===120){
++   assert.deepEqual([d.columns,d.rows,m.columns,m.rows],[19,7,7,19]);
++   assert.equal(d.tiles.at(-1)?.slot,120);assert.equal(m.tiles.at(-1)?.slot,120);
++  }
+   for(let i=0;i<n;i++)for(let j=0;j<n;j++)assert.equal(adjacent(d.tiles[i],d.tiles[j]),adjacent(m.tiles[i],m.tiles[j]));
+   assert.deepEqual(d.tiles.filter(x=>x.waterEdge).map(x=>x.row),Array(columns).fill(0));
+   assert.deepEqual(m.tiles.filter(x=>x.waterEdge).map(x=>x.col),Array(columns).fill(0));
+@@ -23,4 +28,6 @@
+  assert.throws(()=>projectSpiritBoard([a,{...a,col:1}],"mobile"));
+  assert.throws(()=>projectSpiritBoard([{...a,hp:0,canHit:true}],"mobile"));
+  assert.throws(()=>projectSpiritBoard([{...a,row:1}],"mobile"));
++ assert.throws(()=>projectSpiritBoard([{...a,slot:121}],"desktop"));
++ assert.throws(()=>projectSpiritBoard([{...a,col:120,waterEdge:false}],"mobile"));
+ });

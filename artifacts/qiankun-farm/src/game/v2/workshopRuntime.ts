@@ -31,6 +31,7 @@ export type DecorAsset = {
 };
 export type LimitedDecorAsset = { id: string; name: string; acquiredAt: number; source: string };
 export type WorkshopState = {
+  decorMode?: "auto" | "manual" | "none";
   attendance?: import("./formationSourcesRuntime").AttendanceState;
   friendInteractions?: import("./friendInteractionRuntime").FriendInteractionState;
   pots: PotAsset[];
@@ -65,6 +66,7 @@ export type WorkshopCommand =
   | { kind: "removePot"; species: number }
   | { kind: "buyDecor"; catalogId: string }
   | { kind: "placeDecor"; decorId: string; slot: number | null }
+  | { kind: "setDecorMode"; mode: "auto" | "manual" | "none" }
   | { kind: "selectLimitedDecor"; decorId: string };
 export function workshopState(w: WorkshopWarehouse): WorkshopState {
   return (

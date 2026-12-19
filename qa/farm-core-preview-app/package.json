@@ -1,0 +1,11 @@
+{
+  "name": "farm-v2-test-core-identity",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test test/identity.test.mjs"
+  }
+}

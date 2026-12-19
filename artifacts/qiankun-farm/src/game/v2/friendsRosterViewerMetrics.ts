@@ -14,7 +14,7 @@ function object(value: unknown): Record<string, unknown> | null {
     ? value as Record<string, unknown> : null;
 }
 
-function readCapacity(value: unknown): number | null {
+export function readVerifiedFarmFriendCapacity(value: unknown): number | null {
   const warehouse = object(value);
   if (!warehouse || !object(warehouse.seeds) || !object(warehouse.crops)) return null;
   if (!Object.hasOwn(warehouse, "workshop")) return BASE_FRIEND_CAPACITY;
@@ -43,7 +43,7 @@ export function friendsRosterViewerMetrics(
 ): FriendsRosterViewerMetrics {
   const { friendship } = readFarmFieldBonusSources(fieldBonusSources, now);
   return {
-    capacity: readCapacity(warehouse),
+    capacity: readVerifiedFarmFriendCapacity(warehouse),
     growth: friendship?.effects?.growthPercent ?? null,
     harvest: friendship?.effects?.harvestPercent ?? null,
   };

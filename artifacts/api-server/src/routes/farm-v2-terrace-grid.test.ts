@@ -1,0 +1,65 @@
+import express from "express";
+import { once } from "node:events";
+import { describe, expect, it, vi } from "vitest";
+import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
+
+const actor = "00000000-0000-4000-8000-000000000101";
+const teamId = "00000000-0000-4000-8000-000000000201";
+const snapshot = {
+  status: "ok", teamId, week: "2026-12-14", layer: 12, cleared_layers: 11, buzhou_open: false,
+  slots: Array.from({length: 120}, (_, slot) => ({
+    slot, row: Math.floor(slot / 19), col: slot % 19,
+    material: "rock", barrier: 400, cleared: false,
+  })),
+  layers: [{layer:1,cleared:true,remaining:0},{layer:12,cleared:false,remaining:400}],
+  quota: {stamp_remaining: 3, assist_remaining: 0, remaining: 3},
+  marks: 0, breaks: 0, harmony: 0, gonggong: {barrier: 0, marks: 0},
+  effects: [], bag: {}, seats: [{seat: 1, occupant: "example", role: "member", power: 30, active: true}], events: [],
+};
+async function read(query: Parameters<typeof createFarmTerraceGridRead>[1], path = "", opts: {enabled?: boolean; app?: string} = {}) {
+  const app = express();
+  app.get("/api/farm/v2/terrace/grid", (_req, res, next) => {
+    res.locals.authenticatedUserId = actor;
+    res.locals.authenticatedAppId = opts.app ?? "qiankun-futian";
+    next();
+  }, createFarmTerraceGridRead(() => opts.enabled ?? true, query));
+  const server = app.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  try {
+    const address = server.address();
+    if (address === null || typeof address === "string") throw Error("TEST_HTTP_NOT_READY");
+    const res = await fetch("http://127.0.0.1:"+address.port+"/api/farm/v2/terrace/grid"+path);
+    return { status: res.status, cache: res.headers.get("cache-control"), body: await res.json() };
+  } finally { server.closeAllConnections(); server.close(); }
+}
+
+describe("Farm 664 live grid reader boundary", () => {
+  it("never queries if disabled, outside the Farm identity, or request tries to input authority", async () => {
+    const pg = vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>();
+    expect((await read(pg, "", {enabled: false})).status).toBe(404);
+    expect((await read(pg, "", {app: "another-app"})).status).toBe(403);
+    expect((await read(pg, "?actor=other")).status).toBe(400);
+    expect(pg).not.toHaveBeenCalled();
+  });
+  it("fails closed until the authorized read-only contract exists", async () => {
+    const pg = vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>().mockResolvedValueOnce({rows:[{ready: false}]});
+    expect(await read(pg)).toMatchObject({status:503, cache:"private, no-store",
+      body:{error:"FARM_TERRACE_GRID_NOT_READY"}});
+    expect(pg).toHaveBeenCalledTimes(1);
+  });
+  it("binds the trusted actor and preserves the official 120th cell and team scope", async () => {
+    const pg = vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>().mockResolvedValueOnce({rows:[{ready:true}]}).mockResolvedValueOnce({rows:[{result:snapshot}]});
+    const result = await read(pg);
+    expect(result.status).toBe(200);
+    expect((result.body as typeof snapshot).teamId).toBe(teamId);
+    expect((result.body as typeof snapshot).slots).toHaveLength(120);
+    expect((result.body as typeof snapshot).slots[119].slot).toBe(119);
+    expect(pg).toHaveBeenNthCalledWith(2, expect.stringMatching(/read_grid_v1\(\$1::uuid\)/), [actor]);
+  });
+  it("rejects partial layouts, wrong hit-point data, and identities leaked by bad projections", async () => {
+    const ready = (bad:unknown) => vi.fn<Parameters<typeof createFarmTerraceGridRead>[1]>().mockResolvedValueOnce({rows:[{ready:true}]}).mockResolvedValueOnce({rows:[{result:bad}]});
+    expect((await read(ready({...snapshot,slots:snapshot.slots.slice(0,110)}))).status).toBe(503);
+    expect((await read(ready({...snapshot,slots:[{...snapshot.slots[0],barrier:401},...snapshot.slots.slice(1)]}))).status).toBe(503);
+    expect((await read(ready({...snapshot, seats:[{...snapshot.seats[0],actorId:actor}]}))).status).toBe(503);
+  });
+});

@@ -2,10 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { farmV2MutationTable, farmV2PlayerStateTable } from "@workspace/db";
 import { getExchangeRate } from "../../../qiankun-farm/src/game/v2/canonicalEconomyData";
-import {
-  applyCoinReward,
-  formationBonuses,
-} from "../../../qiankun-farm/src/game/v2/formationEffects";
+import { formationBonuses } from "../../../qiankun-farm/src/game/v2/formationEffects";
+import { quoteLinlangCropSale } from "./farm-v2-linlang-sale";
 import type { FarmLandId } from "../../../qiankun-farm/src/game/v2/canonicalLandData";
 import type { FarmWarehouse } from "../../../qiankun-farm/src/game/v2/warehouseRuntime";
 import type { MissionState } from "../../../qiankun-farm/src/game/v2/missionRuntime";
@@ -161,10 +159,14 @@ export async function exchangeFarmV2Crops(input: {
           const cropsConsumed = units * rate.cropQuantity;
           const rewardQuantity =
             rate.currency === "coins"
-              ? applyCoinReward(
-                  units * rate.rewardQuantity,
-                  formationBonuses(warehouse, input.now ?? Date.now()),
-                )
+              ? quoteLinlangCropSale({
+                  warehouse,
+                  currency: rate.currency,
+                  base: units * rate.rewardQuantity,
+                  formation: formationBonuses(warehouse, input.now ?? Date.now()),
+                  display: process.env.FARM_V2_LINLANG_DISPLAY_ENABLED,
+                  sale: process.env.FARM_V2_LINLANG_SALE_BONUS_ENABLED,
+                })
               : units * rate.rewardQuantity;
 
           await applyFarmV2WalletStep({

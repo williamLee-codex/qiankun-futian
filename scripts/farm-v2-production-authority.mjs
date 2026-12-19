@@ -3,6 +3,10 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The same numeric slots in current platform main belong to other apps.
+// This is the original manifest that registered the Farm 0123–0133 chain.
+export const platformAuthorityRef = "ed36ef2a80a2ac58ad5f5cb2130221f7865c5ba8";
+const platformAuthoritySha = "7f228bcb0dfb7e93b91dc507b21da5359c522dbd109f64b9aa0cedee7bf53810";
 const q = (s) => "'" + s.replaceAll("'", "''") + "'";
 export const hash = (s) =>
   createHash("sha256").update(s.replace(/\r\n/g, "\n")).digest("hex");
@@ -13,18 +17,19 @@ export function loadFarmMigrations(platformRoot) {
       "utf8",
     ),
   );
-  const platform = JSON.parse(
-    readFileSync(
-      path.join(platformRoot, "supabase/production-migration-map.json"),
-      "utf8",
-    ),
+  const platformSource = readFileSync(
+    path.join(platformRoot, "supabase/production-migration-map.json"), "utf8",
   );
+  if (hash(platformSource) !== platformAuthoritySha)
+    throw Error("PLATFORM_AUTHORITY_CHECKOUT_REQUIRED:" + platformAuthorityRef);
+  const platform = JSON.parse(platformSource);
   if (map.projectRef !== "qowjznvinqoxekiyjyvy")
     throw Error("PROJECT_AUTHORITY_MISMATCH");
   const prev = [];
   for (let n = 123; n <= 133; n++) {
     const m = platform.migrations[String(n).padStart(4, "0")];
-    if (!m || m.projectRef !== map.projectRef)
+    if (!m || m.projectRef !== map.projectRef || !/^\d{14}$/.test(m.version) ||
+        (prev.length && m.version <= prev.at(-1).version))
       throw Error("PLATFORM_DEPENDENCY_MISSING");
     const source = readFileSync(
       path.join(platformRoot, m.file),

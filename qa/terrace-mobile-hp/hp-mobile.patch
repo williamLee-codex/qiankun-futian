@@ -1,0 +1,34 @@
+--- a/grid-ui/TerraceScene.tsx
++++ b/grid-ui/TerraceScene.tsx
+@@ -40,7 +40,8 @@
+      {side.state==="open"&&side.flow&&<img className="farm-terrace-flow" data-layer-id={side.id+"-flow"} src={side.flow} alt=""/>}
+      <img src={file(assetRoot,side.state==="open"?"gate-open.webp":"gate-closed.webp")} alt={(side.id==="upper"?"上層":"下層")+"水閘："+(side.state==="open"?"開啟":"關閉")}/>
+    </div>)}
+-   {cells.length>0&&<div className="farm-terrace-grid" data-layer-id="obstacles" style={{...rect(layout.obstacles),...tracks}}>
++   {cells.length>0&&<div className="farm-terrace-grid" data-layer-id="obstacles"
++     data-dense={variant==="mobile"&&projected!==null&&grid.rows>=17?"true":undefined} style={{...rect(layout.obstacles),...tracks}}>
+     {cells.map(({art:obstacle,place,tile},index)=><div key={tile?.slot??obstacle.id} className="farm-terrace-cell" data-obstacle-index={index} data-slot={tile?.slot} style={place}>
+      {obstacle.layerAsset&&<img data-layer-id="obstacle-art" src={obstacle.layerAsset} alt=""/>}
+      {obstacle.crackAsset&&obstacle.layerAsset&&<img className="farm-terrace-crack" data-layer-id="crack" src={obstacle.crackAsset} alt=""
+--- a/grid-ui/terraceScene.css
++++ b/grid-ui/terraceScene.css
+@@ -24,3 +24,19 @@
+ .farm-terrace-tile-hit {position:absolute;inset:0;border:0;padding:0;background:none;cursor:pointer;}
+ .farm-terrace-tile-hit:focus-visible {outline:2px solid #ffe396;outline-offset:-2px;}
+ .farm-terrace-hp{position:absolute;right:6%;bottom:4%;z-index:2;color:#f4dfa4;font-weight:700;font-size:clamp(.58rem,1.45vw,.86rem);font-variant-numeric:tabular-nums;line-height:1;pointer-events:none;text-shadow:0 1px 3px #231806}
++
++/* Keep the original scene, track geometry and tap boxes. The digits can use
++   the existing row gap instead of being cut by the short art cell. */
++.farm-terrace-grid[data-dense="true"] .farm-terrace-cell {overflow:visible;}
++.farm-terrace-grid[data-dense="true"] .farm-terrace-hp {
++  right:4%;bottom:0;white-space:nowrap;font-family:Arial,sans-serif;
++  font-size:10px;line-height:7.7px;
++  -webkit-text-stroke:.9px #211305;paint-order:stroke fill;
++  text-shadow:none;
++}
++
++@media (max-height:500px){
++  .farm-terrace-grid[data-dense="true"] .farm-terrace-hp {
++    -webkit-text-stroke-width:.55px;transform:scaleY(.84);transform-origin:bottom right;
++  }
++}

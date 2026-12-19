@@ -67,15 +67,32 @@ it.each([false,true])("puts the mountain at the existing southwest blossoms, lef
 });
 
 
-it("lets the owner read the terrace status and return without entering unapproved gameplay",()=>{
+it("explains the terrace capability gap and returns without entering when no surface is served",()=>{
   const source=document.createElement("button");
   const close=vi.fn();
   render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={close}/>);
   const dialog=screen.getByRole("dialog",{name:"天工仙境"});
-  expect(dialog.textContent).toContain("仙緣梯田尚未開放");
+  expect(dialog.textContent).toContain("天工仙境尚未開啟");
+  expect(screen.queryByRole("button",{name:"天工仙境功能"})).toBeNull();
   expect(screen.queryByRole("img")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"返回福田"}));
   expect(close).toHaveBeenCalledOnce();
+});
+
+it("opens the terrace surface from the exterior entry and returns to it",()=>{
+  const source=document.createElement("button");
+  document.body.append(source);
+  const leave=vi.fn();
+  render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={leave}
+    interiors={{terrace:back=><section><h2>天工仙境功能</h2><button type="button" onClick={back}>返回天工仙境</button></section>}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"天工仙境功能"}));
+  expect(screen.getByRole("heading",{name:"天工仙境功能",level:2})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"返回天工仙境"}));
+  expect(screen.getByRole("button",{name:"天工仙境功能"})).toBeTruthy();
+  expect(leave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"返回福田"}));
+  expect(leave).toHaveBeenCalledOnce();
+  source.remove();
 });
 
 it("explains the mountain planting rules while keeping the spiritual mountain scene title",()=>{
@@ -107,11 +124,12 @@ it.each([["heaven","天道榜冊"],["merit","功德殿功能"],["mountain","靈�
   source.remove();
 });
 
-it("does not mislabel the closed terrace as an available interior",()=>{
+it("does not offer another hall's interior from the terrace entry",()=>{
   const source=document.createElement("button");
   render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={()=>{}}
     interiors={{mountain:()=>null,heaven:()=>null,merit:()=>null}}/>);
   expect(screen.queryByRole("button",{name:"天道榜冊"})).toBeNull();
   expect(screen.queryByRole("button",{name:"功德殿功能"})).toBeNull();
   expect(screen.queryByRole("button",{name:"靈山六峰"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"天工仙境功能"})).toBeNull();
 });
