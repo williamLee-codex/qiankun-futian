@@ -264,11 +264,19 @@
   .terrace664__thresholds td { padding: 0.2rem 0.3rem; font-size: 0.82rem; }
 }
 
-/* Touch targets: the layer strip and the talisman switches must be tappable,
-   including on a phone held sideways (coarse pointer, short viewport). */
+/* Touch targets: every control a thumb picks is 44px, including on a phone
+   held sideways. The 664 grid keeps its approved dense geometry. */
 @media (max-width: 767px), (pointer: coarse), (max-height: 500px) {
-  .terrace664__layer-button,
+  .terrace664__tabs button,
+  .terrace664__back,
+  .terrace664__actions button,
   .terrace664__talents button,
-  .terrace664__back { min-block-size: 2rem; }
+  .terrace664__layer-button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
   .terrace664__layer-button { font-size: 0.8rem; }
+  /* The strip must wrap at 44px per cell instead of squeezing the buttons
+     under their own tap target. */
+  .terrace664__layers li { flex: 1 1 2.75rem; min-inline-size: 2.75rem; }
 }

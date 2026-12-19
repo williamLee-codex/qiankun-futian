@@ -80,17 +80,39 @@ it("returns from a module screen to the map and lets Android back do the same", 
   expect(screen.queryByRole("button", { name: "返回地圖" })).toBeNull();
 });
 
-it("states the approved team rules without offering a join request", async () => {
+it("shows live seats and refuses to fake a join when the deployment has no join authority", async () => {
   desktopViewport();
   mount();
   fireEvent.click(screen.getByRole("tab", { name: "建隊加入" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "建隊加入" })).toBeTruthy());
   expect(screen.getByText(/額度屬於席位/)).toBeTruthy();
-  expect(screen.getByText(/滿編每日 160 次、每週 1120 次/)).toBeTruthy();
+  expect(screen.getByText(/目前席位 \d+／50/)).toBeTruthy();
+  expect(screen.getByText(/我的今日額度：印記 \d+/)).toBeTruthy();
   expect(screen.getByText("隊長")).toBeTruthy();
   expect(screen.getByText("副隊長")).toBeTruthy();
   expect(screen.getByText("監工")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /加入|申請/ })).toBeNull();
+  const button = screen.getByRole("button", { name: "加入本週隊伍" }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(screen.getByText(/尚未開啟入隊通道/)).toBeTruthy();
+});
+
+it("joins through the server transaction and reads the seats again", async () => {
+  desktopViewport();
+  const base = createTerracePreviewTransport({ power: 106, seed: 77 });
+  const join = vi.fn(async () => ({ status: "ok", seat: 7, notice: "" }));
+  const read = vi.fn(() => base.read());
+  render(<FarmTerrace664 transport={{ ...base, join, read }} assetBase="/" preview />);
+  fireEvent.click(screen.getByRole("tab", { name: "建隊加入" }));
+  const button = await screen.findByRole("button", { name: "加入本週隊伍" }) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  const readsBefore = read.mock.calls.length;
+  fireEvent.click(button);
+  await waitFor(() => expect(join).toHaveBeenCalledTimes(1));
+  const input = (join.mock.calls[0] as unknown as [{ requestId: string; scope?: { teamId: string } }])[0];
+  expect(input.requestId.length).toBeGreaterThan(10);
+  expect(input.scope === undefined || typeof input.scope.teamId === "string").toBe(true);
+  await waitFor(() => expect(screen.getByText("已入隊，席位與額度立即生效。")).toBeTruthy());
+  expect(read.mock.calls.length).toBeGreaterThan(readsBefore);
 });
 
 it("collects the approved rules on one read-only page", async () => {

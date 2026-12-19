@@ -116,6 +116,12 @@ export type TerraceTransport = {
   activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
   useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
   gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /**
+   * Take an empty seat on the team's current week. Absent until the deployment
+   * mounts the attested join authority, so the panel can tell the player the
+   * truth instead of offering a button that cannot work.
+   */
+  join?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };
@@ -260,6 +266,23 @@ export function parseStrikeOutcome(value: unknown): TerraceStrikeOutcome {
     quota: quota(source.quota),
     event,
   };
+}
+
+export type TerraceJoinOutcome = {
+  status: "ok" | "already_joined" | "weekly_closed" | "weekly_team_limit" | "team_full" | "general_seats_full" | "unknown_team_week" | "unconfirmed";
+  seat: number | null;
+  notice: string;
+};
+
+const JOIN_STATUSES = ["ok", "already_joined", "weekly_closed", "weekly_team_limit", "team_full", "general_seats_full", "unknown_team_week", "unconfirmed"] as const;
+
+export function parseJoinOutcome(value: unknown): TerraceJoinOutcome {
+  const source = object(value);
+  const status = text(source.status);
+  if (!(JOIN_STATUSES as readonly string[]).includes(status)) throw new Error("UNKNOWN_TERRACE_JOIN_STATUS");
+  const seat = source.seat === null || source.seat === undefined ? null : count(source.seat);
+  const notice = typeof source.notice === "string" ? source.notice : "";
+  return { status: status as TerraceJoinOutcome["status"], seat, notice };
 }
 
 export function parseDamageOutcome(value: unknown): TerraceDamageOutcome {

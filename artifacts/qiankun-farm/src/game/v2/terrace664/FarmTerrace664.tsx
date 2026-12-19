@@ -33,7 +33,7 @@ import type {
   TerraceSnapshot,
   TerraceTransport,
 } from "./terrace664Transport";
-import { parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
+import { parseBoards, parseDamageOutcome, parseGonggongOutcome, parseJoinOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
 
 export type FarmTerrace664Props = {
   transport: TerraceTransport;
@@ -198,6 +198,14 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
     setMessage(outcome.status === "ok" ? `震山符：${outcome.targets.length} 格各破 1 點` : STATUS_TEXT[outcome.status] ?? "沒有可破的格");
     await read();
   });
+
+  const [joinStatus, setJoinStatus] = useState("");
+
+  const joinTeam = transport.join ? () => run(async () => {
+    const outcome = parseJoinOutcome(await transport.join!({ requestId: crypto.randomUUID(), scope }));
+    setJoinStatus(outcome.status);
+    await read();
+  }) : undefined;
 
   const openBoards = () => run(async () => {
     if (!boards) setBoards(parseBoards(await transport.boards()));
@@ -400,7 +408,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
       </section>
     </div>}
 
-    {tab === "join" && <TiangongTeamJoinPanel/>}
+    {tab === "join" && <TiangongTeamJoinPanel
+      seats={snapshot?.seats ?? []}
+      quota={snapshot?.quota ?? null}
+      onJoin={joinTeam}
+      joining={busy}
+      status={joinStatus}
+    />}
     {tab === "rules" && <TiangongRulesPanel/>}
     </TiangongSceneBackdrop>
   </section>;

@@ -33,6 +33,15 @@ describe("bundled Noto Sans TC subset", () => {
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(manifest.sha256);
   });
 
+  it("declares the shipped face on the global entry, not on a single panel", () => {
+    const css = readFileSync(join(source, "index.css"), "utf8");
+    expect(css).toContain('font-family: "Noto Sans TC"');
+    expect(css).toContain("./game/v2/farm-v2-noto-sans-tc.woff2");
+    // A bare `serif` fallback resolves to MingLiU on Windows.
+    expect(css).not.toMatch(/'Noto Sans TC', serif/);
+    expect(css).not.toMatch(/MingLiU|PMingLiU|細明體/);
+  });
+
   it("covers every glyph used by the UI", () => {
     const missing = new Set<string>();
     for (const file of sourceFiles(source)) {

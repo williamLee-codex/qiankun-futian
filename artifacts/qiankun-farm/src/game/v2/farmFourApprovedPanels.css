@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "Noto Sans TC";
-  src: url("./farm-v2-noto-sans-tc.woff2") format("woff2");
-  font-weight: 500 700;
-  font-display: swap;
-}
 .farm-four-dialog,
 .farm-v2-pet-dialog.farm-v2-operation-dialog.farm-four-dialog {
   animation: none;
