@@ -64,7 +64,14 @@ export function makeCandidateFriendLaunchVerifier(deps:{
     headers:{"content-type":"application/json",...(!deps.scopedTransport?{"x-farm-v2-shared-secret":local.FARM_V2_BRIDGE_SHARED_SECRET!}:{})},
     body:JSON.stringify({launchToken,farmV2:true}),
    });
-   if(!res.ok||!/^application\/json(?:;|$)/i.test(res.headers.get("content-type")??""))return null;
+   if(!res.ok){
+    if(deps.scopedTransport) console.warn("[fixed664-farm] identity-upstream-http",res.status);
+    return null;
+   }
+   if(!/^application\/json(?:;|$)/i.test(res.headers.get("content-type")??"")){
+    if(deps.scopedTransport) console.warn("[fixed664-farm] identity-upstream-content-type");
+    return null;
+   }
    const data=await res.json() as {userId?:unknown;appId?:unknown;expiresAt?:unknown}|null;
    if(data?.appId!==appId||typeof data?.userId!=="string"||!scope.qaActors.includes(data.userId)||
       typeof data.expiresAt!=="string"||signal.aborted)return null;
