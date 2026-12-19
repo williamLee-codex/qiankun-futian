@@ -60,9 +60,9 @@ function useMobileArt() {
 }
 type RequestState={key:string;data:RankBoardRead|PeakBoardRead|null;failed:boolean};
 export function FarmRankCandidatePanel({enabled,transport,onClose,initialBoard,embeddedInDialog,assetBase,sharedInboxHref}:Props) {
- return enabled?<RankPanel key={transport?"protected":"catalogue"} transport={transport} onClose={onClose} initialBoard={initialBoard} embeddedInDialog={embeddedInDialog} assetBase={assetBase}/>:null;
+ return enabled?<RankPanel key={transport?"protected":"catalogue"} transport={transport} onClose={onClose} initialBoard={initialBoard} embeddedInDialog={embeddedInDialog} assetBase={assetBase} sharedInboxHref={sharedInboxHref}/>:null;
 }
-function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase}:Omit<Props,"enabled">) {
+function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase,sharedInboxHref}:Omit<Props,"enabled">) {
  const mobile=useMobileArt();
  const [mode,setMode]=useState<Mode>(initialBoard==="practice"?"season":"week");
  const [kind,setKind]=useState<RankKind>(initialBoard==="practice"?"season":"week");
