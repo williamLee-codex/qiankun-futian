@@ -64,3 +64,24 @@ header: x-request-id: <同 body.requestId>
 - 前端只接線到既有 `TerraceTransport.join`；畫面數值、13 場景、26 底圖、664 格與 44px 觸控皆未變更。
 - 正式部署仍需小威先把 `install.sql` 轉成遷移（含 `team_join_receipts` 與函式）並設 `FARM_V2_TERRACE_TEAM_JOIN_ENABLED=1`；
   在那之前路由回 404，畫面顯示「尚未開啟入隊通道」。
+
+## 附帶核對：仙果寶閣／仙緣珍藏（未改數值）
+
+```bash
+bash qa/terrace-664-server/full/native/handoff/tian-gong-shops-integration-20261220/verify.sh
+```
+
+| # | 案例 | 結果 |
+| --- | --- | --- |
+| 1 | 商店 install 在非隔離資料庫 | 拒絕：`TERRACE_SHOP_SYNTHETIC_ONLY` |
+| 2 | 餘額只由已結算的基礎仙果收據推算 | 20000 朱果，符合種子 |
+| 3 | 購買實體藏品 | `ok`，交付目錄藏品、訂單 1 筆、擁有 1 筆、朱果只扣一次 |
+| 4 | 同一 request id 重送 | 回傳同一收據，訂單仍 1 筆、不再扣款 |
+| 5 | 同一 request id 換 SKU | `request_conflict`，不產生第二筆訂單 |
+| 6 | 已擁有的藏品再買 | `stock_unavailable`，不會重複發放 |
+| 7 | 仙緣珍藏放置 | `ok`（`newly_acquired`），重送回同一收據、只 1 筆編輯 |
+| 8 | 第 4 格 / 未擁有的藏品 | 拒絕 |
+| 9 | 陳設仍為 3 格 | `display` 長度 3 |
+| 10 | 24 筆目錄與 `terraceFruitCatalog.ts` 逐欄比對 | 完全一致（未修改任何核定數值） |
+
+輸出結尾為 `TERRACE_SHOPS_VERIFY_OK`。

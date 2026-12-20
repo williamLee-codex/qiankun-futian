@@ -19,6 +19,17 @@
 | 仙果寶閣 | `farm/v2/terrace/fruit-shop` | 已掛，`pool` 直連 | `farm_v2_terrace_fruit_shop_view` / `farm_v2_terrace_fruit_shop_order` | 已接線，需 `FARM_V2_TERRACE_FRUIT_SHOP_ENABLED=1`；餘額與庫存由資料庫判定 | 無（數值未動） |
 | 建隊加入 | `farm/v2/terrace/team/join` | **本次新增並掛載** | `farm_v2_terrace.team_join_request_at`（隔離候選），底層仍是 `law_join_at` | 本次接線；`FARM_V2_TERRACE_TEAM_JOIN_ENABLED=1` 且遷移完成才開 | **是** |
 
+## SQL 目標是否真的存在（接線核對）
+
+路由呼叫的函式都有已提交的定義，不是只寫在文件裡：
+
+| 路由 | SQL 目標 | 定義位置 |
+| --- | --- | --- |
+| 仙果寶閣 | `public.farm_v2_terrace_fruit_shop_view` / `farm_v2_terrace_fruit_shop_order` | `lib/db/migrations/0015_farm_v2_terrace_fruit_shop.sql` |
+| 仙緣珍藏 | `public.farm_v2_terrace_treasure_snapshot` / `farm_v2_terrace_treasure_display_edit` | `lib/db/migrations/0016_farm_v2_terrace_treasure_display.sql`、`0021_farm_v2_terrace_treasure_ownership_on_order.sql` |
+| 寶箱 | `farm_v2_terrace_chest_delivery.read_mine` / `open_mine` | `artifacts/api-server/docs/sql/farm-v2-terrace-chest-http-stage.sql` |
+| 三榜／HUD | `farm_v2_terrace.read_grid_boards_v1` / `read_stage.read_hud` | 隔離候選 `release-preflight` 與 stage SQL |
+
 ## 為什麼敲擊／靈符／共工不一起接
 
 `farm-v2.ts` 的註解與路由本身寫明「Installed routes are closed until the attested atomic authority is wired」。這些交易需要伺服器端的
