@@ -1,4 +1,5 @@
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
+import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
@@ -324,7 +325,9 @@ mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
 // No attested final championship provider is present yet; do not project from live boards.
 mountFarmTerraceGridQuests(router);
 // Installed routes are closed until the attested atomic authority is wired.
-mountFarmTerraceGridWrites(router);
+// The authority issues the approved native transactions; the route still owns
+// identity, shape and the env gate, so a missing authority stays a 503.
+mountFarmTerraceGridWrites(router, createTerraceGridAuthority((text, params) => pool.query(text, params as never)));
 // 建隊加入: the week the player saw must still be the live week, so a stale
 // screen cannot join the next week's seats under the previous week's request.
 mountFarmTerraceTeamJoin(router, {
