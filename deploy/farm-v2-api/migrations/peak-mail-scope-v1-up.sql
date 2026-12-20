@@ -14,7 +14,7 @@ BEGIN
 
  p:=to_regprocedure('public.farm_v2_rank_mail_maintenance()');
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND proowner=current_user::regrole
-     AND encode(sha256(convert_to(replace(prosrc,E'\r\n',E'\n'),'UTF8')),'hex')='fd7b28bb217a645609ebddde25fa713100dd69eb20f51121283b148089715383')
+     AND encode(sha256(convert_to(replace(prosrc,E'\r\n',E'\n'),'UTF8')),'hex')='e84e990925d0f43d244f7486bde34206096647c0d40165b3239b38cb6ac3717f')
  THEN RAISE EXCEPTION 'PEAK_MAIL_0025_DRIFT: %',p; END IF;
  source:=replace(pg_get_functiondef(p),E'\r\n',E'\n');
  source:=replace(source,$old$ IF NOT EXISTS(SELECT FROM farm_v2_rank.rank_settlement_control WHERE enabled)
@@ -24,7 +24,9 @@ BEGIN
  IF NOT EXISTS(SELECT FROM farm_v2_rank.rank_settlement_control WHERE enabled)
     AND NOT shared_mail AND NOT peak_mail
  THEN RETURN jsonb_build_object('status','paused'); END IF;$new$);
- source:=replace(source,$old$n_failed int:=0;$old$,$new$n_failed int:=0; shared_mail boolean; shared_awards boolean; peak_mail boolean;$new$);
+ source:=replace(source,$old$n_failed int:=0;n_rank_imported int:=0;n_rank_deferred int:=0;$old$,$new$n_failed int:=0;n_rank_imported int:=0;n_rank_deferred int:=0; shared_mail boolean; shared_awards boolean; peak_mail boolean;$new$);
+ source:=replace(source,$old$ IF EXISTS(SELECT FROM farm_v2_rank.earnings_import_control WHERE enabled)$old$,$new$ IF (shared_mail OR EXISTS(SELECT FROM farm_v2_rank.rank_settlement_control WHERE enabled))
+    AND EXISTS(SELECT FROM farm_v2_rank.earnings_import_control WHERE enabled)$new$);
  source:=replace(source,$old$ FOR status IN SELECT * FROM farm_v2_rank.run_rank_settlement_tick(clock_timestamp()) LOOP$old$,$new$ IF shared_mail OR EXISTS(SELECT FROM farm_v2_rank.rank_settlement_control WHERE enabled) THEN
  FOR status IN SELECT * FROM farm_v2_rank.run_rank_settlement_tick(clock_timestamp()) LOOP$new$);
  source:=replace(source,$old$ END LOOP;
@@ -38,7 +40,7 @@ BEGIN
  source:=replace(source,$old$SELECT m.delivery_key,m.earned_at FROM farm_v2_rank.merit_pending_realms m$old$,$new$SELECT m.delivery_key,m.earned_at FROM farm_v2_rank.merit_pending_realms m WHERE shared_awards$new$);
  EXECUTE source;
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')=
-   'adb06199988a19b43854d9ea14dfee59cba07e479c60ec47409adee09fab28f4')
+   '888881b69553a00699bd521d4a7f643e81f0f2106381da7095aa47123140bfa2')
  THEN RAISE EXCEPTION 'PEAK_MAIL_PATCH_MISMATCH: %',p; END IF;
 
  p:=to_regprocedure('farm_v2_rank.queue_frozen_reward_mail(text)');
