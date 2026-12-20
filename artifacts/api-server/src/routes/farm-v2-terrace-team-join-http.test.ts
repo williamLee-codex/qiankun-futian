@@ -24,7 +24,7 @@ beforeAll(async () => {
     run: async command => { seen.push(command); return { status: "ok", seat: 7, notice: "" }; },
   });
   app.use("/api/v1", router);
-  await new Promise<void>(resolve => { server = app.listen(0, "127.0.0.1", resolve); });
+  await new Promise<void>(resolve => { server = app.listen(0, "127.0.0.1", () => resolve()); });
   const address = server.address();
   base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/api/v1/farm/v2/terrace/team/join`;
 });
