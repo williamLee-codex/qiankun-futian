@@ -68,11 +68,12 @@ export function createFarmTerraceTeamJoin(enabled: () => boolean, run: TeamJoinR
 
 export const FARM_TEAM_JOIN_PATH = "/farm/v2/terrace/team/join";
 
-export function mountFarmTerraceTeamJoin(router: Pick<IRouter, "post">, deps: {
+export function mountFarmTerraceTeamJoin(router: Pick<IRouter, "all">, deps: {
   enabled: () => boolean;
   run?: TeamJoinRun;
 }) {
-  router.post(FARM_TEAM_JOIN_PATH, createFarmTerraceTeamJoin(
+  // Answer 405 with Allow instead of letting another verb fall through to 404.
+  router.all(FARM_TEAM_JOIN_PATH, createFarmTerraceTeamJoin(
     () => deps.enabled() && deps.run !== undefined,
     deps.run ?? (async () => null),
   ));
