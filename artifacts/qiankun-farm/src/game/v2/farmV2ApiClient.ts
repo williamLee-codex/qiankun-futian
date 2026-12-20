@@ -320,6 +320,11 @@ export function createFarmV2Api(input: {
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? meritBody ?? body]);
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
+    if (meritWrite && meritCommand?.kind === "donateMerit" &&
+        pendingJournal<{ kind?: unknown; amount?: unknown }>(path).some(([pending]) =>
+          pending?.kind === "donateMerit" && pending.amount !== meritCommand.amount)) {
+      throw new Error("MERIT_PENDING_OTHER_AMOUNT");
+    }
     const requestId =
       method === "POST"
         ? ((terraceWrite ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
@@ -482,6 +487,9 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    pendingMeritDonationAmount: () => pendingJournal<{ kind?: unknown; amount?: unknown }>("farm/v2/merit")
+      .map(([body]) => body)
+      .find(body => body?.kind === "donateMerit" && typeof body.amount === "number" && Number.isSafeInteger(body.amount))?.amount as number | undefined,
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
     meritTransport: meritTransport(

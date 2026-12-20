@@ -67,10 +67,13 @@ export function meritTotals(donations: readonly MeritDonation[], at: number) {
   return { merit, monthCoins, month, carry: latest?.carry ?? 0 };
 }
 
+export type MeritOwnership = { medals: readonly number[]; furnishings: readonly string[] };
+
 export function meritState(input: {
   donations: readonly MeritDonation[];
   mountains: readonly MeritMountain[];
   at: number;
+  ownership?: MeritOwnership;
 }) {
   const totals = meritTotals(input.donations, input.at);
   const realm = realmForMerit(totals.merit);
@@ -94,8 +97,8 @@ export function meritState(input: {
       perPlantAura: realm.sand,
     })),
     realms: MERIT_REALMS,
-    medals: medalsForRealm(realm.level),
-    furnishings: furnishingsForRealm(realm.level),
+    medals: input.ownership?.medals ?? [],
+    furnishings: input.ownership?.furnishings ?? [],
     history: [...input.donations]
       .sort((a, b) => b.occurredAt - a.occurredAt)
       .map(entry => ({

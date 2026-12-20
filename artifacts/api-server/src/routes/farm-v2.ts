@@ -31,7 +31,6 @@ import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
 import { mountFarmTerraceTreasureDisplay } from "./farm-v2-terrace-treasure-display";
 import { mountFarmV2Merit } from "./farm-v2-merit";
-import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
@@ -373,6 +372,16 @@ mountFarmV2Merit(router, {
     const { rows } = await pool.query("select farm_v2_merit_mountains($1::uuid) as result", [actor]);
     return ((rows[0] as { result?: unknown } | undefined)?.result ?? []) as never;
   },
+  ownership: async actor => {
+    const { rows } = await pool.query("select public.farm_v2_merit_owned_realms($1::uuid) as result", [actor]);
+    const result = (rows[0] as { result?: { medals?: unknown; furnishings?: unknown } } | undefined)?.result;
+    if (!result || !Array.isArray(result.medals) || !Array.isArray(result.furnishings) ||
+        !result.medals.every(level => Number.isInteger(level) && level >= 1 && level <= 15) ||
+        !result.furnishings.every(id => typeof id === "string" && /^GD0[1-6]$/.test(id))) {
+      throw new Error("MERIT_OWNERSHIP_UNAVAILABLE");
+    }
+    return { medals: result.medals, furnishings: result.furnishings };
+  },
   // The debit, the merit entry and the receipt are one SQL statement. Keep the
   // write path closed until the operator opens it after real-database acceptance.
   commitMerit: process.env.FARM_V2_MERIT_DONATION_ENABLED !== "1" ? undefined : async (actor, command) => {
@@ -387,9 +396,13 @@ mountFarmV2Merit(router, {
       [actor, command.requestId, command.amount, new Date().toISOString()]);
     const receipt = (rows[0] as { result?: Record<string, unknown> } | undefined)?.result;
     if (!receipt || receipt.status !== "committed") return receipt as never;
-    const total = Number(receipt.meritTotal);
-    const gain = Number(receipt.merit);
-    return { ...receipt, meritGain: gain, newRealms: realmsCrossed(total - gain, total) } as never;
+    if (receipt.requestId !== command.requestId || receipt.coins !== command.amount ||
+        receipt.merit !== command.amount || !Number.isSafeInteger(receipt.meritTotal) ||
+        (receipt.newRealms !== undefined && (!Array.isArray(receipt.newRealms) ||
+          !receipt.newRealms.every(level => Number.isInteger(level) && level >= 1 && level <= 15)))) {
+      throw new Error("MERIT_RECEIPT_UNAVAILABLE");
+    }
+    return { ...receipt, meritGain: receipt.merit, newRealms: receipt.newRealms ?? [] } as never;
   },
 });
 registerFarmV2RankReadRoutes(router, async (query, values) => (await pool.query(query, [...values])).rows[0]?.result);

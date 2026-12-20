@@ -174,7 +174,15 @@ export function FarmV2AuthenticatedView(props: {
         <MountainInterior onClose={back} readState={readState} /></Suspense>;
     }
     if (capabilities.merit && firstPurchaseApi?.meritTransport) {
-      const transport = firstPurchaseApi.meritTransport;
+      const merit = firstPurchaseApi.meritTransport;
+      const transport = {
+        state: merit.state,
+        ...(capabilities.meritDonation === true ? {
+          quote: merit.quote,
+          donate: (amount: number) => merit.commit({ kind: "donateMerit", amount }),
+          pendingAmount: firstPurchaseApi.pendingMeritDonationAmount,
+        } : {}),
+      };
       interiors.merit = back => <Suspense fallback={hallLoading(back)}>
         <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
     }
@@ -187,7 +195,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>;
     }
     return interiors;
-  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState, terraceHub, sharedInboxHref]);
+  }, [capabilities.merit, capabilities.meritDonation, firstPurchaseApi?.meritTransport, firstPurchaseApi?.pendingMeritDonationAmount, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState, terraceHub, sharedInboxHref]);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess

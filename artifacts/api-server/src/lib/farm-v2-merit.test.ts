@@ -76,10 +76,10 @@ describe("功德殿 state", () => {
     expect(meritState({ donations: [], mountains: [], at: january })).toMatchObject({ month: "2027-01-01", monthCoins: "0" });
   });
   it("reports mountains, medals and history from the ledger", () => {
-    const state = meritState({ donations: [donation(600)], mountains: [{ species: 2, plantedAt: at }], at });
+    const state = meritState({ donations: [donation(600)], mountains: [{ species: 2, plantedAt: at }], at, ownership: { medals: [1], furnishings: [] } });
     expect(state.merit).toBe("600");
     expect(state.realm).toBe(2);
-    expect(state.medals).toEqual([1, 2]);
+    expect(state.medals).toEqual([1]);
     expect(state.furnishings).toEqual([]);
     expect(state.mountains.find(x => x.species === 2)).toMatchObject({ displayed: true, available: 0 });
     expect(state.mountains.find(x => x.species === 1)).toMatchObject({ displayed: false, available: 1 });

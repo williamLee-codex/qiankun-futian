@@ -52,6 +52,7 @@ export function returnFromMeritLocation(current: MeritLocation): MeritLocation {
 export type MeritWorkshopSnapshot = {
   merit:string; permanentAura:string; displayAura:number; totalAura:string;
   realm:number; month:string; monthCoins:string; carry:number;
+  medals?: readonly number[]; furnishings?: readonly string[];
   mountains:{
     species:number; displayed:boolean; held:number; available:number; planted:string;
     perPlantMerit:number; perPlantAura:number;
@@ -71,5 +72,5 @@ export type MeritCandidateTransport = {
   pendingPlantSpecies?:()=>readonly number[];
   pendingDonation?:()=>Extract<MeritCommit,{kind:"donateMerit"}>|undefined;
   quote:(amount:number)=>Promise<MeritWorkshopQuote>;
-  commit:(command:MeritCommit)=>Promise<MeritCommitResult>;
+  commit:(command:MeritCommit | {kind:"donateMerit";amount:number})=>Promise<MeritCommitResult>;
 };

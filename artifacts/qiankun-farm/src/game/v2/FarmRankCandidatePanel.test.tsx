@@ -191,3 +191,14 @@ it("shows public catalogue with no transport and no fictitious data",()=>{
  }
  expect(view.queryByText("我的積分", {exact:false})).toBeNull();
 });
+
+
+it("opens the same-origin shared inbox from the protected player Peak result", async () => {
+ const api=reads();
+ render(<FarmRankCandidatePanel enabled transport={api} sharedInboxHref="/inbox"/>);
+ fireEvent.click(screen.getByRole("button",{name:"\u767b\u5cf0"}));
+ fireEvent.click(await screen.findByRole("button",{name:"\u6211\u7684\u6392\u884c\u8cc7\u8a0a"}));
+ const inbox=screen.getByRole("link",{name:"\u524d\u5f80\u7ad9\u5167\u4fe1\u67e5\u770b\u767b\u5cf0\u734e\u52f5"});
+ expect(inbox.getAttribute("href")).toBe("/inbox");
+ expect(inbox.getAttribute("target")).toBe("_top");
+});

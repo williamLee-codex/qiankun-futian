@@ -10,6 +10,7 @@ export type FarmV2Capabilities = {
   friends: { oneClick: boolean; batch: boolean };
   talisman: boolean;
   merit: boolean;
+  meritDonation?: boolean;
   terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
@@ -44,6 +45,8 @@ export function parseFarmV2Capabilities(value: unknown): FarmV2Capabilities {
     friends: { oneClick: friends("oneClick"), batch: friends("batch") },
     talisman: (value as { talisman?: unknown }).talisman === true,
     merit: (value as { merit?: unknown }).merit === true,
+    ...((value as { merit?: unknown; meritDonation?: unknown }).merit === true &&
+      (value as { meritDonation?: unknown }).meritDonation === true ? { meritDonation: true } : {}),
     terrace: {
       fruitShop: group((value as { terrace?: unknown }).terrace)("fruitShop"),
       treasureDisplay: group((value as { terrace?: unknown }).terrace)("treasureDisplay"),
