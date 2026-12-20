@@ -121,3 +121,63 @@ TERRACE_AUTHORITY_ALL_OK
 ## 6. 未完成
 
 - `auto_hit_run_at` 需要 `auto_hit_entitlement` 與 `auto_hit_opt_in` 兩張合成 fixture 表；正式版尚未有付費權益與自願開啟的寫入端。排程入口已備，資料來源仍待核定。
+
+
+---
+
+# 第三階段（接續 d9a4894d）
+
+## 1. 24 項天道事件逐項交易
+
+`farm_v2_terrace.event_reward_catalog` 是核定表（tier × 1..6 = 24 列，含 name/label/kind/amount），`event_grant_at` 依表執行：
+
+| 類型 | 事件數 | 入帳 |
+| --- | --- | --- |
+| none（天道降臨） | 1 | 不入帳 |
+| 同心印記／天道賜印 | 6 | `event_grants.marks`（每位受益人一列） |
+| 仙果（朱果／菩提／造化） | 7 | `event_grants.zhu/bodhi/creation`，計入仙果寶閣餘額 |
+| 靈障衝擊／破障 | 4 | 以已核定 `T06` 來源走 `tian_damage_apply_locked`，隨機既有格 |
+| 全隊仙果／全隊三果 | 5 | 每位有效成員一列 |
+| 天道賜恩 | 1 | 觸發者造化果 ×5 |
+
+- 只有 `descent-06` 發造化果 ×5；斷言 `count(kind='creation_self' AND amount=5)=1`。
+- 防重：`event_grants` 唯一索引 `(source_actor, request_id)`；重送回第一張收據。
+- 回滾：交易內拋錯 → 無列、餘額不變。
+- 已知限制：`law_seat_day.marks` 有 `marks BETWEEN stamp_hits AND stamp_hits*5` 的核定約束，事件印記不能寫入座位帳，只能進事件帳本。榜單若要計入需另一條核定規則。
+
+## 2. 品階機率與 1/6
+
+品階沿用 `event_tier_for_ticket`（70/16/8/4/2），同品階索引 `1+floor(random()*6)`。以固定品階連擲 600 次斷言：六種事件全出現、每種 60–140 次。
+
+## 3. 共工神石
+
+- 屏障 142,860（`TERRACE_TOTAL_BARRIER`），首次結算寫入。
+- 傷害 = 當日剩餘合格敲擊 × 天工之力；天工之力 = `30 + round(extra × (0.8+0.4×wave))`，`extra` 上限 106，來源：領地 1/2/3/5/8/12（後三塊需 100/300/600 晶石）、靈寵 1/3/6/10（尋星犬／辟邪狻猊／450／799）、好友 0.5×≤80、農夫 15（999 晶石）。與 `tianPower`／`rollTianPower` 一致。
+- 收據帶 `power`、`qualified_taps`。
+
+## 4. 自動開荒
+
+- 正式表 `auto_hit_entitlement(actor_id, granted_at)`、`auto_hit_opt_in(team_id, actor_id, enabled)`（與既有交易讀取的形狀完全相同）。
+- 玩家開關 `auto_hunt_set_opt_in_at`；`auto_hit_opt_in.actor_id` 有 FK 指向 `auto_hit_entitlement`，所以玩家無法自我授權——這點由斷言證明（FK 例外）。
+- 狀態 `auto_hunt_status_at` → `{entitled, enabled, runs_today}`。
+- 不新增付費門檻：資格列只由既有權益流程寫入。
+
+## 5. 移除合成 fixture 依賴
+
+正式交易只讀上述兩張表（名稱與形狀與既有相同），0005 在正式庫建立它們；隔離庫沿用既有同名表，因此正式交易不再依賴任何 QA 專屬物件。
+
+## 6. 安裝前檢查
+
+`verify.sh` 末端把 5 支候選 migration 各套用到一個**空資料庫**，必須全部被守衛拒絕（`exit 97` 否則）。安裝順序：0001 → 0002 → 0004 → 0005 → 0003。
+
+## 7. 驗收
+
+```
+== 敲擊 / 靈符 / 天道事件 contract
+== concurrency: one request id from two connections settles once
+== 共工神石: closed without the commit candidate, then proven with it
+== 天道事件獎勵入帳 + 共工正式 provider
+== 自動開荒正式權益與 1/6 分布
+== candidate preflight: every migration refuses an unprepared database
+TERRACE_AUTHORITY_ALL_OK
+```

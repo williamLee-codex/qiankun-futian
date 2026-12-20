@@ -56,8 +56,9 @@ BEGIN
     WHERE (user_a_id=p_actor OR user_b_id=p_actor) AND status='active' AND blocked_by_user_id IS NULL LIMIT 80
   ) peers;
   v_farmer:=CASE WHEN v_total>=999 THEN 15 ELSE 0 END;
-  v_extra:=v_land+v_pet_bonus+v_friends*0.5+v_farmer;
-  v_power:=round(30+v_extra*(0.8+0.4*random()))::int;
+  v_extra:=least(106,v_land+v_pet_bonus+v_friends*0.5+v_farmer);
+  -- Approved roll: base 30 fixed, extra scaled 80%-120%, rounded once.
+  v_power:=30+round(v_extra*(0.8+0.4*random()))::int;
   RETURN jsonb_build_object('baseStrike',v_power*v_remaining,'marks',0,
     'primaryOnly',true,'treasureSettled',true,
     'power',v_power,'qualified_taps',v_remaining,'extra',v_extra);

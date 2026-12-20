@@ -9,55 +9,70 @@ DO $event$
 DECLARE
  t uuid:='64000000-0000-4000-8000-000000000001'; a uuid:='64000000-0000-4000-8000-000000000002';
  w date:='2026-12-14'; at1 timestamptz:='2026-12-14 09:00+08';
- i int; r jsonb; first_receipt jsonb; granted int:=0; none_count int:=0; marks_before int; progress_before int;
- balance_before int; balance_after int;
+ rule record; r jsonb; rid uuid; replay jsonb; balance_creation int; expected_creation int;
 BEGIN
  INSERT INTO week_runs(team_id,week_key,scenes,sealed,layer,effective_progress)
  VALUES(t,w,ARRAY[1,2,3,4,5,6,7,8,9,10,11,12]::smallint[],true,1,0);
- INSERT INTO obstacles(team_id,week_key,layer,slot,material) SELECT t,w,1,slot,'soil' FROM generate_series(1,10) slot;
+ INSERT INTO obstacles(team_id,week_key,layer,slot,material) SELECT t,w,1,slot,'soil' FROM generate_series(1,12) slot;
  PERFORM law_join_at(t,a,at1);
- SELECT coalesce(sum(marks),0) INTO marks_before FROM law_seat_day WHERE team_id=t;
- progress_before:=(SELECT effective_progress FROM week_runs WHERE team_id=t);
- balance_before:=(fruit_shop_balance_at(a,at1)->>'zaohuaguo')::int;
 
- -- 1. A roll is recorded once per request id and never pays twice.
- r:=event_grant_at(t,a,'64000000-0000-4000-8000-000000000101'::uuid,'ambient-01',at1);
- PERFORM pg_temp.expect(r->>'status' IN ('none','granted'),'event answer is settled '||coalesce(r::text,''));
- first_receipt:=r;
- PERFORM pg_temp.expect(event_grant_at(t,a,'64000000-0000-4000-8000-000000000101'::uuid,'ambient-01',at1)=first_receipt,'event replay returns the first receipt');
- PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE actor_id=a)=1,'replay writes one row');
+ -- 0. The catalogue is the approved 24 rows and only 天道賜恩 pays creation ×5.
+ PERFORM pg_temp.expect((SELECT count(*) FROM event_reward_catalog)=24,'24 approved events');
+ PERFORM pg_temp.expect((SELECT count(*) FROM event_reward_catalog WHERE kind='creation_self' AND amount=5)=1,'one event pays creation 5');
+ PERFORM pg_temp.expect((SELECT idx FROM event_reward_catalog WHERE kind='creation_self' AND amount=5)=6
+   AND (SELECT tier FROM event_reward_catalog WHERE kind='creation_self' AND amount=5)='descent','that event is 天道賜恩');
 
- -- 2. Over many rolls the payout is exactly 造化果 ×5 for every non-none tier, nothing else.
- FOR i IN 1..20 LOOP
-   r:=event_grant_at(t,a,gen_random_uuid(),'ambient-0'||(1+i%6),at1);
-   IF r->>'status'='granted' THEN granted:=granted+1;
-     PERFORM pg_temp.expect((r->>'creation')::int=5,'granted tier pays 5 creation');
-     PERFORM pg_temp.expect(r->>'tier' IN ('initial','resonance','manifest','descent'),'granted tier is one of the four');
-   ELSIF r->>'status'='none' THEN none_count:=none_count+1;
-     PERFORM pg_temp.expect((r->>'creation')::int=0,'none tier pays nothing');
+ -- 1. Every one of the 24 rows settles exactly as its approved label says.
+ FOR rule IN SELECT * FROM event_reward_catalog ORDER BY tier,idx LOOP
+   rid:=gen_random_uuid();
+   r:=event_grant_at(t,a,rid,'ambient-01',at1,rule.tier,rule.idx);
+   PERFORM pg_temp.expect(r->>'status'='granted','settled '||rule.tier||'-'||rule.idx||' '||coalesce(r::text,''));
+   PERFORM pg_temp.expect(r->>'kind'=rule.kind AND (r->>'amount')::int=rule.amount,'label matches '||rule.tier||'-'||rule.idx);
+   IF rule.kind='none' THEN
+     PERFORM pg_temp.expect((r->>'marks')::int=0 AND (r->>'zhu')::int=0 AND (r->>'bodhi')::int=0
+       AND (r->>'creation')::int=0,'天道降臨 pays nothing');
+   ELSIF rule.kind IN ('marks_self','marks_team') THEN
+     PERFORM pg_temp.expect((r->>'marks')::int=rule.amount,'marks paid '||rule.tier||'-'||rule.idx);
+     PERFORM pg_temp.expect((r->>'creation')::int=0,'no creation from marks');
+     PERFORM pg_temp.expect((SELECT count(*) FROM event_grants g WHERE g.source_actor=a AND g.request_id=rid
+       AND g.marks=rule.amount)>=1,'marks stored in the event ledger');
+   ELSIF rule.kind='zhu_self' THEN
+     PERFORM pg_temp.expect((r->>'zhu')::int=rule.amount AND (r->>'creation')::int=0,'zhu only');
+   ELSIF rule.kind='bodhi_self' THEN
+     PERFORM pg_temp.expect((r->>'bodhi')::int=rule.amount AND (r->>'creation')::int=0,'bodhi only');
+   ELSIF rule.kind='creation_self' THEN
+     PERFORM pg_temp.expect((r->>'creation')::int=rule.amount,'creation only');
+   ELSIF rule.kind='damage' THEN
+     PERFORM pg_temp.expect((r->>'damaged')::int BETWEEN 0 AND rule.amount,'damage bounded');
    ELSE
-     -- The approved three-interaction day cap; a refusal never pays.
-     PERFORM pg_temp.expect(r->>'status'='daily_limit','only the approved refusal is left '||coalesce(r::text,''));
-     PERFORM pg_temp.expect(r->'creation' IS NULL,'a refusal carries no payout');
+     PERFORM pg_temp.expect((r->>'zhu')::int=rule.amount,'team fruit paid');
    END IF;
+   -- One request id, one payout: a resend returns the stored receipt.
+   replay:=event_grant_at(t,a,rid,'ambient-01',at1,rule.tier,rule.idx);
+   PERFORM pg_temp.expect(replay=r,'replay returns the first receipt');
+   PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE source_actor=a AND request_id=rid)=1,'replay pays once');
  END LOOP;
- PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE actor_id=a)=granted+none_count+1,'one row per settled roll');
- PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE actor_id=a)<=3,'the day cap bounds settled rolls');
 
- -- 3. The payout is visible in the shop balance and touches nothing else.
- balance_after:=(fruit_shop_balance_at(a,at1)->>'zaohuaguo')::int;
- PERFORM pg_temp.expect(balance_after=balance_before+5*(SELECT count(*) FROM event_grants WHERE actor_id=a AND creation=5),'balance grew by 5 per granted event');
- PERFORM pg_temp.expect((SELECT coalesce(sum(marks),0) FROM law_seat_day WHERE team_id=t)=marks_before,'marks untouched');
- PERFORM pg_temp.expect((SELECT effective_progress FROM week_runs WHERE team_id=t)=progress_before,'no barrier progress from events');
- PERFORM pg_temp.expect((SELECT count(*) FROM hit_log WHERE team_id=t)=0,'no strike recorded by events');
+ -- 2. Creation fruit reaches the balance exactly for the three creation events.
+ expected_creation:=(SELECT coalesce(sum(amount),0) FROM event_reward_catalog WHERE kind IN ('creation_self','all_team'));
+ balance_creation:=(fruit_shop_balance_at(a,at1)->>'zaohuaguo')::int;
+ PERFORM pg_temp.expect((SELECT count(*) FROM layer_clears WHERE team_id=t)=0,'the event walk never clears the layer');
+ PERFORM pg_temp.expect(balance_creation=expected_creation,'balance carries exactly the creation events');
+ PERFORM pg_temp.expect(expected_creation=10,'1 + 3 + 5 creation plus the 全隊三果 row');
 
+ -- 3. 天道賜恩 is the only event that hands 造化果 ×5 to the triggerer.
+ PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE creation=5)=1,'one row of creation 5');
+ PERFORM pg_temp.expect((SELECT actor_id FROM event_grants WHERE creation=5)=a,'paid to the triggerer');
+
+ -- 3b. The seat ledger never receives free marks: law_seat_day stays empty.
+ PERFORM pg_temp.expect((SELECT count(*) FROM law_seat_day WHERE team_id=t)=0,'law_seat_day untouched by events');
  -- 4. An aborted grant leaves neither row nor fruit.
  BEGIN
-   PERFORM event_grant_at(t,a,'64000000-0000-4000-8000-000000000199'::uuid,'ambient-02',at1);
+   PERFORM event_grant_at(t,a,'64000000-0000-4000-8000-000000000199'::uuid,'ambient-02',at1,'descent',6);
    RAISE EXCEPTION 'ROLLBACK_ME';
  EXCEPTION WHEN raise_exception THEN NULL; END;
  PERFORM pg_temp.expect((SELECT count(*) FROM event_grants WHERE request_id='64000000-0000-4000-8000-000000000199')=0,'aborted grant wrote nothing');
- PERFORM pg_temp.expect((fruit_shop_balance_at(a,at1)->>'zaohuaguo')::int=balance_after,'aborted grant paid nothing');
+ PERFORM pg_temp.expect((fruit_shop_balance_at(a,at1)->>'zaohuaguo')::int=balance_creation,'aborted grant paid nothing');
 END $event$;
 
 DO $gonggong$

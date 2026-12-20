@@ -249,6 +249,18 @@ export async function runAutoDaily(
   return receiptOf(rows) ?? { status: "unconfirmed" };
 }
 
+/** The player's 自動開荒 switch. It can never grant the entitlement itself. */
+export async function setAutoOptIn(
+  sql: TerraceSql,
+  input: { teamId: string; actorId: string; week: string; enabled: boolean },
+) {
+  const { rows } = await sql(
+    `select farm_v2_terrace.auto_hunt_set_opt_in_at($1::uuid,$2::uuid,$3::date,$4::boolean,now()) as receipt`,
+    [input.actorId, input.teamId, input.week, input.enabled],
+  );
+  return receiptOf(rows) ?? { status: "unconfirmed" };
+}
+
 export function createTerraceGridAuthority(sql: TerraceSql) {
   return async (command: TerraceGridCommand): Promise<unknown> => {
     if (command.operation === "tap") return strike(sql, command);

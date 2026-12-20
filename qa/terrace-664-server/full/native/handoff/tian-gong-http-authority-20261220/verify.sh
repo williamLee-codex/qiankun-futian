@@ -65,4 +65,20 @@ q -c "DROP FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,te
 fm < "$here/gonggong-provider.sql" >/dev/null
 fm < "$here/phase2.sql" | tee /tmp/phase2.log | grep -q TERRACE_PHASE2_CONTRACT_OK \
   || { cat /tmp/phase2.log; exit 95; }
+echo "== 自動開荒正式權益與 1/6 分布"
+fm < "$here/auto-hunt.sql" >/dev/null
+fm < "$here/phase3.sql" | tee /tmp/phase3.log | grep -q TERRACE_PHASE3_CONTRACT_OK \
+  || { cat /tmp/phase3.log; exit 96; }
+echo "== candidate preflight: every migration refuses an unprepared database"
+q -c "DROP DATABASE IF EXISTS preflight" >/dev/null
+q -c "CREATE DATABASE preflight" >/dev/null
+cand="$(cd "$here/../../../../../../docs/sql/candidates" && pwd)"
+shopt -s nullglob
+files=("$cand"/*.candidate.sql)
+[ "${#files[@]}" -eq 5 ] || { echo "EXPECTED_5_CANDIDATES_GOT_${#files[@]}"; exit 97; }
+for f in "${files[@]}"; do
+  if docker exec -i "$name" psql -X -h 127.0.0.1 -U postgres -d preflight -v ON_ERROR_STOP=1 -q -f - <"$f" >/dev/null 2>&1
+  then echo "UNEXPECTED_INSTALL: $(basename "$f")"; exit 97; fi
+done
+echo "== candidate order documented: 0001 -> 0002 -> 0004 -> 0005 -> 0003"
 echo "TERRACE_AUTHORITY_ALL_OK"

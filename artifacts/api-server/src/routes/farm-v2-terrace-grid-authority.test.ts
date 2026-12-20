@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTerraceGridAuthority, runAutoDaily, type TerraceSql } from "./farm-v2-terrace-grid-authority";
+import { createTerraceGridAuthority, runAutoDaily, setAutoOptIn, type TerraceSql } from "./farm-v2-terrace-grid-authority";
 
 const team = "11111111-1111-4111-8111-111111111111";
 const actor = "22222222-2222-4222-8222-222222222222";
@@ -97,6 +97,14 @@ describe("terrace grid authority", () => {
     expect(out).toEqual({ status: "ok", attempts: 2, applied: 2 });
     expect(calls[0].text).toContain("auto_hit_run_at");
     expect(calls[0].params[2]).toBe(JSON.stringify([{ layer: 1, slot: 1 }, { layer: 1, slot: 2 }]));
+  });
+
+  it("toggles 自動開荒 without granting the right", async () => {
+    const { sql, calls } = stub([{ receipt: { status: "ok", entitled: false, enabled: true, runs_today: 0 } }]);
+    const out = await setAutoOptIn(sql, { teamId: team, actorId: actor, week, enabled: true });
+    expect(out).toEqual({ status: "ok", entitled: false, enabled: true, runs_today: 0 });
+    expect(calls[0].text).toContain("auto_hunt_set_opt_in_at");
+    expect(calls[0].params[3]).toBe(true);
   });
 
   it("closes 共工 until the commit authority answers", async () => {
