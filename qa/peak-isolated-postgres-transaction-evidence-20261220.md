@@ -28,7 +28,7 @@ Artifact SHA-256 (local fixture only; do not use as production migration):
 - verify.mjs: 378acee7d4cb80946c15843030c5948938ae28a652662a9f570669924ba8f5bc
 - isolated execution log: c3ae0adf7f1b2575917cbe94f3f165009303c0eea811f8b15ad24e2256231ebc
 
-Remaining gates: exact full trigger/RLS/grant parity, maintenance scheduling, authenticated candidate browser HTTP claim, environment and temporary credential cleanup. This is real SQL transaction verification, not a release authorization. No formal deployment or production database mutation performed.
+Remaining gates: full cross-feature trigger/RLS/grant parity and authenticated candidate browser HTTP claim, environment and temporary credential cleanup. This is real SQL transaction verification, not a release authorization. No formal deployment or production database mutation performed.
 
 ## Native PostgreSQL concurrency supplement
 
@@ -38,3 +38,17 @@ Raw output: `PASS two independent PostgreSQL connections: second claim waited fo
 
 Native harness SHA-256: 4c901d93b94f4995a3be47a91e8a54705bdd2a0a954b1ad3a8fb9bfe9a15eb69.
 Native log SHA-256: cee0309e8bd4b5a8eafc940dbfb067ebd8aeef78e5d9d59755976a7cb7bd9a8c.
+
+## Isolated automatic mail maintenance and roles — 2026-12-20
+
+Read-only source catalog inspection confirmed: original capture and maintenance SECURITY DEFINER functions are executable by postgres and farm_v2_runtime only; original inbox_action is executable by postgres and authenticated only. Direct queue and grant functions are postgres-only. The actual effective ACL for anon, authenticated, service_role and farm_v2_runtime does not allow direct rank or grant writes. The four reward mail tables have RLS enabled with their owner postgres. No source database changes.
+
+Native PostgreSQL 17.12 isolated test installed the original maintenance and settlement tick SQL, two catalog-derived control table definitions, and recreated the relevant observed role privileges/RLS. Other ranking period settlement and earnings import remain disabled in this fixture. The test exercised the actual maintenance function under SET LOCAL ROLE farm_v2_runtime, not a mock or direct queue call.
+
+- PASS non-runtime callers cannot execute maintenance (anon/authenticated/service_role: 42501).
+- PASS maintenance discovered 7 permanent ranks and queued 7, failed 0; repeat queued 0; seven distinct Core messages.
+- PASS authenticated role can claim its own message, cannot claim another account's message; anon and farm runtime cannot call claim; authenticated cannot query grant table or call the private queue.
+- PASS disabled reward maintenance returns paused.
+- Native server shut down and isolated database removed.
+
+Source repo vercel.json maps /api/farm/v2/rank-settlement/sweep to daily cron 0 21 * * * (05:00 Taiwan). The route uses runFarmV2RankMailSweep, which rejects by default unless FARM_V2_RANK_MAIL_ENABLED=1 and a timing-safe CRON_SECRET Bearer check succeeds. No matching pg_cron job was returned by the source catalog query. This confirms the candidate scheduling contract, not deployment or live cron execution. Actual browser OAuth and claim, real deployment configuration, and cross-feature complete schema parity still remain.
