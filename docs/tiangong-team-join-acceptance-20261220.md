@@ -54,6 +54,18 @@ header: x-request-id: <同 body.requestId>
 | 20 | HTTP adapter | 畫面週次落後（`2026-12-07`） | `unconfirmed`，不寫入 |
 | 21 | HTTP adapter | 週次相符（`2026-12-14`） | `ok` |
 
+## HTTP 層驗收（真實 socket）
+
+`farm-v2-terrace-team-join-http.test.ts` 在 loopback 上起 express，掛上同一支 `mountFarmTerraceTeamJoin`：
+
+| 案例 | 結果 |
+| --- | --- |
+| 正常 POST（header 與 body 同 id） | 200，`Cache-Control: private, no-store`，收據只有 status/seat/notice |
+| 無啟動身分 | 403 |
+| body 與 header 的 request id 不同 | 400 |
+| GET | 405 且 `Allow: POST` |
+| 部署旗標關閉 | 404 |
+
 輸出結尾固定為 `TERRACE_TEAM_JOIN_VERIFY_OK`；任一斷言失敗會拋
 `TERRACE_TEAM_JOIN_PROOF_FAILED: <label>` 並以非零碼結束，不會留下「看似通過」的部分結果。
 

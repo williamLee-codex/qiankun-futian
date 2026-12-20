@@ -14,9 +14,11 @@
 | 60% | 路由掛載與 clock 週次守衛 adapter | `farm-v2.ts` 接線；隔離 PG adapter 案例 20–21 | `3fdf197a` |
 | 70% | 客戶端 transport `join` 接線、durable request id、終止狀態 | `farmTerrace664Transport.test.ts` 新增 4 項 | `3fdf197a` |
 | 80% | 迴歸：terrace664 前端 81 項、`tsc` 前端 0 錯 | 見下 | `3fdf197a` |
-| 85% | 仙果寶閣／仙緣珍藏整合核對：訂單、重送、換 SKU 衝突、已擁有、陳設放置、24 筆目錄逐欄比對 | `tian-gong-shops-integration-20261220/verify.sh` | 見下一筆提交 |
-| 90% | 文件：稽核表、驗收紀錄、進度表 | 本檔 | 見下一筆提交 |
-| 100% | 集中提交並交小威 | 推送後填寫 | 待推送 |
+| 85% | 仙果寶閣／仙緣珍藏整合核對：訂單、重送、換 SKU 衝突、已擁有、陳設放置、24 筆目錄逐欄比對 | `tian-gong-shops-integration-20261220/verify.sh` | `88e31acf` |
+| 90% | 真實 socket 上的 HTTP 驗收（403／400／405＋Allow／404／no-store 收據） | `farm-v2-terrace-team-join-http.test.ts` 4 項 | `a3676cc6` |
+| 95% | 迴歸：17 檔／122 項測試、前端 `tsc` 0 錯、三支 CI 全綠 | 見下 | `a3676cc6` |
+| 100% | 文件：稽核表、驗收紀錄、進度表，集中於整合分支交小威 | 本檔 | 本筆提交 |
+
 
 ## 已知限制
 
