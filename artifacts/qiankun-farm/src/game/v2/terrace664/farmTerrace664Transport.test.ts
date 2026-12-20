@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {terrace664Transport} from "./farmTerrace664Transport";
+import {terrace664Transport,terrace664PostPath} from "./farmTerrace664Transport";
 
 const scope={teamId:'team-a',week:'2026-12-14',layer:1};
 const mountainScope={...scope,layer:13};
@@ -63,4 +63,42 @@ it("reads the authoritative fixed grid with a plain GET and no scope", async () 
   const api = terrace664Transport(request, () => "generated");
   await api.fixedGrid!();
   expect(request.mock.calls).toEqual([["farm/v2/terrace/grid/fixed-grid","GET"]]);
+});
+
+it("posts 建隊加入 to its own path with the same body and header ID, and no layer",async()=>{
+ const request=vi.fn(async()=>({status:"ok",seat:7,notice:""}));
+ const t=terrace664Transport(request,()=>"generated");
+ await t.join!({requestId:"J1",scope});
+ expect(request.mock.calls).toEqual([["farm/v2/terrace/team/join","POST",
+   {requestId:"J1",scope:{teamId:"team-a",week:"2026-12-14"}},"J1"]]);
+ await expect(t.join!({requestId:"J2"})).rejects.toThrow("FARM_TERRACE_SCOPE_REQUIRED");
+ expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the join request ID after an unconfirmed answer and drops it on a settled one",async()=>{
+ const request=vi.fn()
+  .mockResolvedValueOnce({status:"unconfirmed",seat:null,notice:""})
+  .mockResolvedValueOnce({status:"ok",seat:9,notice:""})
+  .mockResolvedValue({status:"weekly_team_limit",seat:null,notice:""});
+ const t=terrace664Transport(request,()=>"generated");
+ await t.join!({requestId:"J1",scope});
+ await t.join!({requestId:"ignored",scope});
+ await t.join!({requestId:"J2",scope});
+ expect(request.mock.calls.map(args=>args[3])).toEqual(["J1","J1","J2"]);
+});
+
+it("treats every settled join answer as terminal so the next join is a new command",async()=>{
+ for (const status of ["ok","already_joined","weekly_closed","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]) {
+   const request=vi.fn(async()=>({status,seat:status==="ok"?7:null,notice:""}));
+   const t=terrace664Transport(request,()=>"generated");
+   await t.join!({requestId:"J1",scope});
+   await t.join!({requestId:"J2",scope});
+   expect(request.mock.calls.map(args=>args[3])).toEqual(["J1","J2"]);
+ }
+});
+
+it("recognises the join path as a durable terrace write",()=>{
+ expect(terrace664PostPath("farm/v2/terrace/team/join")).toBe(true);
+ expect(terrace664PostPath("farm/v2/terrace/grid/tap")).toBe(true);
+ expect(terrace664PostPath("farm/v2/terrace/fruit-shop")).toBe(false);
 });

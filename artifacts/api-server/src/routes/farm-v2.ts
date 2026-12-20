@@ -1,4 +1,5 @@
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
+import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -324,6 +325,20 @@ mountFarmTerraceGridBoards(router, (sql, params) => pool.query(sql, params));
 mountFarmTerraceGridQuests(router);
 // Installed routes are closed until the attested atomic authority is wired.
 mountFarmTerraceGridWrites(router);
+// 建隊加入: the week the player saw must still be the live week, so a stale
+// screen cannot join the next week's seats under the previous week's request.
+mountFarmTerraceTeamJoin(router, {
+  enabled: () => process.env.FARM_V2_TERRACE_TEAM_JOIN_ENABLED === "1",
+  run: async command => {
+    const { rows } = await pool.query(
+      `select case when c.week_key <> $4::date
+         then jsonb_build_object('status','unconfirmed','seat',null,'notice','')
+         else farm_v2_terrace.team_join_request_at($1::uuid,$2::uuid,$3::text,statement_timestamp()) end as result
+         from farm_v2_terrace.clock_at(statement_timestamp()) c`,
+      [command.teamId, command.actorId, command.requestId, command.week]);
+    return (rows[0] as { result?: unknown } | undefined)?.result;
+  },
+});
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),

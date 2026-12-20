@@ -12,10 +12,16 @@ export const TERRACE_664_BASE = "farm/v2/terrace/grid";
 
 type Scope = import("./terrace664Transport").TerraceMutationScope;
 const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot_not_strikeable",
-  "rock_required","no_obstacles","closed"]);
+  "rock_required","no_obstacles","closed",
+  // 建隊加入 answers. `unconfirmed` is deliberately absent so a resent join
+  // keeps its request id and the server can return the first receipt.
+  "already_joined","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]);
+
+export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
 
 export function terrace664PostPath(path:string) {
-  return ["tap","talisman","talisman/damage","gonggong"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
+  return path===TERRACE_664_JOIN_PATH ||
+    ["tap","talisman","talisman/damage","gonggong"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
 }
 export function terrace664TerminalReceipt(result:unknown) {
   return Boolean(result && typeof result==="object" && terminal.has(String((result as {status?:unknown}).status)));
@@ -28,13 +34,7 @@ export function terrace664Transport(
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
   const pending = new Map<string,{id:string; flight?:Promise<unknown>}>();
-  function post(suffix:string,scope:Scope|undefined,body:object,offeredId:string) {
-    const maxLayer = suffix === "gonggong" || suffix === "talisman" ? 13 : 12;
-    if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) ||
-       scope.layer<1 || scope.layer>maxLayer || (suffix==="gonggong" && scope.layer!==13))
-      return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
-    const context={teamId:scope.teamId,week:scope.week,layer:scope.layer};
-    const key=JSON.stringify([suffix,context,body]);
+  function send(path:string,key:string,body:object,offeredId:string) {
     let entry=pending.get(key);
     if(!entry) {
       if(pending.size>=128) return Promise.reject(new Error("FARM_TERRACE_PENDING_LIMIT"));
@@ -47,7 +47,7 @@ export function terrace664Transport(
     if(entry.flight) return entry.flight;
     const record=entry;
     record.flight=Promise.resolve().then(()=>request(
-      `${TERRACE_664_BASE}/${suffix}`,"POST",{requestId:record.id,...body,scope:context},record.id,
+      path,"POST",{requestId:record.id,...body},record.id,
     )).then(result=>{
       if(terrace664TerminalReceipt(result)) {
         pending.delete(key);
@@ -56,6 +56,14 @@ export function terrace664Transport(
     }).finally(()=>{record.flight=undefined;});
     return record.flight;
   }
+  function post(suffix:string,scope:Scope|undefined,body:object,offeredId:string) {
+    const maxLayer = suffix === "gonggong" || suffix === "talisman" ? 13 : 12;
+    if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) ||
+       scope.layer<1 || scope.layer>maxLayer || (suffix==="gonggong" && scope.layer!==13))
+      return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
+    const context={teamId:scope.teamId,week:scope.week,layer:scope.layer};
+    return send(`${TERRACE_664_BASE}/${suffix}`,JSON.stringify([suffix,context,body]),{...body,scope:context},offeredId);
+  }
   return {
     read: () => request(TERRACE_664_BASE, "GET"),
     fixedGrid: () => request(`${TERRACE_664_BASE}/fixed-grid`, "GET"),
@@ -63,6 +71,11 @@ export function terrace664Transport(
     activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
     useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),
     gonggong: ({ requestId,scope }) => post("gonggong",scope,{},requestId),
+    join: ({ requestId, scope }) => {
+      if(!scope?.teamId || !scope.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
+      const context={teamId:scope.teamId,week:scope.week};
+      return send(TERRACE_664_JOIN_PATH,JSON.stringify(["team/join",context]),{scope:context},requestId);
+    },
     boards: () => request(`${TERRACE_664_BASE}/boards`, "GET"),
     quests: () => request(`${TERRACE_664_BASE}/quests`, "GET"),
   };
