@@ -59,4 +59,10 @@ rows=$(q -c "select count(*) from farm_v2_terrace.hit_log where request_id='6200
 echo "== 共工神石: closed without the commit candidate, then proven with it"
 fm < "$here/gonggong.sql" | tee /tmp/gonggong.log | grep -q TERRACE_GONGGONG_CONTRACT_OK \
   || { cat /tmp/gonggong.log; exit 94; }
+echo "== 天道事件獎勵入帳 + 共工正式 provider"
+fm < "$here/event-grant.sql" >/dev/null
+q -c "DROP FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(uuid,text,uuid,date,timestamp with time zone)" >/dev/null
+fm < "$here/gonggong-provider.sql" >/dev/null
+fm < "$here/phase2.sql" | tee /tmp/phase2.log | grep -q TERRACE_PHASE2_CONTRACT_OK \
+  || { cat /tmp/phase2.log; exit 95; }
 echo "TERRACE_AUTHORITY_ALL_OK"
