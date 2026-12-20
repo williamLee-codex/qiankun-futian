@@ -130,7 +130,8 @@ BEGIN
     -- A stored donation is only honoured while its bank debit exists.
     IF NOT EXISTS (SELECT 1 FROM farm_v2_bank.ledger
                     WHERE user_id = p_user AND request_key = 'op:merit:' || p_request::text
-                      AND direction = 'debit' AND amount = v_prior.coins) THEN
+                      AND direction = 'debit' AND amount = v_prior.coins
+                      AND reason = 'farm_merit_donation' AND reference = 'merit:' || p_request::text) THEN
       RAISE EXCEPTION 'MERIT_LEDGER_INCONSISTENT';
     END IF;
     RETURN v_prior.receipt;
@@ -145,6 +146,9 @@ BEGIN
     RAISE;
   END;
 
+  IF v_debit->'duplicate' IS DISTINCT FROM 'false'::jsonb THEN
+    RAISE EXCEPTION 'MERIT_LEDGER_INCONSISTENT';
+  END IF;
   -- A debit the balance projection cannot see is a drift, not a donation.
   IF (public.farm_v2_merit_wallet(p_user)) <> (v_debit->>'coins')::integer THEN
     RAISE EXCEPTION 'MERIT_WALLET_UNAVAILABLE';
