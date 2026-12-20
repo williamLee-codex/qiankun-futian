@@ -36,11 +36,11 @@ BEGIN
  shared_awards:=shared_mail AND EXISTS(SELECT FROM farm_v2_rank.control WHERE reward_enabled);
  IF peak_mail OR shared_awards THEN$new$);
  source:=replace(source,$old$WHERE p.finalized_at IS NOT NULL AND s.member_id IS NOT NULL$old$,$new$WHERE shared_awards AND p.finalized_at IS NOT NULL AND s.member_id IS NOT NULL$new$);
- source:=replace(source,$old$AS t FROM farm_v2_rank.achievements a$old$,$new$AS t FROM farm_v2_rank.achievements a WHERE shared_awards OR peak_mail$new$);
+ source:=replace(source,$old$AS t FROM farm_v2_rank.achievements a$old$,$new$AS t FROM farm_v2_rank.achievements a WHERE peak_mail$new$);
  source:=replace(source,$old$SELECT m.delivery_key,m.earned_at FROM farm_v2_rank.merit_pending_realms m$old$,$new$SELECT m.delivery_key,m.earned_at FROM farm_v2_rank.merit_pending_realms m WHERE shared_awards$new$);
  EXECUTE source;
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')=
-   '888881b69553a00699bd521d4a7f643e81f0f2106381da7095aa47123140bfa2')
+   'e54b01d63d13861cf0f3ba416f06c50fd1aff5cf9ab7850ae815641136562036')
  THEN RAISE EXCEPTION 'PEAK_MAIL_PATCH_MISMATCH: %',p; END IF;
 
  p:=to_regprocedure('farm_v2_rank.queue_frozen_reward_mail(text)');
@@ -51,12 +51,12 @@ BEGIN
  source:=replace(source,$old$ IF NOT EXISTS(SELECT FROM farm_v2_rank.control WHERE reward_enabled)
  OR NOT EXISTS(SELECT FROM farm_v2_rank.reward_mail_control WHERE send_enabled AND claim_enabled)
  THEN RETURN NULL; END IF;$old$,$new$ IF NOT EXISTS(SELECT FROM farm_v2_rank.reward_mail_control
-   WHERE (send_enabled AND claim_enabled AND EXISTS(SELECT FROM farm_v2_rank.control WHERE reward_enabled))
+   WHERE (send_enabled AND claim_enabled AND NOT starts_with(p_delivery_key,'farm_v2.peak:') AND EXISTS(SELECT FROM farm_v2_rank.control WHERE reward_enabled))
       OR (peak_send_enabled AND peak_claim_enabled AND starts_with(p_delivery_key,'farm_v2.peak:')))
  THEN RETURN NULL; END IF;$new$);
  EXECUTE source;
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')=
-   '5a5b37649fe82ea991e2ff5fbff78b7e5edd3dc0c2ef360e9274d8ab274a24cf')
+   '1aa352b3943e6acd819277a44027ea45f20d2649d9dea9666cebc7c5d586fc62')
  THEN RAISE EXCEPTION 'PEAK_MAIL_PATCH_MISMATCH: %',p; END IF;
 
  p:=to_regprocedure('farm_v2_rank.authorize_reward_mail(uuid,text,text,text,text,jsonb,text,timestamptz,timestamptz)');
@@ -64,12 +64,12 @@ BEGIN
      AND encode(sha256(convert_to(replace(prosrc,E'\r\n',E'\n'),'UTF8')),'hex')='4995ed00fc7361af69b7c09220bfd4ccfa1c459d42b48c9995bc8a6c53c5ca87')
  THEN RAISE EXCEPTION 'PEAK_MAIL_0025_DRIFT: %',p; END IF;
  source:=replace(pg_get_functiondef(p),E'\r\n',E'\n');
- source:=replace(source,$old$WHERE c.send_enabled AND c.claim_enabled AND i.recipient=p_user AND i.delivery_key=p_key$old$,$new$WHERE ((c.send_enabled AND c.claim_enabled)
+ source:=replace(source,$old$WHERE c.send_enabled AND c.claim_enabled AND i.recipient=p_user AND i.delivery_key=p_key$old$,$new$WHERE ((c.send_enabled AND c.claim_enabled AND NOT starts_with(p_key,'farm_v2.peak:'))
       OR (c.peak_send_enabled AND c.peak_claim_enabled AND i.bundle->>'source'='peak' AND starts_with(i.delivery_key,'farm_v2.peak:')))
     AND i.recipient=p_user AND i.delivery_key=p_key$new$);
  EXECUTE source;
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')=
-   '18fb45e4d67c4be618a7d0230886af0c067d4f949615f3605c2e0562c6f7beb5')
+   '9ba9ee5fbf3f23fcd086ccfcc4e8bd0976222fe021ba17fc87b471575385a511')
  THEN RAISE EXCEPTION 'PEAK_MAIL_PATCH_MISMATCH: %',p; END IF;
 
  p:=to_regprocedure('farm_v2_rewards.rank_inbox_grant(uuid,uuid,text,integer)');
@@ -79,11 +79,11 @@ BEGIN
  source:=replace(pg_get_functiondef(p),E'\r\n',E'\n');
  source:=replace(source,$old$WHERE claim_enabled)$old$,$new$WHERE claim_enabled OR peak_claim_enabled)$new$);
  source:=replace(source,$old$ IF NOT FOUND THEN RAISE EXCEPTION 'FARM_RANK_MAIL_NOT_OWNED' USING ERRCODE='42501'; END IF;$old$,$new$ IF NOT FOUND THEN RAISE EXCEPTION 'FARM_RANK_MAIL_NOT_OWNED' USING ERRCODE='42501'; END IF;
- IF NOT EXISTS(SELECT FROM farm_v2_rank.reward_mail_control WHERE claim_enabled
+ IF NOT EXISTS(SELECT FROM farm_v2_rank.reward_mail_control WHERE (claim_enabled AND NOT starts_with(intent.delivery_key,'farm_v2.peak:'))
    OR (peak_claim_enabled AND intent.bundle->>'source'='peak' AND starts_with(intent.delivery_key,'farm_v2.peak:')))
  THEN RAISE EXCEPTION 'FARM_RANK_MAIL_UNAUTHORIZED' USING ERRCODE='42501'; END IF;$new$);
  EXECUTE source;
  IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=p AND encode(sha256(convert_to(prosrc,'UTF8')),'hex')=
-   '8ed810de4b18822cdc3a0ecfb95e65f88e27d4ef5d08de7594519f0fce8caa40')
+   '4a6d2785375cba213ae12e3d2c3547d013c257c8636a3652d5ab815dd2678140')
  THEN RAISE EXCEPTION 'PEAK_MAIL_PATCH_MISMATCH: %',p; END IF;
 END $peak_mail_scope$;
