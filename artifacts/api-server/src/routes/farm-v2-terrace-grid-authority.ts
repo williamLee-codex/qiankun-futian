@@ -37,14 +37,41 @@ function quotaFrom(source: Row) {
   return { stamp_remaining: stamp, assist_remaining: assist, remaining: int(source.remaining) || stamp + assist };
 }
 
-function eventLog(value: unknown) {
-  if (!isRow(value)) return null;
-  const tier = typeof value.tier === "number" ? value.tier : Number.NaN;
-  const code = typeof value.code === "string" ? value.code : undefined;
-  const label = typeof value.label === "string" ? value.label : "";
-  if (!Number.isInteger(tier) || tier < 1 || tier > 4) return null;
-  if (!eventArtName(tier, label, code)) return null;
-  return { tier, at: int(value.at), label, sprite_code: code };
+const TIER_NUMBER: Readonly<Record<string, number>> = {
+  initial: 1, resonance: 2, manifest: 3, descent: 4,
+};
+const TIER_FOLDER = ["initial", "resonance", "manifest", "descent"] as const;
+
+/** The ambient id is opaque to the client; the server owns which one a layer rolls. */
+function ambientFor(layer: number) {
+  return `ambient-0${1 + (layer % 6)}`;
+}
+
+/** Project a stored grant onto the event log line the map renders. */
+function eventLog(granted: unknown) {
+  if (!isRow(granted) || granted.status !== "granted") return null;
+  const tier = TIER_NUMBER[String(granted.tier)];
+  const folder = TIER_FOLDER[tier - 1];
+  if (!folder) return null;
+  const code = `${folder}-0${1 + (Number(granted.ambient_index) || 1) - 1}`;
+  const label = eventArtName(tier, "", code);
+  if (!label) return null;
+  return { tier, at: int(granted.at), label, sprite_code: code };
+}
+
+/**
+ * 天道賜恩 pays the triggerer 造化果 ×5 through the approved roll; the answer is
+ * stored once per request id, so a resend cannot pay twice.
+ */
+async function eventGrant(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "tap" }>) {
+  const ambient = ambientFor(command.layer);
+  const { rows } = await sql(
+    `select farm_v2_terrace.event_grant_at($1::uuid,$2::uuid,$3::uuid,$4::text,now()) as receipt`,
+    [command.teamId, command.actorId, command.requestId, ambient],
+  );
+  const receipt = receiptOf(rows);
+  if (!receipt) return null;
+  return { ...receipt, ambient_index: Number(ambient.slice(-1)), at: Date.now() };
 }
 
 export function projectStrike(receipt: Row, kind: "mark" | "assist" | "auto", barrierLeft: number, event: Row | null) {
@@ -148,7 +175,8 @@ async function strike(sql: TerraceSql, command: Extract<TerraceGridCommand, { op
   if (parameters.auto && receipt.status === "ok" && receipt.kind === "mark") kind = "auto";
   else if (receipt.kind === "assist") kind = "assist";
   const barrierLeft = receipt.status === "ok" ? await currentBarrier(sql, teamId, week, layer, slot) : 0;
-  return projectStrike(receipt, kind, barrierLeft, null);
+  const event = receipt.status === "ok" ? await eventGrant(sql, command) : null;
+  return projectStrike(receipt, kind, barrierLeft, isRow(event) ? event : null);
 }
 
 async function activate(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "talisman" }>) {
@@ -201,6 +229,24 @@ async function gonggong(sql: TerraceSql, command: Extract<TerraceGridCommand, { 
   if (status === "daily_limit") return { status: "daily_limit" };
   if (status === "closed" || status === "weekly_closed" || status === "not_open") return { status: "closed" };
   return { status: "unconfirmed" };
+}
+
+/**
+ * 自動開荒 daily run for the existing operations scheduler. It is not a new
+ * schedule: the caller invokes it once per day and the approved transaction
+ * refuses a second run, a stale day, a changed plan and a spent quota.
+ */
+export async function runAutoDaily(
+  sql: TerraceSql,
+  input: { teamId: string; actorId: string; day: string; plan: readonly { layer: number; slot: number }[] },
+) {
+  const { rows } = await sql(
+    `select case when c.day_key <> $4::date then jsonb_build_object('status','stale_day')
+                 else farm_v2_terrace.auto_hit_run_at($1::uuid,$2::uuid,$4::date,$3::jsonb,now()) end as receipt
+       from farm_v2_terrace.clock_at(now()) c`,
+    [input.teamId, input.actorId, JSON.stringify(input.plan), input.day],
+  );
+  return receiptOf(rows) ?? { status: "unconfirmed" };
 }
 
 export function createTerraceGridAuthority(sql: TerraceSql) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTerraceGridAuthority, type TerraceSql } from "./farm-v2-terrace-grid-authority";
+import { createTerraceGridAuthority, runAutoDaily, type TerraceSql } from "./farm-v2-terrace-grid-authority";
 
 const team = "11111111-1111-4111-8111-111111111111";
 const actor = "22222222-2222-4222-8222-222222222222";
@@ -67,6 +67,36 @@ describe("terrace grid authority", () => {
     const damage = createTerraceGridAuthority(stub([{ receipt: { status: "rock_required" } }]).sql);
     expect(await damage({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
       operation: "damage", parameters: { id: "T04", slot: 1 } })).toEqual({ status: "rock_required" });
+  });
+
+  it("shows the granted event on the strike receipt", async () => {
+    const receipt = { status: "ok", slot: 1, kind: "mark", damage: 1, marks: 2,
+      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false };
+    const { sql, calls } = stub([{ receipt }], [{ damage: 1, capacity: 1 }],
+      [{ receipt: { status: "granted", tier: "manifest", creation: 5 } }]);
+    const run = createTerraceGridAuthority(sql);
+    const out = await run({ actorId: actor, teamId: team, week, layer: 2, requestId: request,
+      operation: "tap", parameters: { slot: 1, auto: false } }) as Record<string, unknown>;
+    expect(calls[2].text).toContain("farm_v2_terrace.event_grant_at");
+    expect(out.event).toEqual({ tier: 3, at: expect.any(Number), label: expect.any(String), sprite_code: "manifest-03" });
+  });
+
+  it("pays no event when the roll is none", async () => {
+    const receipt = { status: "ok", slot: 1, kind: "mark", damage: 1, marks: 2,
+      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false };
+    const { sql } = stub([{ receipt }], [{ damage: 1, capacity: 1 }], [{ receipt: { status: "none", tier: "none" } }]);
+    const out = await createTerraceGridAuthority(sql)({ actorId: actor, teamId: team, week, layer: 1,
+      requestId: request, operation: "tap", parameters: { slot: 1, auto: false } }) as Record<string, unknown>;
+    expect(out.event).toBeNull();
+  });
+
+  it("runs 自動開荒 once for the existing scheduler", async () => {
+    const { sql, calls } = stub([{ receipt: { status: "ok", attempts: 2, applied: 2 } }]);
+    const out = await runAutoDaily(sql, { teamId: team, actorId: actor, day: week,
+      plan: [{ layer: 1, slot: 1 }, { layer: 1, slot: 2 }] }) as Record<string, unknown>;
+    expect(out).toEqual({ status: "ok", attempts: 2, applied: 2 });
+    expect(calls[0].text).toContain("auto_hit_run_at");
+    expect(calls[0].params[2]).toBe(JSON.stringify([{ layer: 1, slot: 1 }, { layer: 1, slot: 2 }]));
   });
 
   it("closes 共工 until the commit authority answers", async () => {
