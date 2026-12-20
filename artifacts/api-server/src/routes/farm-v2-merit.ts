@@ -45,6 +45,7 @@ export type MeritRouteDeps = {
   mountains(actor: string): Promise<readonly MeritMountain[]>;
   /** Bind only an independently verified debit, entitlement and receipt transaction. */
   commitMerit?(actor: string, command: Extract<Command, { kind: "plantMountain" | "donateMerit" }>): Promise<unknown>;
+  ownership(actor: string): Promise<import("../lib/farm-v2-merit").MeritOwnership>;
   enabled(): boolean;
   now(): number;
 };
@@ -64,7 +65,7 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
       if (req.method === "GET") {
         // The hosting rewrite can add route metadata to query. This read accepts no
         // parameters: the session alone determines whose data is returned.
-        res.json(meritState({ donations: await deps.donations(actor), mountains: await deps.mountains(actor), at }));
+        res.json(meritState({ donations: await deps.donations(actor), mountains: await deps.mountains(actor), ownership: await deps.ownership(actor), at }));
         return;
       }
       const parsed = command(req.body);
@@ -81,7 +82,7 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
       }
       const donations = await deps.donations(actor);
       if (parsed.kind === "meritState") {
-        res.json(meritState({ donations, mountains: await deps.mountains(actor), at })); return;
+        res.json(meritState({ donations, mountains: await deps.mountains(actor), ownership: await deps.ownership(actor), at })); return;
       }
       const wallet = await deps.wallet(actor);
       res.json(quoteMeritDonation({ amount: parsed.amount, wallet, donations, at }));
