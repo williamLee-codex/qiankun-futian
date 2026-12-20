@@ -64,3 +64,60 @@ TERRACE_AUTHORITY_ALL_OK
 | 80% | 勳章獻勳／立山接線稽核（既有實作，未改） |
 | 90% | 建隊加入 install.sql → 正式候選 migration |
 | 100% | 單元測試 6 項、文件、統一分支提交 |
+
+
+---
+
+# 第二階段（接續 fdb52a9e）
+
+## 1. 天道事件獎勵入帳
+
+- 交易：`farm_v2_terrace.event_grant_at(team,actor,request,ambient,at)`。先走已核定的 `event_apply_at` 擲骰（品階機率 `event_tier_for_ticket`：70/16/8/4/2），再依品階入帳。
+- 獎勵：只有 `天道賜恩`，即觸發者造化果 ×5。`none` 不入帳；**不發印記、不破障、不發全隊獎勵**（斷言：`law_seat_day.marks` 與 `week_runs.effective_progress` 皆不變）。
+- 防重送：`event_grants(actor_id, request_id)` 主鍵；重送回第一張收據，不再入帳。每日三次上限由 `event_interactions` 決定，超出回 `daily_limit` 且不入帳。
+- 入帳位置：`event_grants.creation`，並在 `fruit_shop_balance_at` 加入第三個來源 `gifted`（同一算式，只多一個已核定來源），玩家在仙果寶閣看到的就是實際餘額。
+- 回滾：交易內拋錯 → 無 grant 列、餘額不變（已斷言）。
+- 前端：`FarmTerrace664.tsx` 既有 `outcome.event.label` 會顯示；adapter 由 `(tier, ambient index)` 產生 `manifest-03` 這類已核定 sprite code，`eventArtName` 驗證通過才輸出。
+
+## 2. 共工神石正式 provider
+
+- 屏障初始值：**142,860** = `TERRACE_TOTAL_BARRIER`（十二層 barrier 總和，`terrace664Spec.test.ts` 已鎖定）。`gonggong_commit_at` 首次結算時以 `INSERT ... ON CONFLICT DO NOTHING` 寫入，不再要求外部預先 seed。
+- 傷害：`當日剩餘合格敲擊 × 天工之力`；天工之力 = `round(30 + extra × (0.8 + 0.4 × random()))`，`extra` 由領地（6 塊，後三塊需 100/300/600 晶石）、靈寵（尋星犬 1／辟邪狻猊 3／450 晶石 6／799 晶石 10）、好友（每人 0.5，上限 80）、農夫（999 晶石 15）組成——與 `power_from_authoritative` 同一公式、同一來源表。
+- **QA 固定 136 已移除**：斷言改為「六塊領地中三塊免費 → 力量落在 34–38」，證明數值由領地表推導。
+- 收據新增 `power`、`qualified_taps`，可直接稽核每次結算。
+- 失敗即關閉：缺玩家列／領地不足 → `identity_unverified`；當日額度用完 → `daily_limit`。
+
+## 3. 自動開荒排程
+
+- 新增 `runAutoDaily(sql, {teamId, actorId, day, plan})`，呼叫既有 `auto_hit_run_at`；**沒有新增任何 timer 或 cron**。
+- 既有機制負責呼叫一次；交易本身保證：同一天第二次執行回第一張收據（`auto_hit_runs` 主鍵）、跨日回 `stale_day`、計畫被改回 `plan_conflict`、額度用完 `remaining` 為 0 不再敲、需 entitlement + opt-in。
+- 併發：與 `hit_at` 共用團隊列鎖，兩條連線同送只會結算一次。
+
+## 4. Migration 安裝準備
+
+| 檔案 | 前置相依 | 檢查方式 |
+| --- | --- | --- |
+| `0001_..._team_join.candidate.sql` | `law_seats`、`law_join_at`；`team_join_receipts` 不得存在；隔離庫拒絕 | `DO $guard$` 斷言，缺一即中止 |
+| `0002_..._gonggong_commit.candidate.sql` | `clock_at`、`week_runs`、`obstacles`、`hit_log`；`gonggong_commits` 不得存在 | 同上 |
+| `0003_..._event_grant.candidate.sql` | `event_apply_at`、`fruit_shop_balance_at`；`event_grants` 不得存在 | 同上 |
+| `0004_..._gonggong_authority.candidate.sql` | `gonggong_commit_at`、`public.farm_v2_land`、`public.farm_v2_player_state`；provider 不得存在 | 同上 |
+
+套用順序：0001 → 0002 → 0004 → 0003。全部仍放在 `docs/sql/candidates/`，不在 `lib/db/migrations/`，部署不會自動執行。
+
+## 5. 驗收
+
+```
+== 敲擊 / 靈符 / 天道事件 contract
+== concurrency: one request id from two connections settles once
+== 共工神石: closed without the commit candidate, then proven with it
+== 天道事件獎勵入帳 + 共工正式 provider
+TERRACE_AUTHORITY_ALL_OK
+```
+
+第二階段新增斷言：事件入帳冪等、`none` 不入帳、每日上限、餘額只增 5×已入帳次數、印記與破障不變、回滾無殘留；共工屏障首寫 142,860、傷害 = 力量 × 合格敲擊、重送不重扣、額度用完關閉。
+
+單元測試 9 項（新增事件收據顯示、`none` 不顯示、`runAutoDaily` 參數）。
+
+## 6. 未完成
+
+- `auto_hit_run_at` 需要 `auto_hit_entitlement` 與 `auto_hit_opt_in` 兩張合成 fixture 表；正式版尚未有付費權益與自願開啟的寫入端。排程入口已備，資料來源仍待核定。

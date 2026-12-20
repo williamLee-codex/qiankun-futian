@@ -59,13 +59,15 @@ BEGIN
  damage:=(authority->>'baseStrike')::integer; marks:=(authority->>'marks')::integer;
  IF damage IS NULL OR damage<=0 OR marks IS NULL OR marks<0
  THEN RETURN jsonb_build_object('status','authority_unavailable'); END IF;
+ INSERT INTO farm_v2_terrace.gonggong_barrier(team_id,week_key,barrier)
+ VALUES(p_team,p_week,142860) ON CONFLICT(team_id,week_key) DO NOTHING;
  SELECT barrier INTO left_barrier FROM farm_v2_terrace.gonggong_barrier
   WHERE team_id=p_team AND week_key=p_week FOR UPDATE;
- IF NOT FOUND THEN RETURN jsonb_build_object('status','barrier_unavailable'); END IF;
  left_barrier:=greatest(0,left_barrier-damage);
  UPDATE farm_v2_terrace.gonggong_barrier SET barrier=left_barrier WHERE team_id=p_team AND week_key=p_week;
  answer:=jsonb_build_object('status','ok','damage',damage,'marks',marks,'barrier_left',left_barrier,
-   'barrier_broken',left_barrier=0,'day_key',c.day_key,'week_key',c.week_key);
+   'barrier_broken',left_barrier=0,'day_key',c.day_key,'week_key',c.week_key,
+   'power',nullif(authority->>'power','')::int,'qualified_taps',nullif(authority->>'qualified_taps','')::int);
  INSERT INTO farm_v2_terrace.gonggong_commits(actor_id,request_id,team_id,week_key,damage,marks,barrier_left,committed_at,receipt)
  VALUES(p_actor,p_request,p_team,p_week,damage,marks,left_barrier,p_at,answer);
  RETURN answer;
@@ -116,8 +118,8 @@ BEGIN
  -- 3. The stone is closed before the twelfth layer falls.
  PERFORM pg_temp.expect(gonggong_commit_at(t2,a2,gen_random_uuid(),w,at1)->>'status'='not_open','closed before layer 13');
 
- -- 4. A team with no approved barrier row cannot commit and writes nothing.
- PERFORM pg_temp.expect(gonggong_commit_at(t4,a4,gen_random_uuid(),w,at1)->>'status'='barrier_unavailable','missing barrier refused');
+ -- 4. A team with no sealed week cannot commit and writes nothing.
+ PERFORM pg_temp.expect(gonggong_commit_at('63000000-0000-4000-8000-0000000000ff'::uuid,a4,gen_random_uuid(),w,at1)->>'status'='closed','unknown team refused');
  PERFORM pg_temp.expect((SELECT count(*) FROM gonggong_commits)=1,'refusal writes nothing');
 
  -- 5. Three qualified taps already spent closes the stone for the day.

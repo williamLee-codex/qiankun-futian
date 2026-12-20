@@ -84,13 +84,16 @@ BEGIN
   marks:=(authority->>'marks')::integer;
   IF damage IS NULL OR damage<=0 OR marks IS NULL OR marks<0
   THEN RETURN jsonb_build_object('status','authority_unavailable'); END IF;
+  -- Approved initial barrier: TERRACE_TOTAL_BARRIER = 142860 (sum of the twelve layer barriers).
+  INSERT INTO farm_v2_terrace.gonggong_barrier(team_id,week_key,barrier)
+  VALUES(p_team,p_week,142860) ON CONFLICT(team_id,week_key) DO NOTHING;
   SELECT barrier INTO left_barrier FROM farm_v2_terrace.gonggong_barrier
    WHERE team_id=p_team AND week_key=p_week FOR UPDATE;
-  IF NOT FOUND THEN RETURN jsonb_build_object('status','barrier_unavailable'); END IF;
   left_barrier:=greatest(0,left_barrier-damage);
   UPDATE farm_v2_terrace.gonggong_barrier SET barrier=left_barrier WHERE team_id=p_team AND week_key=p_week;
   answer:=jsonb_build_object('status','ok','damage',damage,'marks',marks,'barrier_left',left_barrier,
-    'barrier_broken',left_barrier=0,'day_key',c.day_key,'week_key',c.week_key);
+    'barrier_broken',left_barrier=0,'day_key',c.day_key,'week_key',c.week_key,
+    'power',nullif(authority->>'power','')::int,'qualified_taps',nullif(authority->>'qualified_taps','')::int);
   INSERT INTO farm_v2_terrace.gonggong_commits(actor_id,request_id,team_id,week_key,damage,marks,barrier_left,committed_at,receipt)
   VALUES(p_actor,p_request,p_team,p_week,damage,marks,left_barrier,p_at,answer);
   RETURN answer;
