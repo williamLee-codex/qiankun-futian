@@ -8,9 +8,16 @@ describe("Farm V2 server capability authority", () => {
       friends: { oneClick: false, batch: false },
       talisman: false,
       merit: false,
+      meritDonation: false,
       terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
       harvest: { manual0051: false, quick0051: false },
     });
+  });
+
+  it("exposes donation only when both merit deployment gates are open", () => {
+    expect(readFarmV2Capabilities({ FARM_V2_MERIT_ENABLED: "1" }).meritDonation).toBe(false);
+    expect(readFarmV2Capabilities({ FARM_V2_MERIT_DONATION_ENABLED: "1" }).meritDonation).toBe(false);
+    expect(readFarmV2Capabilities({ FARM_V2_MERIT_ENABLED: "1", FARM_V2_MERIT_DONATION_ENABLED: "1" }).meritDonation).toBe(true);
   });
 
   it("treats only the literal deployment value as enabled", () => {

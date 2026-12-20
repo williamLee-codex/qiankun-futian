@@ -157,12 +157,16 @@ export function FarmV2AuthenticatedView(props: {
       sceneBackRef={terraceSceneBack} />;
   }, [terraceChests, capabilities.terrace.fruitShop, capabilities.terrace.treasureDisplay, capabilities.terrace.grid664,
       firstPurchaseApi?.terraceFruitShopTransport, firstPurchaseApi?.terraceTreasureTransport, firstPurchaseApi?.terrace664Transport]);
+  const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
+  // The host serves the shared mailbox under the same origin. Do not forward
+  // credentials or depend on a message listener to navigate to it.
+  const sharedInboxHref = embeddedFarm && window.location.origin !== "null" ? "/inbox" : undefined;
   const hallInteriors = useMemo<FarmHallInteriors>(() => {
     const interiors = {...baseHallInteriors};
     if (firstPurchaseApi?.rankTransport) {
       const transport = firstPurchaseApi.rankTransport;
       interiors.heaven = back => <Suspense fallback={hallLoading(back)}>
-        <HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={transport} onClose={back}/></Suspense>;
+        <HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={transport} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>;
     }
     if (firstPurchaseApi?.readMountainState) {
       const readState = firstPurchaseApi.readMountainState;
@@ -170,7 +174,15 @@ export function FarmV2AuthenticatedView(props: {
         <MountainInterior onClose={back} readState={readState} /></Suspense>;
     }
     if (capabilities.merit && firstPurchaseApi?.meritTransport) {
-      const transport = firstPurchaseApi.meritTransport;
+      const merit = firstPurchaseApi.meritTransport;
+      const transport = {
+        state: merit.state,
+        ...(capabilities.meritDonation === true ? {
+          quote: merit.quote,
+          donate: (amount: number) => merit.commit({ kind: "donateMerit", amount }),
+          pendingAmount: firstPurchaseApi.pendingMeritDonationAmount,
+        } : {}),
+      };
       interiors.merit = back => <Suspense fallback={hallLoading(back)}>
         <MeritInterior embeddedInDialog onClose={back} transport={transport}/></Suspense>;
     }
@@ -183,7 +195,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>;
     }
     return interiors;
-  }, [capabilities.merit, firstPurchaseApi?.meritTransport, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState, terraceHub]);
+  }, [capabilities.merit, capabilities.meritDonation, firstPurchaseApi?.meritTransport, firstPurchaseApi?.pendingMeritDonationAmount, firstPurchaseApi?.rankTransport, firstPurchaseApi?.readMountainState, terraceHub, sharedInboxHref]);
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess
@@ -245,10 +257,6 @@ export function FarmV2AuthenticatedView(props: {
   const activeVisitAction = useRef(false);
   const [friendSettled, setFriendSettled] = useState(false);
   const [knownFriends, setKnownFriends] = useState<{ id: string }[]>([]);
-  const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
-  // The host serves the shared mailbox under the same origin. Do not forward
-  // credentials or depend on a message listener to navigate to it.
-  const sharedInboxHref = embeddedFarm && window.location.origin !== "null" ? "/inbox" : undefined;
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");

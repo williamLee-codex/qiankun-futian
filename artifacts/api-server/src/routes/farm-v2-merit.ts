@@ -43,6 +43,7 @@ export type MeritRouteDeps = {
   wallet(actor: string): Promise<number>;
   donations(actor: string): Promise<readonly MeritDonation[]>;
   mountains(actor: string): Promise<readonly MeritMountain[]>;
+  ownership(actor: string): Promise<import("../lib/farm-v2-merit").MeritOwnership>;
   /** Bind only an independently verified debit, entitlement and receipt transaction. */
   commitMerit?(actor: string, command: Extract<Command, { kind: "plantMountain" | "donateMerit" }>): Promise<unknown>;
   enabled(): boolean;
@@ -63,7 +64,7 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
       const at = deps.now();
       if (req.method === "GET") {
         if (Object.keys(req.query).length) { res.status(400).json({ error: "MERIT_INPUT" }); return; }
-        res.json(meritState({ donations: await deps.donations(actor), mountains: await deps.mountains(actor), at }));
+        res.json(meritState({ donations: await deps.donations(actor), mountains: await deps.mountains(actor), ownership: await deps.ownership(actor), at }));
         return;
       }
       const parsed = command(req.body);
@@ -80,7 +81,7 @@ export function mountFarmV2Merit(router: IRouter, deps: MeritRouteDeps) {
       }
       const donations = await deps.donations(actor);
       if (parsed.kind === "meritState") {
-        res.json(meritState({ donations, mountains: await deps.mountains(actor), at })); return;
+        res.json(meritState({ donations, mountains: await deps.mountains(actor), ownership: await deps.ownership(actor), at })); return;
       }
       const wallet = await deps.wallet(actor);
       res.json(quoteMeritDonation({ amount: parsed.amount, wallet, donations, at }));

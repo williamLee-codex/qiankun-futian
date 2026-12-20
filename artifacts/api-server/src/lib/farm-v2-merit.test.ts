@@ -63,18 +63,23 @@ describe("功德殿 donation", () => {
   });
 
   it("counts this month's coins separately from the lifetime merit", () => {
-    const totals = meritTotals([donation(100, at - 86400000), donation(50, at - 1000)]);
+    const totals = meritTotals([donation(100, at - 86400000), donation(50, at - 1000)], at);
     expect(totals.merit).toBe(150);
     expect(totals.monthCoins).toBe(150);
   });
 });
 
 describe("功德殿 state", () => {
+  it("resets monthly coins without resetting lifetime merit", () => {
+    const january = Date.UTC(2027, 0, 1);
+    expect(meritState({ donations: [donation(600)], mountains: [], at: january })).toMatchObject({ merit: "600", month: "2027-01-01", monthCoins: "0" });
+    expect(meritState({ donations: [], mountains: [], at: january })).toMatchObject({ month: "2027-01-01", monthCoins: "0" });
+  });
   it("reports mountains, medals and history from the ledger", () => {
-    const state = meritState({ donations: [donation(600)], mountains: [{ species: 2, plantedAt: at }], at });
+    const state = meritState({ donations: [donation(600)], mountains: [{ species: 2, plantedAt: at }], at, ownership: { medals: [1], furnishings: [] } });
     expect(state.merit).toBe("600");
     expect(state.realm).toBe(2);
-    expect(state.medals).toEqual([1, 2]);
+    expect(state.medals).toEqual([1]);
     expect(state.furnishings).toEqual([]);
     expect(state.mountains.find(x => x.species === 2)).toMatchObject({ displayed: true, available: 0 });
     expect(state.mountains.find(x => x.species === 1)).toMatchObject({ displayed: false, available: 1 });

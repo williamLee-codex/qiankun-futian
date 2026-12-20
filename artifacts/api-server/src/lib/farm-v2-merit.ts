@@ -54,29 +54,28 @@ export function furnishingsForRealm(level: number): string[] {
  * Donations are the only merit source, so merit equals the coins given. Realm
  * rewards are read straight from the approved table; nothing is invented here.
  */
-export function meritTotals(donations: readonly MeritDonation[]) {
+export function meritTotals(donations: readonly MeritDonation[], at: number) {
   let merit = 0;
   let monthCoins = 0;
+  const month = monthOf(at);
   const latest = donations.reduce<MeritDonation | null>(
     (best, entry) => best === null || entry.occurredAt > best.occurredAt ? entry : best, null);
   for (const entry of donations) {
     merit += whole(entry.merit, "MERIT_LEDGER_INVALID");
-    if (latest && entry.month === latest.month) monthCoins += whole(entry.coins, "MERIT_LEDGER_INVALID");
+    if (entry.month === month) monthCoins += whole(entry.coins, "MERIT_LEDGER_INVALID");
   }
-  return { merit, monthCoins, month: latest?.month ?? currentMonth(donations), carry: latest?.carry ?? 0 };
+  return { merit, monthCoins, month, carry: latest?.carry ?? 0 };
 }
 
-function currentMonth(donations: readonly MeritDonation[]): string {
-  if (donations.length === 0) return "1970-01-01";
-  return donations[donations.length - 1]!.month;
-}
+export type MeritOwnership = { medals: readonly number[]; furnishings: readonly string[] };
 
 export function meritState(input: {
   donations: readonly MeritDonation[];
   mountains: readonly MeritMountain[];
   at: number;
+  ownership?: MeritOwnership;
 }) {
-  const totals = meritTotals(input.donations);
+  const totals = meritTotals(input.donations, input.at);
   const realm = realmForMerit(totals.merit);
   const planted = new Set(input.mountains.map(entry => entry.species));
   return {
@@ -98,8 +97,8 @@ export function meritState(input: {
       perPlantAura: realm.sand,
     })),
     realms: MERIT_REALMS,
-    medals: medalsForRealm(realm.level),
-    furnishings: furnishingsForRealm(realm.level),
+    medals: input.ownership?.medals ?? [],
+    furnishings: input.ownership?.furnishings ?? [],
     history: [...input.donations]
       .sort((a, b) => b.occurredAt - a.occurredAt)
       .map(entry => ({
@@ -119,7 +118,7 @@ export function quoteMeritDonation(input: {
   const amount = whole(input.amount, "MERIT_AMOUNT_INVALID");
   const wallet = whole(input.wallet, "MERIT_WALLET_INVALID");
   if (amount < 1) throw new Error("MERIT_AMOUNT_INVALID");
-  const totals = meritTotals(input.donations);
+  const totals = meritTotals(input.donations, input.at);
   const month = monthOf(input.at);
   return {
     amount,
@@ -149,7 +148,7 @@ export function planMeritDonation(input: {
 }) {
   const quote = quoteMeritDonation(input);
   if (!quote.eligible) throw new Error("MERIT_WALLET_INSUFFICIENT");
-  const before = meritTotals(input.donations);
+  const before = meritTotals(input.donations, input.at);
   const merit = before.merit + quote.amount;
   const realm = realmForMerit(merit);
   const levels = realmsCrossed(before.merit, merit);

@@ -1,6 +1,6 @@
 import { FarmV2ApiError } from "./farmV2ApiClient.ts";
 import type {
-  MeritCandidateTransport, MeritCommit, MeritCommitResult, MeritWorkshopQuote, MeritWorkshopSnapshot,
+  MeritCandidateTransport, MeritCommitResult, MeritWorkshopQuote, MeritWorkshopSnapshot,
 } from "./farmV2MeritContract";
 
 const messages: Record<string, string> = {
@@ -36,10 +36,10 @@ export function meritTransport(
       const raw = await request("farm/v2/merit", "POST", { kind: "quoteMeritDonation", amount });
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw invalid();
       const value = raw as Record<string, unknown>;
-      if (typeof value.amount !== "number" || typeof value.eligible !== "boolean") throw invalid();
+      if (value.amount !== amount || typeof value.eligible !== "boolean") throw invalid();
       return value as unknown as MeritWorkshopQuote;
     },
-    commit: async (command: MeritCommit): Promise<MeritCommitResult> => {
+    commit: async (command: Parameters<MeritCandidateTransport["commit"]>[0]): Promise<MeritCommitResult> => {
       const raw = await request("farm/v2/merit", "POST",
         command.kind === "plantMountain"
           ? { kind: "plantMountain", species: command.species, requestId: newRequestId() }

@@ -15,6 +15,7 @@ function harness(overrides: Omit<Partial<MeritRouteDeps>, "wallet"> & { wallet?:
     wallet: typeof wallet === "function" ? wallet : async () => { calls.push("wallet"); return wallet ?? 1000; },
     donations: async () => { calls.push("donations"); return []; },
     mountains: async () => { calls.push("mountains"); return []; },
+    ownership: async () => ({ medals: [], furnishings: [] }),
     ...rest,
   };
   mountFarmV2Merit({ all: (_p: string, fn: typeof handler) => { handler = fn; } } as never, deps);
@@ -39,6 +40,16 @@ describe("功德殿 route", () => {
     expect((await harness({ enabled: () => false }).invoke("GET")).body).toEqual({ error: "MERIT_CLOSED" });
     expect((await harness().invoke("PUT")).status).toBe(405);
     expect((await harness().invoke("GET", undefined, { x: "1" })).status).toBe(400);
+  });
+
+  it("reports only persisted rewards from the authenticated actor", async () => {
+    const ownership = async (id: string) => {
+      expect(id).toBe(actor);
+      return { medals: [1], furnishings: [] };
+    };
+    const { invoke } = harness({ ownership });
+    expect((await invoke("GET")).body).toMatchObject({ medals: [1], furnishings: [] });
+    expect((await invoke("POST", { kind: "meritState" })).body).toMatchObject({ medals: [1], furnishings: [] });
   });
 
   it("returns the ledger state and a donation quote", async () => {

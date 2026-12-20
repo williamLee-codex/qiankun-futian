@@ -17,7 +17,7 @@ import medal_collection_complete from "./rank-art/peak/collection_complete.webp"
 import medal_heaven_complete from "./rank-art/peak/heaven_complete.webp";
 import "./farmRankCandidatePanel.css";
 
-type Props={enabled?:boolean;transport?:RankPanelTransport;onClose?:()=>void;initialBoard?:RankBoard;embeddedInDialog?:boolean;assetBase?:string};
+type Props={enabled?:boolean;transport?:RankPanelTransport;onClose?:()=>void;initialBoard?:RankBoard;embeddedInDialog?:boolean;assetBase?:string;sharedInboxHref?:"/inbox"};
 const medals: Record<PeakTrack,string>={farm_complete:medal_farm_complete,divine_plants:medal_divine_plants,aura_complete:medal_aura_complete,all_beasts:medal_all_beasts,all_formations:medal_all_formations,collection_complete:medal_collection_complete,heaven_complete:medal_heaven_complete};
 const rankTint: Record<RankBoard,string>={
  total:"#101a39",harvest:"#0d251a",income:"#281c0b",spirit_plant:"#0b2724",aura:"#211239",
@@ -59,10 +59,10 @@ function useMobileArt() {
  return mobile;
 }
 type RequestState={key:string;data:RankBoardRead|PeakBoardRead|null;failed:boolean};
-export function FarmRankCandidatePanel({enabled,transport,onClose,initialBoard,embeddedInDialog,assetBase}:Props) {
- return enabled?<RankPanel key={transport?"protected":"catalogue"} transport={transport} onClose={onClose} initialBoard={initialBoard} embeddedInDialog={embeddedInDialog} assetBase={assetBase}/>:null;
+export function FarmRankCandidatePanel({enabled,transport,onClose,initialBoard,embeddedInDialog,assetBase,sharedInboxHref}:Props) {
+ return enabled?<RankPanel key={transport?"protected":"catalogue"} transport={transport} onClose={onClose} initialBoard={initialBoard} embeddedInDialog={embeddedInDialog} assetBase={assetBase} sharedInboxHref={sharedInboxHref}/>:null;
 }
-function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase}:Omit<Props,"enabled">) {
+function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase,sharedInboxHref}:Omit<Props,"enabled">) {
  const mobile=useMobileArt();
  const [mode,setMode]=useState<Mode>(initialBoard==="practice"?"season":"week");
  const [kind,setKind]=useState<RankKind>(initialBoard==="practice"?"season":"week");
@@ -157,7 +157,7 @@ function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase}:O
   if(embeddedInDialog){if(event.key==="Escape"&&info){event.preventDefault();event.stopPropagation();dismissInfo();}return;}
   if(event.key==="Escape"){event.stopPropagation();if(info)dismissInfo();else onClose?.();}
   if(event.key!=="Tab")return;
-  const nodes=[...(layer.current?.querySelectorAll<HTMLElement>("button:not(:disabled),select:not(:disabled)")??[])];
+  const nodes=[...(layer.current?.querySelectorAll<HTMLElement>("button:not(:disabled),select:not(:disabled),a[href]")??[])];
   const first=nodes[0],last=nodes.at(-1);
   if(event.shiftKey&&(document.activeElement===first||document.activeElement===layer.current)){event.preventDefault();last?.focus();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
@@ -206,7 +206,10 @@ function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase}:O
     {peakAward.award.decoration&&<div>{peakAward.award.decoration.rarity}品陳設：{peakAward.award.decoration.label}</div>}
     <small>顯示名次對應獎勵；實際發放以站內信為準。</small></>:
    info==="reward"&&reward?<><strong>{reward.mine?"維持目前名次可獲得":`第 ${reward.place} 名・預期獎勵`}</strong><div className="farm-rank-award-items">{rankRewardPreviewDisplay(reward.award,reward.snapshot).map(item=><span key={item.name}>{item.name} ×{item.quantity}</span>)}</div><small>以結算結果為準，由站內信發放。</small></>:info==="own"?
-    (isPeak?<><strong>{peak?.mine?`我的永久名次：第 ${peak.mine.place} 名`:"尚未達成"}</strong>{peak?.mine&&<div>達成日期：{date(peak.mine.earnedAt)}</div>}</>:
+    (isPeak?<><strong>{peak?.mine?`我的永久名次：第 ${peak.mine.place} 名`:"尚未達成"}</strong>{peak?.mine&&<>
+      <div>達成日期：{date(peak.mine.earnedAt)}</div>
+      {sharedInboxHref&&<a href={sharedInboxHref} target="_top">前往站內信查看登峰獎勵</a>}
+    </>}</>:
     <><strong>{own?.place!=null?`我的名次：第 ${own.place} 名`:"尚未上榜"}</strong>
      {rank?.period?.settled&&<small>已結算</small>}
      {own?.score!=null&&<div>我的積分：{score(own.score)}</div>}

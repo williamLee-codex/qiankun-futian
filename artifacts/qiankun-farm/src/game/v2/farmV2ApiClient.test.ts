@@ -16,6 +16,23 @@ function fetchWithSession(response: object) {
 }
 
 describe("Farm V2 API contract", () => {
+  it("keeps the merit donation request ID across a mismatched receipt and retry", async () => {
+    const ids: string[] = [];
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(session)).mockImplementation(async (_url, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      const id = new Headers(init.headers).get("x-request-id")!;
+      expect(body.requestId).toBe(id);
+      ids.push(id);
+      return Response.json({ status: "committed", requestId: ids.length === 1 ? "wrong" : id, coins: body.amount });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createFarmV2Api({ baseUrl: "https://example.test/api", launchToken: "token" });
+    await expect(api.meritTransport.commit({ kind: "donateMerit", amount: 500 })).rejects.toThrow("MERIT_RESPONSE_INVALID");
+    await expect(api.meritTransport.commit({ kind: "donateMerit", amount: 500 })).resolves.toMatchObject({ status: "committed" });
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
   it("reads mountain state through the authenticated GET without issuing a workshop mutation", async () => {
     const state = { merit: "0", mountains: [] };
     const fetchMock = fetchWithSession(Response.json(state));
