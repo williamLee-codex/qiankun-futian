@@ -28,4 +28,13 @@ Artifact SHA-256 (local fixture only; do not use as production migration):
 - verify.mjs: 378acee7d4cb80946c15843030c5948938ae28a652662a9f570669924ba8f5bc
 - isolated execution log: c3ae0adf7f1b2575917cbe94f3f165009303c0eea811f8b15ad24e2256231ebc
 
-Remaining gates: multi-connection concurrent claims in standalone Postgres, exact full trigger/RLS/grant parity, maintenance scheduling, authenticated candidate browser HTTP claim, environment and temporary credential cleanup. This is real SQL transaction verification, not a release authorization. No formal deployment or production database mutation performed.
+Remaining gates: exact full trigger/RLS/grant parity, maintenance scheduling, authenticated candidate browser HTTP claim, environment and temporary credential cleanup. This is real SQL transaction verification, not a release authorization. No formal deployment or production database mutation performed.
+
+## Native PostgreSQL concurrency supplement
+
+Native PostgreSQL 17.12, listening only on 127.0.0.1, fresh synthetic fixture. Two independent PostgreSQL client connections issued the same `public.inbox_action('claim', ...)` concurrently. The first held its transaction open; after 300ms the second remained blocked. After the first committed, the second returned `claim_not_required`. Final balances and receipts: 300 coins, 5 free crystals, exactly one Core ledger entry and one reward grant. Server stopped and successful temporary database removed. No remote DB changes.
+
+Raw output: `PASS two independent PostgreSQL connections: second claim waited for first commit, then claim_not_required, exactly 300 coins / 5 free crystals / one grant`.
+
+Native harness SHA-256: 4c901d93b94f4995a3be47a91e8a54705bdd2a0a954b1ad3a8fb9bfe9a15eb69.
+Native log SHA-256: cee0309e8bd4b5a8eafc940dbfb067ebd8aeef78e5d9d59755976a7cb7bd9a8c.
