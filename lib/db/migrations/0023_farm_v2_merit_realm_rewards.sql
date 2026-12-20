@@ -169,4 +169,6 @@ BEGIN
   VALUES (p_user, p_request, p_coins, p_coins, v_month, v_carry, p_at, v_receipt);
   RETURN v_receipt;
 END; $$;
+REVOKE ALL ON FUNCTION public.farm_v2_merit_donate(uuid,uuid,integer,timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.farm_v2_merit_donate(uuid,uuid,integer,timestamptz) TO farm_v2_runtime;
 COMMIT;
