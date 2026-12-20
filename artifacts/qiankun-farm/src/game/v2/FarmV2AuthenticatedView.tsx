@@ -133,11 +133,13 @@ export function FarmV2AuthenticatedView(props: {
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [meritEnabled, setMeritEnabled] = useState(false);
+  const [rankReadEnabled, setRankReadEnabled] = useState(false);
   useEffect(() => {
     let active = true;
     setMeritEnabled(false);
-    if (firstPurchaseApi) void firstPurchaseApi.readMeritCapability().then(enabled => {
-      if (active) setMeritEnabled(enabled);
+    setRankReadEnabled(false);
+    if (firstPurchaseApi) void firstPurchaseApi.readHallCapabilities().then(flags => {
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi]);
@@ -206,6 +208,12 @@ export function FarmV2AuthenticatedView(props: {
   const potInboxButton = useRef<HTMLButtonElement>(null);
   const cultivationInboxButton = useRef<HTMLButtonElement | null>(null);
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
+  const sharedInboxHref = (() => {
+    if (!embeddedFarm || window.location.origin === "null") return undefined;
+    try { return window.parent.location.origin === window.location.origin ? "/inbox" as const : undefined; }
+    catch { return undefined; }
+  })();
+  const liveRank = rankReadEnabled ? firstPurchaseApi?.rankTransport : undefined;
   useEffect(() => {
     if (!embeddedFarm) return;
     const restore = (event: MessageEvent) => {
@@ -908,7 +916,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={meritTransport ? {...hallInteriors, merit: back => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : hallInteriors} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}

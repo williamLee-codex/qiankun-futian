@@ -1,3 +1,4 @@
+import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
@@ -416,6 +417,8 @@ export function createFarmV2Api(input: {
         : [];
     });
   return {
+    rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    readHallCapabilities: () => request<{merit?:boolean;rankRead?:boolean}>("farm/v2/capabilities","GET"),
     readMeritCapability: async () => (await request<{merit?:boolean}>("farm/v2/capabilities", "GET"))?.merit === true,
     meritTransport: {
       state: () => request<MeritWorkshopSnapshot>("farm/v2/merit", "GET"),
