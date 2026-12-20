@@ -63,13 +63,18 @@ describe("功德殿 donation", () => {
   });
 
   it("counts this month's coins separately from the lifetime merit", () => {
-    const totals = meritTotals([donation(100, at - 86400000), donation(50, at - 1000)]);
+    const totals = meritTotals([donation(100, at - 86400000), donation(50, at - 1000)], at);
     expect(totals.merit).toBe(150);
     expect(totals.monthCoins).toBe(150);
   });
 });
 
 describe("功德殿 state", () => {
+  it("resets monthly coins without resetting lifetime merit", () => {
+    const january = Date.UTC(2027, 0, 1);
+    expect(meritState({ donations: [donation(600)], mountains: [], at: january })).toMatchObject({ merit: "600", month: "2027-01-01", monthCoins: "0" });
+    expect(meritState({ donations: [], mountains: [], at: january })).toMatchObject({ month: "2027-01-01", monthCoins: "0" });
+  });
   it("reports mountains, medals and history from the ledger", () => {
     const state = meritState({ donations: [donation(600)], mountains: [{ species: 2, plantedAt: at }], at });
     expect(state.merit).toBe("600");
