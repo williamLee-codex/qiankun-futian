@@ -313,9 +313,12 @@ export function createFarmV2Api(input: {
     // A previously unacknowledged old Mystic request keeps its original ID.
     const terraceWrite=method==="POST" && terrace664PostPath(path);
     const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
+    const meritCommand = body as {kind?: string; amount?: number; species?: number} | undefined;
+    const meritWrite = method === "POST" && path === "farm/v2/merit" && (meritCommand?.kind === "donateMerit" || meritCommand?.kind === "plantMountain");
+    const meritBody = meritWrite ? {...body as Record<string,unknown>, requestId: undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? body]);
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? meritBody ?? body]);
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
@@ -326,7 +329,7 @@ export function createFarmV2Api(input: {
     const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃"
       : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : terraceBody ? {...terraceBody,requestId} : body;
+      ? { requestId } : terraceBody ? {...terraceBody,requestId} : meritBody ? {...meritBody,requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -348,6 +351,10 @@ export function createFarmV2Api(input: {
         });
         const result = await decode<T>(response);
         if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
+        if (meritWrite) {
+          const receipt = result as {status?: unknown; requestId?: unknown; coins?: unknown; species?: unknown} | null;
+          if (receipt?.status !== "committed" || (meritCommand?.kind === "donateMerit" ? receipt.requestId !== requestId || receipt.coins !== meritCommand.amount : receipt.species !== meritCommand?.species)) throw new Error("MERIT_RESPONSE_INVALID");
+        }
         if (method === "POST" && requestId) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
         if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
@@ -391,7 +398,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
-          !terraceWrite && error instanceof FarmV2ApiError &&
+          !terraceWrite && !meritWrite && error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
