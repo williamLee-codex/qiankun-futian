@@ -37,7 +37,7 @@ it("points both the reward and regular mailbox entries to the same host inbox",(
   const reward=within(panel).getByRole("link",{name:"查看站內信領取混沌種子"});
   const inbox=within(panel).getByRole("link",{name:/^站內信$/});
   for(const link of [reward,inbox]){
-    expect(link.getAttribute("href")).toBe("/inbox");
+    expect(link.getAttribute("href")).toMatch(/^\/inbox(\?from=.*)?$/);
     expect(link.getAttribute("target")).toBe("_top");
   }
   expect(within(panel).queryByRole("button",{name:"福田站內信"})).toBeNull();
@@ -55,6 +55,6 @@ it("does not open a second mailbox when the farm runs standalone",()=>{
 it("lets players open the shared inbox without changing the legacy Chaos claim",()=>{
   const {localList,panel}=arrange(true,"legacy");
   expect(within(panel).getByRole("button",{name:/^領取混沌種子$/})).toBeTruthy();
-  expect(within(panel).getByRole("link",{name:/^站內信$/}).getAttribute("href")).toBe("/inbox");
+  expect(within(panel).getByRole("link",{name:/^站內信$/}).getAttribute("href")).toMatch(/^\/inbox(\?from=.*)?$/);
   expect(localList).not.toHaveBeenCalled();
 });

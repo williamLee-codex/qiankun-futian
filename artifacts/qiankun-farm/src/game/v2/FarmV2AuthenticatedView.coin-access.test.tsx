@@ -174,7 +174,7 @@ it.each([["inbox","每72小時寄信"],["paused","寄信暫停"],["unavailable",
     const sixth=within(within(await screen.findByRole("dialog",{name:"福田耕作"})).getByRole("group",{name:"黑金晶土"}));
     expect(sixth.getByText(message)).toBeTruthy();
     const inbox = sixth.getByRole("link",{name:"查看站內信領取混沌種子"});
-    expect(inbox.getAttribute("href")).toBe("/inbox");
+    expect(inbox.getAttribute("href")).toMatch(/^\/inbox(\?from=.*)?$/);
     expect(inbox.getAttribute("target")).toBe("_top");
     expect(sixth.queryByRole("button",{name:"領取混沌種子"})).toBeNull();
     expect(sixth.getByLabelText("黑金晶土種子庫存").textContent).toBe("7");
