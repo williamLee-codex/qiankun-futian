@@ -1,9 +1,8 @@
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
-import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { mountFarmTerraceRandomMatch } from "./farm-v2-terrace-random-match";
 import { mountFarmTerraceAutoHunt } from "./farm-v2-terrace-auto-hunt";
-import { mountFarmTerraceTeamCreate } from "./farm-v2-terrace-team-create";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -346,20 +345,44 @@ mountFarmTerraceGridQuests(router);
 // The authority issues the approved native transactions; the route still owns
 // identity, shape and the env gate, so a missing authority stays a 503.
 mountFarmTerraceGridWrites(router, createTerraceGridAuthority((text, params) => pool.query(text, params as never)));
-// 建隊加入: the week the player saw must still be the live week, so a stale
-// screen cannot join the next week's seats under the previous week's request.
-mountFarmTerraceTeamJoin(router, {
-  enabled: () => process.env.FARM_V2_TERRACE_TEAM_JOIN_ENABLED === "1",
-  run: async command => {
-    const { rows } = await pool.query(
-      `select case when c.week_key <> $4::date
-         then jsonb_build_object('status','unconfirmed','seat',null,'notice','')
-         else farm_v2_terrace.team_join_request_at($1::uuid,$2::uuid,$3::text,statement_timestamp()) end as result
-         from farm_v2_terrace.clock_at(statement_timestamp()) c`,
-      [command.teamId, command.actorId, command.requestId, command.week]);
-    return (rows[0] as { result?: unknown } | undefined)?.result;
-  },
-});
+router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(process.env.FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED!=="1"){
+    res.status(404).json({error:"FARM_TERRACE_TEAM_JOIN_CLOSED"});return;
+  }
+  const body=req.body;
+  if(hasUnexpectedTerraceQuery(req) || !body || Array.isArray(body) ||
+     Object.keys(body).length!==1 || !Object.hasOwn(body,"teamId") ||
+     typeof body.teamId!=="string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.teamId) ||
+     !/^[A-Za-z0-9._:-]{1,120}$/.test(req.header("x-request-id")??"")){
+    res.status(400).json({error:"FARM_TERRACE_TEAM_INVALID_INTENT"});return;
+  }
+  next();
+},authorizedRoute(async(req,res)=>{
+  const actor=String(res.locals.authenticatedUserId);
+  const access=farmAuthorityContext.getStore();
+  if(res.locals.authenticatedAppId!=="qiankun-futian" || !access || access.userId!==actor){
+    res.status(403).json({error:"FARM_TERRACE_TEAM_IDENTITY_REQUIRED"});return;
+  }
+  try {
+    const {rows}=await pool.query(
+      "select farm_v2_terrace.join_direct_friend_team_v1($1::uuid,$2::uuid,$3::text,$4::uuid) as result",
+      [actor,access.operationId,req.header("x-request-id"),req.body.teamId]);
+    const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
+    if(value?.status==="joined" && typeof value.teamId==="string" &&
+       value.teamId===req.body.teamId.toLowerCase() && typeof value.week==="string" &&
+       /^\d{4}-\d{2}-\d{2}$/.test(value.week) && Number.isInteger(value.seat) && Number(value.seat)>=1 && Number(value.seat)<=50) {
+      res.json({status:"joined",teamId:value.teamId,week:value.week,seat:value.seat});return;
+    }
+    if(value?.status==="identity_required" || value?.status==="not_eligible"){
+      res.status(403).json({error:"FARM_TERRACE_TEAM_REQUIREMENTS_NOT_MET"});return;
+    }
+    if(["team_full","team_limit","weekly_closed","already_member_or_used"].includes(String(value?.status))){
+      res.status(409).json({error:"FARM_TERRACE_TEAM_JOIN_NOT_AVAILABLE",status:value?.status});return;
+    }
+  } catch { /* The original operation ID is safe to retry; do not expose SQL details. */ }
+  res.status(503).json({error:"FARM_TERRACE_TEAM_JOIN_UNCONFIRMED"});
+}));
 mountFarmTerraceRandomMatch(router, {
   enabled: () => process.env.FARM_V2_TERRACE_RANDOM_MATCH_ENABLED === "1",
   run: async command => {
@@ -387,15 +410,43 @@ mountFarmTerraceAutoHunt(router, {
     return (rows[0] as { result?: unknown } | undefined)?.result;
   },
 });
-mountFarmTerraceTeamCreate(router, {
-  enabled: () => process.env.FARM_V2_TERRACE_TEAM_CREATE_ENABLED === "1",
-  run: async command => {
-    const { rows } = await pool.query(
-      `select farm_v2_terrace.create_team_atomic_at($1::uuid,$2::text,$3::uuid,statement_timestamp()) as result`,
-      [command.actorId, command.requestId, command.teamId]);
-    return (rows[0] as { result?: unknown } | undefined)?.result;
-  },
-});
+router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(process.env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED!=="1"){
+    res.status(404).json({error:"FARM_TERRACE_TEAM_CREATE_CLOSED"});return;
+  }
+  const body=req.body;
+  if(hasUnexpectedTerraceQuery(req) || !body || Array.isArray(body) ||
+     Object.keys(body).length!==2 || !Object.hasOwn(body,"name") || !Object.hasOwn(body,"badge") ||
+     typeof body.name!=="string" || !body.name.length ||
+     !Number.isInteger(body.badge) || body.badge<1 || body.badge>24 ||
+     !/^[A-Za-z0-9._:-]{1,120}$/.test(req.header("x-request-id")??"")){
+    res.status(400).json({error:"FARM_TERRACE_TEAM_INVALID_INTENT"});return;
+  }
+  next();
+},authorizedRoute(async(req,res)=>{
+  const actor=String(res.locals.authenticatedUserId);
+  const access=farmAuthorityContext.getStore();
+  if(res.locals.authenticatedAppId!=="qiankun-futian" || !access || access.userId!==actor){
+    res.status(403).json({error:"FARM_TERRACE_TEAM_IDENTITY_REQUIRED"});return;
+  }
+  try {
+    const {rows}=await pool.query(
+      "select farm_v2_terrace.create_ordinary_team_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::smallint) as result",
+      [actor,access.operationId,req.header("x-request-id"),req.body.name,req.body.badge]);
+    const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
+    if(value?.status==="created" && typeof value.teamId==="string" &&
+       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value.teamId) &&
+       typeof value.week==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value.week) && value.charged===88){
+       res.json({status:"created",teamId:value.teamId,week:value.week,charged:88});return;
+    }
+    if(value?.status==="identity_required"){res.status(403).json({error:"FARM_TERRACE_TEAM_IDENTITY_REQUIRED"});return;}
+    if(["name_unverified","name_taken","team_limit","already_created","weekly_closed","insufficient_farm_coins"].includes(String(value?.status))){
+      res.status(409).json({error:"FARM_TERRACE_TEAM_CREATE_NOT_AVAILABLE",status:value?.status});return;
+    }
+  } catch { /* Recover under the same durable ID; no wallet or SQL details in errors. */ }
+  res.status(503).json({error:"FARM_TERRACE_TEAM_CREATE_UNCONFIRMED"});
+}));
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
