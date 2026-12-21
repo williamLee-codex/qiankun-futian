@@ -14,10 +14,7 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qia
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
 import { readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
-import {
-  readFarmCoinBalances,
-  transferFarmCoins,
-} from "../lib/farm-v2-bank-http";
+import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, transferFarmCoins } from "../lib/farm-v2-bank-http";
 import { farmAuthorityContext } from "../lib/farm-v2-authority-context";
 import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
@@ -489,12 +486,48 @@ router.get("/farm/v2/wallet", async (_req, res, next) => {
 router.post("/farm/v2/wallet/transfer", async (req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
+    const receipt = await transferFarmCoins(
+      String(res.locals.authenticatedUserId),
+      String(req.header("x-request-id") ?? ""),
+      req.body?.direction,
+      req.body?.amount,
+    );
+    if (receipt?.locked === true || receipt?.status === "pending")
+      return res.status(503).json({ error: "FARM_TRANSFER_PENDING" });
+    if (receipt?.settled === false && receipt?.status === "failed") {
+      const error = receipt.reason === "farm_insufficient" ? "FARM_COIN_INSUFFICIENT"
+        : receipt.reason === "central_insufficient" ? "INSUFFICIENT_FUNDS"
+        : receipt.reason === "balance_limit" ? "FARM_COIN_BALANCE_LIMIT"
+        : "FARM_TRANSFER_RECONCILIATION_REQUIRED";
+      return res.status(409).json({ error });
+    }
+    if (typeof receipt?.transferId !== "string" || receipt?.settled === false)
+      return res.status(503).json({ error: "FARM_TRANSFER_PENDING" });
+    res.json(receipt);
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/farm/v2/wallet/transfer/status", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
     res.json(
-      await transferFarmCoins(
+      await readFarmTransferStatus(
         String(res.locals.authenticatedUserId),
-        String(req.header("x-request-id") ?? ""),
-        req.body?.direction,
-        req.body?.amount,
+        String(req.header("x-request-id") ?? req.body?.requestId ?? ""),
+      ),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/farm/v2/wallet/transfer/settle", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(
+      await settleFarmTransfer(
+        String(res.locals.authenticatedUserId),
+        String(req.header("x-request-id") ?? req.body?.requestId ?? ""),
       ),
     );
   } catch (error) {
