@@ -35,6 +35,7 @@ import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
+import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
 import { runFarmV2RankMailSweep, runFarmV2RankSettlementStatus } from "../lib/farm-v2-rank-mail-sweep";
 import { mountFarmFriendBatchCandidate } from "./farm-v2-friend-batch-candidate";
 import { createFriendBatchMountDeps } from "../lib/farm-v2-friend-batch-mount";
@@ -190,6 +191,11 @@ router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
   }
   res.json({ ordinary: result[0], crystal: result[1] });
 });
+router.get("/farm/v2/terrace/auto-hunt/sweep", createFarmTerraceAutoSweep(async () => {
+  const { rows } = await pool.query(TERRACE_AUTO_SWEEP_SQL);
+  if (rows.length !== 1) throw new Error("FARM_TERRACE_AUTO_SWEEP_RESULT_MISSING");
+  return rows[0]?.result;
+}));
 router.get("/farm/v2/rank-settlement/sweep", async (req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
