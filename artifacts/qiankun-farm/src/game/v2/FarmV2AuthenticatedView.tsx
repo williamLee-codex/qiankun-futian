@@ -1,3 +1,4 @@
+import { buildInboxHref } from "./farmInboxHref";
 import {isAndroidFarmClient,useAndroidFarmBack} from "./farmAndroidBack";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
 import "./farmHarvestReceipt.css";
@@ -210,7 +211,7 @@ export function FarmV2AuthenticatedView(props: {
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
   const sharedInboxHref = (() => {
     if (!embeddedFarm || window.location.origin === "null") return undefined;
-    try { return window.parent.location.origin === window.location.origin ? "/inbox" as const : undefined; }
+    try { return window.parent.location.origin === window.location.origin ? buildInboxHref({pathname:window.location.pathname,embedded:true,referrer:document.referrer,origin:window.location.origin}) : undefined; }
     catch { return undefined; }
   })();
   const liveRank = rankReadEnabled ? firstPurchaseApi?.rankTransport : undefined;
