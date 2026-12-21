@@ -9,12 +9,13 @@ function call(body: unknown, opts: { header?: string; query?: Record<string, str
   const seen: RandomMatchCommand[] = [];
   const handler = createFarmTerraceRandomMatch(() => true, async (c) => { seen.push(c); return run(c); });
   const out: { code: number; body: unknown } = { code: 200, body: undefined };
-  const res = {
+  const res: any = {
     locals: { authenticatedUserId: opts.actorId === undefined ? actor : opts.actorId, authenticatedAppId: opts.appId ?? "qiankun-futian" },
     setHeader() {}, status(code: number) { out.code = code; return res; }, json(b: unknown) { out.body = b; return res; },
   };
   const req = { method: "POST", body, query: opts.query ?? {}, header: (n: string) => (n === "x-request-id" ? opts.header : undefined) };
-  return handler(req as never, res as never, (() => {}) as never).then(() => ({ ...out, seen }));
+  const invoke = handler as unknown as (a: unknown, b: unknown, c: unknown) => Promise<void>;
+  return invoke(req, res, () => {}).then(() => ({ ...out, seen }));
 }
 
 const valid = { requestId: "req-1", scope: { week } };
@@ -49,7 +50,7 @@ describe("隨機配隊路由", () => {
   it("reports an unconfirmed or failed authority as unavailable, never as a seat", async () => {
     const handler = createFarmTerraceRandomMatch(() => true, async () => { throw new Error("boom"); });
     const out: { code: number; body: unknown } = { code: 200, body: undefined };
-    const res = {
+    const res: any = {
       locals: { authenticatedUserId: actor, authenticatedAppId: "qiankun-futian" },
       setHeader() {}, status(c: number) { out.code = c; return res; }, json(b: unknown) { out.body = b; return res; },
     };
@@ -61,7 +62,7 @@ describe("隨機配隊路由", () => {
   it("passes the isolation guard through instead of inventing a seat", async () => {
     const handler = createFarmTerraceRandomMatch(() => true, async () => ({ status: "isolation_required", seat: null, notice: "需在隔離環境執行" }));
     const out: { code: number; body: unknown } = { code: 200, body: undefined };
-    const res = {
+    const res: any = {
       locals: { authenticatedUserId: actor, authenticatedAppId: "qiankun-futian" },
       setHeader() {}, status(c: number) { out.code = c; return res; }, json(b: unknown) { out.body = b; return res; },
     };
