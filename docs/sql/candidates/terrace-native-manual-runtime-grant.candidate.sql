@@ -17,6 +17,7 @@ END $preflight$;
 CREATE OR REPLACE FUNCTION farm_v2_terrace.commit_primary_manual_attempt_v1(
  p_actor uuid,p_attempt uuid,p_request text,p_team uuid,p_week date,p_layer smallint,p_slot smallint
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $manual$
+DECLARE receipt jsonb;
 BEGIN
  IF session_user<>'farm_v2_runtime' OR p_actor IS NULL OR p_attempt IS NULL OR p_request IS NULL
  OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_request LIKE 'auto-hunt:v1:%'
@@ -33,7 +34,22 @@ BEGIN
  -- Verify the exact passed operation, including its OPEN Core row, before
  -- the canonical writer may return a receipt or acquire a mutation scope.
  PERFORM farm_v2_terrace.lock_primary_core_paid_permit_v1(p_actor,p_request,p_attempt);
- RETURN farm_v2_terrace.commit_private_primary_tap_v1(p_actor,p_request,p_team,p_week,p_layer,p_slot,false);
+ receipt:=farm_v2_terrace.commit_private_primary_tap_v1(p_actor,p_request,p_team,p_week,p_layer,p_slot,false);
+ IF receipt->>'status'='ok' THEN
+  -- Flush the verified source checks as the definer, after the tap receipt
+  -- exists and before returning to the restricted runtime role at COMMIT.
+  SET CONSTRAINTS farm_v2_terrace.personal_score_receipt_scope,
+   farm_v2_terrace.native_primary_amplification_after_receipt,
+   farm_v2_terrace.native_layer_clear_receipt_v1,
+   farm_v2_terrace.native_mark_effects_verified_after_receipt,
+   terrace_chest.native_chest_tap_source_at_commit IMMEDIATE;
+  SET CONSTRAINTS farm_v2_terrace.personal_score_receipt_scope,
+   farm_v2_terrace.native_primary_amplification_after_receipt,
+   farm_v2_terrace.native_layer_clear_receipt_v1,
+   farm_v2_terrace.native_mark_effects_verified_after_receipt,
+   terrace_chest.native_chest_tap_source_at_commit DEFERRED;
+ END IF;
+ RETURN receipt;
 END $manual$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.commit_primary_manual_attempt_v1(uuid,uuid,text,uuid,date,smallint,smallint)
  FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
