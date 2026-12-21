@@ -124,6 +124,9 @@ export type TerraceTransport = {
   join?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   /** Random team match. Same request-id and scope rules as join. */
   match?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /** 自動開荒 status and switch. The switch is a mutation and keeps a request id. */
+  autoStatus?(input: { teamId: string; week: string }): Promise<unknown>;
+  autoToggle?(input: { requestId: string; teamId: string; week: string; enabled: boolean }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };

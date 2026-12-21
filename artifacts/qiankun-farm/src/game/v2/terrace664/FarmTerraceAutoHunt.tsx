@@ -18,7 +18,8 @@ export type FarmTerraceAutoHuntProps = {
  */
 export function FarmTerraceAutoHunt({ view, busy = false, onToggle }: FarmTerraceAutoHuntProps) {
   const ready = view.state === "ready";
-  const canToggle = ready && view.entitled && Boolean(onToggle) && !busy;
+  // Turning it off is always allowed, even after the entitlement lapses.
+  const canToggle = ready && (view.enabled || view.entitled) && Boolean(onToggle) && !busy;
   const label = view.enabled ? "停用自動開荒" : "啟用自動開荒";
   const status = view.state === "loading" ? "正在讀取權益…"
     : view.state === "unavailable" ? "自動開荒服務尚未開放。"

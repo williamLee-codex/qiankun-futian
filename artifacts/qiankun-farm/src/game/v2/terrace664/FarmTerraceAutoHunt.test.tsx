@@ -29,6 +29,15 @@ describe("自動開荒開關", () => {
     expect((screen.getByRole("button", { name: "啟用自動開荒" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("still allows turning it off after the entitlement lapses", () => {
+    const onToggle = vi.fn();
+    render(<FarmTerraceAutoHunt view={{ ...ready, entitled: false, enabled: true }} onToggle={onToggle} />);
+    const button = screen.getByRole("button", { name: "停用自動開荒" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
   it("refuses to enable while the service is not open or a call is in flight", () => {
     const { rerender } = render(<FarmTerraceAutoHunt view={{ ...ready, state: "unavailable" }} onToggle={() => {}} />);
     expect((screen.getByRole("button", { name: "啟用自動開荒" }) as HTMLButtonElement).disabled).toBe(true);

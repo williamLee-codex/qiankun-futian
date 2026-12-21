@@ -19,6 +19,7 @@ const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot
 
 export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
 export const TERRACE_664_MATCH_PATH = "farm/v2/terrace/team/match";
+export const TERRACE_664_AUTO_PATH = "farm/v2/terrace/team/auto";
 
 export function terrace664PostPath(path:string) {
   return path===TERRACE_664_JOIN_PATH ||
@@ -82,6 +83,12 @@ export function terrace664Transport(
       const context={week:scope.week};
       return send(TERRACE_664_MATCH_PATH,JSON.stringify(["team/match",context]),{scope:context},requestId);
     },
+    autoStatus: ({ teamId, week }) => {
+      const query = new URLSearchParams({ teamId, week }).toString();
+      return request(`${TERRACE_664_AUTO_PATH}?${query}`, "GET");
+    },
+    autoToggle: ({ requestId, teamId, week, enabled }) =>
+      send(TERRACE_664_AUTO_PATH, JSON.stringify(["team/auto", teamId, week, enabled]), {enabled, scope:{teamId, week}}, requestId),
     boards: () => request(`${TERRACE_664_BASE}/boards`, "GET"),
     quests: () => request(`${TERRACE_664_BASE}/quests`, "GET"),
   };
