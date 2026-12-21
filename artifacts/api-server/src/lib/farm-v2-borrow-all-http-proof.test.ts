@@ -141,4 +141,36 @@ describe("borrow-all disposable HTTP entry",()=>{
   expect(h.mutate.mock.calls[0][0].requestId).toMatch(/^farm-borrow-all:/);
   expect(h.mutate).toHaveBeenCalledTimes(1);
  });
+ it("reopens the same plan for a repeated request id without a second debit",async()=>{
+  const first=await call(); const body=await first.json();
+  expect(first.status).toBe(200);
+  const debits=h.mutate.mock.calls.length;
+  const again=await call(); const againBody=await again.json();
+  expect(again.status).toBe(200);
+  expect(againBody).toEqual(body);
+  expect(h.mutate.mock.calls.length).toBe(debits);
+ });
+
+ it("never settles assets from a GET, whether or not a plan exists",async()=>{
+  const before=await fetch(origin+"/farm/v2/friends/borrow-all-proof",{
+    method:"GET",headers:{authorization:"Bearer 1","x-request-id":h.key}});
+  expect(before.status).toBe(405);
+  expect(h.mutate.mock.calls.length).toBe(0);
+  expect(holder.size).toBe(0);
+  const started=await call(); expect(started.status).toBe(200);
+  const debits=h.mutate.mock.calls.length;
+  const after=await fetch(origin+"/farm/v2/friends/borrow-all-proof",{
+    method:"GET",headers:{authorization:"Bearer 1","x-request-id":h.key}});
+  expect(after.status).toBe(405);
+  expect(h.mutate.mock.calls.length).toBe(debits);
+ });
+
+ it("keeps one settlement when two starts race on the same request id",async()=>{
+  const [a,b]=await Promise.all([call(),call()]);
+  const [x,y]=await Promise.all([a.json(),b.json()]);
+  expect(a.status).toBe(200); expect(b.status).toBe(200);
+  expect(x).toEqual(y);
+  expect(x).toMatchObject({status:"complete",successful:1});
+  expect(h.mutate.mock.calls.length).toBe(1);
+ });
 });
