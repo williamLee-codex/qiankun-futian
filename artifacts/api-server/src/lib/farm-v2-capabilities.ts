@@ -16,11 +16,15 @@ export type FarmV2Capabilities = {
   merit: boolean;
   meritDonation: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; grid664: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; grid664: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
 const enabled = (value: unknown) => value === "1";
+
+export function farmTerraceOrdinaryCreateEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  return enabled(env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED);
+}
 
 export function readFarmV2Capabilities(
   env: Readonly<Record<string, string | undefined>>,
@@ -45,6 +49,7 @@ export function readFarmV2Capabilities(
       fruitShop: enabled(env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED),
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
+      teamCreate: farmTerraceOrdinaryCreateEnabled(env),
     },
     harvest: {
       manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),
