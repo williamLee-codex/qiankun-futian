@@ -250,7 +250,9 @@ export function FarmV2AuthenticatedView(props: {
   // The host serves the shared mailbox under the same origin. Do not forward
   // credentials or depend on a message listener to navigate to it.
   const sharedInboxHref = embeddedFarm && window.location.origin !== "null"
-    ? buildInboxHref({ pathname: window.location.pathname, search: window.location.search })
+    ? buildInboxHref({ pathname: window.location.pathname, search: window.location.search,
+        embedded: embeddedFarm, referrer: typeof document === "undefined" ? null : document.referrer,
+        origin: window.location.origin })
     : undefined;
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
