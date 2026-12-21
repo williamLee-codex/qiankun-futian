@@ -122,6 +122,8 @@ export type TerraceTransport = {
    * truth instead of offering a button that cannot work.
    */
   join?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /** Random team match. Same request-id and scope rules as join. */
+  match?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };

@@ -18,6 +18,7 @@ const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot
   "already_joined","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]);
 
 export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
+export const TERRACE_664_MATCH_PATH = "farm/v2/terrace/team/match";
 
 export function terrace664PostPath(path:string) {
   return path===TERRACE_664_JOIN_PATH ||
@@ -75,6 +76,11 @@ export function terrace664Transport(
       if(!scope?.teamId || !scope.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
       const context={teamId:scope.teamId,week:scope.week};
       return send(TERRACE_664_JOIN_PATH,JSON.stringify(["team/join",context]),{scope:context},requestId);
+    },
+    match: ({ requestId, scope }) => {
+      if(!scope?.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
+      const context={week:scope.week};
+      return send(TERRACE_664_MATCH_PATH,JSON.stringify(["team/match",context]),{scope:context},requestId);
     },
     boards: () => request(`${TERRACE_664_BASE}/boards`, "GET"),
     quests: () => request(`${TERRACE_664_BASE}/quests`, "GET"),

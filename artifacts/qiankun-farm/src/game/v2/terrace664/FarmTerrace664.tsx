@@ -207,6 +207,16 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
     await read();
   }) : undefined;
 
+  const [matchStatus, setMatchStatus] = useState("");
+
+  const matchTeam = transport.match ? () => run(async () => {
+    try {
+      const outcome = parseJoinOutcome(await transport.match!({ requestId: crypto.randomUUID(), scope }));
+      setMatchStatus(outcome.status);
+      await read();
+    } catch { setMatchStatus("配隊結果未確認，請以同一筆重試。"); }
+  }) : undefined;
+
   const openBoards = () => run(async () => {
     if (!boards) setBoards(parseBoards(await transport.boards()));
   });
@@ -414,6 +424,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
       onJoin={joinTeam}
       joining={busy}
       status={joinStatus}
+      onMatch={matchTeam}
+      matching={busy}
+      matchStatus={matchStatus}
     />}
     {tab === "rules" && <TiangongRulesPanel/>}
     </TiangongSceneBackdrop>
