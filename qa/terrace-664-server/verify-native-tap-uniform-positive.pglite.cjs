@@ -1,5 +1,5 @@
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {PGlite}=require(process.argv[2]);const t02=process.argv[3]==='--t02';const read=p=>fs.readFileSync(p,'utf8');
+const {PGlite}=require(process.argv[2]);const t02=process.argv[3]==='--t02',auto=process.argv[3]==='--auto';const read=p=>fs.readFileSync(p,'utf8');
 const old=p=>cp.execFileSync('git',['show','a1c9a92b:'+p],{encoding:'utf8'});
 const migration=(x,version='current')=>(version==='exact'?old:read)('deploy/farm-v2-api/migrations/terrace-'+x+'-v1-up.sql');
 const c='docs/sql/candidates/', m='artifacts/api-server/scripts/dev/platform-fixtures/supabase/migrations/';
@@ -31,7 +31,15 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  }
  for(const x of ['private-mark-effects','private-amplification','private-primary-tap']) await d.exec(migration(x));
  await d.exec(migration('private-native-interaction','exact'));
+ if(auto){
+  await d.exec("create table core.wallets(id uuid primary key,user_id uuid);create table core.wallet_ledgers(id uuid primary key default gen_random_uuid(),wallet_id uuid,currency_type text,entry_type text,amount bigint);");
+  await d.exec(read(m+'0125_farm_v2_paid_auth_identity.sql')+read(m+'0143_dual_crystal_pools.sql'));
+  for(const x of ['0017_farm_v2_terrace_auto_hunt_purchase','0019_farm_v2_terrace_native_auto_hunt_opt_in','terrace-native-auto-paid-qualification'])
+   await d.exec(read(c+x+'.candidate.sql'));
+  await d.exec(read('qa/terrace-fixed-preview/auto-hunt-daily-clock.sql'));
+ }
  for(const x of ['terrace-native-friend-power-source','terrace-native-primary-core-permit','terrace-native-locked-base-power','terrace-native-primary-effect-resolver','terrace-native-uniform-dig-pool']) await d.exec(read(c+x+'.candidate.sql'));
+ if(auto) await d.exec(read(c+'terrace-shared-primary-entry.candidate.sql'));
  const uniform=await d.query("select n,idx,count(*)::int total from generate_series(3,5) n cross join generate_series(0,255) b cross join lateral (select farm_v2_terrace_sealed_private.uniform_talisman_index_v1(b,n) idx) v group by n,idx order by n,idx");
  for(const n of [3,4,5]) assert.deepEqual(uniform.rows.filter(x=>x.n===n&&x.idx!==null).map(x=>x.total),Array(n).fill(Math.floor(256/n)));
  await assert.rejects(d.exec('select farm_v2_terrace_sealed_private.require_dig_pool_v1()'),/POLICY_REQUIRED/);
@@ -65,6 +73,50 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  }
  await d.exec('insert into farm_v2_terrace.live_tiles_v1 values'+tiles.join(',')+';insert into farm_v2_terrace.live_tile_geometry_v1 values'+geo.join(','));
  const tap=(key,lr,sl)=>`select farm_v2_terrace.commit_private_primary_tap_v1('${a}','${key}','${t}','${w}',${lr}::smallint,${sl}::smallint,false) r`;
+ if(auto){
+  const clock=(await d.query('select week::text,day::text,reached from farm_v2_terrace.auto_hunt_daily_clock_v1(clock_timestamp())')).rows[0];
+  assert.equal(clock.reached,true,'run the live-clock proof after the Taipei daily window opens');
+  const batch=async(day=clock.day)=>(await d.query('select farm_v2_terrace.commit_paid_auto_tap_batch_v1($1,$2,$3,$4) r',[a,t,w,day])).rows[0].r;
+  assert.equal((await batch()).status,'disabled');
+  await d.exec("update farm_v2_terrace.auto_hunt_run_control_v1 set enabled=true");
+  assert.equal((await batch()).status,'not_entitled');
+  // Existing product purchase is just fixture setup: one real wallet grant and
+  // established native one-time purchase, no change or duplicate commerce test.
+  const grant=(await d.query("select public.core_wallet_apply_transaction($1,49,'crystal','credit','auto-proof-wallet','fixture_reward','auto-proof','fixture_reward',null) r",[a])).rows[0].r;
+  assert.equal(grant.result_status,'created');
+  const bought=(await d.query('select farm_v2_terrace.purchase_auto_hunt_entitlement_v1($1) r',[a])).rows[0].r;
+  assert.equal(bought.status,'purchased');
+  await d.exec('delete from public.farm_v2_authorization_attempt;delete from public.farm_v2_paid_operations;');
+  // Ledger qualification distinct from charge balance, derived by actual Core.
+  await d.query("insert into core.wallets select 'a4444444-4444-4444-8444-444444444444',id from core.users where auth_user_id=$1",[a]);
+  await d.exec("insert into core.wallet_ledgers(wallet_id,currency_type,entry_type,amount) values('a4444444-4444-4444-8444-444444444444','paid_crystal','credit',999)");
+  await d.query('insert into farm_v2_terrace.auto_hunt_team_opt_in_v1 select week,team_id,occupant_id,seated_at-interval \'1 second\',true,1 from farm_v2_terrace.team_seats_v1 where occupant_id=$1',[a]);
+  assert.equal((await batch()).status,'not_enabled');
+  await d.query('update farm_v2_terrace.auto_hunt_team_opt_in_v1 o set seated_at=s.seated_at from farm_v2_terrace.team_seats_v1 s where o.actor_id=$1 and s.occupant_id=o.actor_id',[a]);
+  const yesterday=(await d.query('select ($1::date-1)::text as day',[clock.day])).rows[0].day;
+  assert.equal((await batch(yesterday)).status,'not_due');
+  // Exact same day checkpoint: one mark already used, no unused role assists
+  // may be substituted for the two eligible scheduled primary hits.
+  await d.query('insert into farm_v2_terrace.live_seat_day_v1 values($1,$2,1,$3,1,0)',[w,t,clock.day]);
+  await d.exec("update farm_v2_terrace.auto_hunt_run_control_v1 set enabled=false");
+  assert.equal((await batch()).status,'disabled');
+  await d.exec("update farm_v2_terrace.auto_hunt_run_control_v1 set enabled=true");
+  const result=await batch();
+  assert.equal(result.status,'taps_settled');assert.equal(result.receipts.length,2);
+  for(const h of result.receipts){assert.equal(h.kind,'mark');assert.equal(h.event,null);assert.equal(h.status,'ok')}
+  assert.deepEqual((await batch()).receipts,result.receipts);
+  const proof=(await d.query(`select (select count(*)::int from farm_v2_terrace.auto_hunt_native_tap_batches_v1) batch,
+   (select count(*)::int from farm_v2_terrace.mutation_receipts_v1 where operation='tap') taps,
+   (select count(*)::int from terrace_chest.native_tap_links_v1) chest,
+   (select count(*)::int from farm_v2_terrace.native_event_interactions_v1) events,
+   (select mark_taps::int from farm_v2_terrace.live_seat_day_v1) marks,
+   (select assist_taps::int from farm_v2_terrace.live_seat_day_v1) assists,
+   (select zhu::int from public.farm_v2_terrace_fruit_grants) fruit,
+   (select count(*)::int from public.farm_v2_paid_operations) manual_permits`)).rows[0];
+  assert.deepEqual(proof,{batch:1,taps:2,chest:2,events:0,marks:3,assists:0,fruit:6,manual_permits:0});
+  console.log('ACTUAL_NATIVE_AUTO_REMAINING_TAPS_AUTH_RECEIPTS_NO_EVENTS_OK');
+  return;
+ }
  if(t02){
   // Activate authentic bag items through the native path; no prewritten effect receipts.
   await d.exec(`insert into public.farm_v2_consumable_balances(user_id,item_id,quantity) values
@@ -112,4 +164,4 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  await assert.rejects(d.exec("DO $$ BEGIN RAISE EXCEPTION 'injected'; END $$;"),/injected/);await d.exec('rollback;');
  assert.deepEqual((await get()).rows[0],committed);
  console.log('ACTUAL_NATIVE_TAP_AND_UNIFORM_SEALED_CHEST_FRUIT_REPLAY_ROLLBACK_OK');
- }finally{await d.close()}})().catch(e=>{console.error(e.message,e.detail,e.where);process.exitCode=1});
+ }finally{await d.close()}})().catch(e=>{console.error(e.message,e.detail,e.where,e.position,e.query?.slice(0,220));process.exitCode=1});
