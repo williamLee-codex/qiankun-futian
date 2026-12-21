@@ -74,3 +74,39 @@ export async function transferFarmCoins(
     return bankError(error);
   }
 }
+
+/**
+ * Reads the ledger truth for one transfer request. The client unlocks only when
+ * this says settled or failed; it never clears its own journal on a timeout.
+ */
+export async function readFarmTransferStatus(userId: string, requestId: string) {
+  if (!localCoinsEnabled()) throw new Error("FARM_LOCAL_COINS_NOT_ENABLED");
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) throw new Error("INVALID_FARM_TRANSFER");
+  try {
+    const r = await pool.query(
+      "select farm_v2_bank.transfer_status($1::uuid,$2) as result",
+      [userId, requestId],
+    );
+    return r.rows[0].result;
+  } catch (error) {
+    return bankError(error);
+  }
+}
+
+/**
+ * Recovery for a transfer that was interrupted after the central ledger moved.
+ * Idempotent: it credits the farm side once and returns the same answer after.
+ */
+export async function settleFarmTransfer(userId: string, requestId: string) {
+  if (!localCoinsEnabled()) throw new Error("FARM_LOCAL_COINS_NOT_ENABLED");
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(requestId)) throw new Error("INVALID_FARM_TRANSFER");
+  try {
+    const r = await pool.query(
+      "select farm_v2_bank.settle_transfer($1::uuid,$2) as result",
+      [userId, requestId],
+    );
+    return r.rows[0].result;
+  } catch (error) {
+    return bankError(error);
+  }
+}

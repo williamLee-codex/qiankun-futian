@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAVE_LIGHT_LABELS, readCaveLingyunSnapshot, resolveCaveLingyunSnapshot } from "./caveLingyunSnapshot";
+import { CAVE_LIGHT_LABELS, projectLinlangDisplaySlots, readCaveLingyunSnapshot, resolveCaveLingyunSnapshot } from "./caveLingyunSnapshot";
 
 const projection = {
   total: 105, max: 120, lightTier: 2,
@@ -47,4 +47,22 @@ describe("Cave Lingyun server projection", () => {
       slots:projection.slots.map(s=>({...s,unlocked:s.threshold<=80})) };
     expect(resolveCaveLingyunSnapshot({ value:updated, directRead:true,previous,sameDisplay:false })).toMatchObject({total:80,nextRequired:20,unlockedCount:5});
   });
+});
+
+it("projects approved ordinary 20/40/60/80/100 unlocks only in enabled owner display mode", () => {
+  for(const total of [0,19,20,80,99,100]) {
+    const legacy = readCaveLingyunSnapshot({...projection,total,
+      nextRequired:total>=100?null:20-(total%20),
+      unlockedCount:Math.min(6,Math.floor(total/20)+1),
+      slots:projection.slots.map(s=>({...s,unlocked:s.threshold<=total})),
+    })!;
+    expect(projectLinlangDisplaySlots(legacy,false)).toBe(legacy);
+    const enabled = projectLinlangDisplaySlots(legacy,true)!;
+    expect(enabled.slots.slice(0,5).map(s=>s.threshold)).toEqual([20,40,60,80,100]);
+    expect(enabled.slots.slice(0,5).filter(s=>s.unlocked)).toHaveLength(Math.min(5,Math.floor(total/20)));
+    expect(enabled.slots[5]).toBe(legacy.slots[5]);
+    expect(enabled.total).toBe(legacy.total);
+    expect(enabled.displayed).toBe(legacy.displayed);
+  }
+  expect(projectLinlangDisplaySlots(null,true)).toBeNull();
 });

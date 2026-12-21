@@ -1,0 +1,6 @@
+# 0051 owner harvest calculation only
+Use repo-pinned tsx: tsx qa/backend-rebuild/owner-harvest-0051-parity.mts PATH_TO_VERIFIED_SERVERLESS_MJS
+
+The harness compares the released owner settlement, legacy spirit modifier and legacy settlement functions from hash-pinned 0051 against the isolated TypeScript projection. It reuses independently parity-tested fractional carry dependencies (see harvest-carry-parity.mts); land maturity/harvest and warehouse/mission operations use current archived tracked primitives. Coverage: six fields, 0/10/15 and unsupported spirit inputs, matching/missing/stale stamps, old/newcomer windows, boolean rollout mode, field reopening denial, carry 18/18/19 exactly, and whole-credit receipt math retaining the same carry.
+
+The function accepts the already-authorized spirit evidence and additive rollout mode. It does not read pet history, implicitly stamp, resolve rollout state, redeem a double-harvest item, reserve/journal compensation, commit a transaction, or guard retries across requests. A repeat using the returned empty field cannot settle again. The fixture only checks that whole receipt credit is added once when called once and never reuses the underlying carry; wallet compensation or item redemption idempotency are not claimed by this pure proof.

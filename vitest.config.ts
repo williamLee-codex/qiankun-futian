@@ -7,8 +7,9 @@ export default defineConfig({
   test: {
     environment: "node",
     maxWorkers: 4,
-    // Node's test runner owns the .mjs suites; running them in Vitest executes
-    // their side effects but cannot collect their tests.
-    exclude: ["**/node_modules/**", "**/*.mjs", "**/dist/**"],
+    // Node's test runner owns the .mjs/.mts suites; running them in Vitest
+    // executes their side effects but cannot collect their tests.
+    // The archived terrace proof is a self-running script; its wrapper checks its exit and result.
+    exclude: ["**/node_modules/**", "**/*.mjs", "**/*.mts", "**/dist/**", "**/qa/terrace-664-server/full/base/break-core.test.cjs"],
   },
 });

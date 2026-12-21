@@ -1,4 +1,12 @@
+/// <reference types="vite/client" />
+import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
+import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
+import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
+import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
+import { meritTransport } from "./farmV2MeritTransport.ts";
+import { rankTransport } from "./farmV2RankTransport.ts";
 // Shared with the UI so eligibility and receipt verification use the same tiers.
 export const planterUpgradeTiers = {
   yellow_upgrade: {from:"黃",to:"玄"},
@@ -102,6 +110,14 @@ export function synthesisMaterialShortages(error: unknown): SynthesisMaterialSho
     shortages.push({ name, required, held, missing });
   }
   return shortages;
+}
+
+/** A 4xx refusal leaves nothing to reconcile; anything else may have been committed. */
+export function terraceWriteUnconfirmed(error: unknown): boolean {
+  if (error instanceof FarmV2ApiError) {
+    return error.status >= 500 || [401, 403, 408, 429].includes(error.status);
+  }
+  return true;
 }
 
 export function createFarmV2Api(input: {
@@ -276,6 +292,12 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  const terraceShopRefusal=(code:string)=>
+    /^FARM_FRUIT_(SKU_UNKNOWN|QUANTITY|STOCK_EXHAUSTED|BALANCE_INSUFFICIENT|AMOUNT_OVERFLOW|LEDGER_DRIFT)$/.test(code) ||
+    /^FARM_TREASURE_(SLOT_INVALID|PIECE_UNKNOWN|NOT_OWNED|PIECE_IN_USE)$/.test(code);
+  const isFriendOneClickProof=(path:string)=>typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&/^farm\/v2\/friends\/[a-f0-9-]{36}\/one-click-proof$/.test(path);
+  const friendBatchPath=(kind:FriendActionKind)=>"farm/v2/friends/"+kind.toLowerCase()+"-all-proof";
+  const isFriendBatch=(path:string)=>path===friendBatchPath("BORROW")||path===friendBatchPath("ASSIST");
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -289,20 +311,22 @@ export function createFarmV2Api(input: {
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
+    const terraceWrite=method==="POST" && terrace664PostPath(path);
+    const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
-    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? body]);
+    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
-        ? (originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
+        ? ((terraceWrite ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
         : undefined;
     // The voucher RPC requires the same durable ID in the body and header.
     // Keep the ID out of the operation key so retries can find it.
     const voucherGrade = path === RANDOM_YELLOW_POT_REDEMPTION ? "黃"
       : path === RANDOM_EARTH_POT_REDEMPTION ? "地" : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : body;
+      ? { requestId } : terraceBody ? {...terraceBody,requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -323,6 +347,10 @@ export function createFarmV2Api(input: {
           signal: AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
+        if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
+        if (method === "POST" && requestId) assertTerraceShopReceipt(path,requestBody,requestId,result);
+        if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
+        if(isFriendBatch(path)&&assertFriendBatchReceipt(result).status!=="complete")return result;
         if (voucherGrade) {
           const receipt = result as Partial<FarmRandomEarthPotRedemption> | null;
           if (voucherGrade === "地" && receipt?.status === "recovery_required") {
@@ -353,6 +381,9 @@ export function createFarmV2Api(input: {
         savePendingRequests();
         return result;
       } catch (error) {
+        if(isFriendBatch(path)&&error instanceof FarmV2ApiError&&error.code==="FRIEND_BATCH_LOCKED"){
+          pendingRequests.delete(operation);savePendingRequests();throw error;
+        }
         const retryable =
           error instanceof TypeError ||
           (error instanceof Error &&
@@ -360,7 +391,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
-          error instanceof FarmV2ApiError &&
+          !terraceWrite && error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
@@ -376,7 +407,11 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
-            error.code.startsWith("CORE_COIN_LAND_"))
+            // The terrace shops validate stock, balance and ownership before
+            // they write, so these refusals leave nothing to reconcile.
+            terraceShopRefusal(error.code) ||
+            error.code.startsWith("CORE_COIN_LAND_") ||
+            (isFriendOneClickProof(path)&&isCertainFriendRefusal(error.code)))
         ) {
           pendingRequests.delete(operation);
           savePendingRequests();
@@ -387,6 +422,15 @@ export function createFarmV2Api(input: {
       }
     }
   }
+
+  /** Unconfirmed writes for one path, with the request id the server will dedupe on. */
+  const pendingJournal = <T extends object>(path: string) =>
+    [...pendingRequests.entries()].flatMap(([key, id]) => {
+      try {
+        const [savedPath, body] = JSON.parse(key) as [unknown, T | null];
+        return savedPath === path && body && typeof body === "object" ? [[body, id] as const] : [];
+      } catch { return []; }
+    });
 
   const pendingTransfers = () =>
     [...pendingRequests.keys()].flatMap((key) => {
@@ -431,6 +475,39 @@ export function createFarmV2Api(input: {
     readRecurringTasks: () => request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks", "GET"),
     claimRecurringTask: (period: import("./recurringTaskTypes").FarmTaskPeriod, taskId: import("./recurringTaskTypes").FarmTaskId, periodKey: string) =>
       request<import("./recurringTaskTypes").FarmRecurringTaskSnapshot>("farm/v2/tasks/claim", "POST", {period, taskId, periodKey}),
+    rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    readMountainState: () => request<unknown>("farm/v2/mountain/state", "GET"),
+    meritTransport: meritTransport(
+      (path, method, body) => request<unknown>(path, method, body),
+      () => crypto.randomUUID(),
+    ),
+    terraceFruitShopTransport: fruitShopTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ sku?: unknown; quantity?: unknown }>("farm/v2/terrace/fruit-shop").flatMap(([body, requestId]) =>
+        typeof body?.sku === "string" && typeof body.quantity === "number"
+          ? [{ sku: body.sku, quantity: body.quantity, requestId }] : []),
+    ),
+    terraceTreasureTransport: treasureTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ slot?: unknown; piece?: unknown }>("farm/v2/terrace/treasure-display").flatMap(([body, requestId]) =>
+        typeof body?.slot === "number" && (body.piece === null || typeof body.piece === "string")
+          ? [{ slot: body.slot, piece: body.piece as string | null, requestId }] : []),
+    ),
+    terrace664Transport: terrace664Transport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+    ),
+    terraceChestTransport: {
+      read: () => request<unknown>("farm/v2/terrace/chests", "GET"),
+      open: ({tier, mode, id}: import("./farmTerraceChestTransport").FarmTerraceChestCommand) =>
+        request<unknown>("farm/v2/terrace/chests", "POST", {tier, mode, id}, false, id),
+      pending: () => pendingJournal<{ tier?: unknown; mode?: unknown }>("farm/v2/terrace/chests").flatMap(([body, id]) =>
+        (body?.tier === "F" || body?.tier === "L" || body?.tier === "X") &&
+        (body.mode === "one" || body.mode === "all")
+          ? [{ tier: body.tier, mode: body.mode, id } as import("./farmTerraceChestTransport").FarmTerraceChestCommand] : []),
+    },
     readDailyActivity: () => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity", "GET"),
     claimDailyActivity: (milestone: number) => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/claim", "POST", {milestone}),
     inspectDailyActivity: (kind: "warehouse" | "pet") => request<import("./dailyActivityTypes").DailyActivitySnapshot>("farm/v2/activity/inspect", "POST", {kind}),
@@ -467,6 +544,22 @@ export function createFarmV2Api(input: {
       }),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
+    friendOneClickProof: (typeof import.meta.env!=="undefined"&&import.meta.env.VITE_FARM_V2_FRIEND_ONE_CLICK_PROOF==="1"&&farmOneClickBrowserProofAllowed("1",browserOrigin,normalizedApiBase)?{
+      read:()=>request("farm/v2/friends/one-click-proof","GET"),
+      async act(id:string,kind:FriendActionKind){
+        if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||!(kind==="BORROW"||kind==="ASSIST"))throw new Error("INVALID_FRIEND_REQUEST");
+        return assertFriendOneClickReceipt(await request(`farm/v2/friends/${id}/one-click-proof`,"POST",{kind}),kind);
+      },
+      batch:{
+        act:async(kind:FriendActionKind)=>assertFriendBatchReceipt(await request(friendBatchPath(kind),"POST",{})),
+        pending:(kind:FriendActionKind)=>pendingRequests.has(JSON.stringify([friendBatchPath(kind),{}])),
+      },
+      pending:()=>[...pendingRequests.keys()].flatMap(key=>{
+        const [path,body]=JSON.parse(key);
+        if(typeof path!=="string"||!isFriendOneClickProof(path)||(body?.kind!=="BORROW"&&body?.kind!=="ASSIST"))return [];
+        return [{id:path.split("/")[3],kind:body.kind}];
+      }),
+    }:undefined) as FriendOneClickProofTransport|undefined,
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     readFriendsStatus: (ids:readonly string[]) =>
@@ -496,6 +589,35 @@ export function createFarmV2Api(input: {
       request<{status:string}>("farm/v2/first-purchase/claim","POST",{planId,day}),
     readWallet: () => request<FarmCoinBalances>("farm/v2/wallet", "GET"),
     pendingTransfers,
+    /**
+     * Resolves an unconfirmed transfer against the ledger. Only a settled or
+     * failed answer clears the journal and unlocks the interface; a pending or
+     * unconfirmed one keeps the lock and never invents a balance.
+     */
+    resolvePendingTransfer: async () => {
+      await session();
+      const pending = pendingTransfers();
+      if (pending.length === 0) return { status: "none" as const, cleared: false };
+      const ids = [...pendingRequests.entries()].filter(([key]) => {
+        try {
+          const parsed: unknown = JSON.parse(key);
+          return Array.isArray(parsed) && parsed[0] === "farm/v2/wallet/transfer";
+        } catch { return false; }
+      });
+      let cleared = false;
+      for (const [key, id] of ids) {
+        let state = await request<{ status?: string; locked?: boolean; coins?: number; centralCoins?: number }>("farm/v2/wallet/transfer/status", "POST", { requestId: id });
+        if (state.status === "recoverable") {
+          state = await request<{ status?: string; locked?: boolean; coins?: number; centralCoins?: number }>("farm/v2/wallet/transfer/settle", "POST", { requestId: id });
+        }
+        if (state.status === "settled" || state.status === "failed" || state.status === "unknown") {
+          pendingRequests.delete(key);
+          savePendingRequests();
+          cleared = true;
+        }
+      }
+      return { status: cleared ? ("resolved" as const) : ("pending" as const), cleared };
+    },
     transferCoins: async (direction: "in" | "out", amount: number) => {
       // Acquire before the first await: parallel callers must not both pass
       // the pending-journal check before request() records their commands.

@@ -1,0 +1,282 @@
+.terrace664 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  color: #f3e7c9;
+  /* Fill the frame the terrace gives us so the scene scrolls inside it, not the page. */
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.terrace664__head h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+
+.terrace664__state {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #d8c7a1;
+}
+
+.terrace664__preview {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid #c08b3a;
+  border-radius: 0.25rem;
+  color: #c08b3a;
+  font-size: 0.7rem;
+}
+
+.terrace664 progress {
+  width: 100%;
+  height: 0.4rem;
+  accent-color: #c08b3a;
+}
+
+.terrace664__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.terrace664__tabs button,
+.terrace664__actions button {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #6b5a3a;
+  border-radius: 0.3rem;
+  background: #241d13;
+  color: inherit;
+  font-size: 0.78rem;
+}
+
+.terrace664__tabs button[aria-selected="true"],
+.terrace664__actions button[aria-pressed="true"] {
+  border-color: #c08b3a;
+  color: #f0c777;
+}
+
+.terrace664__layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.7rem;
+}
+
+.terrace664__layers li {
+  flex: 1 1 1.5rem;
+  min-inline-size: 0;
+  padding: 0.1rem 0;
+  border: 1px solid #4a3d28;
+  border-radius: 0.2rem;
+  text-align: center;
+}
+
+.terrace664__layers li[data-state="done"] {
+  background: #3a2f1d;
+  color: #8c7c58;
+}
+
+.terrace664__layers li[data-state="current"] {
+  border-color: #c08b3a;
+  color: #f0c777;
+}
+
+.terrace664__art {
+  width: 100%;
+  max-height: 8rem;
+  object-fit: cover;
+  border-radius: 0.3rem;
+  opacity: 0.85;
+}
+
+.terrace664__terrain {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #9fd0a8;
+}
+
+.terrace664__terrain[data-terrain="unavailable"] {
+  color: #c8b58c;
+}
+
+.terrace664__terrain[data-terrain="drift"] {
+  color: #e28b7a;
+}
+
+.terrace664__grid {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.terrace664__grid[data-readonly="yes"] .terrace664__cell {
+  opacity: 0.86;
+}
+
+.terrace664__cell[data-water="yes"] {
+  border-color: #4a7f8c;
+}
+
+.terrace664__cell {
+  aspect-ratio: 1;
+  border: 1px solid #3d3222;
+  border-radius: 0.2rem;
+  background: #241d13;
+  color: inherit;
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.terrace664__cell[data-material="soil"] {
+  background: #4a3a22;
+}
+
+.terrace664__cell[data-material="root"] {
+  background: #3d2f1c;
+  border-color: #6b5330;
+}
+
+.terrace664__cell[data-material="rock"] {
+  background: #2c2c30;
+  border-color: #55555c;
+}
+
+.terrace664__cell[data-cleared="yes"] {
+  background: #1a1610;
+  color: #6a5c42;
+}
+
+.terrace664__cell:disabled {
+  opacity: 0.55;
+}
+
+.terrace664__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.terrace664__quota,
+.terrace664__message {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #d8c7a1;
+}
+
+.terrace664__message {
+  min-height: 1rem;
+  color: #f0c777;
+}
+
+.terrace664 h4 {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 0.8rem;
+  color: #c08b3a;
+}
+
+.terrace664 ul,
+.terrace664 ol {
+  margin: 0;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+}
+
+.terrace664__boards,
+.terrace664__quests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* 手機：同一批格位轉置，中文不截字 */
+@media (max-width: 480px) {
+  .terrace664__cell {
+    min-width: 1.5rem;
+    font-size: 0.58rem;
+  }
+
+  .terrace664__tabs button,
+  .terrace664__actions button {
+    min-height: 2rem;
+  }
+}
+
+/* Each scene screen: the approved painting sits behind a readable scrim. */
+.terrace664__scene { flex: 1 1 auto; min-block-size: 0; }
+.terrace664__layer-button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: 0.1rem;
+}
+/* Readability comes from cards on top of the painting, not a full-surface veil,
+   so the approved art stays visible around the content. */
+.terrace664__scene .tiangong-scene__surface > * {
+  background: rgba(18, 22, 18, 0.86);
+  border: 1px solid rgba(226, 199, 132, 0.22);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.6rem;
+}
+.terrace664__scene .tiangong-scene__surface > .terrace664__actions,
+.terrace664__scene .tiangong-scene__surface > .terrace664__layers,
+.terrace664__scene .tiangong-scene__surface > .terrace664__quota,
+.terrace664__scene .tiangong-scene__surface > .terrace664__message,
+.terrace664__scene .tiangong-scene__surface > .terrace664__terrain,
+.terrace664__scene .tiangong-scene__surface > .terrace664__layer-note {
+  background: none;
+  padding: 0;
+}
+.terrace664__back {
+  align-self: flex-start;
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #6b5a3a;
+  border-radius: 0.3rem;
+  background: #241d13;
+  color: inherit;
+  cursor: pointer;
+}
+.terrace664__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.terrace664__rulelist {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  line-height: 1.5;
+}
+.terrace664__thresholds { width: 100%; border-collapse: collapse; }
+.terrace664__thresholds th,
+.terrace664__thresholds td {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid rgba(226, 199, 132, 0.25);
+  text-align: start;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .terrace664__thresholds th,
+  .terrace664__thresholds td { padding: 0.2rem 0.3rem; font-size: 0.82rem; }
+}
+
+/* Touch targets: every control a thumb picks is 44px, including on a phone
+   held sideways. The 664 grid keeps its approved dense geometry. */
+@media (max-width: 767px), (pointer: coarse), (max-height: 500px) {
+  .terrace664__tabs button,
+  .terrace664__back,
+  .terrace664__actions button,
+  .terrace664__talents button,
+  .terrace664__layer-button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+  .terrace664__layer-button { font-size: 0.8rem; }
+  /* The strip must wrap at 44px per cell instead of squeezing the buttons
+     under their own tap target. */
+  .terrace664__layers li { flex: 1 1 2.75rem; min-inline-size: 2.75rem; }
+}

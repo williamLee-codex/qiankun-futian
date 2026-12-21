@@ -16,6 +16,7 @@ export function executeBorrowAction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
   targets: readonly BorrowTarget[];
   pets: BorrowPetEffects;
   rng: BorrowRandomSource;
@@ -28,6 +29,7 @@ export function executeBorrowAction(input: {
     kind: 'BORROW',
     friendUid: input.friendUid,
     now: input.now,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
     eligibility: {
       mutualFriends: input.mutualFriends,
       targetFarmerActive: input.targetFarmerActive,

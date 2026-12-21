@@ -1,5 +1,6 @@
 import { POT_GRADES, type PotGrade } from "./potRuntime";
 import type { FarmLandId } from "./canonicalLandData";
+import { LINLANG_ORDINARY_SLOT_LINGYUN } from "./linlangSeriesRules";
 
 export const CAVE_LIGHT_LABELS = [
   "無特殊效果", "靈光Ⅰ", "靈光Ⅱ", "靈光Ⅲ", "靈光Ⅳ", "靈光Ⅴ・圓滿",
@@ -61,4 +62,14 @@ export function resolveCaveLingyunSnapshot(input: {
   return input.value === undefined && !input.directRead && input.sameDisplay
     ? input.previous
     : readCaveLingyunSnapshot(input.value);
+}
+
+/** An owner-only view based on the server-confirmed amount; the sixth slot keeps its existing contract. */
+export function projectLinlangDisplaySlots(snapshot: CaveLingyunSnapshot | null, displayEnabled: boolean) {
+  if (!snapshot || !displayEnabled) return snapshot;
+  const slots = snapshot.slots.map(s => {
+    const threshold = LINLANG_ORDINARY_SLOT_LINGYUN[s.slot - 1];
+    return threshold === undefined ? s : { ...s, threshold, unlocked: snapshot.total >= threshold };
+  });
+  return { ...snapshot, slots, unlockedCount: slots.filter(s => s.unlocked).length };
 }

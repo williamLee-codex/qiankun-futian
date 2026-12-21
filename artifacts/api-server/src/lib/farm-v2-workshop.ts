@@ -1,4 +1,7 @@
-import { localCoinsEnabled } from "./farm-v2-local-coins";
+import { planApprovedSpiritSynthesis } from "./farm-v2-qilin-synthesis";
+import { localCoinsEnabled, localCoinTransaction } from "./farm-v2-local-coins";
+import { planExpandedLinlangPurchase } from "./farm-v2-linlang-purchase-wiring";
+import { planExistingLinlangDisplay, reconcileLinlangMutationPlan } from "./farm-v2-linlang-display-wiring";
 import { mutateFarmV2AtomicPot } from "./farm-v2-atomic-pot";
 import {
   findOfficialFestivalCode,
@@ -61,6 +64,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
       "removePot",
       "buyDecor",
       "placeDecor",
+      "setDecorMode",
       "claimMission",
       "buyFood",
       "feedPet",
@@ -86,6 +90,8 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
   );
   type Plan = ReturnType<typeof planWorkshopMutation> & {
     currency?: "coin" | "crystal";
+    spiritSynthesisExtraPotId?: string;
+    requiredGrossCoins?: number;
     before: WorkshopWarehouse;
     beforeMissions: unknown;
     beforePets: unknown;
@@ -295,16 +301,31 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
             warehouse: before,
             grade: input.command.grade,
           });
-        plan = {
-          ...planWorkshopMutation(before, input.command, randomUUID(), now),
-          ...snapshots,
-        };
+        const assetId = randomUUID();
+        const displayFlag = process.env.FARM_V2_LINLANG_DISPLAY_ENABLED;
+        const workshopPlan =
+          planExistingLinlangDisplay(before, input.command, assetId, now, displayFlag)
+          ?? planExpandedLinlangPurchase(before, input.command, assetId, now,
+            process.env.FARM_V2_LINLANG_EXPANDED_PURCHASE_ENABLED, localCoinTransaction.getStore() === tx)
+          ?? (input.command.kind === "synthesize"
+            ? planApprovedSpiritSynthesis({
+              warehouse: before, command: input.command, primaryPotId: assetId, now,
+              petState: player.petState,
+              effectivePaidCrystals: (() => {
+                const authority = farmAuthorityContext.getStore();
+                return authority?.userId === input.userId ? authority.qualification : player.effectivePaidCrystals;
+              })(),
+            })
+            : planWorkshopMutation(before, input.command, assetId, now));
+        plan = { ...reconcileLinlangMutationPlan(workshopPlan, input.command, displayFlag), ...snapshots };
       }
       if (paid) {
-        await journalDb
-          .update(farmV2MutationTable)
-          .set({ walletTransaction: { assetPlan: plan } })
-          .where(where);
+        // Expanded purchases settle the wallet, warehouse and receipt in the same transaction.
+        if (plan.requiredGrossCoins === undefined)
+          await journalDb
+            .update(farmV2MutationTable)
+            .set({ walletTransaction: { assetPlan: plan } })
+            .where(where);
         const net = plan.reward - plan.cost,
           reason =
             input.command.kind === "synthesize"
@@ -330,12 +351,13 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
             reason,
             referenceType: reason,
             referenceId: plan.referenceId,
-          });
+          }, plan.requiredGrossCoins);
         } catch (error) {
           // Core's definitive insufficient-funds result has no ledger effect.
           // Release inputs, retain decline evidence, and permit a fresh validation
           // on the same key after the player earns funds. Unknown outcomes stay reserved.
           if (
+            plan.requiredGrossCoins === undefined &&
             error instanceof Error &&
             [
               "INSUFFICIENT_FUNDS",
@@ -370,6 +392,7 @@ export function mutateLegacyFarmV2Workshop(input: Input) {
       warehouse: plan.warehouse,
       cost: plan.cost,
       reward: plan.reward,
+      ...(plan.spiritSynthesisExtraPotId ? {spiritSynthesisExtraPotId:plan.spiritSynthesisExtraPotId} : {}),
       ...workshopPublicState(plan.warehouse),
     };
   }

@@ -11,6 +11,7 @@ export function executeLockedBorrowLandTransaction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
   lands: readonly FarmLandEntity[];
   pets: BorrowPetEffects;
   rng: BorrowRandomSource;
@@ -20,6 +21,7 @@ export function executeLockedBorrowLandTransaction(input: {
   lands: FarmLandEntity[];
   borrowerWarehouse: FarmWarehouse;
   successful: boolean;
+  spiritBorrowDoubled?: true;
 } {
   const targets = input.lands.map((land) => ({
     landId: land.landId,
@@ -33,6 +35,7 @@ export function executeLockedBorrowLandTransaction(input: {
     now: input.now,
     mutualFriends: input.mutualFriends,
     targetFarmerActive: input.targetFarmerActive,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
     targets,
     pets: input.pets,
     rng: input.rng,
@@ -59,5 +62,6 @@ export function executeLockedBorrowLandTransaction(input: {
     lands,
     borrowerWarehouse: result.borrowerWarehouse,
     successful: true,
+    ...(result.spiritBorrowDoubled ? { spiritBorrowDoubled: true } as const : {}),
   };
 }

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --ignore-scripts",
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "{dist/**,certs/**}"
+    },
+    "api/isolation-check.mjs": {
+      "maxDuration": 15,
+      "includeFiles": "certs/**"
+    },
+    "api/preview-bridge-check.mjs": {
+      "maxDuration": 15
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/farm-preview-bridge-check",
+      "destination": "/api/preview-bridge-check"
+    },
+    {
+      "source": "/isolation-check",
+      "destination": "/api/isolation-check"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": false
+  },
+  "regions": [
+    "sin1"
+  ],
+  "crons": [
+    {
+      "path": "/api/farm/v2/recovery/sweep",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/farm/v2/rank-settlement/sweep",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/farm/v2/chaos/mail/sweep",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

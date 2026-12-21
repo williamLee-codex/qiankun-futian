@@ -7,8 +7,14 @@ const paidAccess = readFileSync(new URL("../artifacts/api-server/src/lib/farm-v2
 const idempotency = readFileSync(new URL("../artifacts/api-server/src/lib/farm-v2-idempotency.ts", import.meta.url), "utf8");
 
 function routeBody(method, path) {
-  const start = route.indexOf(`router.${method}("${path}", authorizedRoute(async (req, res, next) => {`);
-  assert.notEqual(start, -1, `route missing: ${method} ${path}`);
+  // The route file wraps long registrations, so match on tokens not on one line.
+  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `router\\.${method}\\(\\s*"${escaped}",\\s*authorizedRoute\\(async \\(req, res, next\\) => \\{`,
+  );
+  const match = pattern.exec(route);
+  assert.ok(match, `route missing: ${method} ${path}`);
+  const start = match.index;
   const next = route.indexOf("\nrouter.", start + 1);
   return route.slice(start, next < 0 ? undefined : next);
 }

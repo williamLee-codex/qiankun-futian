@@ -1,0 +1,25 @@
+{
+  "order": [
+    "lib/db/migrations/0004_farm_v2_local_coin_bank.sql",
+    "docs/sql/candidates/0006_farm_v2_coin_wallet_isolation.candidate.sql",
+    "docs/sql/candidates/0007_farm_v2_transfer_atomicity.candidate.sql",
+    "docs/sql/candidates/0008_farm_v2_coin_receipts.candidate.sql",
+    "docs/sql/candidates/0009_farm_v2_remaining_coin_wiring.candidate.sql",
+    "docs/sql/candidates/0010_farm_v2_coin_debit_and_refund.candidate.sql"
+  ],
+  "archived": [
+    "artifacts/api-server/docs/sql/farm-v2-signin-foundation.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-production-install.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-isolated-install.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-claim-coin-day.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-makeup-coin.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-perfect-attendance.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-perfect-natural-days.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-v21-grants.sql",
+    "artifacts/api-server/docs/sql/farm-v2-recurring-tasks-install.sql"
+  ],
+  "rollbackOnly": [
+    "artifacts/api-server/docs/sql/farm-v2-signin-perfect-natural-days.rollback.sql",
+    "artifacts/api-server/docs/sql/farm-v2-signin-v21-grants.rollback.sql"
+  ]
+}

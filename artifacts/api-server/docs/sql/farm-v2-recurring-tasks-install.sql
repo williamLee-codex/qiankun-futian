@@ -36,9 +36,9 @@ LANGUAGE sql IMMUTABLE SET search_path='' AS $$
  VALUES ('daily',1,'plant',1,'coins',3,true),('daily',2,'harvest',1,'coins',3,true),
  ('daily',3,'trade',1,'coins',3,true),('daily',4,'all',3,'coins',6,true),
  ('weekly',1,'visit',10,'farm_protection_1h',8,true),('weekly',2,'borrow',5,'double_harvest',5,true),
- ('weekly',3,'feed',5,'instant_harvest',3,true),('weekly',4,'talisman',3,'random_yellow_pot',2,false),
+ ('weekly',3,'feed',5,'coins',20,true),('weekly',4,'talisman',3,'random_yellow_pot',2,false),
  ('weekly',5,'synthesize',1,'spirit_sand',3,true),('weekly',6,'assist',10,'jade_marrow',1,true),
- ('weekly',7,'all',6,'coins',50,true)
+ ('weekly',7,'all',6,'instant_harvest',3,true)
 $$;
 
 CREATE FUNCTION public.farm_v2_task_completed_mutation() RETURNS trigger
@@ -118,7 +118,7 @@ LANGUAGE sql STABLE SET search_path='' AS $$
  'hasUnclaimed',d.pending OR w.pending) FROM summary d CROSS JOIN summary w WHERE d.period='daily' AND w.period='weekly'
 $$;
 
-CREATE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
+CREATE OR REPLACE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE player public.farm_v2_player_state%ROWTYPE; owner_id uuid; at_time timestamptz:=clock_timestamp();
  period_key date; task record; result jsonb; source_key text; receipt jsonb;
@@ -148,8 +148,7 @@ BEGIN
  source_key:=p_period||':'||period_key::text||':'||p_task;
  receipt:=jsonb_build_object('item',task.item,'quantity',task.quantity);
  IF task.item='coins' THEN
-   result:=public.core_wallet_apply_transaction(owner_id,task.quantity,'coin','credit',
-     'farm-v2:task:'||p_user||':'||source_key,'farm_v2_task_reward',source_key,'farm_v2_task_reward',NULL);
+   result:=farm_v2_bank.apply_coin_reward(owner_id,task.quantity,'farm-v2:task:'||p_user||':'||source_key,'farm_v2_task_reward',source_key,'farm_v2_task_reward');
    IF COALESCE(result->>'result_status','') NOT IN('created','duplicate') OR NULLIF(result#>>'{transaction,id}','') IS NULL THEN
      RAISE EXCEPTION 'FARM_TASK_WALLET_CREDIT_FAILED';
    END IF;

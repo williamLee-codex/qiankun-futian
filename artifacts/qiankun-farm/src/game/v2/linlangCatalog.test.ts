@@ -46,3 +46,16 @@ describe("琳琅閣圖鑑 catalog and owned decoration are separate from commerc
   expect(treasureBagSlots(warehouse,"/").items.find(x=>x.id==="decor-pending")?.icon).toBeUndefined();
  });
 });
+it("exposes future owned art, item name and placement only after both server capability and trusted receipt",()=>{
+ const w=structuredClone(warehouse);
+ const owned=w.workshop!.decor.find(x=>x.id==="pending")!;
+ expect(caveDecorChoices(w,2,"/",true).find(x=>x.item.id==="decor-pending")?.item.name).toBe("星軌天儀");
+ expect(treasureBagSlots(w,"/",null,true).items.find(x=>x.id==="decor-pending")?.icon).toBe("/images/farm/decor/DF019.png");
+ owned.slot=2;
+ expect(caveDecorArtwork(w,2,"/",true)?.path).toBe("/images/farm/decor/DF019.png");
+ expect(caveDecorArtwork(w,2,"/")).toBeUndefined();
+ delete w.workshop!.decorGallery.DF019;
+ expect(caveDecorArtwork(w,2,"/",true)).toBeUndefined();
+ expect(treasureBagSlots(w,"/",null,true).items.find(x=>x.id==="decor-pending")?.icon).toBeUndefined();
+ expect(caveDecorArtwork(w,6,"/",true)?.path).toContain("/peak-limited/");
+});

@@ -15,7 +15,22 @@ it("paginates all 50, uses names only in accessible markup with the original nam
  expect(within(gallery).getByRole("img",{name:"青石蒲團"})).toBeTruthy();
  expect(within(gallery).queryByText("青石蒲團")).toBeNull();
  fireEvent.click(within(gallery).getByRole("button",{name:"返回圖鑑"}));
- for(let i=0;i<8;i++)fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+ const ids=new Set<string>();
+ for(let i=1;i<=5;i++){
+   const button=within(gallery).getByRole("button",{name:new RegExp(`SERIES ${i}`)});
+   fireEvent.click(button);
+   expect(button.getAttribute("aria-pressed")).toBe("true");
+   expect(within(gallery).getByRole("button",{name:"上一頁"})).toHaveProperty("disabled",true);
+   const first=Array.from(gallery.querySelectorAll("[data-id]")).map(el=>el.getAttribute("data-id")!);
+   expect(first).toHaveLength(6);
+   first.forEach(id=>ids.add(id));
+   fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+   const second=Array.from(gallery.querySelectorAll("[data-id]")).map(el=>el.getAttribute("data-id")!);
+   expect(second).toHaveLength(4);
+   second.forEach(id=>ids.add(id));
+   expect(within(gallery).getByRole("button",{name:"下一頁"})).toHaveProperty("disabled",true);
+ }
+ expect(ids.size).toBe(50);
  const last=within(gallery).getByRole("button",{name:"查看諸天仙境"});
  expect(last.textContent).toBe("未開放取得");
  fireEvent.click(last);
@@ -24,4 +39,62 @@ it("paginates all 50, uses names only in accessible markup with the original nam
  expect(within(gallery).queryByText(/0 金幣|免費/)).toBeNull();
  fireEvent.click(within(gallery).getByRole("button",{name:"返回圖鑑"}));
  expect(within(gallery).getByRole("button",{name:"查看諸天仙境"})).toBeTruthy();
+});
+
+it("shows approved grade, price and bonus; never enables a new purchase without an authenticated transport",()=>{
+ const warehouse={workshop:{decorGallery:{}}} as unknown as WorkshopWarehouse;
+ render(<FarmLinlangGallery warehouse={warehouse} open={true} onOpenChange={vi.fn()}/>);
+ const gallery=screen.getByRole("dialog",{name:"琳琅閣"});
+ fireEvent.click(within(gallery).getByRole("button",{name:/SERIES 5/}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"查看諸天仙境"}));
+ expect(within(gallery).getByText("神品")).toBeTruthy();
+ expect(within(gallery).getByText("88,888 金幣")).toBeTruthy();
+ expect(within(gallery).getByText("速度、收成、販售各 +4%")).toBeTruthy();
+ expect(within(gallery).queryByRole("button",{name:"購買"})).toBeNull();
+});
+it("gates purchases on previous-series receipts; passes only SKU to the injected transport",async()=>{
+ const receipts=Object.fromEntries(Array.from({length:8},(_,i)=>["DF"+String(i+1).padStart(3,"0"),i+1]));
+ const warehouse={workshop:{decorGallery:receipts,decor:[]}} as unknown as WorkshopWarehouse;
+ const purchase=vi.fn(async()=>true);
+ render(<FarmLinlangGallery warehouse={warehouse} open={true} onOpenChange={vi.fn()} commerce={{purchase}}/>);
+ const gallery=screen.getByRole("dialog",{name:"琳琅閣"});
+ fireEvent.click(within(gallery).getByRole("button",{name:/SERIES 5/}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"查看諸天仙境"}));
+ expect(within(gallery).getByRole("button",{name:"購買"})).toHaveProperty("disabled",true);
+ expect(within(gallery).getByText("收藏 SERIES 4 陳設 0／8")).toBeTruthy();
+ fireEvent.click(within(gallery).getByRole("button",{name:"返回圖鑑"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:/SERIES 2/}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"查看星軌天儀"}));
+ expect(within(gallery).getByRole("button",{name:"購買"})).toHaveProperty("disabled",false);
+ fireEvent.click(within(gallery).getByRole("button",{name:"購買"}));
+ expect(purchase).toHaveBeenCalledExactlyOnceWith("DF019");
+ await within(gallery).findByText("已送出，收藏以伺服器紀錄為準");
+ expect(within(gallery).getByText("已收藏 8／50")).toBeTruthy();
+});
+
+it("counts newly released receipts only with commerce enabled and blocks duplicate or concurrent purchases",async()=>{
+ const receipts=Object.fromEntries(Array.from({length:20},(_,i)=>["DF"+String(i+1).padStart(3,"0"),i+1]));
+ const warehouse={workshop:{decorGallery:receipts,decor:[{id:"owned",catalogId:"DF019",slot:null,acquiredAt:19}]}} as unknown as WorkshopWarehouse;
+ let finish:(value:boolean)=>void=()=>{};
+ const purchase=vi.fn(()=>new Promise<boolean>(resolve=>{finish=resolve;}));
+ render(<FarmLinlangGallery warehouse={warehouse} open={true} onOpenChange={vi.fn()} commerce={{purchase}}/>);
+ const gallery=screen.getByRole("dialog",{name:"琳琅閣"});
+ expect(within(gallery).getByText("已收藏 20／50")).toBeTruthy();
+ fireEvent.click(within(gallery).getByRole("button",{name:/SERIES 2/}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"下一頁"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"查看星軌天儀"}));
+ expect(within(gallery).getByRole("button",{name:"購買"})).toHaveProperty("disabled",true);
+ fireEvent.click(within(gallery).getByRole("button",{name:"返回圖鑑"}));
+ fireEvent.click(within(gallery).getByRole("button",{name:/SERIES 3/}));
+ fireEvent.click(within(gallery).getByRole("button",{name:"查看紫藤花架"}));
+ const button=within(gallery).getByRole("button",{name:"購買"});
+ fireEvent.click(button);fireEvent.click(button);
+ expect(purchase).toHaveBeenCalledExactlyOnceWith("DF021");
+ expect(within(gallery).getByRole("button",{name:"關閉琳琅閣"})).toHaveProperty("disabled",true);
+ finish(false);
+ await within(gallery).findByText("未確認購買結果，請先查看伺服器紀錄");
+ expect(within(gallery).getByText("已收藏 20／50")).toBeTruthy();
 });

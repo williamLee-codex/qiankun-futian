@@ -37,6 +37,8 @@ if (launchToken && apiBaseUrl) {
     <FarmV2AuthenticatedView
       apiBaseUrl={apiBaseUrl}
       launchToken={launchToken}
+      terraceChestReleaseFlag={import.meta.env.VITE_FARM_V2_TERRACE_CHEST_ENABLED}
+
     />
     <FarmV2AnnouncementOverlay />
     </>,

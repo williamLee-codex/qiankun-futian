@@ -119,13 +119,14 @@ LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  'points',totals.points,'maximum',120,'milestones',(SELECT jsonb_agg(jsonb_build_object('activity',m.n,'reward',m.reward,'eligible',totals.points>=m.n AND NOT EXISTS(SELECT 1 FROM public.farm_v2_activity_claim c WHERE c.user_id=p_user_id AND c.day=public.farm_v2_activity_day_key() AND c.milestone=m.n),'claimed',EXISTS(SELECT 1 FROM public.farm_v2_activity_claim c WHERE c.user_id=p_user_id AND c.day=public.farm_v2_activity_day_key() AND c.milestone=m.n)) ORDER BY m.n) FROM (VALUES(30,'10 金幣'),(60,'隨機黃階盆栽'),(100,'蘊靈砂 ×1'))m(n,reward))) FROM totals
 $$;
 
+-- 每日任務金幣入福田錢包（規則見 docs/farm-coin-wallet-isolation-spec.md）。
 CREATE FUNCTION public.farm_v2_activity_credit_coins(p_owner uuid,p_user text,p_day date) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE r jsonb;
 BEGIN
- r:=public.core_wallet_apply_transaction(p_owner,10,'coin','credit',
- 'farm-v2:activity:'||p_user||':'||p_day::text||':30','farm_v2_activity',p_day::text||':30','farm_v2_activity',NULL);
- IF r->>'result_status' NOT IN('created','duplicate') OR r->>'result_status' IS NULL OR NULLIF(r#>>'{transaction,id}','') IS NULL THEN RAISE EXCEPTION 'ACTIVITY_WALLET_CREDIT_FAILED'; END IF;
+ r:=farm_v2_bank.post_coin(p_owner,'activity:'||p_user||':'||p_day::text||':30',10,'credit',
+  'farm_reward_daily_task','farm_v2_activity:'||p_day::text||':30');
+ IF r->>'id' IS NULL THEN RAISE EXCEPTION 'ACTIVITY_FARM_WALLET_CREDIT_FAILED'; END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.farm_v2_activity_credit_coins(uuid,text,date) FROM PUBLIC,anon,authenticated,farm_v2_runtime;
 

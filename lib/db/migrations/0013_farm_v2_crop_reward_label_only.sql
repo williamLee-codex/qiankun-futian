@@ -93,11 +93,15 @@ BEGIN
   END IF;
   -- Net posting is atomic; gross cost must still be affordable before the reward.
   -- Duplicate retries bypass affordability and retain Core payload validation.
+  -- 福田金幣只看福田餘額：中央不足不得阻擋福田內正常消費。
   IF v_cost>0 AND NOT EXISTS(SELECT 1 FROM public.core_wallet_ledger WHERE owner_id=p_owner_id AND idempotency_key=v_key)
-     AND (SELECT CASE p_currency WHEN 'coin' THEN coin_balance ELSE crystal_balance END FROM public.core_wallets WHERE owner_id=p_owner_id)<v_cost THEN
+     AND NOT EXISTS(SELECT 1 FROM farm_v2_bank.ledger WHERE user_id=p_owner_id AND request_key='op:central:'||v_key)
+     AND (CASE WHEN p_currency='coin'
+          THEN coalesce((SELECT balance FROM farm_v2_bank.wallets WHERE user_id=p_owner_id),0)
+          ELSE (SELECT crystal_balance FROM public.core_wallets WHERE owner_id=p_owner_id) END)<v_cost THEN
     RETURN jsonb_build_object('result_status','insufficient_funds');
   END IF;
-  v_result := public.core_wallet_apply_transaction(p_owner_id, p_amount, p_currency,
+  v_result := farm_v2_bank.route_currency_reward(p_owner_id, p_amount, p_currency,
     p_direction, v_key, p_reason, p_reference_id, p_reference_type, p_original_transaction_id);
   -- Core duplicate matching does not promise reversal identity. Farm does.
   IF v_result->>'result_status' IN ('created','duplicate')
@@ -149,7 +153,7 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.core_wallets WHERE owner_id=p_user_id AND status<>'active') AND NOT EXISTS(SELECT 1 FROM public.core_wallet_ledger WHERE owner_id=p_user_id AND idempotency_key='farm-v2:'||p_request_id||':compensation') THEN
    v_result:=jsonb_build_object('result_status','wallet_not_active');
   ELSE
-  v_result:=public.core_wallet_apply_transaction(p_user_id,v_original.amount,v_original.currency,CASE v_original.direction WHEN 'debit' THEN 'credit' ELSE 'debit' END,
+  v_result:=farm_v2_bank.route_currency_reward(p_user_id,v_original.amount,v_original.currency,CASE v_original.direction WHEN 'debit' THEN 'credit' ELSE 'debit' END,
     'farm-v2:'||p_request_id||':compensation','farm_wallet_compensation',p_request_id,'farm_wallet_compensation',v_original.id);
   END IF;
   IF v_result->>'result_status' IN ('created','duplicate') THEN

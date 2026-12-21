@@ -1,0 +1,8 @@
+{
+  "name": "farm-v2-api-release-profile",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  }
+}

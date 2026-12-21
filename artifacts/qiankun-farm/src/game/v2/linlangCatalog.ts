@@ -31,13 +31,21 @@ export function linlangArtwork(id:string,base="/") {
 export function ownedLinlangArtwork(id:string,base="/") {
   return byId.get(id)?.status==="existing" ? linlangArtwork(id,base) : undefined;
 }
+// Pending IDs must never be interpreted as V2 assets merely by matching an
+// old identifier. The caller needs accepted commerce capability and a receipt.
+export function linlangOwnedEntry(w:WorkshopWarehouse,id:string,fullCatalogueEnabled=false){
+  const entry=byId.get(id);
+  if(!entry)return undefined;
+  if(entry.status==="existing")return entry;
+  return fullCatalogueEnabled&&linlangDiscovery(w,true)?.includes(id)?entry:undefined;
+}
 
-export function linlangDiscovery(w: WorkshopWarehouse): readonly string[] | null {
+export function linlangDiscovery(w: WorkshopWarehouse, fullCatalogueEnabled=false): readonly string[] | null {
   const receipts=w.workshop?.decorGallery;
   if(!receipts || typeof receipts!=="object" || Array.isArray(receipts))return null;
   // A gallery receipt confirms an already recorded discovery. Never count
   // quantities, unapproved future keys, limited awards, or a V3 catalog entry.
-  return RELEASED_DECOR.filter(entry=>{
+  return (fullCatalogueEnabled ? LINLANG_CATALOG : RELEASED_DECOR).filter(entry=>{
     const at=receipts[entry.id];
     return Object.hasOwn(receipts,entry.id)&&typeof at==="number"&&Number.isSafeInteger(at)&&at>0;
   }).map(({id})=>id);

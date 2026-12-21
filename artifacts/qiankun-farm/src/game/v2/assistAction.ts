@@ -23,6 +23,8 @@ export function executeAssistAction(input: {
   now: number;
   mutualFriends: boolean;
   targetFarmerActive: boolean;
+  authoritativeDailyLimit?: number;
+  allowFirstField?: boolean;
   target: AssistTarget;
 }): AssistActionResult {
   const checkedState = assertFriendInteractionEligible({
@@ -30,13 +32,14 @@ export function executeAssistAction(input: {
     kind: 'ASSIST',
     friendUid: input.friendUid,
     now: input.now,
+    authoritativeDailyLimit: input.authoritativeDailyLimit,
     eligibility: {
       mutualFriends: input.mutualFriends,
       targetFarmerActive: input.targetFarmerActive,
     },
   });
 
-  const settlement = settleAssist(input.target, input.now);
+  const settlement = settleAssist(input.target, input.now, input.allowFirstField);
   if (!settlement.successful) {
     return { interactionState: checkedState, settlement };
   }
