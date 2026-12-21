@@ -1,3 +1,4 @@
+import { farmArtworkPath } from "./farmArtworkAliases";
 import { useEffect, useRef } from "react";
 import { FARM_COIN_ART_PATH } from "./FarmCoinWalletArtLayout";
 import { cancelFarmWalletArtwork, getFarmWalletArtwork } from "./farmWalletArtwork";
@@ -12,7 +13,7 @@ const FEATURE_ART: Array<[RegExp, RegExp | string]> = [
   [/洞府/, /cave-scene-.*\.webp$/],
   [/福田倉庫/, /inventory\/warehouse-/],
   [/乾坤寶囊/, /inventory\/treasure-bag-/],
-  [/專屬農夫/, /four-approved\/farmer(?:-mobile)?\.png$/],
+  [/專屬農夫/, /four-approved\/farmer(?:-mobile)?\.png$|characters\/farmer-(?:female|male)\.png$/],
   [/福田耕作/, /four-approved\/cultivation(?:-mobile)?\.(?:webp|png)$/],
   [/尋星犬|辟邪狻猊|噬時諦聽|乾坤麒麟|靈獸/, /characters\/|pet-descriptions|four-approved\/(?:pets|pet-mobile|food|[^/]+\.webp)/],
   [/盆栽/, /pot-synthesis-sign\.webp$/],
@@ -22,7 +23,7 @@ const FEATURE_ART: Array<[RegExp, RegExp | string]> = [
 
 export function farmWarmupPaths(files: object, wide: boolean) {
   const opposite = wide ? "mobile" : "desktop";
-  return Object.keys(files).filter((path) =>
+  return [...new Set(Object.keys(files).map(farmArtworkPath))].filter((path) =>
     LOCAL_ASSET.test(path) &&
     !path.split("/").some((part) => !part || part === "." || part === "..") &&
     !/[\\?#:%]/.test(path) &&

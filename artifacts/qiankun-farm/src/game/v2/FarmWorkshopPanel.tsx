@@ -1,3 +1,4 @@
+import { farmArtworkUrl } from "./farmArtworkAliases";
 import { verifiedArt, artBox, PanelArtwork } from "./FarmFourApprovedPanels";
 import { activeFarmSpirit, confirmedFarmSpiritBorrowProtection, resolveFarmSpiritPresence, type FarmSpiritOverview } from "./farmSpiritOverview";
 import { PotSynthesisGrid } from "./PotSynthesisGrid";
@@ -127,8 +128,8 @@ export function FarmWorkshopPanel(props: {
             {!bagInventoryAvailable && <p role="alert">伺服器尚未提供乾坤寶囊庫存，無法確認物品數量；已停止寶囊操作。</p>}
             {bagInventoryAvailable && bagCategory === "材料" && (
               <BagGrid label="材料背包格子" slots={[
-                { key: "蘊靈砂", name: "蘊靈砂", count: state.materials.蘊靈砂 ?? 0, icon: `${import.meta.env.BASE_URL ?? "/"}images/farm/items/蘊靈砂.png` },
-                { key: "九霄玉髓", name: "九霄玉髓", count: state.materials.九霄玉髓 ?? 0, icon: `${import.meta.env.BASE_URL ?? "/"}images/farm/items/九霄玉髓.png` },
+                { key: "蘊靈砂", name: "蘊靈砂", count: state.materials.蘊靈砂 ?? 0, icon: farmArtworkUrl("images/farm/items/蘊靈砂.png") },
+                { key: "九霄玉髓", name: "九霄玉髓", count: state.materials.九霄玉髓 ?? 0, icon: farmArtworkUrl("images/farm/items/九霄玉髓.png") },
               ]} />
             )}
             {bagInventoryAvailable && bagCategory === "碎片" && <p>碎片庫存尚未接入。</p>}
@@ -310,7 +311,7 @@ export function FarmWorkshopPanel(props: {
             <PanelArtwork desktop="pets.png" mobile="pet-mobile.png" pet />
             <div className="farm-four-pet-options">{FARM_V2_PETS.map((entry, i) => <button type="button" key={entry.id} className="farm-four-control farm-four-pet-choice"
               style={artBox(12.5 + i * 8.8, 11.1, 8.5, 11.4)} aria-label={entry.id} aria-pressed={pet.id === entry.id}
-              onClick={() => setSelectedPet(entry.id)}><img src={verifiedArt + entry.id + ".webp"} alt="" /></button>)}</div>
+              onClick={() => setSelectedPet(entry.id)}><img src={farmArtworkUrl(`images/farm/four-approved/${entry.id}.webp`)} alt="" /></button>)}</div>
             <div className="farm-four-pet-info">
             <output className="farm-four-pet-value" style={artBox(27,27.8,17.5,4.3)}>{pet.id}</output>
             <output className="farm-four-pet-value" style={artBox(28,32.4,15.5,4.2)}>{!owned ? "尚未取得" : remaining ? "守護中" : "休息中"}</output>
@@ -333,7 +334,7 @@ export function FarmWorkshopPanel(props: {
                 onClick={() => { if (window.confirm(`取得${pet.id}，支付${requirement}。`)) void props.transact({kind:"buyPet",petId:directId}); }}>取得・{requirement}</button> :
                 <span className="farm-four-pet-value" style={artBox(17,78.7,26.5,6)}>{requirement}</span>}</div>
             <aside className="farm-spirit-profile" aria-label={pet.id + "靈獸新版能力"}>
-              <img src={verifiedArt + pet.id + ".webp"} alt={pet.id + "立繪"} />
+              <img src={farmArtworkUrl(`images/farm/four-approved/${pet.id}.webp`)} alt={pet.id + "立繪"} />
               <div className="farm-spirit-profile-copy">
                 <h3>{pet.id}</h3><p>{requirement}取得</p>
                 <ul>{abilities.map(item => <li key={item.name}><strong>{item.name}</strong><small>{item.status}</small></li>)}</ul>
