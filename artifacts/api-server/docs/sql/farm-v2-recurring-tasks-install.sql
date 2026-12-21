@@ -36,9 +36,9 @@ LANGUAGE sql IMMUTABLE SET search_path='' AS $$
  VALUES ('daily',1,'plant',1,'coins',3,true),('daily',2,'harvest',1,'coins',3,true),
  ('daily',3,'trade',1,'coins',3,true),('daily',4,'all',3,'coins',6,true),
  ('weekly',1,'visit',10,'farm_protection_1h',8,true),('weekly',2,'borrow',5,'double_harvest',5,true),
- ('weekly',3,'feed',5,'instant_harvest',3,true),('weekly',4,'talisman',3,'random_yellow_pot',2,false),
+ ('weekly',3,'feed',5,'coins',20,true),('weekly',4,'talisman',3,'random_yellow_pot',2,false),
  ('weekly',5,'synthesize',1,'spirit_sand',3,true),('weekly',6,'assist',10,'jade_marrow',1,true),
- ('weekly',7,'all',6,'coins',50,true)
+ ('weekly',7,'all',6,'instant_harvest',3,true)
 $$;
 
 CREATE FUNCTION public.farm_v2_task_completed_mutation() RETURNS trigger
