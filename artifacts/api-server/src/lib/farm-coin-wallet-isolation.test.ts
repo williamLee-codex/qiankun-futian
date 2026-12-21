@@ -17,7 +17,6 @@ const BASELINE = new Set([
   "0014_farm_v2_production_incremental.sql:public.farm_v2_signin_claim_coin_day",
   "0014_farm_v2_production_incremental.sql:public.farm_v2_signin_claim_perfect",
   "0014_farm_v2_production_incremental.sql:public.farm_v2_signin_makeup_coin_day",
-  "farm-v2-recurring-tasks-install.sql:farm_v2_rewards.recurring_tasks",
   "farm-v2-signin-claim-coin-day.sql:public.farm_v2_signin_claim_coin_day",
   "farm-v2-signin-isolated-install.sql:public.farm_v2_signin_claim_coin_day",
   "farm-v2-signin-isolated-install.sql:public.farm_v2_signin_claim_perfect",

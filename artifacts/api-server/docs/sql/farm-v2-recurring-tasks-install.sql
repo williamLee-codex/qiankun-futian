@@ -148,8 +148,7 @@ BEGIN
  source_key:=p_period||':'||period_key::text||':'||p_task;
  receipt:=jsonb_build_object('item',task.item,'quantity',task.quantity);
  IF task.item='coins' THEN
-   result:=public.core_wallet_apply_transaction(owner_id,task.quantity,'coin','credit',
-     'farm-v2:task:'||p_user||':'||source_key,'farm_v2_task_reward',source_key,'farm_v2_task_reward',NULL);
+   result:=farm_v2_bank.apply_coin_reward(owner_id,task.quantity,'farm-v2:task:'||p_user||':'||source_key,'farm_v2_task_reward',source_key,'farm_v2_task_reward');
    IF COALESCE(result->>'result_status','') NOT IN('created','duplicate') OR NULLIF(result#>>'{transaction,id}','') IS NULL THEN
      RAISE EXCEPTION 'FARM_TASK_WALLET_CREDIT_FAILED';
    END IF;

@@ -28,12 +28,12 @@ BEGIN
  PERFORM pg_temp.expect((SELECT coin_balance FROM public.core_wallets WHERE owner_id=u)=994,'central +4');
 
  -- 4. 餘額不足：兩邊都不動。
- BEGIN
-   PERFORM farm_v2_bank.transfer(u,'t99','out',99);
-   RAISE EXCEPTION 'OVERDRAFT_ALLOWED';
- EXCEPTION WHEN raise_exception THEN
-   IF SQLERRM='OVERDRAFT_ALLOWED' THEN RAISE EXCEPTION 'ISOLATION_PROOF_FAILED: overdraft allowed'; END IF;
- END;
+ -- 失敗以回傳表達（failed 必須落地），不是例外。
+ r:=farm_v2_bank.transfer(u,'t99','out',99);
+ PERFORM pg_temp.expect(r->>'status'='failed','overdraft reports failed');
+ PERFORM pg_temp.expect(r->>'reason'='farm_insufficient','overdraft reason');
+ PERFORM pg_temp.expect((SELECT status FROM farm_v2_bank.transfer_intents WHERE user_id=u AND request_key='t99')='failed','failed intent survives the call');
+ PERFORM pg_temp.expect((SELECT count(*) FROM farm_v2_bank.ledger WHERE user_id=u AND request_key='transfer:t99')=0,'no receipt on failure');
  PERFORM pg_temp.expect((SELECT balance FROM farm_v2_bank.wallets WHERE user_id=u)=6,'farm unchanged after refusal');
  PERFORM pg_temp.expect((SELECT coin_balance FROM public.core_wallets WHERE owner_id=u)=994,'central unchanged after refusal');
 

@@ -97,7 +97,7 @@ BEGIN
      AND (SELECT CASE p_currency WHEN 'coin' THEN coin_balance ELSE crystal_balance END FROM public.core_wallets WHERE owner_id=p_owner_id)<v_cost THEN
     RETURN jsonb_build_object('result_status','insufficient_funds');
   END IF;
-  v_result := public.core_wallet_apply_transaction(p_owner_id, p_amount, p_currency,
+  v_result := farm_v2_bank.route_currency_reward(p_owner_id, p_amount, p_currency,
     p_direction, v_key, p_reason, p_reference_id, p_reference_type, p_original_transaction_id);
   -- Core duplicate matching does not promise reversal identity. Farm does.
   IF v_result->>'result_status' IN ('created','duplicate')
@@ -149,7 +149,7 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.core_wallets WHERE owner_id=p_user_id AND status<>'active') AND NOT EXISTS(SELECT 1 FROM public.core_wallet_ledger WHERE owner_id=p_user_id AND idempotency_key='farm-v2:'||p_request_id||':compensation') THEN
    v_result:=jsonb_build_object('result_status','wallet_not_active');
   ELSE
-  v_result:=public.core_wallet_apply_transaction(p_user_id,v_original.amount,v_original.currency,CASE v_original.direction WHEN 'debit' THEN 'credit' ELSE 'debit' END,
+  v_result:=farm_v2_bank.route_currency_reward(p_user_id,v_original.amount,v_original.currency,CASE v_original.direction WHEN 'debit' THEN 'credit' ELSE 'debit' END,
     'farm-v2:'||p_request_id||':compensation','farm_wallet_compensation',p_request_id,'farm_wallet_compensation',v_original.id);
   END IF;
   IF v_result->>'result_status' IN ('created','duplicate') THEN

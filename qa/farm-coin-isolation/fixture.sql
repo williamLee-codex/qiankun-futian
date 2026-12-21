@@ -46,3 +46,8 @@ CREATE TABLE IF NOT EXISTS public.farm_v2_signin_perfect_badges(
  user_id text NOT NULL, cycle_number integer NOT NULL, PRIMARY KEY(user_id,cycle_number));
 CREATE OR REPLACE FUNCTION public.farm_v2_resolve_verified_wallet_owner(p text) RETURNS uuid
  LANGUAGE sql AS $$ SELECT p::uuid; $$;
+CREATE OR REPLACE FUNCTION public.farm_v2_apply_wallet_transaction(p_owner_id uuid,p_amount integer,p_currency text,
+ p_direction text,p_key text,p_reason text,p_reference_id text,p_reference_type text,p_original uuid)
+RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('result_status','created','transaction',jsonb_build_object('id',gen_random_uuid())); $$;
+CREATE SCHEMA IF NOT EXISTS farm_v2_rewards;
+CREATE TABLE IF NOT EXISTS public.farm_v2_player_state(user_id text PRIMARY KEY, coins integer NOT NULL DEFAULT 0);
