@@ -1,6 +1,7 @@
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
+import { mountFarmTerraceRandomMatch } from "./farm-v2-terrace-random-match";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -354,6 +355,18 @@ mountFarmTerraceTeamJoin(router, {
          else farm_v2_terrace.team_join_request_at($1::uuid,$2::uuid,$3::text,statement_timestamp()) end as result
          from farm_v2_terrace.clock_at(statement_timestamp()) c`,
       [command.teamId, command.actorId, command.requestId, command.week]);
+    return (rows[0] as { result?: unknown } | undefined)?.result;
+  },
+});
+mountFarmTerraceRandomMatch(router, {
+  enabled: () => process.env.FARM_V2_TERRACE_RANDOM_MATCH_ENABLED === "1",
+  run: async command => {
+    const { rows } = await pool.query(
+      `select case when c.week_key <> $2::date
+         then jsonb_build_object('status','unconfirmed','seat',null,'notice','')
+         else farm_v2_terrace.random_team_match_at($1::uuid,$3::uuid,statement_timestamp()) end as result
+         from farm_v2_terrace.clock_at(statement_timestamp()) c`,
+      [command.actorId, command.week, command.requestId]);
     return (rows[0] as { result?: unknown } | undefined)?.result;
   },
 });
