@@ -1,5 +1,5 @@
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {PGlite}=require(process.argv[2]);const t02=process.argv[3]==='--t02',auto=process.argv[3]==='--auto';const read=p=>fs.readFileSync(p,'utf8');
+const {PGlite}=require(process.argv[2]);const t02=process.argv[3]==='--t02',auto=process.argv[3]==='--auto',captainHttp=process.argv[3]==='--manual-http-captain',manualHttp=captainHttp||process.argv[3]==='--manual-http';const read=p=>fs.readFileSync(p,'utf8');
 const old=p=>cp.execFileSync('git',['show','a1c9a92b:'+p],{encoding:'utf8'});
 const migration=(x,version='current')=>(version==='exact'?old:read)('deploy/farm-v2-api/migrations/terrace-'+x+'-v1-up.sql');
 const c='docs/sql/candidates/', m='artifacts/api-server/scripts/dev/platform-fixtures/supabase/migrations/';
@@ -31,7 +31,7 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  }
  for(const x of ['private-mark-effects','private-amplification','private-primary-tap']) await d.exec(migration(x));
  await d.exec(migration('private-native-interaction','exact'));
- if(auto){
+ if(auto||manualHttp){
   await d.exec("create table core.wallets(id uuid primary key,user_id uuid);create table core.wallet_ledgers(id uuid primary key default gen_random_uuid(),wallet_id uuid,currency_type text,entry_type text,amount bigint);");
   await d.exec(read(m+'0125_farm_v2_paid_auth_identity.sql')+read(m+'0143_dual_crystal_pools.sql'));
   for(const x of ['0017_farm_v2_terrace_auto_hunt_purchase','0019_farm_v2_terrace_native_auto_hunt_opt_in','terrace-native-auto-paid-qualification'])
@@ -39,7 +39,8 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
   await d.exec(read('qa/terrace-fixed-preview/auto-hunt-daily-clock.sql'));
  }
  for(const x of ['terrace-native-friend-power-source','terrace-native-primary-core-permit','terrace-native-locked-base-power','terrace-native-primary-effect-resolver','terrace-native-uniform-dig-pool']) await d.exec(read(c+x+'.candidate.sql'));
- if(auto) await d.exec(read(c+'terrace-shared-primary-entry.candidate.sql'));
+ if(auto||manualHttp) await d.exec(read(c+'terrace-shared-primary-entry.candidate.sql'));
+ if(manualHttp) await d.exec(read(c+'terrace-native-manual-runtime-grant.candidate.sql'));
  const uniform=await d.query("select n,idx,count(*)::int total from generate_series(3,5) n cross join generate_series(0,255) b cross join lateral (select farm_v2_terrace_sealed_private.uniform_talisman_index_v1(b,n) idx) v group by n,idx order by n,idx");
  for(const n of [3,4,5]) assert.deepEqual(uniform.rows.filter(x=>x.n===n&&x.idx!==null).map(x=>x.total),Array(n).fill(Math.floor(256/n)));
  await assert.rejects(d.exec('select farm_v2_terrace_sealed_private.require_dig_pool_v1()'),/POLICY_REQUIRED/);
@@ -73,6 +74,62 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  }
  await d.exec('insert into farm_v2_terrace.live_tiles_v1 values'+tiles.join(',')+';insert into farm_v2_terrace.live_tile_geometry_v1 values'+geo.join(','));
  const tap=(key,lr,sl)=>`select farm_v2_terrace.commit_private_primary_tap_v1('${a}','${key}','${t}','${w}',${lr}::smallint,${sl}::smallint,false) r`;
+ if(manualHttp){
+  if(captainHttp)await d.exec("update farm_v2_terrace.team_seats_v1 set role='captain',role_ordinal=1 where occupant_id is not null");
+  const path=require('node:path');
+  const modules=process.argv[4], express=require(path.join(modules,'express')), ts=require(path.join(modules,'typescript'));
+  require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);
+  const route=path.resolve('artifacts/api-server/src/routes');
+  const {mountFarmTerraceGridWrites}=require(path.join(route,'farm-v2-terrace-grid-writes.ts'));
+  const {createManualTerraceTap}=require(path.join(route,'farm-v2-terrace-manual-tap.ts'));
+  const endpoint='/farm/v2/terrace/grid/tap';
+  const app=express();app.use(express.json());
+  // Start at verified-Farm-session boundary. No live login service or credentials.
+  app.use((req,res,next)=>{if(req.get('authorization')==='Bearer fixture-launch'){
+   res.locals.authenticatedUserId=a;res.locals.authenticatedAppId='qiankun-futian';res.locals.launchToken='fixture-launch';
+  }next()});
+  let context,authorityCalls=0;
+  const run=createManualTerraceTap({
+   authorize:async(input,fn)=>{
+    assert.deepEqual(input,{userId:a,requestId:'real-tap',launchToken:'fixture-launch',action:'POST:/farm/v2/terrace/grid/tap'});
+    authorityCalls++;context={userId:a,operationId:o};try{return await fn()}finally{context=undefined}
+   },
+   authority:()=>context,
+   query:async(sql,bind)=>{
+    await d.exec('begin; set local session authorization farm_v2_runtime');
+    try{const result=await d.query(sql,bind);await d.exec('commit');return result}
+    catch(e){console.error(e.message);await d.exec('rollback');throw e}
+    finally{await d.exec('set session authorization postgres')}
+   }
+  });
+  mountFarmTerraceGridWrites(app,async()=>{throw Error('legacy provider called')},run);
+  for(const k of ['FARM_V2_TERRACE_GRID_664_ENABLED','FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED'])process.env[k]='1';
+  const server=app.listen(0,'127.0.0.1');
+  try{
+   await new Promise((res,rej)=>{server.once('listening',res);server.once('error',rej)});
+   const address=server.address();
+   const call=async(token='fixture-launch',request={requestId:'real-tap',scope:{teamId:t,week:w,layer:1},slot,auto:false})=>{
+    const reply=await fetch('http://127.0.0.1:'+address.port+endpoint,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json','x-request-id':request.requestId},body:JSON.stringify(request)});
+    return [reply.status,await reply.json()];
+   };
+   assert.equal((await call())[0],404);
+   process.env.FARM_V2_TERRACE_MANUAL_PRIMARY_ENABLED='1';
+   assert.equal((await call('wrong'))[0],403);
+   assert.equal(authorityCalls,0);
+   assert.equal((await call())[0],503);
+   await d.exec('update farm_v2_terrace.manual_primary_control_v1 set enabled=true');
+   const [status,r]=await call();assert.equal(status,200);assert.equal(r.status,'ok');assert.equal(r.event,null);
+   assert.equal(r.quota.stamp_remaining,2);assert.equal(r.quota.assist_remaining,captainHttp?3:0); assert.equal(r.quota.remaining,captainHttp?5:2);
+   assert.deepEqual(await call(),[200,r]);
+   const effects=(await d.query(`select (select count(*)::int from farm_v2_terrace.mutation_receipts_v1) receipts,
+       (select count(*)::int from terrace_chest.native_tap_links_v1) chest,
+       (select count(*)::int from farm_v2_terrace.native_event_interactions_v1) events,
+       (select mark_taps::int from farm_v2_terrace.live_seat_day_v1) used,
+       (select zhu::int from public.farm_v2_terrace_fruit_grants) fruit`)).rows[0];
+   assert.deepEqual(effects,{receipts:1,chest:1,events:0,used:1,fruit:6});
+   console.log('MANUAL_HTTP_RESTRICTED_SQL_NO_EVENT_REPLAY_OK',captainHttp?'captain 6':'member 3');return;
+  }finally{await new Promise(res=>server.close(res))}
+ }
  if(auto){
   const clock=(await d.query('select week::text,day::text,reached from farm_v2_terrace.auto_hunt_daily_clock_v1(clock_timestamp())')).rows[0];
   assert.equal(clock.reached,true,'run the live-clock proof after the Taipei daily window opens');
