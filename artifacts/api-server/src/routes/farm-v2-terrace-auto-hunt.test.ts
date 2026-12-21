@@ -67,3 +67,13 @@ describe("自動開荒權益與啟用", () => {
     expect(broken.body).toEqual({ error: "FARM_AUTO_HUNT_UNAVAILABLE" });
   });
 });
+
+it("returns native activation denial and permits a successful revocation-time stop", async () => {
+  const invoke = harness({ optIn: async ({ enabled }: { enabled: boolean }) =>
+    enabled ? { status: "not_entitled" } : { status: "ok", entitled: false, enabled: false, runs_today: 1 } });
+  const send = (enabled: boolean) => invoke({ method: "POST", query: {}, body: {
+    requestId: "r1", enabled, scope: { teamId, week },
+  }, header: () => "r1" });
+  expect(await send(true)).toMatchObject({ code: 200, body: { status: "not_entitled" } });
+  expect(await send(false)).toMatchObject({ code: 200, body: { status: "ok", entitled: false, enabled: false, runs_today: 1 } });
+});

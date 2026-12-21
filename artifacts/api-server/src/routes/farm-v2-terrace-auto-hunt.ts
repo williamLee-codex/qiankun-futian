@@ -2,7 +2,7 @@ import type { IRouter, RequestHandler } from "express";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const key = /^[A-Za-z0-9._:-]{1,120}$/;
-const statuses = new Set(["ok","invalid_input","stale_week","membership_required","authority_unavailable","unconfirmed"]);
+const statuses = new Set(["ok","invalid_input","stale_week","membership_required","not_entitled","authority_unavailable","unconfirmed"]);
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function monday(v: unknown): v is string {
