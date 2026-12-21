@@ -25,6 +25,7 @@ import { useTiangongLayout } from "../useTiangongLayout";
 import { TiangongSceneBackdrop } from "../TiangongSceneBackdrop";
 import type { TiangongSceneCode } from "../tiangongScenes";
 import { TiangongTeamJoinPanel } from "./TiangongTeamJoinPanel";
+import { FarmTerraceAutoHunt, type FarmAutoHuntView } from "./FarmTerraceAutoHunt";
 import { TiangongRulesPanel } from "./TiangongRulesPanel";
 import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
@@ -68,6 +69,20 @@ const STATUS_TEXT: Record<string, string> = {
   closed: "共工神石尚未開啟",
   unconfirmed: "暫時無法確認結果，請重試。",
 };
+
+/** Only the fields the panel shows; anything else is an unconfirmed result. */
+export function parseAutoView(raw: unknown): FarmAutoHuntView {
+  if (!raw || typeof raw !== "object") return { state: "unavailable", entitled: false, enabled: false, runsToday: 0 };
+  const value = raw as { status?: unknown; entitled?: unknown; enabled?: unknown; runs_today?: unknown };
+  if (value.status === "membership_required" || value.status === "stale_week") {
+    return { state: "unavailable", entitled: false, enabled: false, runsToday: 0, message: "此週隊伍資格已失效。" };
+  }
+  if (value.status !== "ok" || typeof value.entitled !== "boolean" || typeof value.enabled !== "boolean"
+    || typeof value.runs_today !== "number") {
+    return { state: "unavailable", entitled: false, enabled: false, runsToday: 0 };
+  }
+  return { state: "ready", entitled: value.entitled, enabled: value.enabled, runsToday: value.runs_today };
+}
 
 export function FarmTerrace664({ transport, assetBase, preview = false, sceneBackRef }: FarmTerrace664Props & {
   /** Android back consumes one scene at a time: a module screen returns to the map first. */
@@ -200,6 +215,49 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
   });
 
   const [joinStatus, setJoinStatus] = useState("");
+
+  const [autoView, setAutoView] = useState<FarmAutoHuntView>({ state: "loading", entitled: false, enabled: false, runsToday: 0 });
+  // A later team or week must not be overwritten by an older reply.
+  const autoSequence = useRef(0);
+  const autoRequestId = useRef("");
+
+  const loadAuto = () => run(async () => {
+    const sequence = ++autoSequence.current;
+    if (!transport.autoStatus || !scope?.teamId || !scope?.week) {
+      if (sequence === autoSequence.current) setAutoView({ state: "unavailable", entitled: false, enabled: false, runsToday: 0 });
+      return;
+    }
+    try {
+      const next = parseAutoView(await transport.autoStatus({ teamId: scope.teamId, week: scope.week }));
+      if (sequence === autoSequence.current) setAutoView(next);
+    } catch {
+      if (sequence === autoSequence.current) setAutoView(previous => ({ ...previous, state: "unavailable" }));
+    }
+  });
+
+  const toggleAuto = transport.autoToggle ? (next: boolean) => run(async () => {
+    if (!scope?.teamId || !scope?.week) return;
+    // The same request id is retried until the authority confirms it.
+    const requestId = autoRequestId.current || crypto.randomUUID();
+    autoRequestId.current = requestId;
+    try {
+      const result = parseAutoView(await transport.autoToggle!({ requestId, teamId: scope.teamId, week: scope.week, enabled: next }));
+      if (result.state === "ready") {
+        autoRequestId.current = "";
+        await loadAuto();
+      } else {
+        setAutoView(previous => ({ ...previous, message: next ? "未能確認啟用結果，請重試。" : "未能確認停用結果，請重試。" }));
+      }
+    } catch {
+      setAutoView(previous => ({ ...previous, message: "未能確認結果，請以同一筆重試。" }));
+    }
+  }) : undefined;
+
+  useEffect(() => {
+    if (tab !== "join") return;
+    loadAuto();
+  }, [tab, scope?.teamId, scope?.week]);
+
 
   const joinTeam = transport.join ? () => run(async () => {
     const outcome = parseJoinOutcome(await transport.join!({ requestId: crypto.randomUUID(), scope }));
@@ -427,6 +485,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
       onMatch={matchTeam}
       matching={busy}
       matchStatus={matchStatus}
+    />}
+    {tab === "join" && <FarmTerraceAutoHunt
+      view={autoView}
+      busy={busy}
+      onToggle={toggleAuto}
     />}
     {tab === "rules" && <TiangongRulesPanel/>}
     </TiangongSceneBackdrop>
