@@ -5,8 +5,9 @@ import { createFarmTerraceTeamCreate } from "./farm-v2-terrace-team-create";
 const actor = "11111111-2222-3333-4444-555555555555";
 const teamId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const body = { requestId: "r1", teamId };
+const paid = { team_id: teamId, seat: 1, week: "2026-12-21", amount: 88, transaction: "receipt-1" };
 
-function harness(answer: unknown = { status: "ok", team_id: teamId, seat: 1, coins_left: 412 }, enabled = true) {
+function harness(answer: unknown = { status: "ok", ...paid, coins: 412 }, enabled = true) {
   const seen: unknown[] = [];
   const handler = createFarmTerraceTeamCreate(() => enabled, async (c) => { seen.push(c); return answer; });
   const out: any = { code: 200 };
@@ -22,13 +23,13 @@ describe("建隊路由", () => {
   it("creates for the launch identity and returns the seat and the coins left", async () => {
     const r = await harness()({ method: "POST", query: {}, body, header: (n: string) => (n === "x-request-id" ? "r1" : undefined) });
     expect(r.code).toBe(200);
-    expect(r.body).toEqual({ status: "ok", team_id: teamId, seat: 1, coins_left: 412 });
+    expect(r.body).toEqual({ status: "ok", ...paid, coins_left: 412 });
     expect(r.seen[0]).toEqual({ actorId: actor, teamId, requestId: "r1" });
   });
 
   it("reports a replay as already created instead of charging twice", async () => {
-    const r = await harness({ status: "already_created", team_id: teamId, seat: 1 })({ method: "POST", query: {}, body, header: () => "r1" });
-    expect(r.body).toEqual({ status: "already_created", team_id: teamId, seat: 1, coins_left: undefined });
+    const r = await harness({ status: "already_created", ...paid })({ method: "POST", query: {}, body, header: () => "r1" });
+    expect(r.body).toEqual({ status: "already_created", ...paid, coins_left: undefined });
   });
 
   it("refuses a caller without the Farm launch identity", async () => {
@@ -62,6 +63,15 @@ describe("建隊路由", () => {
     expect(out.body).toEqual({ error: "FARM_TEAM_CREATE_UNAVAILABLE" });
     const bad = await harness({ status: "ok", team_id: teamId, seat: 99 })({ method: "POST", query: {}, body, header: () => "r1" });
     expect(bad.code).toBe(503);
+  });
+
+  it("rejects incomplete, wrong-team or wrong-price payment receipts", async () => {
+    for (const bad of [
+      { ...paid, team_id: actor }, { ...paid, amount: 87 }, { ...paid, transaction: undefined },
+    ]) {
+      const r = await harness({ status: "ok", ...bad })({ method: "POST", query: {}, body, header: () => "r1" });
+      expect(r.code).toBe(503);
+    }
   });
 
   it("stays closed when the switch is off", async () => {
