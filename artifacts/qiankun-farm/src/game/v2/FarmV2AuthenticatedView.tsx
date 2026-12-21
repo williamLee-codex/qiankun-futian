@@ -48,6 +48,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSPrope
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { isClaimableToday } from "./signInClaimableDay";
+import { useHeaderOffset } from "./useHeaderOffset";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -104,6 +105,7 @@ export function FarmV2AuthenticatedView(props: {
   terraceChestReleaseFlag?: string;
   terraceChests?: { transport: FarmTerraceChestTransport; artwork?: boolean };
 }) {
+  useHeaderOffset();
   const {
     data,
     error,

@@ -10,17 +10,17 @@ describe("今日可簽日數", () => {
     expect(isClaimableToday({ ...base, todayClaimDay: 6, todayClaimable: true }, 6)).toBe(true);
   });
 
-  it("falls back to the first unsigned day when the server omits the day", () => {
-    // 第 6 日尚未簽到：伺服器只說可簽，未帶 todayClaimDay／cycleDay。
+  it("never invents today from the first missed day", () => {
+    // 伺服器未給 todayClaimDay／cycleDay：不得把第 6 日當成今日。
     const snapshot: SignInSnapshot = { ...base, todayClaimable: true, signedDays: [1, 2, 3, 4, 5] };
-    expect(resolveClaimableDay(snapshot)).toBe(6);
-    expect(isClaimableToday(snapshot, 6)).toBe(true);
-    expect(isClaimableToday(snapshot, 7)).toBe(false);
+    expect(resolveClaimableDay(snapshot)).toBeUndefined();
+    expect(isClaimableToday(snapshot, 6)).toBe(false);
   });
 
-  it("counts a makeup day as done when looking for the next unsigned day", () => {
-    const snapshot: SignInSnapshot = { ...base, todayClaimable: true, signedDays: [1, 2, 4, 5], makeupDays: [3] };
+  it("falls back to the server's cycleDay only", () => {
+    const snapshot: SignInSnapshot = { ...base, todayClaimable: true, cycleDay: 6, signedDays: [1, 2, 3, 4, 5] };
     expect(resolveClaimableDay(snapshot)).toBe(6);
+    expect(isClaimableToday(snapshot, 6)).toBe(true);
   });
 
   it("never marks a day claimable when the server says it is not", () => {
@@ -28,8 +28,9 @@ describe("今日可簽日數", () => {
     expect(isClaimableToday(null, 6)).toBe(false);
   });
 
-  it("returns nothing once all thirty days are done", () => {
+  it("returns nothing when the server reports no day at all", () => {
     const all = Array.from({ length: 30 }, (_, i) => i + 1);
     expect(resolveClaimableDay({ ...base, signedDays: all })).toBeUndefined();
+    expect(resolveClaimableDay(null)).toBeUndefined();
   });
 });

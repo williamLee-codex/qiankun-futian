@@ -1937,7 +1937,7 @@ body {
 
 /* Farm V2 scene tool layout: keep controls inside the artwork, below the platform header. */
 .farm-v2-scene-tools-anchor{position:relative;isolation:isolate;width:100%;}
-.farm-v2-corner-tools{position:fixed;top:calc(var(--farm-header-offset,64px) + env(safe-area-inset-top,0px) + clamp(4px,.8vw,10px));right:calc(env(safe-area-inset-right,0px) + clamp(8px,1.2vw,16px));z-index:40;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,.6vw,9px);width:clamp(110px,13vw,164px);align-items:start;}
+.farm-v2-corner-tools{position:fixed;top:calc(var(--farm-header-offset,64px) + env(safe-area-inset-top,0px) + clamp(4px,.8vw,10px));right:calc(env(safe-area-inset-right,0px) + clamp(8px,1.2vw,16px));z-index:40;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,auto);gap:clamp(4px,.6vw,9px);width:clamp(150px,18vw,222px);align-items:start;}
 .farm-v2-corner-tools button{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;left:auto!important;bottom:auto!important;display:flex;align-items:center;justify-content:center;width:100%!important;height:auto!important;min-width:0;aspect-ratio:1;padding:0!important;margin:0!important;border:0;background:transparent;cursor:pointer;}
 .farm-v2-corner-tools button img{display:block;width:100%;height:100%;object-fit:contain;}
 @media(max-width:600px){.farm-v2-corner-tools{width:110px;gap:4px;}}
@@ -1966,3 +1966,13 @@ html, body { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 .panel-modal { scrollbar-width: none; -ms-overflow-style: none; }
 .panel-modal::-webkit-scrollbar { display: none; }
+
+/* 全勤徽章：星星在徽章正上方、水平置中，並預留兩排空間避免版面跳動。 */
+.attendance-badge{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;}
+.attendance-badge__stars{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;}
+.attendance-badge__row{display:flex;align-items:center;justify-content:center;}
+.attendance-badge__star{display:block;object-fit:contain;}
+.attendance-badge__art{display:grid;place-items:center;}
+.attendance-badge__art img{display:block;width:100%;height:100%;object-fit:contain;}
+.attendance-badge__empty{color:#c6d3c9;font-size:20px;line-height:1;}
+.attendance-badge__count{font-size:11px;color:#d8e2da;white-space:nowrap;}

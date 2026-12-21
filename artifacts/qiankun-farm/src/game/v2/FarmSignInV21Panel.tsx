@@ -1,6 +1,8 @@
 import { Badge, Gem, Sparkles } from "lucide-react";
 import type { SignInSnapshot } from "../../signInBridge";
 import { FarmSignInRewardPreview } from "./FarmSignInRewardPreview";
+import { AttendanceBadge } from "./AttendanceBadge";
+import { attendanceBadge } from "./attendanceBadge";
 
 const labels: Record<string, string> = {
   coins: "金幣", crystals: "水晶", spirit_sand: "蘊靈砂", jade_marrow: "九霄玉髓",
@@ -22,7 +24,7 @@ const itemImages: Record<string, string> = {
   random_pot: "random-yellow-pot.webp",
 };
 const icons: Record<string, typeof Gem> = {
-  crystals: Gem, perfect_attendance_badge: Badge,
+  crystals: Gem,
 };
 
 type Props = {
@@ -39,7 +41,11 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
   const nextDay = snapshot.nextMakeupDay;
   return (
     <div className="farm-signin-v21-panel">
-      <header><h2>30 日簽到</h2><button type="button" onClick={onClose}>關閉</button></header>
+      <header>
+        <h2>30 日簽到</h2>
+        <AttendanceBadge cumulative={progress.completedCycles} size={64} />
+        <button type="button" onClick={onClose}>關閉</button>
+      </header>
       <FarmSignInRewardPreview
         data={{
           cycleNumber: progress.cycleNumber, completedCycles: progress.completedCycles,
@@ -50,6 +56,9 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
         }}
         rewardLabel={(item, grade) => grade ? `隨機${grades[grade]}級盆栽` : labels[item] ?? item}
         rewardIcon={(item) => {
+          if (item === "perfect_attendance_badge") {
+            return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/badges/${attendanceBadge(snapshot.progress?.completedCycles)?.image ?? "badge_green.webp"}`} />;
+          }
           const image = itemImages[item];
           if (image) {
             return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${image}`} />;
