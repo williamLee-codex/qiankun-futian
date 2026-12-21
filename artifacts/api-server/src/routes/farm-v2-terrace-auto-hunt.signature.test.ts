@@ -38,3 +38,7 @@ describe("自動開荒權威函式簽章", () => {
     expect(candidate).toContain("THEN RETURN jsonb_build_object('status','membership_required')");
   });
 });
+
+it("only gates activation on a current authoritative grant, before altering opt-in", () => {
+  expect(candidate).toMatch(/IF p_enabled AND NOT EXISTS\s*\(\s*SELECT 1 FROM farm_v2_terrace\.auto_hit_entitlement e\s+WHERE e\.actor_id=p_actor AND e\.granted_at<=p_at\s*\) THEN\s*RETURN jsonb_build_object\('status','not_entitled'\);\s*END IF;\s*INSERT INTO farm_v2_terrace\.auto_hit_opt_in/);
+});

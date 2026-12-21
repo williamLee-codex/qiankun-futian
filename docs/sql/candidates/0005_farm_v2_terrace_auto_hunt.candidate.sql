@@ -36,6 +36,12 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM farm_v2_terrace.members WHERE team_id=p_team AND week_key=p_week
    AND actor_id=p_actor AND active AND joined_at<=p_at)
  THEN RETURN jsonb_build_object('status','membership_required'); END IF;
+ IF p_enabled AND NOT EXISTS(
+   SELECT 1 FROM farm_v2_terrace.auto_hit_entitlement e
+   WHERE e.actor_id=p_actor AND e.granted_at<=p_at
+ ) THEN
+   RETURN jsonb_build_object('status','not_entitled');
+ END IF;
  INSERT INTO farm_v2_terrace.auto_hit_opt_in(team_id,actor_id,enabled)
  VALUES(p_team,p_actor,p_enabled)
  ON CONFLICT(team_id,actor_id) DO UPDATE SET enabled=excluded.enabled;
