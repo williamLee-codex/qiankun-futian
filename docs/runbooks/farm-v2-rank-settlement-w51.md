@@ -31,13 +31,24 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/farm/v2/rank-set
    若要寄獎勵信，另開 `reward_mail_control.send_enabled / claim_enabled`。
 3. **開環境旗標**：`FARM_V2_RANK_MAIL_ENABLED=1`（同時確認 `CRON_SECRET` 已設定）。
 4. **補結算 W51**：`docs/sql/candidates/tools/farm_v2_rank_backfill.sql`
-   - 預設 dry run：只印出會做什麼，結尾固定 `ROLLBACK`。
-   - 正式執行：同一交易內
-     `SET LOCAL farm_v2.rank_backfill_apply='yes'; SET LOCAL farm_v2.rank_backfill_week='2026-W51';`
-   - 腳本只呼叫官方 `farm_v2_rank.run_rank_settlement_tick(<該週結束時間>)`，
-     **不重新實作任何派獎規則**。
-   - 每次執行寫入 `farm_v2_rank.backfill_log(week_key primary key)`，
-     同一週第二次執行直接跳過 → 防重複補結算。
+
+   預覽（不改任何資料）：
+   ```
+   psql -v ON_ERROR_STOP=1 -v week=2026-W51 -f farm_v2_rank_backfill.sql
+   ```
+   正式提交（`-v commit=1` 與 `farm_v2.rank_backfill_apply=yes` 兩個開關都要開）：
+   ```
+   psql -v ON_ERROR_STOP=1 -v week=2026-W51 -v commit=1         -c "set farm_v2.rank_backfill_apply='yes'"         -f farm_v2_rank_backfill.sql
+   ```
+   - 週界線**一律取自既有** `farm_v2_rank.rank_cycle_bounds('week', ...)`
+     （台灣時間週一 05:00 換週），腳本不自行計算星期日 23:59；
+     W51 實測 bounds：`2026-12-14 05:00+08` → `2026-12-21 05:00+08`，
+     tick 以 `ends_at - 1s` 呼叫。
+   - 只呼叫官方 `run_rank_settlement_tick`，**不重新實作任何派獎規則**。
+   - 只有「本週 finalized 且無 pending_source」才寫入
+     `farm_v2_rank.backfill_log(week_key primary key)`；
+     零筆、pending_source、未 finalized 一律不寫，保留可重試。
+   - 同週第二次執行直接 SKIP → 防重複補結算。
 5. **驗證**：再次呼叫 status 端點，`sweepWouldReturn` 應為 200；
    手動觸發 sweep 應回 `{status:'registered'|'finalized',...}` 而非 404／`paused`。
 
