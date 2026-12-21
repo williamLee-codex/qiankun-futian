@@ -35,8 +35,10 @@ export function makeFarmQaPeerTransport({scope,env,live,token=getVercelOidcToken
   const final=env();
   if(signal?.aborted||final.FARM_FRIEND_QA_PEER_SECRET!==secret||!permitted(final,target,now())||
      !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(oidc))throw closed();
+  // Vercel uses the reserved header at the edge. Keep the same platform-issued
+  // proof available to the pinned Core application verifier independently.
   const headers=new Headers({"content-type":"application/json","x-farm-v2-shared-secret":secret,
-   "x-vercel-trusted-oidc-idp-token":oidc});
+   "x-vercel-trusted-oidc-idp-token":oidc,"x-qiankun-farm-qa-oidc":oidc});
   if(incoming.get("accept")==="application/vnd.qiankun.farm-friend-committed-ack+json")
    headers.set("accept","application/vnd.qiankun.farm-friend-committed-ack+json");
   return send(target,{method:"POST",headers,body,redirect:"error",cache:"no-store",

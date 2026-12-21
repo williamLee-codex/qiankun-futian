@@ -15,12 +15,12 @@ test("sends only trusted service credentials and the exact candidate payload to 
   send:async (url,init)=>{seen={url,init};return Response.json({ok:true});}});
  await transport(from("identity"),{method:"POST",body:"{}",redirect:"follow",headers:{
   "x-farm-v2-shared-secret":"foreign","x-vercel-trusted-oidc-idp-token":"foreign",
-  "x-vercel-protection-bypass":"foreign","cookie":"foreign","authorization":"foreign"}});
+  "x-qiankun-farm-qa-oidc":"foreign","x-vercel-protection-bypass":"foreign","cookie":"foreign","authorization":"foreign"}});
  assert.equal(seen.url.href,from("identity").href);
  assert.equal(seen.init.redirect,"error");
  assert.deepEqual(Object.fromEntries(seen.init.headers),{
   "content-type":"application/json","x-farm-v2-shared-secret":env.FARM_FRIEND_QA_PEER_SECRET,
-  "x-vercel-trusted-oidc-idp-token":"a.b.c"});
+  "x-vercel-trusted-oidc-idp-token":"a.b.c","x-qiankun-farm-qa-oidc":"a.b.c"});
 });
 test("does not acquire authorization or send to production, retired or unapproved destinations",async()=>{
  let network=0,tokens=0;
