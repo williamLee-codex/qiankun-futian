@@ -47,6 +47,7 @@ import { isAssistableTarget } from "./assistRuntime";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
+import { isClaimableToday } from "./signInClaimableDay";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -788,7 +789,7 @@ export function FarmV2AuthenticatedView(props: {
               const day=i+1;
               const signed=signInData.signedDays?.includes(day)??false;
               const makeup=signInData.makeupDays?.includes(day)??false;
-              const today=day===(signInData.todayClaimDay ?? signInData.cycleDay) && signInData.todayClaimable;
+              const today=isClaimableToday(signInData, day);
               const canMakeup=day===signInData.nextMakeupDay && signInData.makeupClaimable && signInData.nextMakeupRewardSupported!==false;
               const active=!signInBusy && !signed && (today||canMakeup);
               const milestone=day===15||day===30;

@@ -1,4 +1,4 @@
-import { Badge, CircleDollarSign, Gem, Leaf, Shield, Sparkles, Sprout, Zap } from "lucide-react";
+import { Badge, Gem, Sparkles } from "lucide-react";
 import type { SignInSnapshot } from "../../signInBridge";
 import { FarmSignInRewardPreview } from "./FarmSignInRewardPreview";
 
@@ -9,10 +9,20 @@ const labels: Record<string, string> = {
   mystic_upgrade: "玄級盆栽升級符", random_pot: "隨機盆栽",
 };
 const grades: Record<string, string> = { yellow: "黃", mystic: "玄", earth: "地", heaven: "天", immortal: "仙" };
+/** 既有正式道具圖；沒有圖檔的品項才退回線性圖示。 */
+const itemImages: Record<string, string> = {
+  coins: "reward-coins.webp",
+  spirit_sand: "spirit-sand.webp",
+  jade_marrow: "jade-marrow.webp",
+  instant_harvest: "instant-harvest.webp",
+  double_harvest: "double-harvest.webp",
+  farm_protection_1h: "farm-protection-1h.webp",
+  yellow_upgrade: "yellow-upgrade.webp",
+  mystic_upgrade: "mystic-upgrade.webp",
+  random_pot: "random-yellow-pot.webp",
+};
 const icons: Record<string, typeof Gem> = {
-  coins: CircleDollarSign, crystals: Gem, spirit_sand: Sparkles, jade_marrow: Gem,
-  perfect_attendance_badge: Badge, instant_harvest: Zap, double_harvest: Leaf,
-  farm_protection_1h: Shield, yellow_upgrade: Sprout, mystic_upgrade: Sprout, random_pot: Sprout,
+  crystals: Gem, perfect_attendance_badge: Badge,
 };
 
 type Props = {
@@ -40,10 +50,11 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
         }}
         rewardLabel={(item, grade) => grade ? `隨機${grades[grade]}級盆栽` : labels[item] ?? item}
         rewardIcon={(item) => {
-          const Icon = icons[item] ?? Sparkles;
-          if (item === "spirit_sand" || item === "jade_marrow") {
-            return <img alt="" src={`${import.meta.env.BASE_URL}images/farm/items/${labels[item]}.png`} />;
+          const image = itemImages[item];
+          if (image) {
+            return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${image}`} />;
           }
+          const Icon = icons[item] ?? Sparkles;
           return <Icon size={20} strokeWidth={1.6} />;
         }}
       />
