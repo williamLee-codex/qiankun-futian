@@ -33,7 +33,10 @@ import { realmsCrossed } from "../lib/farm-v2-merit";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { mountFarmV2RandomPot } from "./farm-v2-random-pot";
 import { makeTaskCounter, periodBounds } from "../lib/farm-v2-task-counter";
-import { runFarmV2RankMailSweep } from "../lib/farm-v2-rank-mail-sweep";
+import { runFarmV2RankMailSweep, runFarmV2RankSettlementStatus } from "../lib/farm-v2-rank-mail-sweep";
+import { mountFarmFriendBatchCandidate } from "./farm-v2-friend-batch-candidate";
+import { createFriendBatchMountDeps } from "../lib/farm-v2-friend-batch-mount";
+import { readFriendBatchAdapters } from "../lib/farm-v2-friend-batch-adapters";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { readFarmV2Consumables } from "./farm-v2-consumables-read";
@@ -203,6 +206,12 @@ router.get("/farm/v2/rank-settlement/status", async (req, res, next) => {
     next(error);
   }
 });
+// 仙緣閣 批次借運 / 協助收成：路由常駐，但只有 Core 三個適配器齊備且兩個旗標
+// 同時開啟才會放行；否則一律 404，不會有可觸及的扣款路徑。
+mountFarmFriendBatchCandidate(router, createFriendBatchMountDeps({
+  adapters: readFriendBatchAdapters,
+  compose: () => async () => Response.json({ error: "FRIEND_BATCH_NOT_ENABLED" }, { status: 404 }),
+}));
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
 // Operator-only transaction health. Closed unless an operator key is set, and
