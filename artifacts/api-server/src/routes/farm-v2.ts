@@ -3,6 +3,7 @@ import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { mountFarmTerraceRandomMatch } from "./farm-v2-terrace-random-match";
+import { createFarmTerraceAutoHuntPurchase, TERRACE_AUTO_HUNT_PURCHASE_PATH } from "./farm-v2-terrace-auto-hunt-purchase";
 import { mountFarmTerraceAutoHunt } from "./farm-v2-terrace-auto-hunt";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
@@ -339,6 +340,23 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+const autoHuntPurchaseReady = () => process.env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED === "1" &&
+  process.env.FARM_V2_TERRACE_AUTO_HUNT_PURCHASE_ENABLED === "1" &&
+  process.env.FARM_V2_TERRACE_NATIVE_AUTO_RELEASED === "1";
+const autoHuntPurchaseHandler = createFarmTerraceAutoHuntPurchase({
+  rolloutReady: autoHuntPurchaseReady,
+  query: async (sql, [actor, requestId]) => {
+    const attempt = farmAuthorityContext.getStore();
+    if (!attempt || attempt.userId !== actor || attempt.participants !== undefined) {
+      return { rows: [{ result: { status: "identity_required" } }] };
+    }
+    return pool.query(sql, [actor, attempt.operationId, requestId]);
+  },
+});
+const authorizedAutoHuntPurchase = authorizedRoute(autoHuntPurchaseHandler);
+router.post(TERRACE_AUTO_HUNT_PURCHASE_PATH, (req, res, next) =>
+  autoHuntPurchaseReady() ? authorizedAutoHuntPurchase(req, res, next) : autoHuntPurchaseHandler(req, res, next));
+
 mountFarmV2MountainRead(router);
 router.get("/farm/v2/terrace/grid", createFarmTerraceGridRead(
   () => process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1",

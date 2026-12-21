@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { createFarmTerraceAutoHuntPurchase, TERRACE_AUTO_HUNT_PURCHASE_SQL } from "./farm-v2-terrace-auto-hunt-purchase";
 
@@ -31,7 +32,7 @@ it.each([{body:{requestId:"buy-1",actorId:transactionId}},{body:{requestId:"buy-
 });
 it("uses only trusted actor in the fixed entitlement SQL and strips unrelated response data",async()=>{
   const got=await call();
-  expect(got.query.mock.calls).toEqual([[TERRACE_AUTO_HUNT_PURCHASE_SQL,[actor]]]);
+  expect(got.query.mock.calls).toEqual([[TERRACE_AUTO_HUNT_PURCHASE_SQL,[actor,"buy-1"]]]);
   expect(got.body).toEqual({status:"purchased",requestId:"buy-1",transactionId});
   expect(got.cache).toBe("private, no-store");
 });
@@ -39,4 +40,15 @@ it("reports terminal ownership and funds decisions, not malformed success",async
   expect((await call({result:{status:"already_owned",transactionId}})).code).toBe(200);
   expect((await call({result:{status:"insufficient_funds"}})).code).toBe(409);
   expect((await call({result:{status:"purchased"}})).code).toBe(503);
+  expect((await call({result:{status:"closed"}})).code).toBe(404);
+  expect((await call({result:{status:"identity_required"}})).code).toBe(403);
+});
+
+it("places the gated purchase after launch identity and uses the authorized attempt", () => {
+  const route = readFileSync(new URL("./farm-v2.ts", import.meta.url), "utf8");
+  const mount = route.indexOf("router.post(TERRACE_AUTO_HUNT_PURCHASE_PATH");
+  expect(mount).toBeGreaterThan(route.indexOf('router.use("/farm/v2", requireFarmV2LaunchIdentity)'));
+  expect(route).toContain('process.env.FARM_V2_TERRACE_NATIVE_AUTO_RELEASED === "1"');
+  expect(route).toContain("authorizedRoute(autoHuntPurchaseHandler)");
+  expect(route).toContain("pool.query(sql, [actor, attempt.operationId, requestId])");
 });
