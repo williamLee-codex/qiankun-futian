@@ -10,12 +10,14 @@ BEGIN;
 DO $guard$ BEGIN
  IF current_setting('farm_v2.terrace_isolated',true) = 'synthetic-proof-only' THEN
    RAISE EXCEPTION 'COIN_WIRING_CANDIDATE_ON_ISOLATED_DB'; END IF;
- IF to_regprocedure('farm_v2_bank.post_coin(uuid,text,integer,text,text,text)') IS NULL
- OR to_regprocedure('public.farm_v2_apply_wallet_transaction(uuid,integer,text,text,text,text,text,text,uuid)') IS NULL
+ IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='farm_v2_bank' AND p.proname='post_coin' AND p.pronargs=6)
+ OR NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.proname='farm_v2_apply_wallet_transaction' AND p.pronargs=9)
  THEN RAISE EXCEPTION 'COIN_WIRING_PREREQUISITE_MISSING'; END IF;
 END $guard$;
 
--- post_coin 的來源改為前綴規則：必須是 farm_reward_*（或既有核定值），未知來源仍然 fail closed。
+-- post_coin 的來源改為明細白名單（不是前綴），未知來源 fail closed。0010 會改成資料表版本。
 CREATE OR REPLACE FUNCTION farm_v2_bank.post_coin(p_user uuid,p_request text,p_amount integer,
   p_direction text,p_reason text,p_reference text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -24,8 +26,13 @@ BEGIN
  IF p_user IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_amount IS NULL OR p_amount<=0
  OR p_direction IS NULL OR p_direction NOT IN ('credit','debit') OR p_reference IS NULL OR p_reason IS NULL
  OR NOT ((p_direction='debit' AND p_reason IN ('farm_seed_purchase','farm_pot_synthesis','farm_decor_purchase','farm_pet_food_purchase','farm_pet_purchase','farm_formation_purchase','farm_v2_land_unlock'))
- OR (p_direction='credit' AND (p_reason IN ('farm_crop_exchange','farm_mission_reward')
-   OR p_reason ~ '^farm_reward_[a-z0-9_]{1,40}$'))) THEN
+ OR (p_direction='credit' AND p_reason NOT IN ('farm_crop_exchange','farm_mission_reward',
+   'farm_reward_daily_task','farm_reward_weekly_task','farm_reward_signin','farm_reward_signin_makeup',
+   'farm_reward_signin_perfect','farm_reward_newbie','farm_reward_first_purchase','farm_reward_tiandao',
+   'farm_reward_summit','farm_reward_merit','farm_reward_tiangong','farm_reward_rank',
+   'farm_reward_chest','farm_reward_event','farm_reward_mail','farm_reward_refund',
+   'farm_reward_compensation','farm_reward_reclass','farm_reward_task_reward',
+   'farm_reward_pot_synthesis_refund'))) THEN
  RAISE EXCEPTION 'INVALID_FARM_WALLET_OPERATION';
  END IF;
  INSERT INTO farm_v2_bank.wallets(user_id) VALUES(p_user) ON CONFLICT DO NOTHING;
@@ -161,7 +168,7 @@ BEGIN
 END;
 $fn$;
 
-CREATE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
+CREATE OR REPLACE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE player public.farm_v2_player_state%ROWTYPE; owner_id uuid; at_time timestamptz:=clock_timestamp();
  period_key date; task record; result jsonb; source_key text; receipt jsonb;

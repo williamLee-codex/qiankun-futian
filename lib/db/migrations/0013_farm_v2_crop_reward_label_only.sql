@@ -93,8 +93,12 @@ BEGIN
   END IF;
   -- Net posting is atomic; gross cost must still be affordable before the reward.
   -- Duplicate retries bypass affordability and retain Core payload validation.
+  -- 福田金幣只看福田餘額：中央不足不得阻擋福田內正常消費。
   IF v_cost>0 AND NOT EXISTS(SELECT 1 FROM public.core_wallet_ledger WHERE owner_id=p_owner_id AND idempotency_key=v_key)
-     AND (SELECT CASE p_currency WHEN 'coin' THEN coin_balance ELSE crystal_balance END FROM public.core_wallets WHERE owner_id=p_owner_id)<v_cost THEN
+     AND NOT EXISTS(SELECT 1 FROM farm_v2_bank.ledger WHERE user_id=p_owner_id AND request_key='op:central:'||v_key)
+     AND (CASE WHEN p_currency='coin'
+          THEN coalesce((SELECT balance FROM farm_v2_bank.wallets WHERE user_id=p_owner_id),0)
+          ELSE (SELECT crystal_balance FROM public.core_wallets WHERE owner_id=p_owner_id) END)<v_cost THEN
     RETURN jsonb_build_object('result_status','insufficient_funds');
   END IF;
   v_result := farm_v2_bank.route_currency_reward(p_owner_id, p_amount, p_currency,

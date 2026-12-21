@@ -15,6 +15,9 @@ q < "$here/fixture.sql" >/dev/null
 q < "$repo/docs/sql/candidates/0006_farm_v2_coin_wallet_isolation.candidate.sql" >/dev/null
 q < "$repo/docs/sql/candidates/0007_farm_v2_transfer_atomicity.candidate.sql" >/dev/null
 q < "$repo/docs/sql/candidates/0008_farm_v2_coin_receipts.candidate.sql" >/dev/null
+q < "$repo/docs/sql/candidates/0009_farm_v2_remaining_coin_wiring.candidate.sql" >/dev/null
+q < "$repo/docs/sql/candidates/0010_farm_v2_coin_debit_and_refund.candidate.sql" >/dev/null
 q < "$here/proof.sql" | tee /tmp/iso.log | grep -q FARM_COIN_ISOLATION_OK || { cat /tmp/iso.log; exit 90; }
 q < "$here/proof2.sql" | tee /tmp/iso2.log | grep -q FARM_COIN_RECEIPTS_OK || { cat /tmp/iso2.log; exit 91; }
+q < "$here/proof3.sql" | tee /tmp/iso3.log | grep -q FARM_COIN_DEBIT_REFUND_OK || { cat /tmp/iso3.log; exit 92; }
 echo "FARM_COIN_ISOLATION_ALL_OK"

@@ -118,7 +118,7 @@ LANGUAGE sql STABLE SET search_path='' AS $$
  'hasUnclaimed',d.pending OR w.pending) FROM summary d CROSS JOIN summary w WHERE d.period='daily' AND w.period='weekly'
 $$;
 
-CREATE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
+CREATE OR REPLACE FUNCTION farm_v2_rewards.recurring_tasks(p_user text,p_period text DEFAULT NULL,p_task text DEFAULT NULL,p_expected date DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE player public.farm_v2_player_state%ROWTYPE; owner_id uuid; at_time timestamptz:=clock_timestamp();
  period_key date; task record; result jsonb; source_key text; receipt jsonb;

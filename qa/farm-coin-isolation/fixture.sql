@@ -15,7 +15,7 @@ CREATE OR REPLACE FUNCTION public.core_wallet_get_or_create(p uuid) RETURNS void
  INSERT INTO public.core_wallets(owner_id) VALUES(p) ON CONFLICT DO NOTHING; $$;
 CREATE OR REPLACE FUNCTION public.farm_v2_identity_active(p uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT true; $$;
 CREATE OR REPLACE FUNCTION public.core_wallet_apply_transaction(p_owner uuid,p_amount integer,p_currency text,p_direction text,
- p_key text,p_reason text,p_ref text,p_app text,p_meta jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
+ p_key text,p_reason text,p_ref text,p_app text,p_original uuid) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE l public.core_wallet_ledger%ROWTYPE; b bigint;
 BEGIN
  SELECT * INTO l FROM public.core_wallet_ledger WHERE idempotency_key=p_key;
