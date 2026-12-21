@@ -1,5 +1,10 @@
 -- Candidate only: authenticated tickets, not team creation or name approval.
 BEGIN;
+CREATE TABLE farm_v2_terrace.team_name_application_control_v1 (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), enabled boolean NOT NULL DEFAULT false, qa_actor uuid
+);
+INSERT INTO farm_v2_terrace.team_name_application_control_v1 DEFAULT VALUES;
+REVOKE ALL ON farm_v2_terrace.team_name_application_control_v1 FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 CREATE TABLE farm_v2_terrace.team_name_requests_v1 (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), actor_id uuid NOT NULL, request_id text NOT NULL,
  display_name text NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -16,6 +21,8 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $b
 DECLARE actor uuid:=auth.uid(); ticket farm_v2_terrace.team_name_requests_v1;
 BEGIN
  IF actor IS NULL OR NOT EXISTS(SELECT FROM core.users u WHERE u.auth_user_id=actor AND u.status='active' AND u.deleted_at IS NULL)
+ THEN RETURN jsonb_build_object('status','forbidden'); END IF;
+ IF NOT EXISTS(SELECT FROM farm_v2_terrace.team_name_application_control_v1 c WHERE c.enabled OR c.qa_actor=actor)
  THEN RETURN jsonb_build_object('status','forbidden'); END IF;
  IF p_display IS NOT NULL OR p_request IS NOT NULL THEN
   IF p_display IS NULL OR btrim(p_display)='' OR p_display ~ '[[:cntrl:]]' OR octet_length(p_display)>512
@@ -48,11 +55,11 @@ BEGIN
  WHERE u.auth_user_id=staff_auth AND u.status='active' AND u.deleted_at IS NULL AND o.status='active'
   AND EXISTS(SELECT FROM platform.admin_role_assignments a WHERE a.user_id=o.user_id AND a.revoked_at IS NULL
    AND a.assigned_at<=clock_timestamp() AND a.role IN ('ADMIN','SUPER_ADMIN'));
- IF staff_id IS NULL THEN RETURN jsonb_build_object('status','forbidden'); END IF;
+ IF staff_id IS NULL OR NOT EXISTS(SELECT FROM farm_v2_terrace.team_name_application_control_v1 c WHERE c.enabled OR c.qa_actor IS NOT NULL) THEN RETURN jsonb_build_object('status','forbidden'); END IF;
  IF p_ticket IS NULL AND p_decision IS NULL AND p_key IS NULL AND p_expires IS NULL THEN
   RETURN jsonb_build_object('status','ok','requests',coalesce((SELECT jsonb_agg(to_jsonb(q)) FROM
    (SELECT id,actor_id,display_name,decision,reviewer_core_id,reviewed_key,reviewed_expires FROM farm_v2_terrace.team_name_requests_v1
-     WHERE decision IN ('pending','reviewed') ORDER BY created_at,id LIMIT 50) q),'[]'::jsonb));
+     WHERE decision IN ('pending','reviewed') AND EXISTS(SELECT FROM farm_v2_terrace.team_name_application_control_v1 c WHERE c.enabled OR c.qa_actor=actor_id) ORDER BY created_at,id LIMIT 50) q),'[]'::jsonb));
  END IF;
  IF p_ticket IS NULL OR p_decision IS NULL OR p_decision NOT IN ('reviewed','rejected')
   OR (p_decision='reviewed' AND (p_key IS NULL OR btrim(p_key)='' OR p_key ~ '[[:cntrl:]]' OR octet_length(p_key)>512
@@ -60,7 +67,7 @@ BEGIN
   OR (p_decision='rejected' AND (p_key IS NOT NULL OR p_expires IS NOT NULL))
  THEN RETURN jsonb_build_object('status','invalid'); END IF;
  SELECT * INTO ticket FROM farm_v2_terrace.team_name_requests_v1 WHERE id=p_ticket FOR UPDATE;
- IF NOT FOUND OR ticket.actor_id=staff_auth OR ticket.actor_id=staff_id THEN RETURN jsonb_build_object('status','forbidden'); END IF;
+ IF NOT FOUND OR ticket.actor_id=staff_auth OR ticket.actor_id=staff_id OR NOT EXISTS(SELECT FROM farm_v2_terrace.team_name_application_control_v1 c WHERE c.enabled OR c.qa_actor=ticket.actor_id) THEN RETURN jsonb_build_object('status','forbidden'); END IF;
  IF ticket.decision<>'pending' THEN RETURN jsonb_build_object('status','conflict'); END IF;
  UPDATE farm_v2_terrace.team_name_requests_v1 SET decision=p_decision,reviewer_core_id=staff_id,
   reviewed_key=p_key,reviewed_expires=p_expires,decided_at=clock_timestamp() WHERE id=p_ticket;
