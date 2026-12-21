@@ -19,7 +19,7 @@ const read=p=>fs.readFileSync(p,'utf8');
  INSERT INTO farm_v2_terrace.live_tiles_v1 SELECT w,t,1,16,i,'soil',120 FROM generate_series(0,15) i;
  INSERT INTO farm_v2_terrace.live_tile_geometry_v1 SELECT w,t,1,i,i/4,i%4,i=0 FROM generate_series(0,15) i;
  INSERT INTO public.farm_v2_authorization_attempt(id,user_id,request_id,action,state)
- VALUES('a3333333-3333-4333-8333-333333333333',a::text,'bridge-proof','TERRACE_TAP','OPEN');
+ VALUES('a3333333-3333-4333-8333-333333333333',a::text,'bridge-proof','POST:/farm/v2/terrace/grid/tap','OPEN');
  END $setup$;
  `);
  await assert.rejects(d.exec(`

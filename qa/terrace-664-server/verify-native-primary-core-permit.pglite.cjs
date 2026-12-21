@@ -9,12 +9,12 @@ const ddl=original.slice(original.indexOf('CREATE TABLE public.farm_v2_paid_oper
  read('docs/sql/candidates/terrace-native-primary-core-permit.candidate.sql'));
  const a='a1111111-1111-4111-8111-111111111111', o='a2222222-2222-4222-8222-222222222222';
  await d.query('insert into auth.users values($1)',[a]);
- await d.query("insert into public.farm_v2_authorization_attempt(id,user_id,request_id,action,state) values($1,$2,'tap-1','TERRACE_TAP','OPEN')",[o,a]);
+ await d.query("insert into public.farm_v2_authorization_attempt(id,user_id,request_id,action,state) values($1,$2,'tap-1','POST:/farm/v2/terrace/grid/tap','OPEN')",[o,a]);
  const permit=(key='tap-1',actor=a,id=o)=>d.query('select farm_v2_terrace.lock_primary_core_paid_permit_v1($1,$2,$3) q',[actor,key,id]);
  await assert.rejects(permit(),/PERMIT_UNVERIFIED/);
  await d.query("insert into public.farm_v2_paid_operations(id,user_id,request_id,action,qualification,state) values($1,$2,'tap-1','OTHER',999,'OPEN')",[o,a]);
  await assert.rejects(permit(),/PERMIT_UNVERIFIED/);
- await d.query("update public.farm_v2_paid_operations set action='TERRACE_TAP'");
+ await d.query("update public.farm_v2_paid_operations set action='POST:/farm/v2/terrace/grid/tap'");
  assert.equal(Number((await permit()).rows[0].q),999);
  await assert.rejects(permit('wrong'),/PERMIT_UNVERIFIED/);
  await d.query("update public.farm_v2_paid_operations set state='SETTLED'");

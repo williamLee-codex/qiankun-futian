@@ -13,8 +13,8 @@ BEGIN
  SELECT p.qualification INTO q
  FROM public.farm_v2_authorization_attempt a
  JOIN public.farm_v2_paid_operations p ON p.id=a.id
- WHERE a.id=p_operation AND a.user_id=p_actor::text AND a.request_id=p_key AND a.action='TERRACE_TAP' AND a.state='OPEN'
- AND p.user_id=p_actor AND p.request_id=p_key AND p.action='TERRACE_TAP' AND p.state='OPEN'
+ WHERE a.id=p_operation AND a.user_id=p_actor::text AND a.request_id=p_key AND a.action='POST:/farm/v2/terrace/grid/tap' AND a.state='OPEN'
+ AND p.user_id=p_actor AND p.request_id=p_key AND p.action='POST:/farm/v2/terrace/grid/tap' AND p.state='OPEN'
  FOR SHARE OF a,p;
  IF NOT FOUND OR q IS NULL OR q NOT BETWEEN 0 AND 2147483647
  THEN RAISE EXCEPTION 'TERRACE_CORE_PAID_PERMIT_UNVERIFIED'; END IF;

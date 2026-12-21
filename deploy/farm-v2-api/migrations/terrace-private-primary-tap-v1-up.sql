@@ -27,6 +27,9 @@ DECLARE
  gain integer; score integer; marks_used integer; assist_used integer; assist_limit integer;
  use_seat_marks boolean; primary_kind text; last_tile boolean; payout_ok boolean; stamps_left integer; assists_left integer;
 BEGIN
+ -- Prefix and targeting mode are bound by the protected manual entry or private daily batch.
+ IF p_key IS NULL OR p_auto IS NULL OR (p_key LIKE 'auto-hunt:v1:%')<>p_auto
+ THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
  locked:=farm_v2_terrace.begin_clock_safe_tap_v1(p_actor,p_key,p_team,p_week,p_layer,p_slot,p_auto);
  IF locked->>'status'='replay' THEN RETURN locked->'receipt'; END IF;
  IF locked->>'status' IN ('wrong_layer','daily_limit','weekly_closed','slot_not_strikeable')
