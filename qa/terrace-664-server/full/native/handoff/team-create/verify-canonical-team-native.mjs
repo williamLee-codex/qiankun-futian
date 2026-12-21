@@ -6,7 +6,7 @@ import {join} from "node:path";
 import assert from "node:assert/strict";
 const {Client}=createRequire(join(process.env.TERRACE_QA_DEPS,"package.json"))("pg");
 assert.equal(process.env.FARM_TERRACE_NATIVE_PROOF,"new-scram-loopback-only");
-const root=process.env.TERRACE_QA_ROOT, ref="a1c9a92bc10b704334f4197ad07c22fb1b8ca4c4", dbName="terrace_canonical_qa_1221_final";
+const root=process.env.TERRACE_QA_ROOT, ref="a1c9a92bc10b704334f4197ad07c22fb1b8ca4c4", dbName="terrace_canonical_qa_1221_fault";
 const connect=(database)=>new Client({host:"127.0.0.1",port:55652,user:"postgres",password:process.env.PGPASSWORD,database,ssl:false,statement_timeout:20000});
 const a0=connect("postgres"); await a0.connect();
 assert.deepEqual((await a0.query("select host(inet_server_addr()) h,inet_server_port() p,current_setting('server_version_num')::int v,current_database() d")).rows,[{h:"127.0.0.1",p:55652,v:180004,d:"postgres"}]);
@@ -72,6 +72,11 @@ try{
  assert.deepEqual(await world(),snap);assert.equal(await bal(poor),87);
  await r.query("begin");assert.equal((await cr(fall,"native-rollback",await attempt(fall,"native-rollback"))).status,"created");await r.query("rollback");
  assert.deepEqual(await world(),snap);assert.equal(await bal(fall),300);
+ await pg.query("create function public.reject_terrace_fixture_receipt() returns trigger language plpgsql set search_path='' as $$ begin if NEW.actor_id='22000000-0000-4000-8000-000000000005'::uuid then raise exception 'TERRACE_FIXTURE_RECEIPT_FAILURE'; end if; return NEW; end $$; create trigger reject_fixture_receipt before insert on farm_v2_terrace.ordinary_team_purchase_receipt_v1 for each row execute function public.reject_terrace_fixture_receipt()");
+ await assert.rejects(cr(fall,"native-failure-after-debit",await attempt(fall,"native-failure-after-debit")),/TERRACE_FIXTURE_RECEIPT_FAILURE/);
+ assert.deepEqual(await world(),snap);assert.equal(await bal(fall),300);
+ assert.equal(await one("select count(*)::int out from farm_v2_terrace.ordinary_team_identity_v1 where creator_id=$1",[fall]),0);
+ await pg.query("drop trigger reject_fixture_receipt on farm_v2_terrace.ordinary_team_purchase_receipt_v1; drop function public.reject_terrace_fixture_receipt()");
  const ri=await attempt(race,"native-race");
  await r.query("begin");
  const first=await cr(race,"native-race",ri);
@@ -90,7 +95,9 @@ try{
  const after=await world();
  assert.equal((await cr(busy,"native-limit-create",await attempt(busy,"native-limit-create"))).status,"team_limit");
  assert.deepEqual(await world(),after);assert.equal(await bal(busy),300);
- assert.equal((await jo(busy,"native-limit-fourth",await attempt(busy,"native-limit-fourth","join"),fallteam.teamId)).status,"not_eligible");
+ await pg.query("insert into public.platform_friendships values(least($1::uuid,$2::uuid),greatest($1::uuid,$2::uuid),'active')",[busy,fall]);
+ assert.equal((await jo(busy,"native-limit-fourth",await attempt(busy,"native-limit-fourth","join"),fallteam.teamId)).status,"team_limit");
+ assert.deepEqual(await world(),after);
  assert.equal(await one("select has_function_privilege('anon','farm_v2_terrace.create_ordinary_team_v1(uuid,uuid,text,text,smallint)','execute') out"),false);
- console.log("NATIVE_TEAM_PASS: 88 balance, captain 1, 664 tiles, friend seat 2 in same team, exact replay, other request no charge, insufficient, rollback, two sessions, 3-team limit, actual auth guard. Native random NOT implemented or asserted.");
+ console.log("NATIVE_TEAM_PASS: 88 balance, captain 1, 664 tiles, friend seat 2 in same team, exact replay, other request no charge, insufficient, post-debit fault rollback, two sessions, 3-team limit, actual auth guard. Native random NOT implemented or asserted.");
 }finally{for(const c of runtimes)await c.end();await pg.end()}
