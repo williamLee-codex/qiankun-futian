@@ -2,6 +2,7 @@ import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
 import { mountFarmTerraceRandomMatch } from "./farm-v2-terrace-random-match";
+import { mountFarmTerraceAutoHunt } from "./farm-v2-terrace-auto-hunt";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -367,6 +368,21 @@ mountFarmTerraceRandomMatch(router, {
          else farm_v2_terrace.random_team_match_at($1::uuid,$3::uuid,statement_timestamp()) end as result
          from farm_v2_terrace.clock_at(statement_timestamp()) c`,
       [command.actorId, command.week, command.requestId]);
+    return (rows[0] as { result?: unknown } | undefined)?.result;
+  },
+});
+mountFarmTerraceAutoHunt(router, {
+  enabled: () => process.env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED === "1",
+  read: async scope => {
+    const { rows } = await pool.query(
+      `select farm_v2_terrace.auto_hunt_status_at($1::uuid,$2::uuid,$3::date,statement_timestamp()) as result`,
+      [scope.actorId, scope.teamId, scope.week]);
+    return (rows[0] as { result?: unknown } | undefined)?.result;
+  },
+  optIn: async command => {
+    const { rows } = await pool.query(
+      `select farm_v2_terrace.auto_hunt_set_opt_in_at($1::uuid,$2::uuid,$3::date,$4::boolean,statement_timestamp()) as result`,
+      [command.actorId, command.teamId, command.week, command.enabled]);
     return (rows[0] as { result?: unknown } | undefined)?.result;
   },
 });
