@@ -60,4 +60,33 @@ BEGIN
 END $record$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.record_random_recovery_step_v1(uuid,text,text,text)
  FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+-- Dispatch hints only: on restart, the same operation ID and provider
+-- receipt must be used. The next step is not evidence of completion.
+CREATE FUNCTION farm_v2_terrace.next_random_recovery_v1(p_operation uuid)
+ RETURNS TABLE(provider text,action text,prerequisite_receipt text)
+ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $next$
+ SELECT (CASE WHEN r.state IN ('farm_reserved','compensation_required') THEN 'core' ELSE 'farm' END)::text,
+  (CASE r.state
+   WHEN 'prepared' THEN 'reserve'
+   WHEN 'farm_reserved' THEN 'verify_and_add_friend'
+   WHEN 'core_existing' THEN 'admit'
+   WHEN 'core_created' THEN 'admit'
+   WHEN 'compensation_required' THEN 'revert_created_friend'
+   WHEN 'release_required' THEN 'release'
+   WHEN 'core_reverted' THEN 'release'
+  END)::text, s.receipt_id
+ FROM farm_v2_terrace.random_recovery_v1 r
+ LEFT JOIN farm_v2_terrace.random_recovery_step_v1 s ON s.operation_id=r.operation_id
+ AND s.step=CASE r.state
+  WHEN 'farm_reserved' THEN 'farm_reserve'
+  WHEN 'core_existing' THEN 'core_existing'
+  WHEN 'core_created' THEN 'core_create'
+  WHEN 'compensation_required' THEN 'core_create'
+  WHEN 'release_required' THEN 'farm_reserve'
+  WHEN 'core_reverted' THEN 'farm_reserve' END
+ WHERE r.operation_id=p_operation AND r.state NOT IN ('completed','released')
+   AND (r.state='prepared' OR s.receipt_id IS NOT NULL);
+$next$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.next_random_recovery_v1(uuid)
+ FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 COMMIT;

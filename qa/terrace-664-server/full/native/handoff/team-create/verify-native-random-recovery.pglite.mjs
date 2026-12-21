@@ -1,0 +1,46 @@
+import {pathToFileURL} from 'node:url';
+if (!process.env.LOCAL_PGLITE_MODULE) throw Error('LOCAL_PGLITE_MODULE is required');
+const {PGlite}=await import(pathToFileURL(process.env.LOCAL_PGLITE_MODULE).href);
+import {readFileSync,mkdtempSync} from 'node:fs';import {join} from 'node:path';import {tmpdir} from 'node:os';import assert from 'node:assert/strict';
+const path=mkdtempSync(join(tmpdir(),'terrace-random-proof-'));let d=new PGlite(path);
+const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000000002',t='00000000-0000-0000-0000-000000000003',id='00000000-0000-0000-0000-000000000004',w='2026-12-21';
+await d.exec(`create schema farm_v2_terrace;create role anon;create role authenticated;create role service_role;create role farm_v2_runtime;
+create table farm_v2_terrace.team_weeks_v1(week date,team_id uuid,primary key(week,team_id));insert into farm_v2_terrace.team_weeks_v1 values('${w}','${t}');`);
+await d.exec(readFileSync('docs/sql/candidates/0015_farm_v2_terrace_random_recovery.candidate.sql','utf8'));
+async function init(op,key){return d.query("insert into farm_v2_terrace.random_recovery_v1(operation_id,actor_id,request_key,week,team_id,captain_id,captain_seated_at) values($1,$2,$3,$4,$5,$6,'2026-12-21T00:00Z')",[op,a,key,w,t,b]);}
+let op=id;
+async function rec(s,provider,r){return (await d.query('select farm_v2_terrace.record_random_recovery_step_v1($1,$2,$3,$4) v',[op,s,provider,r])).rows[0].v;}
+async function next(){return (await d.query('select * from farm_v2_terrace.next_random_recovery_v1($1)',[op])).rows[0];}
+await init(op,'r1');
+assert.deepEqual(await next(),{provider:'farm',action:'reserve',prerequisite_receipt:null});
+await assert.rejects(rec('core_create','core','c1'),/RECOVERY_ORDER/);
+assert.equal(await rec('farm_reserve','farm','h1'),'farm_reserved');
+assert.deepEqual(await next(),{provider:'core',action:'verify_and_add_friend',prerequisite_receipt:'h1'});
+await assert.rejects(init('00000000-0000-0000-0000-000000000005','r2'),/duplicate/);
+assert.equal(await rec('core_create','core','c1'),'core_created');
+await d.close();d=new PGlite(path);
+assert.deepEqual(await next(),{provider:'farm',action:'admit',prerequisite_receipt:'c1'});
+assert.equal(await rec('core_create','core','c1'),'core_created');
+await assert.rejects(rec('core_create','core','c2'),/RECEIPT_CONFLICT/);
+await d.exec('begin');assert.equal(await rec('farm_refuse_admit','farm','f1'),'compensation_required');await d.exec('rollback');
+assert.equal((await d.query('select state from farm_v2_terrace.random_recovery_v1')).rows[0].state,'core_created');
+assert.equal(await rec('farm_refuse_admit','farm','f1'),'compensation_required');
+await assert.rejects(rec('farm_release','farm','l1'),/RECOVERY_ORDER/);
+assert.deepEqual(await next(),{provider:'core',action:'revert_created_friend',prerequisite_receipt:'c1'});
+assert.equal(await rec('core_revert_created','core','v1'),'core_reverted');
+assert.equal(await rec('farm_release','farm','l1'),'released');
+assert.equal(await next(),undefined);
+op='00000000-0000-0000-0000-000000000005';await init(op,'r2');
+assert.equal(await rec('farm_reserve','farm','h2'),'farm_reserved');
+assert.equal(await rec('core_existing','core','c3'),'core_existing');
+assert.equal(await rec('farm_refuse_admit','farm','f2'),'release_required');
+await assert.rejects(rec('core_revert_created','core','v2'),/RECOVERY_ORDER/);
+assert.deepEqual(await next(),{provider:'farm',action:'release',prerequisite_receipt:'h2'});
+assert.equal(await rec('farm_release','farm','l2'),'released');
+op='00000000-0000-0000-0000-000000000006';await init(op,'r3');
+assert.equal(await rec('farm_reserve','farm','h3'),'farm_reserved');
+assert.equal(await rec('core_create','core','c4'),'core_created');
+assert.equal(await rec('farm_admit','farm','j3'),'completed');
+assert.equal(await next(),undefined);
+assert.equal((await d.query("select has_function_privilege('farm_v2_runtime','farm_v2_terrace.record_random_recovery_step_v1(uuid,text,text,text)','execute') as open")).rows[0].open,false);
+console.log('random recovery journal: persisted restart, no early release, created-only compensation, rollback, success, replay, permissions all passed');await d.close();
