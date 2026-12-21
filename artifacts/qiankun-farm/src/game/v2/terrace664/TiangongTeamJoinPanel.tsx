@@ -29,6 +29,9 @@ export type TiangongTeamJoinPanelProps = {
   quota: TerraceQuota | null;
   /** Present only when the deployment mounts the attested join authority. */
   onJoin?: () => void;
+  onMatch?: () => void;
+  matching?: boolean;
+  matchStatus?: string;
   joining?: boolean;
   status?: string;
 };
@@ -38,7 +41,7 @@ export type TiangongTeamJoinPanelProps = {
  * seat rules, and the join action itself. Joining is a server transaction; the
  * panel never decides a seat, a quota or a membership on its own.
  */
-export function TiangongTeamJoinPanel({ seats, quota, onJoin, joining = false, status = "" }: TiangongTeamJoinPanelProps) {
+export function TiangongTeamJoinPanel({ seats, quota, onJoin, joining = false, status = "", onMatch, matching = false, matchStatus = "" }: TiangongTeamJoinPanelProps) {
   const occupied = seats.length;
   const free = Math.max(0, SEATS - occupied);
   const generalFree = Math.max(0, SEATS - 6 - seats.filter(seat => seat.seat > 6).length);
@@ -72,9 +75,18 @@ export function TiangongTeamJoinPanel({ seats, quota, onJoin, joining = false, s
         <button type="button" className="terrace664__primary" onClick={onJoin} disabled={!onJoin || joining}>
           {joining ? "加入中…" : "加入本週隊伍"}
         </button>
+        <button
+          type="button"
+          className="terrace664__primary"
+          onClick={onMatch}
+          disabled={!onMatch || matching}
+          style={{ minHeight: 44, minWidth: 44 }}
+        >
+          {matching ? "配隊中…" : "隨機配隊"}
+        </button>
       </div>
       <p className="terrace664__message" role="status">
-        {onJoin ? notice || `滿編每日 ${FULL_TEAM_DAILY_TAPS} 次、每週 ${WEEKLY_TAPS} 次。` : "此部署尚未開啟入隊通道，暫停受理；席位與額度仍為即時資料。"}
+        {matchStatus || (onJoin ? notice || `滿編每日 ${FULL_TEAM_DAILY_TAPS} 次、每週 ${WEEKLY_TAPS} 次。` : "此部署尚未開啟入隊通道，暫停受理；席位與額度仍為即時資料。")}
       </p>
     </div>
   );
