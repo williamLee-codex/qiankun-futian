@@ -74,3 +74,24 @@ describe("自動開荒排程", () => {
     expect(parseCandidate({ ...candidate, plan: [{ layer: 0, slot: 1 }] })).toBeUndefined();
   });
 });
+
+it("isolates a failed authority read and runs the next eligible player", async () => {
+  const seen: string[] = [];
+  const pass = await runAutoHitSchedule({
+    enabled: () => true,
+    candidates: async () => [candidate, { ...candidate, actorId: other }],
+    stillEligible: async ({ actorId }) => {
+      if (actorId === actor) throw new Error("authority unavailable");
+      return true;
+    },
+    run: async ({ actorId }) => {
+      seen.push(actorId);
+      return { status: "ok" };
+    },
+  });
+  expect(seen).toEqual([other]);
+  expect(pass).toEqual({ ran: 1, skipped: 1, results: [
+    { teamId: team, actorId: actor, status: "unconfirmed" },
+    { teamId: team, actorId: other, status: "ok" },
+  ] });
+});
