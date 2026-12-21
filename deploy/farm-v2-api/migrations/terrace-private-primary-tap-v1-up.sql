@@ -3,13 +3,27 @@
 -- installed and must settle treasure and explicitly keep daily events separate in this same
 -- transaction. A missing or unverified resolver never spends a hit.
 BEGIN;
+CREATE FUNCTION farm_v2_terrace.apply_primary_same_tile_damage_v1(
+ p_barrier integer,p_base integer,p_primary integer,p_extra integer,p_kind text
+) RETURNS integer LANGUAGE plpgsql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog AS $damage$
+DECLARE first_hit integer;
+BEGIN
+ IF p_barrier<1 OR p_base NOT BETWEEN 30 AND 157 OR p_primary NOT BETWEEN p_base AND p_base*3
+ OR p_kind NOT IN ('mark','assist') OR p_extra NOT IN (0,p_base) OR (p_kind='assist' AND p_extra<>0)
+ THEN RAISE EXCEPTION 'TERRACE_T02_EFFECT_UNVERIFIED'; END IF;
+ first_hit:=least(p_barrier,p_primary);
+ RETURN first_hit+least(p_barrier-first_hit,p_extra);
+END $damage$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.apply_primary_same_tile_damage_v1(integer,integer,integer,integer,text)
+ FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+
 CREATE FUNCTION farm_v2_terrace.commit_private_primary_tap_v1(
  p_actor uuid,p_key text,p_team uuid,p_week date,p_layer smallint,p_slot smallint,p_auto boolean
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $tap$
 DECLARE
  locked jsonb; effect jsonb; r jsonb; resolver regprocedure; owner_oid oid;
  atime timestamptz; day_key date; locked_slot smallint; seat_id smallint;
- barrier_before integer; barrier_after integer; base integer; rolled integer; hit integer;
+ barrier_before integer; barrier_after integer; base integer; rolled integer; hit integer; t02_damage integer; mark_effect jsonb;
  gain integer; score integer; marks_used integer; assist_used integer; assist_limit integer;
  use_seat_marks boolean; primary_kind text; last_tile boolean; payout_ok boolean; stamps_left integer; assists_left integer;
 BEGIN
@@ -67,7 +81,21 @@ BEGIN
   OR (primary_kind='assist' AND gain<>0)
   OR (primary_kind='mark' AND gain=0)
  THEN RAISE EXCEPTION 'TERRACE_PRIMARY_AUTHORITY_UNCONFIRMED'; END IF;
- hit:=least(barrier_before,rolled);
+ -- T02 is a damage-only continuation on this locked tile, with no extra
+ -- request/roll/marks/allowance/award. It may contribute to Harmony damage,
+ -- but the personal score below still reserves only the effective base hit.
+ IF to_regclass('farm_v2_terrace.native_mark_effect_uses_v1') IS NULL THEN
+  RAISE EXCEPTION 'TERRACE_T02_EFFECT_UNVERIFIED'; END IF;
+ SELECT result INTO mark_effect FROM farm_v2_terrace.native_mark_effect_uses_v1
+ WHERE (actor_id,request_key,week,team_id)=(p_actor,p_key,p_week,p_team);
+ IF NOT FOUND OR mark_effect->>'primaryKind' IS DISTINCT FROM primary_kind
+ OR jsonb_typeof(mark_effect->'marks') IS DISTINCT FROM 'number'
+ OR jsonb_typeof(mark_effect->'extraDamageOnly') IS DISTINCT FROM 'number'
+ OR mark_effect->>'marks' IS DISTINCT FROM gain::text
+ OR mark_effect->>'extraDamageOnly' !~ '^(0|[1-9][0-9]{1,2})$'
+ THEN RAISE EXCEPTION 'TERRACE_T02_EFFECT_UNVERIFIED'; END IF;
+ t02_damage:=(mark_effect->>'extraDamageOnly')::integer;
+ hit:=farm_v2_terrace.apply_primary_same_tile_damage_v1(barrier_before,base,rolled,t02_damage,primary_kind);
  barrier_after:=barrier_before-hit;
  IF hit<=0 OR (last_tile AND barrier_after=0
   AND to_regprocedure('farm_v2_terrace.settle_native_layer_fruit_v1(uuid,text,uuid,date,smallint,timestamptz)') IS NULL)
