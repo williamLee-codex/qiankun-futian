@@ -54,7 +54,7 @@ BEGIN
  IF TG_OP='DELETE' OR (TG_OP='UPDATE' AND NEW.harmony<OLD.harmony)
  THEN RAISE EXCEPTION 'HARMONY_TIME_SOURCE_IMMUTABLE'; END IF;
  at_:=clock_timestamp();
- IF at_<((w+time '05:00') AT TIME ZONE 'Asia/Taipei')
+ IF at_<((w+time '08:00') AT TIME ZONE 'Asia/Taipei')
  OR at_>=((w+7+time '05:00') AT TIME ZONE 'Asia/Taipei')
  THEN RAISE EXCEPTION 'HARMONY_TIME_OUTSIDE_WEEK'; END IF;
  -- On INSERT ... ON CONFLICT DO UPDATE this AFTER trigger sees the actual
