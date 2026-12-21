@@ -145,3 +145,16 @@ describe("terrace preview transport", () => {
     expect(again.status).toBe("active");
   });
 });
+
+it("never draws a daily interaction on an effective manual or automatic strike", async () => {
+  for (const auto of [false,true]) {
+    for (let seed=1;seed<=36;seed++) {
+      const transport=createTerracePreviewTransport({seed,power:106,wheel:true});
+      const before=parseTerraceSnapshot(await transport.read());
+      const slot=auto ? null : before.slots.find(c=>c.row===0)!.slot;
+      const raw=await transport.strike({requestId:"independent-event-test",slot,auto});
+      expect(raw).toMatchObject({status:"ok",event:null});
+      expect(parseTerraceSnapshot(await transport.read()).events).toEqual(before.events);
+    }
+  }
+});
