@@ -26,7 +26,7 @@ DECLARE
   apply_mode  boolean := coalesce(current_setting('farm_v2.rank_backfill_apply',true),'no')='yes';
   target text := nullif(current_setting('farm_v2.rank_backfill_week',true),'');
   bounds record; settle_at timestamptz; step record;
-  steps int := 0; finalized int := 0; pending int := 0; seen_target boolean := false;
+  steps int := 0; finalized int := 0; pending int := 0; seen_target boolean := false; foreign_finalized int := 0;
 BEGIN
   IF target IS NULL THEN RAISE EXCEPTION 'RANK_BACKFILL_WEEK_REQUIRED'; END IF;
   IF to_regprocedure('public.farm_v2_rank_mail_maintenance()') IS NULL THEN
@@ -47,7 +47,7 @@ BEGIN
     (to_date(target,'IYYY-"W"IW') + interval '12 hours') AT TIME ZONE 'Asia/Taipei');
   IF bounds.cycle_key IS DISTINCT FROM target THEN
     RAISE EXCEPTION 'RANK_WEEK_KEY_MISMATCH: % != %', bounds.cycle_key, target; END IF;
-  settle_at := bounds.ends_at - interval '1 second';
+  settle_at := bounds.ends_at;
 
   CREATE TABLE IF NOT EXISTS farm_v2_rank.backfill_log(
     week_key text PRIMARY KEY,
@@ -70,13 +70,23 @@ BEGIN
     steps := steps + 1;
     IF step.cycle_kind='week' AND step.cycle_key=target THEN
       seen_target := true;
-      IF step.outcome='finalized' THEN finalized := finalized + 1;
+      IF step.outcome IN ('finalized','already_finalized') THEN finalized := finalized + 1;
       ELSIF step.outcome='pending_source' THEN pending := pending + 1;
       END IF;
+    ELSIF step.outcome IN ('finalized','already_finalized') THEN
+      -- 其他週次或任何賽季被結算 = 越界，整筆中止。
+      foreign_finalized := foreign_finalized + 1;
+      RAISE WARNING 'RANK_BACKFILL_FOREIGN_FINALIZED kind=% cycle=%', step.cycle_kind, step.cycle_key;
     END IF;
   END LOOP;
+  IF foreign_finalized>0 THEN RAISE EXCEPTION 'RANK_BACKFILL_CROSS_CYCLE_FINALIZED'; END IF;
 
   -- 只有「本週真的 finalized 且沒有 pending_source」才留完成紀錄，其餘一律可重試。
+  -- 已被官方流程結算過的週次，tick 不會再回報；以 periods 的 finalized_at 為權威確認。
+  IF NOT seen_target AND EXISTS (SELECT 1 FROM farm_v2_rank.periods
+      WHERE kind='week' AND cycle_key=target AND finalized_at IS NOT NULL) THEN
+    seen_target := true; finalized := greatest(finalized,1); steps := greatest(steps,1);
+  END IF;
   IF steps=0 THEN RAISE NOTICE 'RANK_BACKFILL_INCOMPLETE week=% reason=no_steps', target; RETURN; END IF;
   IF NOT seen_target THEN RAISE NOTICE 'RANK_BACKFILL_INCOMPLETE week=% reason=target_not_reached steps=%', target, steps; RETURN; END IF;
   IF pending>0 THEN RAISE NOTICE 'RANK_BACKFILL_INCOMPLETE week=% reason=pending_source', target; RETURN; END IF;
