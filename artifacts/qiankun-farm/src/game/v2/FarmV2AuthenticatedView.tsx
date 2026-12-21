@@ -52,6 +52,7 @@ import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { settleChaosSeeds } from "./chaosSeedRuntime";
 import { getSeedPack } from "./canonicalEconomyData";
+import { buildInboxHref } from "./farmInboxHref";
 
 // Informational interiors reuse the approved art. No live authority or write
 // transport is supplied until its protected pairing and permissions are verified.
@@ -248,7 +249,9 @@ export function FarmV2AuthenticatedView(props: {
   const embeddedFarm = typeof window !== "undefined" && window.parent !== window;
   // The host serves the shared mailbox under the same origin. Do not forward
   // credentials or depend on a message listener to navigate to it.
-  const sharedInboxHref = embeddedFarm && window.location.origin !== "null" ? "/inbox" : undefined;
+  const sharedInboxHref = embeddedFarm && window.location.origin !== "null"
+    ? buildInboxHref({ pathname: window.location.pathname, search: window.location.search })
+    : undefined;
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
