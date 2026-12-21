@@ -1,3 +1,4 @@
+import {FarmOrdinaryTeamInterior} from "./FarmOrdinaryTeamInterior";
 import { buildInboxHref } from "./farmInboxHref";
 import {isAndroidFarmClient,useAndroidFarmBack} from "./farmAndroidBack";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
@@ -135,12 +136,14 @@ export function FarmV2AuthenticatedView(props: {
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [meritEnabled, setMeritEnabled] = useState(false);
   const [rankReadEnabled, setRankReadEnabled] = useState(false);
+  const [ordinaryTeamCreate, setOrdinaryTeamCreate] = useState(false);
   useEffect(() => {
     let active = true;
     setMeritEnabled(false);
     setRankReadEnabled(false);
+    setOrdinaryTeamCreate(false);
     if (firstPurchaseApi) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); }
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi]);
@@ -917,7 +920,7 @@ export function FarmV2AuthenticatedView(props: {
       </div>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(ordinaryTeamCreate && firstPurchaseApi ? {terrace: () => <FarmOrdinaryTeamInterior api={firstPurchaseApi.terraceTeamCreate} onCreated={()=>{void refresh(undefined,true);}}/>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
