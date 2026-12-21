@@ -16,48 +16,12 @@ function stub(...answers: readonly (readonly Record<string, unknown>[])[]) {
 }
 
 describe("terrace grid authority", () => {
-  it("projects a manual strike onto the client contract", async () => {
-    const receipt = { status: "ok", slot: 2, kind: "mark", damage: 1, marks: 4,
-      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false, week_key: week };
-    const { sql, calls } = stub([{ receipt }], [{ damage: 1, capacity: 1 }]);
-    const run = createTerraceGridAuthority(sql);
-    const out = await run({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
-      operation: "tap", parameters: { slot: 2, auto: false } }) as Record<string, unknown>;
-    expect(out).toEqual({ status: "ok", slot: 2, kind: "mark", damage: 1, barrier_left: 0, cleared: false,
-      marks: 4, quota: { stamp_remaining: 2, assist_remaining: 0, remaining: 2 }, event: null });
-    expect(calls[0].text).toContain("farm_v2_terrace.hit_at");
-    expect(calls[0].params).toEqual([team, actor, request, week, 1, 2]);
-  });
-
-  it("refuses a stale screen week without calling the strike", async () => {
-    const { sql, calls } = stub([{ receipt: { status: "stale_week" } }]);
-    const run = createTerraceGridAuthority(sql);
-    const out = await run({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
-      operation: "tap", parameters: { slot: 1, auto: false } }) as Record<string, unknown>;
-    expect(out).toEqual({ status: "unconfirmed" });
-    expect(calls).toHaveLength(1);
-  });
-
-  it("maps settled and unsettled refusals apart", async () => {
-    const run = createTerraceGridAuthority(stub([{ receipt: { status: "daily_limit" } }]).sql);
-    expect(await run({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
-      operation: "tap", parameters: { slot: 1, auto: false } })).toEqual({ status: "daily_limit" });
-    const blocked = createTerraceGridAuthority(stub([{ receipt: { status: "already_clear" } }]).sql);
-    expect(await blocked({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
-      operation: "tap", parameters: { slot: 1, auto: false } })).toEqual({ status: "slot_not_strikeable" });
-  });
-
-  it("strikes the first standing tile for 自動開荒", async () => {
-    const receipt = { status: "ok", slot: 3, kind: "mark", damage: 1, marks: 1,
-      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false };
-    const { sql, calls } = stub([{ slot: 3 }], [{ receipt }], [{ damage: 1, capacity: 1 }]);
-    const run = createTerraceGridAuthority(sql);
-    const out = await run({ actorId: actor, teamId: team, week, layer: 1, requestId: request,
-      operation: "tap", parameters: { slot: null, auto: true } }) as Record<string, unknown>;
-    expect(out.kind).toBe("auto");
-    expect(out.slot).toBe(3);
-    expect(calls[0].text).toContain("damage < capacity");
-    expect(calls[1].params).toEqual([team, actor, request, week, 1, 3]);
+  it.each([false, true])("fails closed without SQL for tap auto=%s", async auto => {
+    const { sql, calls } = stub();
+    const result = await createTerraceGridAuthority(sql)({ actorId: actor, teamId: team, week, layer: 1,
+      requestId: request, operation: "tap", parameters: { slot: auto ? null : 2, auto } });
+    expect(result).toEqual({ status: "unconfirmed" });
+    expect(calls).toHaveLength(0);
   });
 
   it("keeps talisman and damage refusals inside the client vocabulary", async () => {
@@ -69,34 +33,11 @@ describe("terrace grid authority", () => {
       operation: "damage", parameters: { id: "T04", slot: 1 } })).toEqual({ status: "rock_required" });
   });
 
-  it("shows the granted event on the strike receipt", async () => {
-    const receipt = { status: "ok", slot: 1, kind: "mark", damage: 1, marks: 2,
-      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false };
-    const { sql, calls } = stub([{ receipt }], [{ damage: 1, capacity: 1 }],
-      [{ receipt: { status: "granted", tier: "manifest", creation: 5 } }]);
-    const run = createTerraceGridAuthority(sql);
-    const out = await run({ actorId: actor, teamId: team, week, layer: 2, requestId: request,
-      operation: "tap", parameters: { slot: 1, auto: false } }) as Record<string, unknown>;
-    expect(calls[2].text).toContain("farm_v2_terrace.event_grant_at");
-    expect(out.event).toEqual({ tier: 3, at: expect.any(Number), label: expect.any(String), sprite_code: "manifest-03" });
-  });
-
-  it("pays no event when the roll is none", async () => {
-    const receipt = { status: "ok", slot: 1, kind: "mark", damage: 1, marks: 2,
-      stamp_remaining: 2, assist_remaining: 0, remaining: 2, layer_cleared: false };
-    const { sql } = stub([{ receipt }], [{ damage: 1, capacity: 1 }], [{ receipt: { status: "none", tier: "none" } }]);
-    const out = await createTerraceGridAuthority(sql)({ actorId: actor, teamId: team, week, layer: 1,
-      requestId: request, operation: "tap", parameters: { slot: 1, auto: false } }) as Record<string, unknown>;
-    expect(out.event).toBeNull();
-  });
-
-  it("runs 自動開荒 once for the existing scheduler", async () => {
-    const { sql, calls } = stub([{ receipt: { status: "ok", attempts: 2, applied: 2 } }]);
-    const out = await runAutoDaily(sql, { teamId: team, actorId: actor, day: week,
-      plan: [{ layer: 1, slot: 1 }, { layer: 1, slot: 2 }] }) as Record<string, unknown>;
-    expect(out).toEqual({ status: "ok", attempts: 2, applied: 2 });
-    expect(calls[0].text).toContain("auto_hit_run_at");
-    expect(calls[0].params[2]).toBe(JSON.stringify([{ layer: 1, slot: 1 }, { layer: 1, slot: 2 }]));
+  it("fails closed without SQL for the legacy daily auto run", async () => {
+    const { sql, calls } = stub();
+    const result = await runAutoDaily(sql, { teamId: team, actorId: actor, day: week, plan: [{ layer: 1, slot: 1 }] });
+    expect(result).toEqual({ status: "unconfirmed" });
+    expect(calls).toHaveLength(0);
   });
 
   it("toggles 自動開荒 without granting the right", async () => {

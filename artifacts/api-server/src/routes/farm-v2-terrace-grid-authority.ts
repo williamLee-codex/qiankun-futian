@@ -1,4 +1,3 @@
-import { eventArtName, TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 
 /**
  * Server-side authority for the 664 grid writes. Every statement below is the
@@ -25,73 +24,6 @@ const int = (value: unknown): number => typeof value === "number" && Number.isSa
 function receiptOf(rows: readonly Row[]): Row | undefined {
   const value = rows[0]?.receipt;
   return isRow(value) ? value : undefined;
-}
-
-/** Only these answers are settled; anything else must keep the caller's request id. */
-const TAP_SETTLED = new Set(["daily_limit", "weekly_closed", "wrong_layer"]);
-const TAP_UNSTRIKEABLE = new Set(["unknown_slot", "already_clear", "not_member", "seat_unavailable", "no_active_layout"]);
-
-function quotaFrom(source: Row) {
-  const stamp = int(source.stamp_remaining);
-  const assist = int(source.assist_remaining);
-  return { stamp_remaining: stamp, assist_remaining: assist, remaining: int(source.remaining) || stamp + assist };
-}
-
-const TIER_NUMBER: Readonly<Record<string, number>> = {
-  initial: 1, resonance: 2, manifest: 3, descent: 4,
-};
-const TIER_FOLDER = ["initial", "resonance", "manifest", "descent"] as const;
-
-/** The ambient id is opaque to the client; the server owns which one a layer rolls. */
-function ambientFor(layer: number) {
-  return `ambient-0${1 + (layer % 6)}`;
-}
-
-/** Project a stored grant onto the event log line the map renders. */
-function eventLog(granted: unknown) {
-  if (!isRow(granted) || granted.status !== "granted") return null;
-  const tier = TIER_NUMBER[String(granted.tier)];
-  const folder = TIER_FOLDER[tier - 1];
-  if (!folder) return null;
-  const code = `${folder}-0${1 + (Number(granted.ambient_index) || 1) - 1}`;
-  const label = eventArtName(tier, "", code);
-  if (!label) return null;
-  return { tier, at: int(granted.at), label, sprite_code: code };
-}
-
-/**
- * 天道賜恩 pays the triggerer 造化果 ×5 through the approved roll; the answer is
- * stored once per request id, so a resend cannot pay twice.
- */
-async function eventGrant(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "tap" }>) {
-  const ambient = ambientFor(command.layer);
-  const { rows } = await sql(
-    `select farm_v2_terrace.event_grant_at($1::uuid,$2::uuid,$3::uuid,$4::text,now()) as receipt`,
-    [command.teamId, command.actorId, command.requestId, ambient],
-  );
-  const receipt = receiptOf(rows);
-  if (!receipt) return null;
-  return { ...receipt, ambient_index: Number(ambient.slice(-1)), at: Date.now() };
-}
-
-export function projectStrike(receipt: Row, kind: "mark" | "assist" | "auto", barrierLeft: number, event: Row | null) {
-  const status = String(receipt.status);
-  if (status === "ok") {
-    return {
-      status: "ok" as const,
-      slot: typeof receipt.slot === "number" ? receipt.slot : null,
-      kind,
-      damage: int(receipt.damage),
-      barrier_left: Math.max(0, barrierLeft),
-      cleared: receipt.layer_cleared === true,
-      marks: int(receipt.marks),
-      quota: quotaFrom(receipt),
-      event: eventLog(event),
-    };
-  }
-  if (TAP_SETTLED.has(status)) return { status };
-  if (TAP_UNSTRIKEABLE.has(status)) return { status: "slot_not_strikeable" };
-  return { status: "unconfirmed" };
 }
 
 export function projectActivation(receipt: Row) {
@@ -127,56 +59,6 @@ async function barrierAfter(sql: TerraceSql, teamId: string, week: string, layer
     [teamId, week, layer, slots],
   );
   return new Map(rows.map(row => [int(row.slot), { left: int(row.damage), capacity: int(row.capacity) }]));
-}
-
-async function currentBarrier(sql: TerraceSql, teamId: string, week: string, layer: number, slot: number) {
-  const { rows } = await sql(
-    `select damage, capacity from farm_v2_terrace.obstacles
-      where team_id=$1::uuid and week_key=$2::date and layer=$3::int and slot=$4::int`,
-    [teamId, week, layer, slot],
-  );
-  const row = rows[0];
-  return row ? Math.max(0, int(row.capacity) - int(row.damage)) : 0;
-}
-
-/** 自動開荒 strikes the first tile of the current layer that still stands. */
-async function autoTarget(sql: TerraceSql, teamId: string, week: string, layer: number): Promise<number | null> {
-  if (layer >= 13) return 1;
-  const { rows } = await sql(
-    `select slot from farm_v2_terrace.obstacles
-      where team_id=$1::uuid and week_key=$2::date and layer=$3::int and damage < capacity
-      order by slot limit 1`,
-    [teamId, week, layer],
-  );
-  return rows[0] ? int(rows[0].slot) : null;
-}
-
-async function strike(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "tap" }>) {
-  const { actorId, teamId, week, layer, requestId, parameters } = command;
-  let slot = parameters.slot;
-  let kind: "mark" | "assist" | "auto" = "mark";
-  if (parameters.auto) {
-    const target = await autoTarget(sql, teamId, week, layer);
-    if (target === null) return { status: "slot_not_strikeable" };
-    slot = target;
-    kind = "auto";
-  }
-  if (slot === null || slot < 0 || slot >= (TERRACE_LAYERS[layer - 1]?.slots ?? 0)) {
-    return { status: "slot_not_strikeable" };
-  }
-  const { rows } = await sql(
-    `select case when c.week_key <> $4::date then jsonb_build_object('status','stale_week')
-                 else farm_v2_terrace.hit_at($1::uuid,$2::uuid,$3::uuid,$5::int,$6::int,now()) end as receipt
-       from farm_v2_terrace.clock_at(now()) c`,
-    [teamId, actorId, requestId, week, layer, slot],
-  );
-  const receipt = receiptOf(rows);
-  if (!receipt) return { status: "unconfirmed" };
-  if (parameters.auto && receipt.status === "ok" && receipt.kind === "mark") kind = "auto";
-  else if (receipt.kind === "assist") kind = "assist";
-  const barrierLeft = receipt.status === "ok" ? await currentBarrier(sql, teamId, week, layer, slot) : 0;
-  const event = receipt.status === "ok" ? await eventGrant(sql, command) : null;
-  return projectStrike(receipt, kind, barrierLeft, isRow(event) ? event : null);
 }
 
 async function activate(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "talisman" }>) {
@@ -231,22 +113,13 @@ async function gonggong(sql: TerraceSql, command: Extract<TerraceGridCommand, { 
   return { status: "unconfirmed" };
 }
 
-/**
- * 自動開荒 daily run for the existing operations scheduler. It is not a new
- * schedule: the caller invokes it once per day and the approved transaction
- * refuses a second run, a stale day, a changed plan and a spent quota.
- */
+/** Compatibility-only scheduler entry; held closed until the native worker is integrated. */
 export async function runAutoDaily(
-  sql: TerraceSql,
-  input: { teamId: string; actorId: string; day: string; plan: readonly { layer: number; slot: number }[] },
+  _sql: TerraceSql,
+  _input: { teamId: string; actorId: string; day: string; plan: readonly { layer: number; slot: number }[] },
 ) {
-  const { rows } = await sql(
-    `select case when c.day_key <> $4::date then jsonb_build_object('status','stale_day')
-                 else farm_v2_terrace.auto_hit_run_at($1::uuid,$2::uuid,$4::date,$3::jsonb,now()) end as receipt
-       from farm_v2_terrace.clock_at(now()) c`,
-    [input.teamId, input.actorId, JSON.stringify(input.plan), input.day],
-  );
-  return receiptOf(rows) ?? { status: "unconfirmed" };
+  // Native atomic execution has not been wired. Never fall back to the legacy scheduler RPC.
+  return { status: "unconfirmed" };
 }
 
 /** The player's 自動開荒 switch. It can never grant the entitlement itself. */
@@ -263,7 +136,7 @@ export async function setAutoOptIn(
 
 export function createTerraceGridAuthority(sql: TerraceSql) {
   return async (command: TerraceGridCommand): Promise<unknown> => {
-    if (command.operation === "tap") return strike(sql, command);
+    if (command.operation === "tap") return { status: "unconfirmed" }; // awaiting the native atomic strike
     if (command.operation === "talisman") return activate(sql, command);
     if (command.operation === "damage") return damage(sql, command);
     return gonggong(sql, command);
