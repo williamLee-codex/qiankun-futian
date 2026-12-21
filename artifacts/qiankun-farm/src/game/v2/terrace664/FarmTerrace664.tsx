@@ -27,7 +27,7 @@ import type { TiangongSceneCode } from "../tiangongScenes";
 import { TiangongTeamJoinPanel } from "./TiangongTeamJoinPanel";
 import { FarmTerraceAutoHunt, type FarmAutoHuntView } from "./FarmTerraceAutoHunt";
 import { FarmTeamCreatePanel } from "./FarmTeamCreatePanel";
-import { interpretCreateResult } from "./teamCreateOutcome";
+import { interpretCreateResult, isTeamCreateDefiniteConflict } from "./teamCreateOutcome";
 import { TiangongRulesPanel } from "./TiangongRulesPanel";
 import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
@@ -248,10 +248,8 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
     try {
       const outcome = interpretCreateResult(await transport.createTeam!({ requestId, ...input }));
       setCreateStatus(outcome.message);
-      if (outcome.ok) {
-        createRequestId.current = "";
-        await read();
-      }
+      if (outcome.ok || isTeamCreateDefiniteConflict(outcome.status)) createRequestId.current = "";
+      if (outcome.ok) await read();
     } catch {
       setCreateStatus("未能確認建隊結果，請以同一筆重試。");
     }

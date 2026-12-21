@@ -21,6 +21,11 @@ export const CREATE_MESSAGES: Record<string, string> = {
   identity_required: "登入狀態已失效，請重新進入農場。",
 };
 
+export function isTeamCreateDefiniteConflict(status: unknown): status is string {
+  return typeof status === "string" && status !== "identity_required" &&
+    Object.hasOwn(CREATE_MESSAGES, status);
+}
+
 export function interpretCreateResult(raw: unknown): TeamCreateOutcome {
   const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (value.status === "created"
@@ -32,7 +37,7 @@ export function interpretCreateResult(raw: unknown): TeamCreateOutcome {
   }
   if (typeof value.status === "string" && value.status !== "created") {
     return { ok: false, status: value.status,
-      message: CREATE_MESSAGES[value.status] ?? "未能確認建隊結果，請以同一筆重試。" };
+      message: (Object.hasOwn(CREATE_MESSAGES, value.status) ? CREATE_MESSAGES[value.status] : undefined) ?? "未能確認建隊結果，請以同一筆重試。" };
   }
   return { ok: false, status: "unconfirmed", message: "未能確認建隊結果，請以同一筆重試。" };
 }

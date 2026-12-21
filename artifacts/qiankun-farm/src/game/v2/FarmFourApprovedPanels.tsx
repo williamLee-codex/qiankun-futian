@@ -1,3 +1,4 @@
+import type { FarmInboxHref } from "./farmInboxHref";
 import type { FarmOrdinaryChaosDelivery } from "./farmOrdinaryChaosDelivery";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -58,7 +59,7 @@ export function CultivationArtPanel({open, close, busy, plots, count, quantity, 
   buy: (id: number, n: number) => void; sow: (id: number) => void; manage: (id: number) => void; quick: (action: FarmV2QuickAction) => void;
   labels: Record<FarmV2QuickAction, string>;
   chaosPending: number; claimChaos: () => void; onSeedRecovery?: () => void; farmerReceipt?: string | null;
-  ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery; sharedInboxHref?: "/inbox";
+  ordinaryChaosDelivery?: FarmOrdinaryChaosDelivery; sharedInboxHref?: FarmInboxHref;
 }) {
   const [readingFarmerReceipt, setReadingFarmerReceipt] = useState(false);
   const receiptEntry = useRef<HTMLButtonElement>(null);

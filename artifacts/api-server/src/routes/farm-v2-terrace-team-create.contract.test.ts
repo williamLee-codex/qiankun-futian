@@ -3,67 +3,62 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const root = process.cwd();
-const sql = readFileSync(join(root, "docs/sql/candidates/0012_farm_v2_terrace_team_create_unified.candidate.sql"), "utf8");
-const route = readFileSync(join(root, "artifacts/api-server/src/routes/farm-v2-terrace-team-create.ts"), "utf8");
-const mount = readFileSync(join(root, "artifacts/api-server/src/routes/farm-v2.ts"), "utf8");
+const text = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const retired = text("docs/sql/candidates/0012_farm_v2_terrace_team_create_unified.candidate.sql");
+const route = text("artifacts/api-server/src/routes/farm-v2.ts");
+const createPath = 'router.post("/farm/v2/terrace/team/create"';
+const joinPath = 'router.post("/farm/v2/terrace/team/join"';
+const create = route.slice(route.indexOf(createPath), route.indexOf("mountFarmTerraceChest(router", route.indexOf(createPath)));
+const direct = route.slice(route.indexOf(joinPath), route.indexOf("mountFarmTerraceRandomMatch(router", route.indexOf(joinPath)));
 
-describe("建隊交易契約", () => {
-  it("judges the charge by the wallet's own receipt fields", () => {
-    expect(sql).toContain("debit->>'id' IS NULL");
-    expect(sql).toContain("(debit->>'duplicate')::boolean");
-    expect(sql).toContain("debit->'coins'");
-    expect(sql).not.toContain("result_status");
+describe("canonical Terrace team authority", () => {
+  it("cannot install the duplicate 0012 authority or publish an added wallet charge source", () => {
+    const executable = retired.replace(/^\s*--.*$/gm, "");
+    expect(executable).toMatch(/^\s*DO \$retired\$\s+BEGIN\s+RAISE EXCEPTION 'TERRACE_0012_RETIRED_USE_CANONICAL_TEAM_AUTHORITY';/);
+    expect(executable).not.toMatch(/\b(?:create|alter|grant|insert|update|delete)\b/i);
   });
-
-  it("registers the charge in the wallet's own source whitelist", () => {
-    expect(sql).toContain("INSERT INTO farm_v2_bank.coin_charge_sources(reason) VALUES ('terrace_team_create')");
-    expect(sql).toContain("FROM farm_v2_bank.coin_charge_sources s");
-    expect(sql).not.toContain("team_create_charge_allowed");
+  it("mounts both protected native routes only once, after launch identity", () => {
+    expect(route.split(createPath).length).toBe(2);
+    expect(route.split(joinPath).length).toBe(2);
+    const launch = route.indexOf('router.use("/farm/v2", requireFarmV2LaunchIdentity)');
+    expect(launch).toBeGreaterThan(-1);
+    expect(launch).toBeLessThan(route.indexOf(createPath));
+    expect(launch).toBeLessThan(route.indexOf(joinPath));
+    expect(route).not.toContain("create_team_atomic_at(");
+    expect(route).not.toContain("mountFarmTerraceTeamCreate(router,");
   });
-
-  it("uses a persistent receipt, not membership, as proof of creation", () => {
-    expect(sql).toContain("CREATE TABLE IF NOT EXISTS farm_v2_terrace.team_creation_receipts(");
-    expect(sql).toContain("saved.team_id <> p_team OR saved.week_key <> c.week_key OR saved.amount <> cost");
-    expect(sql).toContain("INSERT INTO farm_v2_terrace.team_creation_receipts(actor_id,request_id,team_id,week_key,amount,seat_no,wallet_receipt,created_at)");
-  });
-
-  it("agrees with the route on the request id format", () => {
-    expect(sql).toContain("p_request text");
-    expect(sql).toContain("p_request !~ '^[A-Za-z0-9._:-]{1,120}$'");
-    expect(route).toContain("const key = /^[A-Za-z0-9._:-]{1,120}$/;");
-    expect(route).not.toMatch(/\$\\d::uuid/);
-  });
-
-  it("uses the same seat authority as the join path", () => {
-    expect(sql).toContain("st := farm_v2_terrace.law_join_at(p_team, p_actor, p_at)");
-    expect(sql).toContain("FROM farm_v2_terrace.law_seats s");
-    expect(sql).not.toContain("team_seats_v1");
-    expect(sql).not.toContain("INSERT INTO farm_v2_terrace.members");
-  });
-
-  it("keeps the wallet request key inside the 120 character limit", () => {
-    expect(sql).toContain("wallet_key := 'ttc:'||md5(p_actor::text||':'||p_request)");
-    // 'ttc:' + 32 hex characters.
-    expect(4 + 32).toBeLessThanOrEqual(120);
-  });
-
-  it("writes the team record, the seat through the join authority and the charge in one transaction", () => {
-    for (const step of [
-      "INSERT INTO farm_v2_terrace.week_runs(team_id, week_key)",
-      "farm_v2_terrace.law_join_at(",
-      "farm_v2_terrace.law_seats",
-      "farm_v2_bank.post_coin(",
-    ]) expect(sql).toContain(step);
-    expect(sql.trim().startsWith("--")).toBe(true);
-    expect(sql).not.toContain("COMMIT;\nBEGIN;");
-  });
-
-  it("registers each team path exactly once so neither shadows the other", () => {
-    for (const p of ['"/farm/v2/terrace/team/join"', '"/farm/v2/terrace/team/match"', '"/farm/v2/terrace/team/create"']) {
-      const count = mount.split(p).length - 1;
-      expect(count).toBeLessThanOrEqual(1);
+  it("checks the private gates before the DB can be called", () => {
+    for (const [body, gate] of [[create, "FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED"], [direct, "FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED"]]) {
+      expect(body).toContain('process.env.' + gate + '!=="1"');
+      expect(body.indexOf("res.status(404)")).toBeLessThan(body.indexOf("await pool.query"));
+      expect(body).toContain('res.locals.authenticatedAppId!=="qiankun-futian"');
+      expect(body).toContain("access.userId!==actor");
+      expect(body).toContain("authorizedRoute");
     }
-    expect(mount).not.toMatch(/router\.(all|post)\(\s*"\/farm\/v2\/terrace\/team\/join"/);
+  });
+  it("passes only a verified actor, operation, stable request key and reviewed name/badge to native create", () => {
+    expect(create).toContain('Object.keys(body).length!==2');
+    expect(create).toContain('!Object.hasOwn(body,"name") || !Object.hasOwn(body,"badge")');
+    expect(create).toContain('create_ordinary_team_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::smallint)');
+    expect(create).toContain('[actor,access.operationId,req.header("x-request-id"),req.body.name,req.body.badge]');
+    expect(create).not.toContain("req.body.actor");
+    expect(create).not.toContain("req.body.teamId");
+    expect(create).toContain("value.charged===88");
+    expect(create).toContain("FARM_TERRACE_TEAM_CREATE_UNCONFIRMED");
+  });
+  it("passes native direct join a team ID, never a claimed actor or a second seat ledger", () => {
+    expect(direct).toContain('Object.keys(body).length!==1');
+    expect(direct).toContain('join_direct_friend_team_v1($1::uuid,$2::uuid,$3::text,$4::uuid)');
+    expect(direct).toContain('[actor,access.operationId,req.header("x-request-id"),req.body.teamId]');
+    expect(direct).toContain("value.teamId===req.body.teamId.toLowerCase()");
+    expect(direct).not.toMatch(/law_(?:join|seats)|team_join_request_at|req\.body\.(?:actor|seat|week)/);
+  });
+  it("keeps the actual native PostgreSQL resource and post-debit rollback verifier tracked", () => {
+    const evidence = text("qa/terrace-664-server/full/native/handoff/team-create/verify-canonical-team-native.mjs");
+    expect(evidence).toContain("a1c9a92bc10b704334f4197ad07c22fb1b8ca4c4");
+    expect(evidence).toContain("pg_blocking_pids");
+    expect(evidence).toContain("TERRACE_FIXTURE_RECEIPT_FAILURE");
+    expect(evidence).toContain('assert.equal(await bal(fall),300)');
+    expect(evidence).toContain('assert.deepEqual(await world(),after)');
   });
 });

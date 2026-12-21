@@ -29,13 +29,15 @@ function safePath(path: string): string | null {
   return path;
 }
 
+export type FarmInboxHref = "/inbox" | `/inbox?${string}`;
+
 export function buildInboxHref(input: {
   pathname: string;
   search?: string;
   embedded?: boolean;
   referrer?: string | null;
   origin?: string;
-}): string {
+}): FarmInboxHref {
   let target: string | null;
   if (input.embedded) {
     // Inside the shell window.location is the iframe URL, so it is never used.
@@ -51,5 +53,5 @@ export function buildInboxHref(input: {
   } else {
     target = safePath(input.pathname + safeViewQuery(input.search ?? ""));
   }
-  return target ? "/inbox?" + new URLSearchParams({ from: target }).toString() : "/inbox";
+  return target ? `/inbox?${new URLSearchParams({ from: target })}` : "/inbox";
 }

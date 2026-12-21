@@ -2,7 +2,8 @@
 import {assertFriendBatchReceipt,assertFriendOneClickReceipt,farmOneClickBrowserProofAllowed,isCertainFriendRefusal,type FriendActionKind,type FriendOneClickProofTransport} from "./farmFriendProofContract.ts";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
 import { fruitShopTransport } from "./farmTerraceFruitShopTransport.ts";
-import { terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { TERRACE_664_CREATE_PATH, terrace664PostPath, terrace664TerminalReceipt, terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { interpretCreateResult, isTeamCreateDefiniteConflict } from "./terrace664/teamCreateOutcome.ts";
 import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
 import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { meritTransport } from "./farmV2MeritTransport.ts";
@@ -311,15 +312,20 @@ export function createFarmV2Api(input: {
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
+    const isTeamCreate = method === "POST" && path === TERRACE_664_CREATE_PATH;
     const terraceWrite=method==="POST" && terrace664PostPath(path);
     const terraceBody=terraceWrite ? {...body as Record<string,unknown>,requestId:undefined} : undefined;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody ?? body]);
-    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
+    if (isTeamCreate && [...pendingRequests.keys()].some(key =>
+      key !== operation && key.startsWith(`[${JSON.stringify(TERRACE_664_CREATE_PATH)},`))) {
+      throw new FarmV2ApiError(409, "FARM_TERRACE_CREATE_PENDING_INTENT");
+    }
+    if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (!terraceWrite && !isTeamCreate && pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
-        ? ((terraceWrite ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
+        ? ((terraceWrite || isTeamCreate ? pendingRequests.get(operation) : undefined) ?? originalRequestId ?? pendingRequests.get(operation) ?? crypto.randomUUID())
         : undefined;
     // The voucher RPC requires the same durable ID in the body and header.
     // Keep the ID out of the operation key so retries can find it.
@@ -346,7 +352,17 @@ export function createFarmV2Api(input: {
           // Backend acknowledgement 50s < host proxy 55s < browser 60s.
           signal: AbortSignal.timeout(60_000),
         });
+        if (isTeamCreate && response.status === 409) {
+          const refusal = await response.clone().json().catch(() => null) as {error?: unknown; status?: unknown} | null;
+          if (refusal?.error === "FARM_TERRACE_TEAM_CREATE_NOT_AVAILABLE" &&
+              isTeamCreateDefiniteConflict(refusal.status)) {
+            pendingRequests.delete(operation);
+            savePendingRequests();
+            return {status: refusal.status} as T;
+          }
+        }
         const result = await decode<T>(response);
+        if (isTeamCreate && !interpretCreateResult(result).ok) return result;
         if(terraceWrite && !terrace664TerminalReceipt(result)) return result;
         if (method === "POST" && requestId) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if (isFriendOneClickProof(path)) assertFriendOneClickReceipt(result,(body as {kind?:unknown})?.kind);
@@ -391,7 +407,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
-          !terraceWrite && error instanceof FarmV2ApiError &&
+          !terraceWrite && !isTeamCreate && error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather

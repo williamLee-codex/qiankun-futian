@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFarmV2Api } from "./farmV2ApiClient";
 
 afterEach(() => {
@@ -213,3 +213,34 @@ for(const test of cases) {
     expect(test.pending(after)).toEqual([]);
   });
 }
+
+// The create form uses the real Farm request decoder and journal, not a fake
+// transport: authoritative 409 reasons are terminal pre-write, a bad 200 is not.
+describe("ordinary Terrace create browser contract", () => {
+  const pending = { requestId: "terrace-create-1", name: "雲海好友", badge: 7 };
+  const success = { status: "created", teamId: "10000000-0000-4000-8000-000000000002", week: "2026-12-21", charged: 88 };
+  it("reports a definite server name refusal and allows a corrected intent", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(signIn())
+      .mockResolvedValueOnce(Response.json({ error: "FARM_TERRACE_TEAM_CREATE_NOT_AVAILABLE", status: "name_taken" }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json(success));
+    vi.stubGlobal("fetch", fetcher);
+    const api = createFarmV2Api({ baseUrl: "https://farm.example/api", launchToken: "launch" });
+    await expect(api.terrace664Transport.createTeam!(pending)).resolves.toEqual({ status: "name_taken" });
+    await expect(api.terrace664Transport.createTeam!({ ...pending, requestId: "terrace-create-2", name: "雲海新隊" })).resolves.toEqual(success);
+    expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ name: pending.name, badge: 7 });
+    expect(fetcher.mock.calls[2][1].headers["x-request-id"]).toBe("terrace-create-2");
+  });
+  it("keeps the original charge request after an unclear 200, and does not send a changed intent", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(signIn())
+      .mockResolvedValueOnce(Response.json({ ...success, charged: 87 }))
+      .mockResolvedValueOnce(Response.json(success));
+    vi.stubGlobal("fetch", fetcher);
+    const api = createFarmV2Api({ baseUrl: "https://farm.example/api", launchToken: "launch" });
+    await expect(api.terrace664Transport.createTeam!(pending)).resolves.toMatchObject({ charged: 87 });
+    await expect(api.terrace664Transport.createTeam!({ ...pending, requestId: "terrace-create-2", badge: 8 })).rejects.toMatchObject({ code: "FARM_TERRACE_CREATE_PENDING_INTENT" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await expect(api.terrace664Transport.createTeam!({ ...pending, requestId: "terrace-create-3" })).resolves.toEqual(success);
+    expect(fetcher.mock.calls[2][1].headers["x-request-id"]).toBe(pending.requestId);
+    expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ name: pending.name, badge: 7 });
+  });
+});
