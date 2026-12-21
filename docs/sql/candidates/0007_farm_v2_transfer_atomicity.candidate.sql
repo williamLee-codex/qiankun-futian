@@ -32,7 +32,7 @@ REVOKE ALL ON TABLE farm_v2_bank.transfer_intents FROM PUBLIC,anon,authenticated
 CREATE OR REPLACE FUNCTION farm_v2_bank.transfer(p_user uuid,p_request text,p_direction text,p_amount integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE w farm_v2_bank.wallets; e farm_v2_bank.ledger; c public.core_wallets; receipt jsonb;
- local_direction text; core_id uuid; intent farm_v2_bank.transfer_intents;
+ local_direction text; core_id uuid; intent farm_v2_bank.transfer_intents; l public.core_wallet_ledger;
 BEGIN
  IF p_user IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_direction IS NULL
  OR p_direction NOT IN ('in','out') OR p_amount IS NULL OR p_amount<=0 THEN RAISE EXCEPTION 'INVALID_FARM_TRANSFER'; END IF;
@@ -88,6 +88,14 @@ BEGIN
   SELECT id INTO core_id FROM public.core_wallet_ledger
    WHERE owner_id=p_user AND idempotency_key='farm-v2-transfer:'||p_request;
  END IF;
+ IF core_id IS NOT NULL THEN
+  -- The adopted receipt must be this account, this amount, this direction.
+  SELECT * INTO l FROM public.core_wallet_ledger WHERE id=core_id;
+  IF l.owner_id IS DISTINCT FROM p_user OR l.amount IS DISTINCT FROM p_amount
+   OR l.currency IS DISTINCT FROM 'coin'
+   OR l.direction IS DISTINCT FROM (CASE WHEN p_direction='in' THEN 'debit' ELSE 'credit' END)
+  THEN RAISE EXCEPTION 'FARM_TRANSFER_RECEIPT_MISMATCH'; END IF;
+ END IF;
  IF core_id IS NULL THEN
   -- Nothing was written centrally; the intent stays pending and retry is safe.
   UPDATE farm_v2_bank.transfer_intents
@@ -137,7 +145,7 @@ END $$;
 -- Recovery entry point for timeouts, dropped connections and unconfirmed transfers.
 CREATE OR REPLACE FUNCTION farm_v2_bank.settle_transfer(p_user uuid,p_request text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE i farm_v2_bank.transfer_intents; core_id uuid; e farm_v2_bank.ledger;
+DECLARE i farm_v2_bank.transfer_intents; core_id uuid; e farm_v2_bank.ledger; l public.core_wallet_ledger;
 BEGIN
  SELECT * INTO i FROM farm_v2_bank.transfer_intents WHERE user_id=p_user AND request_key=p_request FOR UPDATE;
  IF NOT FOUND THEN RETURN farm_v2_bank.transfer_status(p_user,p_request); END IF;
@@ -145,6 +153,11 @@ BEGIN
  SELECT id INTO core_id FROM public.core_wallet_ledger
   WHERE owner_id=p_user AND idempotency_key='farm-v2-transfer:'||p_request;
  IF core_id IS NULL THEN RETURN farm_v2_bank.transfer_status(p_user,p_request); END IF;
+ SELECT * INTO l FROM public.core_wallet_ledger WHERE id=core_id;
+ IF l.owner_id IS DISTINCT FROM p_user OR l.amount IS DISTINCT FROM i.amount
+  OR l.currency IS DISTINCT FROM 'coin'
+  OR l.direction IS DISTINCT FROM (CASE WHEN i.direction='in' THEN 'debit' ELSE 'credit' END)
+ THEN RAISE EXCEPTION 'FARM_TRANSFER_RECEIPT_MISMATCH'; END IF;
  INSERT INTO farm_v2_bank.ledger(user_id,request_key,amount,direction,reason,reference,central_transaction_id)
  VALUES(p_user,'transfer:'||p_request,i.amount,CASE WHEN i.direction='in' THEN 'credit' ELSE 'debit' END,
    'transfer_'||i.direction,p_request,core_id)

@@ -139,3 +139,45 @@ from farm_v2_bank.transfer_intents where user_id='<owner>' order by created_at d
 `qa/farm-coin-isolation/verify.sh`（本機 PostgreSQL 17，loopback）：
 中央→福田 10、重送不重複、福田→中央 4、餘額不足不動帳、斷線後 `recoverable` → 補帳一次、
 恢復冪等、未知請求不鎖定、`中央 + 福田` 守恆 → `FARM_COIN_ISOLATION_ALL_OK`。
+
+## 七、25 個函式的分類查核
+
+| 函式 | 檔案 | 判定 |
+|---|---|---|
+| `public.farm_v2_post_coin_compensation` | 0006_farm_v2_coin_compensation.sql | 已支援：呼叫端傳 p_wallet_scope=farm |
+| `public.farm_v2_post_coin_compensation` | 0010_farm_v2_compensation_takeover.sql | 已支援：呼叫端傳 p_wallet_scope=farm |
+| `public.farm_v2_post_coin_compensation` | 0014_farm_v2_production_incremental.sql | 已支援：呼叫端傳 p_wallet_scope=farm |
+| `public.farm_v2_signin_claim_coin_day` | 0014_farm_v2_production_incremental.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | 0014_farm_v2_production_incremental.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | 0014_farm_v2_production_incremental.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `farm_v2_rewards.recurring_tasks` | farm-v2-recurring-tasks-install.sql | 待改：每週任務（farm_v2_rewards.recurring_tasks） |
+| `public.farm_v2_signin_claim_coin_day` | farm-v2-signin-claim-coin-day.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_coin_day` | farm-v2-signin-isolated-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-isolated-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | farm-v2-signin-isolated-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | farm-v2-signin-makeup-coin.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-perfect-attendance.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-perfect-natural-days.rollback.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-perfect-natural-days.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_coin_day` | farm-v2-signin-production-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-production-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | farm-v2-signin-production-install.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_coin_day` | farm-v2-signin-v21-grants.rollback.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-v21-grants.rollback.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | farm-v2-signin-v21-grants.rollback.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_coin_day` | farm-v2-signin-v21-grants.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_claim_perfect` | farm-v2-signin-v21-grants.sql | 已改（0008）：金幣入福田，水晶留中央 |
+| `public.farm_v2_signin_makeup_coin_day` | farm-v2-signin-v21-grants.sql | 已改（0008）：金幣入福田，水晶留中央 |
+
+### 判定原則
+
+- **合法中央**：`farm_v2_bank.transfer` 內部的金幣移動（金幣轉換），以及所有 `crystal` 呼叫（水晶機制不改）。
+- **已改**：0006（每日／每週任務）、0008（簽到／補簽／全勤）。
+- **已支援**：補償函式本來就有 `p_wallet_scope='farm'` 分支，只需呼叫端傳 `farm`。
+- **待改**：每週任務（`farm_v2_rewards.recurring_tasks`）、作物販售（0013）、通用獎勵發放（0014:2308）、沖銷（0014:2360）。這些需要先確認各自的上游入口是否共用中央站內信，再逐案改道。
+
+### 歷史修正
+
+`docs/sql/candidates/tools/farm_coin_reclass.sql`：預設 dry run（只列清單、固定 ROLLBACK），
+必須人工覆核後以 `SET LOCAL farm_v2.reclass_apply='yes'` 才會沖銷中央並補入福田；
+已沖銷或已補入的列自動跳過，總量不變。本檔未在正式庫執行。

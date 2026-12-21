@@ -12,6 +12,9 @@ q(){ "$bin/psql" -X -h 127.0.0.1 -p $port -U postgres -d postgres -v ON_ERROR_ST
 q < "$here/fixture.sql" >/dev/null
 # Only the wallet primitives 0007 needs; the rest of 0004 depends on production schemas.
  sed -n "1,86p" "$repo/lib/db/migrations/0004_farm_v2_local_coin_bank.sql" | q >/dev/null
+q < "$repo/docs/sql/candidates/0006_farm_v2_coin_wallet_isolation.candidate.sql" >/dev/null
 q < "$repo/docs/sql/candidates/0007_farm_v2_transfer_atomicity.candidate.sql" >/dev/null
+q < "$repo/docs/sql/candidates/0008_farm_v2_coin_receipts.candidate.sql" >/dev/null
 q < "$here/proof.sql" | tee /tmp/iso.log | grep -q FARM_COIN_ISOLATION_OK || { cat /tmp/iso.log; exit 90; }
+q < "$here/proof2.sql" | tee /tmp/iso2.log | grep -q FARM_COIN_RECEIPTS_OK || { cat /tmp/iso2.log; exit 91; }
 echo "FARM_COIN_ISOLATION_ALL_OK"

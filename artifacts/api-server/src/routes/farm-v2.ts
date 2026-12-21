@@ -18,10 +18,7 @@ import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qia
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
 import { readFarmV2Capabilities } from "../lib/farm-v2-capabilities";
-import {
-  readFarmCoinBalances,
-  transferFarmCoins,
-} from "../lib/farm-v2-bank-http";
+import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, transferFarmCoins } from "../lib/farm-v2-bank-http";
 import { farmAuthorityContext } from "../lib/farm-v2-authority-context";
 import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
@@ -497,6 +494,32 @@ router.post("/farm/v2/wallet/transfer", async (req, res, next) => {
         String(req.header("x-request-id") ?? ""),
         req.body?.direction,
         req.body?.amount,
+      ),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/farm/v2/wallet/transfer/status", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(
+      await readFarmTransferStatus(
+        String(res.locals.authenticatedUserId),
+        String(req.header("x-request-id") ?? req.body?.requestId ?? ""),
+      ),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/farm/v2/wallet/transfer/settle", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(
+      await settleFarmTransfer(
+        String(res.locals.authenticatedUserId),
+        String(req.header("x-request-id") ?? req.body?.requestId ?? ""),
       ),
     );
   } catch (error) {

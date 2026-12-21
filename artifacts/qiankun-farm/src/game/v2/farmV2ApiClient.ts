@@ -589,6 +589,35 @@ export function createFarmV2Api(input: {
       request<{status:string}>("farm/v2/first-purchase/claim","POST",{planId,day}),
     readWallet: () => request<FarmCoinBalances>("farm/v2/wallet", "GET"),
     pendingTransfers,
+    /**
+     * Resolves an unconfirmed transfer against the ledger. Only a settled or
+     * failed answer clears the journal and unlocks the interface; a pending or
+     * unconfirmed one keeps the lock and never invents a balance.
+     */
+    resolvePendingTransfer: async () => {
+      await session();
+      const pending = pendingTransfers();
+      if (pending.length === 0) return { status: "none" as const, cleared: false };
+      const ids = [...pendingRequests.entries()].filter(([key]) => {
+        try {
+          const parsed: unknown = JSON.parse(key);
+          return Array.isArray(parsed) && parsed[0] === "farm/v2/wallet/transfer";
+        } catch { return false; }
+      });
+      let cleared = false;
+      for (const [key, id] of ids) {
+        let state = await request<{ status?: string; locked?: boolean; coins?: number; centralCoins?: number }>("farm/v2/wallet/transfer/status", "POST", { requestId: id });
+        if (state.status === "recoverable") {
+          state = await request<{ status?: string; locked?: boolean; coins?: number; centralCoins?: number }>("farm/v2/wallet/transfer/settle", "POST", { requestId: id });
+        }
+        if (state.status === "settled" || state.status === "failed" || state.status === "unknown") {
+          pendingRequests.delete(key);
+          savePendingRequests();
+          cleared = true;
+        }
+      }
+      return { status: cleared ? ("resolved" as const) : ("pending" as const), cleared };
+    },
     transferCoins: async (direction: "in" | "out", amount: number) => {
       // Acquire before the first await: parallel callers must not both pass
       // the pending-journal check before request() records their commands.

@@ -29,3 +29,20 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.farm_v2_coin_land_entitlements(p_user uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb; $$;
+-- Stubs only: the real objects come from the production migrations.
+CREATE TABLE IF NOT EXISTS public.farm_v2_signin_days(
+ user_id text NOT NULL, cycle_number integer NOT NULL, cycle_day integer NOT NULL,
+ is_makeup boolean NOT NULL DEFAULT false, reward_transaction_id uuid NOT NULL DEFAULT gen_random_uuid(),
+ PRIMARY KEY(user_id,cycle_number,cycle_day));
+CREATE OR REPLACE FUNCTION public.farm_v2_activity_credit_coins(p_owner uuid,p_user text,p_day date)
+ RETURNS void LANGUAGE sql AS $$ SELECT NULL::void; $$;
+CREATE TABLE IF NOT EXISTS public.farm_v2_signin_cycles(
+ user_id text NOT NULL, cycle_number integer NOT NULL, cycle_start_day date NOT NULL,
+ reward_snapshot jsonb, perfect_reward_claimed_at timestamptz,
+ PRIMARY KEY(user_id,cycle_number));
+CREATE TABLE IF NOT EXISTS public.farm_v2_signin_makeup_grants(
+ user_id text NOT NULL, cycle_number integer NOT NULL, grant_day date NOT NULL);
+CREATE TABLE IF NOT EXISTS public.farm_v2_signin_perfect_badges(
+ user_id text NOT NULL, cycle_number integer NOT NULL, PRIMARY KEY(user_id,cycle_number));
+CREATE OR REPLACE FUNCTION public.farm_v2_resolve_verified_wallet_owner(p text) RETURNS uuid
+ LANGUAGE sql AS $$ SELECT p::uuid; $$;
