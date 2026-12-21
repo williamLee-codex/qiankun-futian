@@ -5,7 +5,7 @@ const origin = "https://www.yuceluopan.com";
 
 describe("Farm 站內信入口", () => {
   it("carries the current page when the Farm owns the window", () => {
-    expect(buildInboxHref({ pathname: "/farm", search: "?tab=盆栽" })).toBe("/inbox?from=%2Ffarm%3Ftab%3D%E7%9B%86%E6%A0%BD");
+    expect(buildInboxHref({ pathname: "/farm", search: "?tab=盆栽" })).toBe("/inbox?from=%2Ffarm%3Ftab%3D%25E7%259B%2586%25E6%25A0%25BD");
   });
 
   it("uses the host entry, not the iframe URL, when embedded", () => {
@@ -29,4 +29,14 @@ describe("Farm 站內信入口", () => {
       expect(buildInboxHref({ pathname })).toBe("/inbox");
     }
   });
+});
+it("keeps benign view labels distinct through both K/V serializations",()=>{
+  const tab = "田地 & 總覽", scene = "晨景 #1";
+  const search = "?" + new URLSearchParams({tab,scene,token:"must-drop",other:"ignored"}).toString();
+  const href = buildInboxHref({pathname:"/farm",embedded:true,referrer:origin+"/futian"+search,origin});
+  const from = new URL(href,origin).searchParams.get("from");
+  const target = new URL(from!,origin);
+  expect(target.pathname).toBe("/futian");
+  expect([...target.searchParams]).toEqual([["tab",tab],["scene",scene]]);
+  expect(target.hash).toBe("");
 });

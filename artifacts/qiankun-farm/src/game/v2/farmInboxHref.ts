@@ -11,14 +11,15 @@ const HOST_ENTRY = "/futian";
 const SAFE_PARAMS = new Set(["tab", "panel", "land", "view", "scene"]);
 const SECRET_PARAMS = /token|auth|code|session|ticket|secret|password|key|sig|jwt/i;
 
-/** Raw (unencoded) view query, so the final href is encoded exactly once. */
+/** Serialize each allowed view value before encoding the outer return path. */
 export function safeViewQuery(search: string): string {
   const params = new URLSearchParams(search);
-  const parts: string[] = [];
+  const allowed = new URLSearchParams();
   for (const [key, value] of params) {
-    if (SAFE_PARAMS.has(key) && !SECRET_PARAMS.test(key) && value.length <= 200) parts.push(key + "=" + value);
+    if (SAFE_PARAMS.has(key) && !SECRET_PARAMS.test(key) && value.length <= 200) allowed.append(key, value);
   }
-  return parts.length ? "?" + parts.join("&") : "";
+  const encoded = allowed.toString();
+  return encoded ? "?" + encoded : "";
 }
 
 function safePath(path: string): string | null {
