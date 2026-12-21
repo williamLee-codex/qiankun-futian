@@ -194,6 +194,15 @@ router.get("/farm/v2/rank-settlement/sweep", async (req, res, next) => {
     next(error);
   }
 });
+router.get("/farm/v2/rank-settlement/status", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const result = await runFarmV2RankSettlementStatus({execute:statement=>db.execute(statement)},req.header("authorization"));
+    res.status(result.status).json(result.body);
+  } catch(error) {
+    next(error);
+  }
+});
 router.get("/farm/v2/recovery/sweep", farmRecoverySweep);
 router.post("/farm/v2/recovery/sweep", farmRecoverySweep);
 // Operator-only transaction health. Closed unless an operator key is set, and
