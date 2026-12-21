@@ -7,7 +7,7 @@
  * allow-list of view parameters travels, never a token, code or session value,
  * and the fragment is dropped.
  */
-const HOST_ENTRY = "/apps/qiankun-futian";
+const HOST_ENTRY = "/farm";
 const SAFE_PARAMS = new Set(["tab", "panel", "land", "view", "scene"]);
 const SECRET_PARAMS = /token|auth|code|session|ticket|secret|password|key|sig|jwt/i;
 

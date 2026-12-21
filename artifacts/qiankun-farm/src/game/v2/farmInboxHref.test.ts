@@ -9,14 +9,14 @@ describe("Farm 站內信入口", () => {
   });
 
   it("uses the host entry, not the iframe URL, when embedded", () => {
-    expect(buildInboxHref({ pathname: "/apps/qiankun-futian/farm", embedded: true })).toBe("/inbox?from=%2Fapps%2Fqiankun-futian");
+    expect(buildInboxHref({ pathname: "/apps/qiankun-futian/farm", embedded: true })).toBe("/inbox?from=%2Ffarm");
   });
 
   it("prefers a same-origin referring host page when embedded", () => {
-    expect(buildInboxHref({ pathname: "/farm", embedded: true, referrer: origin + "/apps/qiankun-futian?tab=land", origin }))
-      .toBe("/inbox?from=%2Fapps%2Fqiankun-futian%3Ftab%3Dland");
+    expect(buildInboxHref({ pathname: "/farm", embedded: true, referrer: origin + "/farm?tab=land", origin }))
+      .toBe("/inbox?from=%2Ffarm%3Ftab%3Dland");
     expect(buildInboxHref({ pathname: "/farm", embedded: true, referrer: "https://evil.example/x", origin }))
-      .toBe("/inbox?from=%2Fapps%2Fqiankun-futian");
+      .toBe("/inbox?from=%2Ffarm");
   });
 
   it("drops tokens, codes, session values and the fragment", () => {
