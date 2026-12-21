@@ -1,3 +1,4 @@
+import { createManualTerraceTap } from "./farm-v2-terrace-manual-tap";
 import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
@@ -369,7 +370,12 @@ mountFarmTerraceGridQuests(router);
 // Installed routes are closed until the attested atomic authority is wired.
 // The authority issues the approved native transactions; the route still owns
 // identity, shape and the env gate, so a missing authority stays a 503.
-mountFarmTerraceGridWrites(router, createTerraceGridAuthority((text, params) => pool.query(text, params as never)));
+mountFarmTerraceGridWrites(router, createTerraceGridAuthority((text, params) => pool.query(text, params as never)),
+  createManualTerraceTap({
+    authorize: withFarmAuthority,
+    authority: () => farmAuthorityContext.getStore(),
+    query: (text, values) => pool.query(text, values),
+  }));
 router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
   if(process.env.FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED!=="1"){

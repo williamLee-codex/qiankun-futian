@@ -10,7 +10,7 @@ const paths = {tap:"tap",talisman:"talisman",damage:"talisman/damage",gonggong:"
 type Operation = keyof typeof paths;
 type Params = {slot:number|null;auto:boolean} | {id:string;slot:number|null} | {id:string} | Record<never,never>;
 type Command = {actorId:string;teamId:string;week:string;layer:number;requestId:string;operation:Operation;parameters:Params};
-type Run = (command:Command)=>Promise<unknown>;
+type Run = (command:Command,launchToken?:unknown)=>Promise<unknown>;
 const obj=(v:unknown):v is Record<string,unknown> => typeof v==="object" && v!==null && !Array.isArray(v);
 const only=(v:Record<string,unknown>, keys:readonly string[])=>Object.keys(v).every(k=>keys.includes(k));
 function monday(v:unknown):v is string {
@@ -86,7 +86,7 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
     const command=canonical(req.body,req.header("x-request-id"),operation,actor.toLowerCase());
     if(Object.keys(req.query).length || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
     try {
-      const receipt=verifiedReply(await run(command),operation);
+      const receipt=verifiedReply(await run(command,res.locals.launchToken),operation);
       if(receipt){res.json(receipt);return;}
     } catch { /* Authority missing or result uncertain; no caller data in errors. */ }
     res.status(503).json({error:"FARM_TERRACE_WRITE_UNAVAILABLE"});
@@ -95,11 +95,13 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
 
 /** Mount only after the Farm launch identity middleware with an attested native
  * transaction that returns an exact prior receipt before checking live scope. */
-export function mountFarmTerraceGridWrites(router:Pick<IRouter,"post">,run?:Run) {
+export function mountFarmTerraceGridWrites(router:Pick<IRouter,"post">,run?:Run,manualTap?:Run) {
   for(const operation of Object.keys(paths) as Operation[]) {
-    router.post("/farm/v2/terrace/grid/"+paths[operation],createFarmTerraceGridWrite(operation,()=>Boolean(run) &&
+    const handler=operation==="tap"?manualTap:run;
+    router.post("/farm/v2/terrace/grid/"+paths[operation],createFarmTerraceGridWrite(operation,()=>Boolean(handler) &&
+        (operation!=="tap" || process.env.FARM_V2_TERRACE_MANUAL_PRIMARY_ENABLED==="1") &&
         process.env.FARM_V2_TERRACE_GRID_664_ENABLED==="1" &&
         process.env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED==="1",
-      run??(async()=>null)));
+      handler??(async()=>null)));
   }
 }
