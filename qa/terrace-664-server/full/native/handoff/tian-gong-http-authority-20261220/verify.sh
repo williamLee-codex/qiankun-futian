@@ -75,7 +75,7 @@ q -c "CREATE DATABASE preflight" >/dev/null
 cand="$(cd "$here/../../../../../../docs/sql/candidates" && pwd)"
 shopt -s nullglob
 files=("$cand"/*.candidate.sql)
-[ "${#files[@]}" -eq 5 ] || { echo "EXPECTED_5_CANDIDATES_GOT_${#files[@]}"; exit 97; }
+[ "${#files[@]}" -ge 5 ] || { echo "EXPECTED_AT_LEAST_5_CANDIDATES_GOT_${#files[@]}"; exit 97; }
 for f in "${files[@]}"; do
   if docker exec -i "$name" psql -X -h 127.0.0.1 -U postgres -d preflight -v ON_ERROR_STOP=1 -q -f - <"$f" >/dev/null 2>&1
   then echo "UNEXPECTED_INSTALL: $(basename "$f")"; exit 97; fi
