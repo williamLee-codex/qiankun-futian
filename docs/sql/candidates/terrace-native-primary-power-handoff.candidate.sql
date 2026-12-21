@@ -18,7 +18,7 @@ CREATE FUNCTION farm_v2_terrace.stage_primary_power_v1(
 ) RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $bridge$
 BEGIN
  PERFORM 1 FROM public.farm_v2_authorization_attempt
- WHERE id=p_operation AND user_id=p_actor::text AND request_id=p_key AND action='TERRACE_TAP' AND state='OPEN' FOR SHARE;
+ WHERE id=p_operation AND user_id=p_actor::text AND request_id=p_key AND action='POST:/farm/v2/terrace/grid/tap' AND state='OPEN' FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'TERRACE_POWER_ATTEMPT_UNVERIFIED'; END IF;
  PERFORM 1 FROM farm_v2_terrace.team_seats_v1
  WHERE (week,team_id,occupant_id)=(p_week,p_team,p_actor) AND seated_at<=p_at FOR SHARE;
@@ -38,7 +38,7 @@ CREATE FUNCTION farm_v2_terrace.read_primary_power_v1(
  WHERE (h.actor_id,h.request_key,h.team_id,h.week,h.layer,h.slot,h.authority_at)=
        (p_actor,p_key,p_team,p_week,p_layer,p_slot,p_at)
  AND h.tx=pg_current_xact_id_if_assigned()
- AND a.user_id=p_actor::text AND a.request_id=p_key AND a.action='TERRACE_TAP' AND a.state='OPEN'
+ AND a.user_id=p_actor::text AND a.request_id=p_key AND a.action='POST:/farm/v2/terrace/grid/tap' AND a.state='OPEN'
 $read$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.stage_primary_power_v1(uuid,text,uuid,uuid,date,smallint,smallint,timestamptz,smallint),
  farm_v2_terrace.read_primary_power_v1(uuid,text,uuid,date,smallint,smallint,timestamptz)

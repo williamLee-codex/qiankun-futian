@@ -9,7 +9,7 @@ import type {FarmLandId} from "../../../qiankun-farm/src/game/v2/canonicalLandDa
 type Tx = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "execute">;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const requestKey = /^[a-zA-Z0-9._:-]{1,120}$/;
-export const TERRACE_TAP_PAID_ACTION = "TERRACE_TAP";
+export const TERRACE_TAP_PAID_ACTION = "POST:/farm/v2/terrace/grid/tap";
 const petGrades = {
   "\u5c0b\u661f\u72ac": "fan", "\u8f9f\u90aa\u72fb\u730a": "ling",
   "\u566c\u6642\u8ae6\u807d": "xian", "\u4e7e\u5764\u9e92\u9e9f": "shen",
