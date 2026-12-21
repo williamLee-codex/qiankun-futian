@@ -3,8 +3,8 @@ import {useEffect,useRef,useState} from "react";
 import {FarmTeamCreatePanel} from "./terrace664/FarmTeamCreatePanel";
 import type {createFarmV2Api} from "./farmV2ApiClient";
 
-export function FarmOrdinaryTeamInterior({api,onCreated}: {
-  api: ReturnType<typeof createFarmV2Api>["terraceTeamCreate"]; onCreated: () => void;
+export function FarmOrdinaryTeamInterior({api,onCreated,approvedName}: {
+  api: ReturnType<typeof createFarmV2Api>["terraceTeamCreate"]; onCreated: () => void; approvedName?:string;
 }) {
   const [ready,setReady]=useState(false);
   const [pending,setPending]=useState<{name:string;badge:number}|null>(null);
@@ -20,7 +20,7 @@ export function FarmOrdinaryTeamInterior({api,onCreated}: {
     return ()=>{open=false;};
   },[api]);
   async function submit({name,badge}:{name:string;badge:number}) {
-    if(!ready||done||active.current)return;
+    if(!ready||done||active.current||(approvedName!==undefined&&name!==approvedName))return;
     active.current=true;setBusy(true);setMessage("");setPending({name,badge});
     try {
       const result=await api.create(name,badge);
@@ -33,9 +33,9 @@ export function FarmOrdinaryTeamInterior({api,onCreated}: {
   return <div>
     {pending ? <div>
       <p>待確認隊伍：{pending.name}（徽章 {pending.badge}）</p>
-      <button type="button" disabled={!ready||busy} onClick={()=>void submit(pending)}>重試同一筆建隊</button>
+      <button type="button" disabled={!ready||busy||(approvedName!==undefined&&pending.name!==approvedName)} onClick={()=>void submit(pending)}>重試同一筆建隊</button>
       <p role="status">{message}</p>
-    </div> : <FarmTeamCreatePanel busy={busy} message={message}
+    </div> : <FarmTeamCreatePanel approvedName={approvedName} busy={busy} message={message}
       onSubmit={ready&&!done?input=>void submit(input):undefined}/>}
   </div>;
 }

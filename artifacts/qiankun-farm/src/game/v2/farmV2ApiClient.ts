@@ -249,6 +249,22 @@ export function createFarmV2Api(input: {
     return raw;
   }
 
+  async function teamNameApplication(name?:string,id?:string): Promise<{status:"none"|"pending"|"approved"|"rejected";name?:string}> {
+    if(normalizedApiBase.origin !== browserOrigin) throw new Error("FARM_TERRACE_TEAM_SAME_ORIGIN_REQUIRED");
+    if(name!==undefined&&(!reviewTeamName(name).ok||typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)))
+      throw new Error("INVALID_FARM_TEAM_NAME_REQUEST");
+    const token=await session();
+    const raw=await decode<{status?:unknown;name?:unknown}>(await timedFetch("farm/v2/terrace/team/name-application",{
+      method:name===undefined?"GET":"POST",headers:{...authHeader(token),...(name===undefined?{}:{"content-type":"application/json","x-request-id":id!})},
+      ...(name===undefined?{}:{body:JSON.stringify({name})}), cache:"no-store",redirect:"error",signal:AbortSignal.timeout(60_000),
+    }));
+    if(raw?.status==="none") return {status:"none"};
+    if(raw?.status!=="pending"&&raw?.status!=="approved"&&raw?.status!=="rejected")throw new Error("FARM_TEAM_NAME_RECEIPT_INVALID");
+    const reviewed=reviewTeamName(raw.name);
+    if(!reviewed.ok)throw new Error("FARM_TEAM_NAME_RECEIPT_INVALID");
+    return {status:raw.status,name:reviewed.name};
+  }
+
   async function session(): Promise<string> {
     if (revoked) throw new FarmV2ApiError(401, "FARM_SESSION_NOT_ACTIVE");
     sessionPromise ??= (async () => {
@@ -441,10 +457,14 @@ export function createFarmV2Api(input: {
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true};
     },
 
+    terraceTeamNameApplication: {
+      read: () => teamNameApplication(),
+      submit: (name:string,id:string) => teamNameApplication(name,id),
+    },
     terraceTeamCreate: {
       pending: async () => {
         const key = await teamJournalKey();

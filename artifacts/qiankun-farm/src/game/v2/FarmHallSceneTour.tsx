@@ -24,8 +24,8 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
   </dialog>;
 }
 
-export function FarmHallSceneTour({visit,onReturn,interiors,backRef}:{
-  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;backRef?:{current:(()=>void | false)|null};
+export function FarmHallSceneTour({visit,onReturn,interiors,terraceDoorLabel="建立隊伍",backRef}:{
+  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;terraceDoorLabel?:string;backRef?:{current:(()=>void | false)|null};
 }) {
   const [inside,setInside]=useState(false);
   const opening=useRef(false);
@@ -33,7 +33,7 @@ export function FarmHallSceneTour({visit,onReturn,interiors,backRef}:{
   const door=useRef<HTMLButtonElement>(null);
   const visitId=visit.entry;
   const mountain=visitId==="mountain";
-  const label=visitId!=="terrace"?doors[visitId]:(interiors?.terrace ? "建立隊伍" : undefined);
+  const label=visitId!=="terrace"?doors[visitId]:(interiors?.terrace ? terraceDoorLabel : undefined);
   const interior=interiors?.[visitId];
   const title=mountain?"靈山":expansionEntryNames[visitId];
   const stem=visitId==="terrace"?null:(import.meta.env.BASE_URL??"/")+"images/farm/halls/"+names[visitId];

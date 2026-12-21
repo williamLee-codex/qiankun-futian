@@ -2,16 +2,17 @@ import { useState } from "react";
 import { reviewBadge, reviewTeamName, TEAM_NAME_REVIEW_NOTICE } from "./teamNameReview";
 
 export type FarmTeamCreatePanelProps = {
+  approvedName?:string;
   busy?: boolean;
   message?: string;
   onSubmit?: (input: { name: string; badge: number }) => void;
 };
 
 /** 建隊表單。名稱是否可用的最終判定在伺服器端。 */
-export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: FarmTeamCreatePanelProps) {
+export function FarmTeamCreatePanel({ approvedName, busy = false, message = "", onSubmit }: FarmTeamCreatePanelProps) {
   const [name, setName] = useState("");
   const [badge, setBadge] = useState(1);
-  const review = reviewTeamName(name);
+  const review = reviewTeamName(approvedName ?? name);
   const ready = review.ok && reviewBadge(badge) && Boolean(onSubmit) && !busy;
   const hint = review.ok ? "" : TEAM_NAME_REVIEW_NOTICE[review.reason];
 
@@ -22,7 +23,8 @@ export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: Fa
         <span>隊名</span>
         <input
           type="text"
-          value={name}
+          value={approvedName ?? name}
+          readOnly={approvedName!==undefined}
           onChange={event => setName(event.target.value)}
           autoComplete="off"
           style={{ minHeight: 44 }}
