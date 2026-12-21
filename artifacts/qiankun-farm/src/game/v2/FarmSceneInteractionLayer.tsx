@@ -1,3 +1,4 @@
+import { farmArtworkUrl } from "./farmArtworkAliases";
 import { MOBILE_POT_VISIBLE_FOOT } from "./mobilePotPedestals";
 import type { CSSProperties } from "react";
 import { FarmActiveTalismans } from "./FarmActiveTalismans";
@@ -195,7 +196,6 @@ export function FarmSceneInteractionLayer(props: {
     : [[16, 71], [16, 81], [16, 91], [85, 71], [85, 81], [85, 91]];
   const section = (name: string) => props.onSection?.(name);
   const embedded = typeof window !== "undefined" && window.self !== window.top;
-  const artBase = `${import.meta.env.BASE_URL ?? "/"}images/farm/characters/`;
   return (
     <section
       className={"farm-v2-interaction " + (desktop ? "desktop" : "mobile") + (interior ? " cave-open" : "") + (embedded ? " embedded" : "")}
@@ -402,7 +402,7 @@ export function FarmSceneInteractionLayer(props: {
             {/* One entitled farmer is a single character, not one clone per field. */}
             {props.onFarmerOpen && props.state.farmer?.entitled && plots.some(p => p.unlocked) && (
               <button type="button" className="farm-v2-farmer-single" onClick={props.onFarmerOpen} aria-label="專屬農夫・自動耕作設定">
-                <img src={`${artBase}農夫-男.png`} alt="專屬農夫" draggable={false} />
+                <img src={farmArtworkUrl("images/farm/characters/農夫-男.png")} alt="專屬農夫" draggable={false} />
                 <span>專屬農夫</span>
               </button>
             )}
@@ -526,7 +526,7 @@ export function FarmSceneInteractionLayer(props: {
                     disabled={props.readOnly || props.busy}
                     onClick={() => props.onPetSelect ? props.onPetSelect(pet) : section("靈寵")}>
                     {owned && <span role="img" aria-label={pet}>
-                      <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/four-approved/${pet}.webp`} alt="" draggable={false} />
+                      <img src={farmArtworkUrl(`images/farm/four-approved/${pet}.webp`)} alt="" draggable={false} />
                     </span>}
                   </button>
                   <span className="farm-v2-hotspot-label" aria-hidden="true">

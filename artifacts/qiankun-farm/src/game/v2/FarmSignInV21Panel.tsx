@@ -1,3 +1,4 @@
+import { farmArtworkUrl } from "./farmArtworkAliases";
 import { Badge, CircleDollarSign, Gem, Leaf, Shield, Sparkles, Sprout, Zap } from "lucide-react";
 import type { SignInSnapshot } from "../../signInBridge";
 import { FarmSignInRewardPreview } from "./FarmSignInRewardPreview";
@@ -42,7 +43,7 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
         rewardIcon={(item) => {
           const Icon = icons[item] ?? Sparkles;
           if (item === "spirit_sand" || item === "jade_marrow") {
-            return <img alt="" src={`${import.meta.env.BASE_URL}images/farm/items/${labels[item]}.png`} />;
+            return <img alt="" src={farmArtworkUrl(`images/farm/items/${labels[item]}.png`)} />;
           }
           return <Icon size={20} strokeWidth={1.6} />;
         }}

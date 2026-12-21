@@ -1,3 +1,4 @@
+import { farmArtworkUrl } from "./farmArtworkAliases";
 import { getExchangeRate, getSeedPack } from "./canonicalEconomyData";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import { FARM_PET_FOOD } from "./petRuntime";
@@ -71,7 +72,7 @@ export function warehouseSlots(warehouse: WorkshopWarehouse, assetBase = "/") {
   for (const name of ["蘊靈砂", "九霄玉髓"] as const) {
     const grades = name === "蘊靈砂" ? "黃、玄、地" : "天、仙、神";
     add({
-      id:name, category:"材料", name, icon:base + `farm/items/${name}.png`,
+      id:name, category:"材料", name, icon:farmArtworkUrl(`images/farm/items/${name}.png`, assetBase),
       description: `用於${grades}級盆栽合成。`,
       detail: { use: "配方所需材料足夠後，在盆栽合成面板確認。", source: materialSources[name] },
     }, warehouse.workshop?.materials[name]);
