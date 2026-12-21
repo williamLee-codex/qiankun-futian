@@ -1,5 +1,5 @@
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const {PGlite}=require(process.argv[2]);const read=p=>fs.readFileSync(p,'utf8');
+const {PGlite}=require(process.argv[2]);const t02=process.argv[3]==='--t02';const read=p=>fs.readFileSync(p,'utf8');
 const old=p=>cp.execFileSync('git',['show','a1c9a92b:'+p],{encoding:'utf8'});
 const migration=(x,version='current')=>(version==='exact'?old:read)('deploy/farm-v2-api/migrations/terrace-'+x+'-v1-up.sql');
 const c='docs/sql/candidates/', m='artifacts/api-server/scripts/dev/platform-fixtures/supabase/migrations/';
@@ -11,16 +11,24 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  const corePermit=read(m+'0127_farm_v2_paid_operation_authority.sql');
  const identity=excerpt(read(m+'0126_farm_v2_account_revocation.sql'),/CREATE OR REPLACE FUNCTION public\.farm_v2_identity_active[\s\S]*?\$fn\$;/);
  const verified=excerpt(read('artifacts/api-server/docs/sql/farm-v2-signin-production-install.sql'),/CREATE FUNCTION public\.farm_v2_resolve_verified_wallet_owner[\s\S]*?END; \$\$;/);
+ const consumables=read('lib/db/migrations/0014_farm_v2_production_incremental.sql');
+ const consumableDDL=['balances','ledger'].map(n=>excerpt(consumables,new RegExp('create table if not exists public[.]farm_v2_consumable_'+n+'[(][\\s\\S]*?\\n[)];','i'))).join('');
  const relationDDL="create table public.platform_friendships(user_a_id uuid,user_b_id uuid,status text,blocked_by_user_id uuid,primary key(user_a_id,user_b_id));";
  const baseline=read('lib/db/migrations/0016_farm_v2_terrace_treasure_display.sql');
  const fruit=read('lib/db/migrations/0015_farm_v2_terrace_fruit_shop.sql');
  await d.exec(authDDL+wallet+between(corePermit,'CREATE TABLE public.farm_v2_paid_operations','CREATE OR REPLACE FUNCTION')+
- identity+read('lib/db/migrations/0001_farm_v2_authority_reconciliation.sql')+read('lib/db/migrations/0002_farm_v2_game_baseline.sql')+verified+relationDDL+
+ identity+read('lib/db/migrations/0001_farm_v2_authority_reconciliation.sql')+read('lib/db/migrations/0002_farm_v2_game_baseline.sql')+verified+relationDDL+consumableDDL+
  excerpt(fruit,/CREATE TABLE IF NOT EXISTS public\.farm_v2_terrace_fruit_grants[\s\S]*?\n\);/)+
  between(baseline,'CREATE TABLE','CREATE OR REPLACE FUNCTION')+old('lib/db/migrations/0025_farm_v2_terrace_treasure_display_window.sql'));
  for(const x of ['grid-read','team-seats','live-counters','private-tap-lock','mutation-receipts','personal-score-receipts','clock-safe-tap']) await d.exec(migration(x));
  for(const x of ['break-week-snapshot','seat-mark-law','native-chest-awards','native-chest-draw','native-chest-tap-source','private-gonggong','private-layer-fruit']) await d.exec(migration(x,'exact'));
  await d.exec('BEGIN;'+old('artifacts/api-server/docs/sql/farm-v2-terrace-dig-policy-private.sql')+'COMMIT;');
+ if(t02){
+  // Compose the catalog's validated v2 prerequisite on the fresh fixture's v1 bag;
+  // the actual immutable native v3 migration then adds all twelve approved IDs.
+  await d.exec("alter table public.farm_v2_consumable_balances drop constraint farm_v2_consumable_balances_item_id_check; alter table public.farm_v2_consumable_balances add constraint farm_v2_consumable_balances_item_id_v2_check check (item_id in ('instant_harvest','double_harvest','farm_protection_1h','yellow_upgrade','mystic_upgrade','earth_upgrade'))");
+  await d.exec(migration('native-talisman-bag','exact'));
+ }
  for(const x of ['private-mark-effects','private-amplification','private-primary-tap']) await d.exec(migration(x));
  await d.exec(migration('private-native-interaction','exact'));
  for(const x of ['terrace-native-friend-power-source','terrace-native-primary-core-permit','terrace-native-locked-base-power','terrace-native-primary-effect-resolver','terrace-native-uniform-dig-pool']) await d.exec(read(c+x+'.candidate.sql'));
@@ -50,13 +58,50 @@ const excerpt=(s,pattern)=>s.match(pattern)?.[0] ?? assert.fail('exact function 
  for(const l of terrain.layers){
   await d.query('insert into farm_v2_terrace.live_layers_v1(week,team_id,layer_no) values($1,$2,$3)',[w,t,l.layer]);
   for(const v of l.tiles){
-   const hp=l.layer===1?(v.slot===slot?1:0):({soil:120,root:250,rock:400})[v.kind];
+   const hp=l.layer===1?(v.slot===slot?(t02?50:1):0):({soil:120,root:250,rock:400})[v.kind];
    tiles.push(`('${w}','${t}',${l.layer},${l.tiles.length},${v.slot},'${v.kind}',${hp})`);
    geo.push(`('${w}','${t}',${l.layer},${v.slot},${v.row},${v.col},${v.waterEdge})`);
   }
  }
  await d.exec('insert into farm_v2_terrace.live_tiles_v1 values'+tiles.join(',')+';insert into farm_v2_terrace.live_tile_geometry_v1 values'+geo.join(','));
  const tap=(key,lr,sl)=>`select farm_v2_terrace.commit_private_primary_tap_v1('${a}','${key}','${t}','${w}',${lr}::smallint,${sl}::smallint,false) r`;
+ if(t02){
+  // Activate authentic bag items through the native path; no prewritten effect receipts.
+  await d.exec(`insert into public.farm_v2_consumable_balances(user_id,item_id,quantity) values
+   ('${a}','farm_tian_gong_t02',1),('${a}','farm_tian_gong_t12',1);`);
+  for(const [code,key] of [['T02','ready-t02'],['T12','ready-t12']]){
+   const r=await d.query("select farm_v2_terrace.activate_native_mark_effect_v1($1,$2,$3,$4,1::smallint,$5) v",[a,key,t,w,code]);
+   assert.equal(r.rows[0].v.status,'ok');
+  }
+  // Isolated only: select a deterministic seed whose third native draw procs T02.
+  let chosen=null;
+  for(let i=1;i<10;i++){
+   const seed=i/10;
+   await d.query('select setseed($1)',[seed]);
+   const seq=(await d.query('select random() a,random() b,random() c')).rows[0];
+   if(seq.c<0.5){chosen=seed;break}
+  }
+  assert.notEqual(chosen,null);await d.query('select setseed($1)',[chosen]);
+  const hit=(await d.query(tap('real-tap',1,slot))).rows[0].r;
+  assert.equal(hit.status,'ok');assert.equal(hit.slot,slot);assert.equal(hit.damage,50);
+  assert.equal(hit.event,null);assert.equal(hit.quota.stamp_remaining,2);
+  assert.deepEqual((await d.query(tap('real-tap',1,slot))).rows[0].r,hit);
+  const [proof]=(await d.query(`select
+   (select (result->>'extraDamageOnly')::int from farm_v2_terrace.native_mark_effect_uses_v1 where request_key='real-tap') extra,
+   (select remaining from farm_v2_terrace.native_mark_effects_v1 where talisman='T02') t02,
+   (select remaining from farm_v2_terrace.native_mark_effects_v1 where talisman='T12') t12,
+   (select count(*)::int from farm_v2_terrace.mutation_receipts_v1 where operation='tap') taps,
+   (select count(*)::int from terrace_chest.native_tap_links_v1) chest,
+   (select count(*)::int from farm_v2_terrace.native_event_interactions_v1) events,
+   (select harmony::int from farm_v2_terrace.live_team_scores_v1) harmony,
+   (select effective_base_breaks::int from farm_v2_terrace.live_actor_team_scores_v1) breaks,
+   (select mark_taps::int from farm_v2_terrace.live_seat_day_v1) quota,
+   (select zhu::int from public.farm_v2_terrace_fruit_grants) fruit`)).rows;
+  assert.equal(proof.extra,31);
+  assert.deepEqual(proof,{extra:31,t02:2,t12:1,taps:1,chest:1,events:0,harmony:50,breaks:31,quota:1,fruit:6});
+  console.log('ACTUAL_NATIVE_T02_SAME_TILE_SINGLE_CHARGE_LINK_AND_NO_EVENT_OK');
+  return;
+ }
  const hit=(await d.query(tap('real-tap',1,slot))).rows[0].r;
  assert.equal(hit.status,'ok');assert.equal(hit.damage,1);assert.equal(hit.cleared,true);assert.equal(hit.event,null);assert.equal(hit.quota.stamp_remaining,2);
  const replay=(await d.query(tap('real-tap',1,slot))).rows[0].r;assert.deepEqual(replay,hit);
