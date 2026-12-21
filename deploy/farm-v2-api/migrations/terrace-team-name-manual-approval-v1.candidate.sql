@@ -3,13 +3,14 @@
 -- The reviewed canonical key is a moderator decision, never a player or transport value.
 BEGIN;
 CREATE FUNCTION farm_v2_terrace.approve_team_name_manually_v1(
- p_reviewer uuid,p_actor uuid,p_display text,p_reviewed_key text,p_expires timestamptz,p_review_id uuid
+ p_reviewer uuid,p_actor uuid,p_display text,p_reviewed_key text,p_expires timestamptz,p_review_id uuid,p_staff_attestation text
 ) RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $review$
 DECLARE staff_roles jsonb; review_time timestamptz:=clock_timestamp();
 BEGIN
  IF session_user<>'postgres' OR current_user<>'postgres' THEN RETURN false; END IF;
  IF p_reviewer IS NULL OR p_actor IS NULL OR p_review_id IS NULL OR p_display IS NULL
-  OR p_reviewed_key IS NULL OR p_expires IS NULL OR btrim(p_display)='' OR btrim(p_reviewed_key)=''
+  OR p_reviewed_key IS NULL OR p_expires IS NULL OR p_staff_attestation IS NULL
+  OR p_staff_attestation !~ '^[A-Za-z0-9._:-]{1,120}$' OR btrim(p_display)='' OR btrim(p_reviewed_key)=''
   OR p_display ~ '[[:cntrl:]]' OR p_reviewed_key ~ '[[:cntrl:]]'
   OR NOT isfinite(p_expires) OR p_expires<=review_time THEN RETURN false; END IF;
  SELECT jsonb_agg(DISTINCT a.role) INTO staff_roles
@@ -25,8 +26,9 @@ BEGIN
  -- Same review ID cannot silently authorize another name or extend an approval.
  INSERT INTO platform.admin_audit_logs
   (id,actor_id,actor_roles,action,target_type,target_id,result,occurred_at,metadata,correlation_id,request_id,source,created_at)
- VALUES ('terrace-team-name:'||p_review_id,p_reviewer::text,staff_roles,'admin.farm.team_name.approve',
-   'farm_terrace_team_name',p_actor::text,'succeeded',review_time,jsonb_build_object('expiresAt',p_expires),
+ VALUES ('terrace-team-name:'||p_review_id,session_user::text,'[]'::jsonb,'admin.farm.team_name.approve',
+   'farm_terrace_team_name',p_actor::text,'succeeded',review_time,jsonb_build_object('expiresAt',p_expires,'databaseOperator',session_user::text,'moderatorId',p_reviewer::text,
+   'moderatorRoleVerified',true,'moderatorRoles',staff_roles,'attestationMethod','out_of_band_human_review','attestationRef',p_staff_attestation),
    p_review_id::text,p_review_id::text,'admin-console',review_time)
  ON CONFLICT(id) DO NOTHING;
  IF NOT FOUND THEN RETURN false; END IF;
@@ -35,6 +37,6 @@ BEGIN
  ON CONFLICT(actor_id,display_name) DO UPDATE SET name_key=excluded.name_key,expires_at=excluded.expires_at;
  RETURN true;
 END $review$;
-REVOKE ALL ON FUNCTION farm_v2_terrace.approve_team_name_manually_v1(uuid,uuid,text,text,timestamptz,uuid)
+REVOKE ALL ON FUNCTION farm_v2_terrace.approve_team_name_manually_v1(uuid,uuid,text,text,timestamptz,uuid,text)
  FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 COMMIT;

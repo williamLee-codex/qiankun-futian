@@ -1,0 +1,6 @@
+# Manual operator-only Terrace name review
+No browser endpoint or service credentials. The migration grants nothing to player/Farm roles. The existing positively authenticated human Core moderator (ADMIN/SUPER_ADMIN) first reviews the exact display name and canonical key under the existing approved multilingual policy, records approved display/key, target auth UUID, expiry and review ID in the existing staff trail, and sends the operator only a ticket/reference. A trusted database operator independently verifies that staff trail in the existing console before applying the parameterized function. A review ID is single-use. Never infer a moderator from supplied player data or paste submitted text as SQL. The database rechecks active staff/actor and records the database session role separately from the reviewed moderator and attestation reference. The stored reference is not itself cryptographic evidence of staff authentication; it is an operator-verifiable reference. No operation is allowed if the staff trail cannot be authenticated.
+
+Run the isolated fixture using an existing PGlite install:
+    node qa/terrace-team-name/manual-approval.verify.mjs /path/to/node_modules
+The fixture is in-memory, synthetic and never connects to a hosted database.
