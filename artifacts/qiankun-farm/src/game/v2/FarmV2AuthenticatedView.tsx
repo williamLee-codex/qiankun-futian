@@ -49,6 +49,7 @@ import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { isClaimableToday } from "./signInClaimableDay";
 import { useHeaderOffset } from "./useHeaderOffset";
+import { FarmCoinBalanceHud } from "./FarmCoinBalanceHud";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -934,6 +935,7 @@ export function FarmV2AuthenticatedView(props: {
           openPanel("護陣");
         }}
       />
+      <FarmCoinBalanceHud balance={data.coins} />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /></button>
         <button type="button" className="farm-v2-bag-launcher" aria-label="開啟乾坤寶囊" title="乾坤寶囊" disabled={busy||loading} onClick={()=>openPanel("乾坤寶囊")}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/qiankun-bag.webp`} alt="乾坤寶囊" /></button>
@@ -1026,6 +1028,9 @@ export function FarmV2AuthenticatedView(props: {
       <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
         {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
           <DialogTitle>{selectedCharm.name}</DialogTitle>
+          <div className="farm-v2-item-dialog__hero">
+            <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${selectedCharm.id==="farm_protection_1h"?"farm-protection-1h":selectedCharm.id==="instant_harvest"?"instant-harvest":"double-harvest"}.webp`} alt="" draggable={false} />
+          </div>
           <p>{selectedCharm.id==="farm_protection_1h" ? "使用 1 張，六田防借運 1 小時。尚未到期時再用，時間會累加。"
             : selectedCharm.id==="instant_harvest" ? "使用 1 張，作用於六田所有仍在生長的作物，以使用當下的剩餘時間為準。剩餘 4 小時內（含）立即收成入庫；超過 4 小時縮短 4 小時。已成熟或空田不受影響。"
             : "使用 1 張，同時作用於第一至第五田中現有作物、且尚未套用雙倍符的田。每田下次成功收成多入庫一份原始產量，不影響成熟時間；第六田不適用。"}</p>
