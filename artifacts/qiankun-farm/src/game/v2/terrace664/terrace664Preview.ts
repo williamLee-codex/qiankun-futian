@@ -9,19 +9,16 @@ import {
   MATERIAL_BARRIER,
   TALISMANS,
   TAP_QUOTA,
-  TERRACE_EVENTS,
   TERRACE_LAYERS,
   TERRACE_SEATS,
   SEAT_ROLE_LABELS,
   TERRACE_MECHANICS,
-  eventTier,
   gonggongOpen,
   resolveMarkTalisman,
   seatAssistBonus,
   seatRole,
   talismanAllowed,
   type TalismanCode,
-  type TerraceEvent,
 } from "./terrace664Spec";
 import {
   layerCleared,
@@ -48,7 +45,7 @@ export type TerracePreviewOptions = {
   power?: number;
   /** 神鼎 turns on the approved 10% double strike; it is not granted by default. */
   ding?: boolean;
-  /** 天道輪 raises the event tier cuts. */
+  /** Kept for preview callers; daily events are not simulated by strikes. */
   wheel?: boolean;
   week?: string;
   now?: number;
@@ -157,64 +154,6 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
     return true;
   }
 
-  function eventDamage(event: TerraceEvent, at: number): void {
-    const geometry = currentLayer(state);
-    if (!geometry) return;
-    const open = geometry.slots.filter((cell) => !cell.cleared).map((cell) => cell.slot);
-    if (!open.length) return;
-    if (event.kind === "chip") {
-      const picks = shuffle(open, random).slice(0, Math.min(event.count ?? 1, open.length));
-      const per = (event.count ?? 1) === 1 ? 80 + Math.floor(random() * 41) : 160 + Math.floor(random() * 81);
-      for (const slot of picks) {
-        const { actual } = applyDamage(geometry, slot, per);
-        state.harmony += actual;
-        state.breaks += actual;
-      }
-      return;
-    }
-    if (event.kind === "clear") {
-      const picks = shuffle(open, random).slice(0, Math.min(event.count ?? 1, open.length));
-      for (const slot of picks) {
-        const { actual } = applyDamage(geometry, slot, geometry.slots[slot].barrier);
-        state.harmony += actual;
-        state.breaks += actual;
-      }
-      advance();
-      return;
-    }
-    if (event.kind === "fruit" || event.kind === "teamFruit" || event.kind === "allFruit") {
-      const seats = event.kind === "teamFruit" ? TERRACE_SEATS : 1;
-      const gain = (event.perSeat ?? 1) * seats;
-      if (event.kind === "allFruit") {
-        state.fruit = [state.fruit[0] + gain, state.fruit[1] + gain, state.fruit[2] + gain];
-      } else {
-        const index = event.fruit ?? 0;
-        state.fruit = state.fruit.map((value, i) => (i === index ? value + gain : value)) as [number, number, number];
-      }
-      return;
-    }
-    if (event.kind === "marks") {
-      state.marks += event.count ?? 1;
-      return;
-    }
-    if (event.kind === "sharedMarks") {
-      state.marks += event.count ?? 1;
-    }
-  }
-
-  function rollEvent(at: number): { tier: 0 | 1 | 2 | 3 | 4; label: string } | null {
-    if (random() >= 0.2) return null;
-    const tier = eventTier(random(), options.wheel ?? false);
-    if (!tier) return null;
-    const events = TERRACE_EVENTS[tier as 1 | 2 | 3 | 4];
-    const pick = events[Math.floor(random() * events.length)];
-    if (!pick) return null;
-    eventDamage(pick, at);
-    const label = describe(pick);
-    state.events = [...state.events.slice(-19), { tier, at, label }];
-    return { tier, label };
-  }
-
   function snapshot(): Record<string, unknown> {
     const geometry = currentLayer(state);
     return {
@@ -304,7 +243,6 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
         state.assistRemaining -= 1;
       }
       advance();
-      const event = rollEvent(Date.now());
       return {
         status: "ok",
         slot,
@@ -314,7 +252,8 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
         cleared,
         marks,
         quota: quotaOf(state),
-        event: event ? { tier: event.tier, at: Date.now(), label: event.label } : null,
+        // Daily interactions are separate; a strike never draws or spends one.
+        event: null,
       };
     },
     async activate(input): Promise<unknown> {
@@ -386,27 +325,6 @@ export function createTerracePreviewTransport(options: TerracePreviewOptions = {
       };
     },
   };
-}
-
-function describe(event: TerraceEvent): string {
-  switch (event.kind) {
-    case "marks":
-      return `天道賜印 ${event.count} 枚`;
-    case "sharedMarks":
-      return `同心印記 ${event.count} 枚`;
-    case "fruit":
-      return `仙果 +${event.perSeat}`;
-    case "teamFruit":
-      return `全隊仙果 +${event.perSeat}`;
-    case "allFruit":
-      return "全隊三果 +1";
-    case "chip":
-      return `靈障衝擊 ${event.count} 格`;
-    case "clear":
-      return `破障 ${event.count} 格`;
-    default:
-      return "天道降臨（未匹配）";
-  }
 }
 
 /** Remaining barrier of the layer the player is on, for the map header. */
