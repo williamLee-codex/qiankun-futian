@@ -1,3 +1,4 @@
+import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
@@ -424,7 +425,7 @@ router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
   const body=req.body;
   if(hasUnexpectedTerraceQuery(req) || !body || Array.isArray(body) ||
      Object.keys(body).length!==2 || !Object.hasOwn(body,"name") || !Object.hasOwn(body,"badge") ||
-     typeof body.name!=="string" || !body.name.length ||
+     !isTerraceTeamNameTransportSafe(body.name) ||
      !Number.isInteger(body.badge) || body.badge<1 || body.badge>24 ||
      !/^[A-Za-z0-9._:-]{1,120}$/.test(req.header("x-request-id")??"")){
     res.status(400).json({error:"FARM_TERRACE_TEAM_INVALID_INTENT"});return;

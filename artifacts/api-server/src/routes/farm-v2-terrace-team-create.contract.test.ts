@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { describe, expect, it } from "vitest";
 
 const text = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
@@ -35,6 +36,14 @@ describe("canonical Terrace team authority", () => {
       expect(body).toContain("access.userId!==actor");
       expect(body).toContain("authorizedRoute");
     }
+  });
+  it("rejects malformed names before contacting the trusted name authority", () => {
+    for (const input of [null, 1, {}, "", "  ", "\u3000", "a\u0000b", "a\u000ab", "a\u007fb"]) {
+      expect(isTerraceTeamNameTransportSafe(input)).toBe(false);
+    }
+    for (const input of ["\u9752\u5c71", "Blue Team"]) expect(isTerraceTeamNameTransportSafe(input)).toBe(true);
+    expect(create).toContain("!isTerraceTeamNameTransportSafe(body.name)");
+    expect(create.indexOf("!isTerraceTeamNameTransportSafe(body.name)")).toBeLessThan(create.indexOf("await pool.query"));
   });
   it("passes only a verified actor, operation, stable request key and reviewed name/badge to native create", () => {
     expect(create).toContain('Object.keys(body).length!==2');
