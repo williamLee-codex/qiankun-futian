@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { readFarmV2Capabilities } from "./farm-v2-capabilities";
+import { describe, expect, it, vi } from "vitest";
+import { guardFarmTerraceOrdinaryCreate, readFarmV2Capabilities } from "./farm-v2-capabilities";
 
 describe("Farm V2 server capability authority", () => {
   it("reports every flag as off when nothing is set", () => {
@@ -9,7 +9,7 @@ describe("Farm V2 server capability authority", () => {
       talisman: false,
       merit: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -34,4 +34,22 @@ describe("Farm V2 server capability authority", () => {
     expect(caps.talisman).toBe(true);
     expect(caps.harvest).toEqual({ manual0051: true, quick0051: false });
   });
+});
+
+it("scopes QA ordinary create before any SQL or payment authority opens", () => {
+  const qa="11111111-1111-4111-8111-111111111111";
+  const other="22222222-2222-4222-8222-222222222222";
+  const env={FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_QA_ACTOR:qa};
+  const sqlOrPaymentAuthority=vi.fn();
+  for(const who of [{},{actor:other,app:"qiankun-futian"},{actor:qa,app:"other"}]){
+    expect(guardFarmTerraceOrdinaryCreate(env,who,sqlOrPaymentAuthority)).toBe(false);
+  }
+  expect(sqlOrPaymentAuthority).not.toHaveBeenCalled();
+  expect(guardFarmTerraceOrdinaryCreate(env,{actor:qa,app:"qiankun-futian"},sqlOrPaymentAuthority)).toBe(true);
+  expect(sqlOrPaymentAuthority).toHaveBeenCalledTimes(1);
+  expect(readFarmV2Capabilities(env,qa).terrace.teamCreate).toBe(true);
+  expect(readFarmV2Capabilities(env,other).terrace.teamCreate).toBe(false);
+  expect(readFarmV2Capabilities(env).terrace.teamCreate).toBe(false);
+  expect(readFarmV2Capabilities({FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_QA_ACTOR:"*"},qa).terrace.teamCreate).toBe(false);
+  expect(readFarmV2Capabilities({FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED:"1"},other).terrace.teamCreate).toBe(true);
 });

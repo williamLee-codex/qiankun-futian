@@ -22,12 +22,23 @@ export type FarmV2Capabilities = {
 
 const enabled = (value: unknown) => value === "1";
 
-export function farmTerraceOrdinaryCreateEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  return enabled(env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED);
+const ordinaryActor = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+export function farmTerraceOrdinaryCreateEnabled(env: Readonly<Record<string, string | undefined>>, actor?: unknown): boolean {
+  if (typeof actor !== "string" || !ordinaryActor.test(actor)) return false;
+  if (enabled(env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED)) return true;
+  const qaActor=env.FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_QA_ACTOR;
+  return typeof qaActor==="string" && ordinaryActor.test(qaActor) && actor===qaActor;
+}
+
+export function guardFarmTerraceOrdinaryCreate(env: Readonly<Record<string, string | undefined>>,
+  identity: { actor?: unknown; app?: unknown }, onAllowed: () => void): boolean {
+  if(identity.app!=="qiankun-futian" || !farmTerraceOrdinaryCreateEnabled(env,identity.actor)) return false;
+  onAllowed();return true;
 }
 
 export function readFarmV2Capabilities(
   env: Readonly<Record<string, string | undefined>>,
+  actor?: unknown,
 ): FarmV2Capabilities {
   return {
     linlang: {
@@ -49,7 +60,7 @@ export function readFarmV2Capabilities(
       fruitShop: enabled(env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED),
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
-      teamCreate: farmTerraceOrdinaryCreateEnabled(env),
+      teamCreate: farmTerraceOrdinaryCreateEnabled(env, actor),
     },
     harvest: {
       manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),

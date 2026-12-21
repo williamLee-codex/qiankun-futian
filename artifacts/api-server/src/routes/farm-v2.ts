@@ -13,7 +13,7 @@ import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
-import { readFarmV2Capabilities, farmTerraceOrdinaryCreateEnabled } from "../lib/farm-v2-capabilities";
+import { readFarmV2Capabilities, guardFarmTerraceOrdinaryCreate } from "../lib/farm-v2-capabilities";
 import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, transferFarmCoins } from "../lib/farm-v2-bank-http";
@@ -395,7 +395,9 @@ registerFarmV2RankReadRoutes(router, createFarmV2RankProductionRead(
 ));
 router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
-  if(!farmTerraceOrdinaryCreateEnabled(process.env)){
+  if(!guardFarmTerraceOrdinaryCreate(process.env, {
+    actor:res.locals.authenticatedUserId,app:res.locals.authenticatedAppId,
+  },()=>{})){
     res.status(404).json({error:"FARM_TERRACE_TEAM_CREATE_CLOSED"});return;
   }
   const body=req.body;
@@ -432,7 +434,7 @@ router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
 }));
 router.get("/farm/v2/capabilities", (_req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
-  res.json(readFarmV2Capabilities(process.env));
+  res.json(readFarmV2Capabilities(process.env, res.locals.authenticatedAppId==="qiankun-futian" ? res.locals.authenticatedUserId : undefined));
 });
 router.get("/farm/v2/bonuses", async (_req, res) => {
   try {
