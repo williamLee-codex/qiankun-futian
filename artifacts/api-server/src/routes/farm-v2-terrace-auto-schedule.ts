@@ -73,8 +73,8 @@ export async function runAutoHitSchedule(deps: {
   for (const raw of listed) {
     const candidate = parseCandidate(raw);
     if (!candidate) { skipped++; continue; }
-    if (deps.stillEligible && !(await deps.stillEligible(candidate))) { skipped++; continue; }
     try {
+      if (deps.stillEligible && !(await deps.stillEligible(candidate))) { skipped++; continue; }
       const status = statusOf(await deps.run(candidate));
       if (status === "ok" || status === "already_ran") ran++;
       else skipped++;
