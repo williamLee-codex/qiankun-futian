@@ -1,5 +1,5 @@
 import type { TalismanCode } from "./terrace664Spec";
-import type { TerraceTransport } from "./terrace664Transport";
+import type { TerracePendingTeamCreate, TerraceTransport } from "./terrace664Transport";
 
 /**
  * Client binding for the 664 grid. The paths mirror the approved prototype
@@ -33,6 +33,7 @@ export function terrace664TerminalReceipt(result:unknown) {
 export function terrace664Transport(
   request: (path: string, method: "GET" | "POST", body?: unknown, originalRequestId?: string) => Promise<unknown>,
   newRequestId: () => string,
+  pendingTeamCreate?: () => TerracePendingTeamCreate | undefined,
 ): TerraceTransport {
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
@@ -84,6 +85,7 @@ export function terrace664Transport(
       const context={week:scope.week};
       return send(TERRACE_664_MATCH_PATH,JSON.stringify(["team/match",context]),{scope:context},requestId);
     },
+    pendingTeamCreate,
     createTeam: ({ requestId, name, badge }) => {
       const key = JSON.stringify(["team/create", requestId]);
       let entry = pending.get(key);

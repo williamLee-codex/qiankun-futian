@@ -244,3 +244,25 @@ describe("ordinary Terrace create browser contract", () => {
     expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ name: pending.name, badge: 7 });
   });
 });
+
+it("restores the exact ordinary team intent and request id after a new Farm client", async () => {
+  const prior = { requestId: "terrace-create-persisted", name: "青禾驗收隊", badge: 7 };
+  const endpoint = "https://farm.example/api";
+  const offline = vi.fn().mockResolvedValueOnce(signIn())
+    .mockRejectedValue(new TypeError("network disconnected"));
+  vi.stubGlobal("fetch", offline);
+  const first = createFarmV2Api({ baseUrl: endpoint, launchToken: "launch" });
+  await expect(first.terrace664Transport.createTeam!(prior)).rejects.toThrow("network disconnected");
+  expect(offline.mock.calls.slice(1).map(([, options]) => options.headers["x-request-id"])).toEqual([prior.requestId, prior.requestId]);
+  const online = vi.fn().mockResolvedValueOnce(signIn()).mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(Response.json({ error: "FARM_TERRACE_TEAM_CREATE_NOT_AVAILABLE", status: "already_created" }, { status: 409 }));
+  vi.stubGlobal("fetch", online);
+  const next = createFarmV2Api({ baseUrl: endpoint, launchToken: "launch" });
+  await next.terrace664Transport.read();
+  const recovered = next.terrace664Transport.pendingTeamCreate!();
+  expect(recovered).toEqual(prior);
+  await expect(next.terrace664Transport.createTeam!({ ...recovered!, requestId: "discard-this-id" })).resolves.toEqual({ status: "already_created" });
+  expect(online.mock.calls.at(-1)![1].headers["x-request-id"]).toBe(prior.requestId);
+  expect(JSON.parse(online.mock.calls.at(-1)![1].body)).toEqual({ name: prior.name, badge: prior.badge });
+  expect(next.terrace664Transport.pendingTeamCreate!()).toBeUndefined();
+});

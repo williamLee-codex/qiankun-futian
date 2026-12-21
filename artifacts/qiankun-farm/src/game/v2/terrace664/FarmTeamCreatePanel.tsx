@@ -3,16 +3,18 @@ import { reviewBadge, reviewTeamName, TEAM_NAME_REVIEW_NOTICE } from "./teamName
 
 export type FarmTeamCreatePanelProps = {
   busy?: boolean;
+  pending?: { name: string; badge: number };
   message?: string;
   onSubmit?: (input: { name: string; badge: number }) => void;
 };
 
 /** 建隊表單。名稱是否可用的最終判定在伺服器端。 */
-export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: FarmTeamCreatePanelProps) {
+export function FarmTeamCreatePanel({ busy = false, pending, message = "", onSubmit }: FarmTeamCreatePanelProps) {
   const [name, setName] = useState("");
   const [badge, setBadge] = useState(1);
-  const review = reviewTeamName(name);
-  const ready = review.ok && reviewBadge(badge) && Boolean(onSubmit) && !busy;
+  const activeBadge = pending?.badge ?? badge;
+  const review = reviewTeamName(pending?.name ?? name);
+  const ready = review.ok && reviewBadge(activeBadge) && Boolean(onSubmit) && !busy;
   const hint = review.ok ? "" : TEAM_NAME_REVIEW_NOTICE[review.reason];
 
   return (
@@ -22,7 +24,8 @@ export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: Fa
         <span>隊名</span>
         <input
           type="text"
-          value={name}
+          value={pending?.name ?? name}
+          readOnly={Boolean(pending)}
           onChange={event => setName(event.target.value)}
           autoComplete="off"
           style={{ minHeight: 44 }}
@@ -34,7 +37,8 @@ export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: Fa
           type="number"
           min={1}
           max={24}
-          value={badge}
+          value={activeBadge}
+          readOnly={Boolean(pending)}
           onChange={event => setBadge(Number(event.target.value))}
           style={{ minHeight: 44 }}
         />
@@ -44,10 +48,10 @@ export function FarmTeamCreatePanel({ busy = false, message = "", onSubmit }: Fa
           type="button"
           className="terrace664__primary"
           disabled={!ready}
-          onClick={() => { if (review.ok) onSubmit?.({ name: review.name, badge }); }}
+          onClick={() => { if (review.ok) onSubmit?.({ name: review.name, badge: activeBadge }); }}
           style={{ minHeight: 44, minWidth: 44 }}
         >
-          {busy ? "建立中…" : "建立隊伍（88 金幣）"}
+          {busy ? "建立中…" : pending ? "查回同一筆建隊" : "建立隊伍（88 金幣）"}
         </button>
       </div>
       <p className="terrace664__message" role="status">{message || hint}</p>

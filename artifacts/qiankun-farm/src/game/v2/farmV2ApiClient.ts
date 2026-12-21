@@ -514,6 +514,9 @@ export function createFarmV2Api(input: {
     terrace664Transport: terrace664Transport(
       (path, method, body, id) => request<unknown>(path, method, body, false, id),
       () => crypto.randomUUID(),
+      () => pendingJournal<{ name?: unknown; badge?: unknown }>(TERRACE_664_CREATE_PATH).flatMap(([body, requestId]) =>
+        typeof body?.name === "string" && typeof body.badge === "number" && Number.isInteger(body.badge) &&
+        body.badge >= 1 && body.badge <= 24 ? [{ name: body.name, badge: body.badge, requestId }] : [])[0],
     ),
     terraceChestTransport: {
       read: () => request<unknown>("farm/v2/terrace/chests", "GET"),

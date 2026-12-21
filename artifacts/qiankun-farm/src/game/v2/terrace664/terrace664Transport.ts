@@ -105,6 +105,8 @@ export type TerraceQuests = {
   medals: readonly (TerraceQuestLine & { earned: boolean })[];
 };
 
+export type TerracePendingTeamCreate = { requestId: string; name: string; badge: number };
+
 export type TerraceTransport = {
   read(): Promise<unknown>;
   /**
@@ -128,7 +130,8 @@ export type TerraceTransport = {
   autoStatus?(input: { teamId: string; week: string }): Promise<unknown>;
   autoToggle?(input: { requestId: string; teamId: string; week: string; enabled: boolean }): Promise<unknown>;
   /** 建隊：body 恰為 name 與 badge，request id 只走 header。 */
-  createTeam?(input: { requestId: string; name: string; badge: number }): Promise<unknown>;
+  createTeam?(input: TerracePendingTeamCreate): Promise<unknown>;
+  pendingTeamCreate?(): TerracePendingTeamCreate | undefined;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };

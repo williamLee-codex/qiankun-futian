@@ -242,14 +242,15 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
 
   // 同一次建隊重試沿用同一個 request id；名稱與徽章未變就不換鍵。
   const createTeam = transport.createTeam ? (input: { name: string; badge: number }) => run(async () => {
-    const requestId = createRequestId.current || crypto.randomUUID();
+    const pending = transport.pendingTeamCreate?.();
+    const requestId = pending?.requestId || createRequestId.current || crypto.randomUUID();
     createRequestId.current = requestId;
     setCreateStatus("");
     try {
-      const outcome = interpretCreateResult(await transport.createTeam!({ requestId, ...input }));
+      const outcome = interpretCreateResult(await transport.createTeam!({ requestId, name: pending?.name ?? input.name, badge: pending?.badge ?? input.badge }));
       setCreateStatus(outcome.message);
       if (outcome.ok || isTeamCreateDefiniteConflict(outcome.status)) createRequestId.current = "";
-      if (outcome.ok) await read();
+      if (outcome.ok || outcome.status === "already_created") await read();
     } catch {
       setCreateStatus("未能確認建隊結果，請以同一筆重試。");
     }
@@ -509,6 +510,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
     {tab === "join" && <FarmTeamCreatePanel
       busy={busy}
       message={createStatus}
+      pending={transport.pendingTeamCreate?.()}
       onSubmit={createTeam}
     />}
     {tab === "join" && <FarmTerraceAutoHunt

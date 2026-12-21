@@ -182,3 +182,23 @@ describe("天工仙境 664 地圖", () => {
     expect(t05.textContent).toContain("接下來三擊各三成機會加倍");
   });
 });
+
+it("restores the unresolved fields and refreshes authoritative state on already_created without another write", async () => {
+  const base = createTerracePreviewTransport({ seed: 77 });
+  const pending = { requestId: "team-create-original", name: "青禾驗收隊", badge: 4 };
+  let unresolved: typeof pending | undefined = pending;
+  const read = vi.fn(base.read);
+  const createTeam = vi.fn(async () => {
+    unresolved = undefined;
+    return { status: "already_created" };
+  });
+  render(<FarmTerrace664 transport={{ ...base, read, createTeam, pendingTeamCreate: () => unresolved }} assetBase="/" />);
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("tab", { name: "建隊加入" }));
+  const name = screen.getByLabelText("隊名") as HTMLInputElement;
+  expect(name.value).toBe(pending.name);
+  expect(name.readOnly).toBe(true);
+  fireEvent.click(await screen.findByRole("button", { name: "查回同一筆建隊" }));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  expect(createTeam).toHaveBeenCalledExactlyOnceWith(pending);
+});
