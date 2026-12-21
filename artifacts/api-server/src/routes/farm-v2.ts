@@ -3,6 +3,7 @@ import { createTerraceGridAuthority } from "./farm-v2-terrace-grid-authority";
 import { mountFarmTerraceTeamJoin } from "./farm-v2-terrace-team-join";
 import { mountFarmTerraceRandomMatch } from "./farm-v2-terrace-random-match";
 import { mountFarmTerraceAutoHunt } from "./farm-v2-terrace-auto-hunt";
+import { mountFarmTerraceTeamCreate } from "./farm-v2-terrace-team-create";
 import { mountFarmTerraceGridBoards } from "./farm-v2-terrace-grid-boards";
 import { mountFarmTerraceGridQuests } from "./farm-v2-terrace-grid-quests";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
@@ -383,6 +384,15 @@ mountFarmTerraceAutoHunt(router, {
     const { rows } = await pool.query(
       `select farm_v2_terrace.auto_hunt_set_opt_in_at($1::uuid,$2::uuid,$3::date,$4::boolean,statement_timestamp()) as result`,
       [command.actorId, command.teamId, command.week, command.enabled]);
+    return (rows[0] as { result?: unknown } | undefined)?.result;
+  },
+});
+mountFarmTerraceTeamCreate(router, {
+  enabled: () => process.env.FARM_V2_TERRACE_TEAM_CREATE_ENABLED === "1",
+  run: async command => {
+    const { rows } = await pool.query(
+      `select farm_v2_terrace.create_team_atomic_at($1::uuid,$2::text,$3::uuid,statement_timestamp()) as result`,
+      [command.actorId, command.requestId, command.teamId]);
     return (rows[0] as { result?: unknown } | undefined)?.result;
   },
 });

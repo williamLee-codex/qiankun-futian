@@ -2,7 +2,7 @@ import type { IRouter, RequestHandler } from "express";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const key = /^[A-Za-z0-9._:-]{1,120}$/;
-const statuses = new Set(["ok","already_created","weekly_closed","weekly_team_limit","invalid_input","unconfirmed"]);
+const statuses = new Set(["ok","already_created","weekly_closed","weekly_team_limit","request_conflict","invalid_input","unconfirmed"]);
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export type TeamCreateCommand = { actorId: string; teamId: string; requestId: string };
@@ -28,7 +28,11 @@ function receipt(value: unknown) {
   if (typeof teamId !== "string" || !uuid.test(teamId)) return;
   const coins = value.coins_left;
   if (coins !== undefined && (typeof coins !== "number" || !Number.isInteger(coins) || coins < 0)) return;
-  return { status: value.status, team_id: teamId.toLowerCase(), seat, coins_left: coins };
+  const amount = value.amount;
+  if (amount !== undefined && (amount !== 88)) return;
+  const week = value.week;
+  if (week !== undefined && (typeof week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(week))) return;
+  return { status: value.status, team_id: teamId.toLowerCase(), seat, amount, week, coins_left: coins };
 }
 
 export function createFarmTerraceTeamCreate(enabled: () => boolean, run: TeamCreateRun): RequestHandler {
