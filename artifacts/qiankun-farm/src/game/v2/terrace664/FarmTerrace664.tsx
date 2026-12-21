@@ -26,6 +26,7 @@ import { TiangongSceneBackdrop } from "../TiangongSceneBackdrop";
 import type { TiangongSceneCode } from "../tiangongScenes";
 import { TiangongTeamJoinPanel } from "./TiangongTeamJoinPanel";
 import { FarmTerraceAutoHunt, type FarmAutoHuntView } from "./FarmTerraceAutoHunt";
+import { FarmTeamCreatePanel } from "./FarmTeamCreatePanel";
 import { TiangongRulesPanel } from "./TiangongRulesPanel";
 import { sealedLayer, terrainDrift } from "./terrace664Terrain";
 import type {
@@ -83,6 +84,16 @@ export function parseAutoView(raw: unknown): FarmAutoHuntView {
   }
   return { state: "ready", entitled: value.entitled, enabled: value.enabled, runsToday: value.runs_today };
 }
+
+/** 伺服器回傳的建隊狀態，逐字對應，不由前端另行判定。 */
+const CREATE_MESSAGES: Record<string, string> = {
+  name_unverified: "隊名尚未通過審核。",
+  name_taken: "隊名已被使用，請換一個。",
+  team_limit: "本週已達三隊上限。",
+  already_created: "本週已建立過隊伍。",
+  weekly_closed: "本週建隊已關閉。",
+  insufficient_farm_coins: "福田金幣不足 88。",
+};
 
 export function FarmTerrace664({ transport, assetBase, preview = false, sceneBackRef }: FarmTerrace664Props & {
   /** Android back consumes one scene at a time: a module screen returns to the map first. */
@@ -234,6 +245,29 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
       if (sequence === autoSequence.current) setAutoView(previous => ({ ...previous, state: "unavailable" }));
     }
   });
+
+  const [createStatus, setCreateStatus] = useState("");
+  const createRequestId = useRef("");
+
+  // 同一次建隊重試沿用同一個 request id；名稱與徽章未變就不換鍵。
+  const createTeam = transport.createTeam ? (input: { name: string; badge: number }) => run(async () => {
+    const requestId = createRequestId.current || crypto.randomUUID();
+    createRequestId.current = requestId;
+    setCreateStatus("");
+    try {
+      const answer = (await transport.createTeam!({ requestId, ...input })) as { status?: string; error?: string };
+      if (answer?.status === "created") {
+        createRequestId.current = "";
+        setCreateStatus("隊伍已建立，隊長入第 1 席，扣除 88 金幣。");
+        await read();
+        return;
+      }
+      const reason = (answer as { status?: string } | undefined)?.status;
+      setCreateStatus(CREATE_MESSAGES[reason ?? ""] ?? "未能確認建隊結果，請以同一筆重試。");
+    } catch {
+      setCreateStatus("未能確認建隊結果，請以同一筆重試。");
+    }
+  }) : undefined;
 
   const toggleAuto = transport.autoToggle ? (next: boolean) => run(async () => {
     if (!scope?.teamId || !scope?.week) return;
@@ -485,6 +519,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false, sceneBac
       onMatch={matchTeam}
       matching={busy}
       matchStatus={matchStatus}
+    />}
+    {tab === "join" && <FarmTeamCreatePanel
+      busy={busy}
+      message={createStatus}
+      onSubmit={createTeam}
     />}
     {tab === "join" && <FarmTerraceAutoHunt
       view={autoView}

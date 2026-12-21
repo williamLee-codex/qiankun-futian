@@ -127,6 +127,8 @@ export type TerraceTransport = {
   /** 自動開荒 status and switch. The switch is a mutation and keeps a request id. */
   autoStatus?(input: { teamId: string; week: string }): Promise<unknown>;
   autoToggle?(input: { requestId: string; teamId: string; week: string; enabled: boolean }): Promise<unknown>;
+  /** 建隊：body 恰為 name 與 badge，request id 只走 header。 */
+  createTeam?(input: { requestId: string; name: string; badge: number }): Promise<unknown>;
   boards(): Promise<unknown>;
   quests(): Promise<unknown>;
 };

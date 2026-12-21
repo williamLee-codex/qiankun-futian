@@ -20,6 +20,7 @@ const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot
 export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
 export const TERRACE_664_MATCH_PATH = "farm/v2/terrace/team/match";
 export const TERRACE_664_AUTO_PATH = "farm/v2/terrace/team/auto";
+export const TERRACE_664_CREATE_PATH = "farm/v2/terrace/team/create";
 
 export function terrace664PostPath(path:string) {
   return path===TERRACE_664_JOIN_PATH ||
@@ -82,6 +83,23 @@ export function terrace664Transport(
       if(!scope?.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
       const context={week:scope.week};
       return send(TERRACE_664_MATCH_PATH,JSON.stringify(["team/match",context]),{scope:context},requestId);
+    },
+    createTeam: ({ requestId, name, badge }) => {
+      const key = JSON.stringify(["team/create", requestId]);
+      let entry = pending.get(key);
+      if (!entry) {
+        if (pending.size >= 128) return Promise.reject(new Error("FARM_TERRACE_PENDING_LIMIT"));
+        entry = { id: requestId };
+        pending.set(key, entry);
+      }
+      if (entry.flight) return entry.flight;
+      const record = entry;
+      // body 只有 name 與 badge；request id 由 request() 轉成 header。
+      record.flight = Promise.resolve()
+        .then(() => request(TERRACE_664_CREATE_PATH, "POST", {name, badge}, record.id))
+        .then(out => { pending.delete(key); return out; },
+              error => { pending.delete(key); throw error; });
+      return record.flight;
     },
     autoStatus: ({ teamId, week }) => {
       const query = new URLSearchParams({ teamId, week }).toString();
