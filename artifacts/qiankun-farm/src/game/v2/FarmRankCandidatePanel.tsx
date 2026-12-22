@@ -1,3 +1,4 @@
+import type { buildInboxHref } from "./farmInboxHref";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {displayRankUnits,peakLabels,rankBoardLabels,type PeakBoardRead,type PeakTrack,type RankBoard,type RankBoardRead,type RankKind,type RankPanelTransport} from "./farmV2RankReadContract";
 import {describePeakRank,peakRewardResources} from "./farmV2PeakAwardPreview";
@@ -17,7 +18,7 @@ import medal_collection_complete from "./rank-art/peak/collection_complete.webp"
 import medal_heaven_complete from "./rank-art/peak/heaven_complete.webp";
 import "./farmRankCandidatePanel.css";
 
-type Props={enabled?:boolean;transport?:RankPanelTransport;onClose?:()=>void;initialBoard?:RankBoard;embeddedInDialog?:boolean;assetBase?:string;sharedInboxHref?:"/inbox"};
+type Props={enabled?:boolean;transport?:RankPanelTransport;onClose?:()=>void;initialBoard?:RankBoard;embeddedInDialog?:boolean;assetBase?:string;sharedInboxHref?:ReturnType<typeof buildInboxHref>};
 const medals: Record<PeakTrack,string>={farm_complete:medal_farm_complete,divine_plants:medal_divine_plants,aura_complete:medal_aura_complete,all_beasts:medal_all_beasts,all_formations:medal_all_formations,collection_complete:medal_collection_complete,heaven_complete:medal_heaven_complete};
 const rankTint: Record<RankBoard,string>={
  total:"#101a39",harvest:"#0d251a",income:"#281c0b",spirit_plant:"#0b2724",aura:"#211239",
