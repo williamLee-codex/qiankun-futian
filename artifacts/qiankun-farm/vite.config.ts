@@ -26,6 +26,13 @@ if (!basePath) {
   );
 }
 
+// The embedded production bundle must carry the real same-origin API route.
+// A manifest alone does not configure the Vite runtime.
+if (process.argv.includes('build') && basePath === '/farm-v2/' &&
+    process.env.VITE_FARM_API_BASE_URL?.trim() !== '/api/farm-backend/') {
+  throw new Error('Embedded Farm build requires VITE_FARM_API_BASE_URL=/api/farm-backend/');
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
