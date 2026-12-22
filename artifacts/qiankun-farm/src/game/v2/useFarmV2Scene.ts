@@ -132,6 +132,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         return false;
       }
       setLoading(true);
+      let recoveringThisRead = false;
       try {
         let directRead = false;
         const snapshot = await resolveFarmV2MutationSnapshot<Snapshot>(
@@ -144,6 +145,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
                 "FARM_V2_REQUEST_FAILED", "FARM_V2_STATE_FAILED"].includes(code) ||
                 cause instanceof TypeError || (cause instanceof Error && ["TimeoutError", "AbortError"].includes(cause.name));
               if (!disconnected || !api?.recoverState || recoveryFailed.current || sequence !== readSequence.current) throw cause;
+              recoveringThisRead = true;
               setConnection("recovering");
               if (!recovery.current) recovery.current = api.recoverState().catch(error => {
                 recoveryFailed.current = true;
@@ -204,7 +206,10 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
       } catch (cause) {
         if (sequence !== readSequence.current) return false;
         setData(null);
-        if (recoveryFailed.current) setConnection("failed");
+        if (recoveringThisRead || recoveryFailed.current) {
+          recoveryFailed.current = true;
+          setConnection("failed");
+        }
         setPendingWorkshop(api?.pendingWorkshop() ?? []);
         setReauthenticateUrl(api?.getReauthenticationUrl() ?? null);
         setError(

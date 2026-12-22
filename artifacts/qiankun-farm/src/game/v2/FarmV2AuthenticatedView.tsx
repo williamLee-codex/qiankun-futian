@@ -141,15 +141,16 @@ export function FarmV2AuthenticatedView(props: {
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
   const [meritEnabled, setMeritEnabled] = useState(false);
   const [rankReadEnabled, setRankReadEnabled] = useState(false);
+  const canReadHall = data !== null;
   useEffect(() => {
     let active = true;
     setMeritEnabled(false);
     setRankReadEnabled(false);
-    if (firstPurchaseApi) void firstPurchaseApi.readHallCapabilities().then(flags => {
+    if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
       if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); }
     }, () => undefined);
     return () => { active = false; };
-  }, [firstPurchaseApi]);
+  }, [firstPurchaseApi, canReadHall]);
   const meritTransport = meritEnabled ? firstPurchaseApi?.meritTransport : undefined;
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
