@@ -13,7 +13,15 @@ const fixture=base.replace(/\$\{(\w+)\}/g,(_,k)=>({actor,captain,member,team,op,
 const one=(db,q,args=[])=>db.query(q,args).then(r=>r.rows[0].x);
 const rec=(o,step,provider,receipt)=>one(farm,'select farm_v2_terrace.record_random_recovery_step_v1($1,$2,$3,$4) x',[o,step,provider,receipt]);
 const snap=(o,a)=>one(farm,`select jsonb_build_object('seats',(select count(*) from farm_v2_terrace.team_seats_v1 where occupant_id=$2),'receipts',(select count(*) from farm_v2_terrace.team_admission_receipts_v1 where actor_id=$2),'state',(select state from farm_v2_terrace.random_recovery_v1 where operation_id=$1)) x`,[o,a]);
-async function reserve(o,a){await farm.query('insert into farm_v2_terrace.random_recovery_v1(operation_id,actor_id,request_key,week,team_id,captain_id,captain_seated_at) values($1,$2,$3,$4,$5,$6,$7)',[o,a,'match-'+o,week,team,captain,term]);await rec(o,'farm_reserve','farm','reserve-'+o);return 'reserve-'+o;}
+async function reserve(o,a){
+ const auth=o===op?attempt:o, key='match-'+o;
+ await farm.query("insert into public.farm_v2_authorization_attempt values($1,$2,$3,'POST:/farm/v2/terrace/team/match','OPEN')",[auth,a,key]);
+ const q='select farm_v2_terrace.reserve_random_dual_db_intent_v1($1,$2,$3,$4,$5,$6,$7,$8) x',args=[o,a,auth,key,week,team,captain,term];
+ assert.equal((await one(farm,q,[o,a,id(999),key,week,team,captain,term])).status,'identity_required');
+ const r=await one(farm,q,args);assert.equal(r.status,'reserved_intent');assert.equal(r.operationId,o);assert.equal(r.state,'farm_reserved');
+ assert.deepEqual(await one(farm,q,args),r);assert.deepEqual(await snap(o,a),{seats:0,receipts:0,state:'farm_reserved'});
+ return r.receipt;
+}
 const ensure=(o,a,r)=>one(core,'select farm_terrace_random_friend.ensure_friend($1,$2,$3,$4,$5,$6,$7) x',[o,a,captain,team,week,term,r]);
 const edges=()=>one(core,'select count(*)::int x from public.platform_friendships');
 try{
@@ -31,7 +39,7 @@ try{
  await core.exec("set farm_v2.terrace_random_friend_install='reviewed-candidate'");await core.exec(readFileSync(process.env.CORE_SOURCE+'/qa/farm-batch-candidate/terrace-random-native-friend-receipt.review.sql','utf8'));
  await core.exec('update farm_terrace_random_friend.gate set enabled=true');
  const first=await ensure(op,actor,await reserve(op,actor));assert.equal(first.status,'created');assert.equal(await edges(),1);await rec(op,'core_create','core',first.receipt);
- await farm.query("insert into public.farm_v2_authorization_attempt values($1,$2,$3,'POST:/farm/v2/terrace/team/match','OPEN')",[attempt,actor,'match-'+op]);
+
  const joined=await one(farm,'select farm_v2_terrace.admit_confirmed_random_pair_v1($1,$2,$3,$4) x',[op,actor,attempt,first.receipt]);assert.equal(joined.status,'joined');assert.equal(joined.seat,3);
  const confirmation=await one(core,'select farm_terrace_random_friend.confirm_admitted($1,$2,$3) x',[op,first.receipt,joined.receipt]);assert.equal(confirmation.status,'confirmed');
  assert.deepEqual(await one(farm,'select farm_v2_terrace.admit_confirmed_random_pair_v1($1,$2,$3,$4) x',[op,actor,attempt,first.receipt]),joined);
