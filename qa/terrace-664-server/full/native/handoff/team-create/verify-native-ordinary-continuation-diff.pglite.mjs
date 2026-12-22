@@ -65,6 +65,13 @@ try{
  // is available in the next week, but the old immutable team history stays intact.
  await clock(from);const no=await attempt(a,'no-renew','renew-opt-in');await runtime();
  assert.equal((await one("select farm_v2_terrace.set_continuation_choice_v1($1,$2,'no-renew',$3,$4,$5,false) out",[a,no,from,t.teamId,tenure])).status,'ok');await owner();
+ // A captain token is independent of the physical seat: after a lawful role
+ // change the actual current captain, not the original seat 1, owns the choice.
+ await db.query("update farm_v2_terrace.team_seats_v1 set role='member',role_ordinal=null where (week,team_id,occupant_id)=($1,$2,$3)",[from,t.teamId,a]);
+ await db.query("update farm_v2_terrace.team_seats_v1 set role='captain',role_ordinal=1 where (week,team_id,occupant_id)=($1,$2,$3)",[from,t.teamId,b]);
+ await clock('2027-01-04');await runtime();assert.equal((await make()).status,'name_taken');await owner();
+ await clock(from);const bt=await one('select seated_at out from farm_v2_terrace.team_seats_v1 where (week,team_id,occupant_id)=($1,$2,$3)',[from,t.teamId,b]);const bn=await attempt(b,'new-cap-no-renew','renew-opt-in');await runtime();
+ assert.equal((await one("select farm_v2_terrace.set_continuation_choice_v1($1,$2,'new-cap-no-renew',$3,$4,$5,false) out",[b,bn,from,t.teamId,bt])).status,'ok');await owner();
  await clock('2027-01-04');await db.exec('update farm_v2_terrace.continuation_gate_v1 set enabled=false');await runtime();
  assert.equal((await make()).status,'name_taken');await owner();
  await db.exec('update farm_v2_terrace.continuation_gate_v1 set enabled=true');await runtime();const fresh=await make();

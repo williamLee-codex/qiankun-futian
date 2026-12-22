@@ -145,7 +145,7 @@ BEGIN
  SELECT team_id INTO previous_team FROM farm_v2_terrace.weekly_team_identity_v1 WHERE week=p_week-7 AND name_key=p_key;
  IF NOT FOUND THEN RETURN true;END IF;
  SELECT occupant_id,seated_at INTO prior_captain,prior_tenure FROM farm_v2_terrace.team_seats_v1
- WHERE (week,team_id,seat_no)=(p_week-7,previous_team,1) AND role='captain';
+ WHERE (week,team_id,role,role_ordinal)=(p_week-7,previous_team,'captain',1);
  -- Missing captain evidence is not evidence of relinquishment.
  IF NOT FOUND OR prior_captain IS NULL OR prior_tenure IS NULL THEN RETURN false;END IF;
  RETURN NOT EXISTS(SELECT FROM farm_v2_terrace.continuation_choices_v1
