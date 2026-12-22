@@ -25,7 +25,7 @@ BEGIN
   WHERE (j.operation_id,j.step,j.provider)=(p_operation,'farm_refuse_admit','farm');
  IF FOUND THEN
   IF receipt NOT IN ('refuse:'||p_operation::text||':week_closed','refuse:'||p_operation::text||':captain_replaced',
-                     'refuse:'||p_operation::text||':captain_opted_out') THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
+                     'refuse:'||p_operation::text||':captain_opted_out','refuse:'||p_operation::text||':team_full','refuse:'||p_operation::text||':weekly_lane_full') THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
   RETURN jsonb_build_object('status','refused','operationId',p_operation,'receipt',receipt);
  END IF;
  IF op.state NOT IN ('core_existing','core_created') THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
@@ -52,7 +52,19 @@ BEGIN
   ELSIF FOUND AND (cap.occupant_id,cap.seated_at)=(op.captain_id,op.captain_seated_at) THEN
    SELECT s.enabled INTO opt FROM farm_v2_terrace.random_opt_in_v1 s
    WHERE (s.week,s.team_id,s.captain_id,s.seated_at)=(op.week,op.team_id,op.captain_id,op.captain_seated_at) FOR SHARE;
-   IF FOUND AND opt.enabled IS FALSE THEN reason:='captain_opted_out'; END IF;
+   IF FOUND AND opt.enabled IS FALSE THEN reason:='captain_opted_out';
+   ELSIF FOUND AND opt.enabled IS TRUE THEN
+    -- These are the identical native admission limits under its exact actor
+    -- and team locks. A full seat/lane is a definitive refusal for this
+    -- operation; it does not imply a future request must fail.
+    IF (SELECT count(*) FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(op.week,op.team_id))=50
+     AND NOT EXISTS(SELECT FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(op.week,op.team_id) AND s.occupant_id IS NULL)
+    THEN reason:='team_full';
+    ELSIF NOT EXISTS(SELECT FROM generate_series(1,3) g(lane)
+     WHERE NOT EXISTS(SELECT FROM farm_v2_terrace.team_admission_receipts_v1 j WHERE (j.week,j.actor_id,j.lane)=(op.week,op.actor_id,g.lane))
+      AND NOT EXISTS(SELECT FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.occupant_id,s.occupant_team_lane)=(op.week,op.actor_id,g.lane)))
+    THEN reason:='weekly_lane_full'; END IF;
+   END IF;
   END IF;
  END IF;
  IF reason IS NULL THEN RETURN jsonb_build_object('status','unconfirmed'); END IF;
@@ -84,10 +96,10 @@ BEGIN
   SELECT j.receipt_id INTO terminal FROM farm_v2_terrace.random_recovery_step_v1 j WHERE
    (j.operation_id,j.step,j.provider)=(p_operation,'core_revert_created','core') AND
    EXISTS(SELECT FROM farm_v2_terrace.random_recovery_step_v1 s WHERE
-    (s.operation_id,s.step,s.provider)=(p_operation,'farm_refuse_admit','farm') AND s.receipt_id IN ('refuse:'||p_operation::text||':week_closed','refuse:'||p_operation::text||':captain_replaced','refuse:'||p_operation::text||':captain_opted_out'));
+    (s.operation_id,s.step,s.provider)=(p_operation,'farm_refuse_admit','farm') AND s.receipt_id IN ('refuse:'||p_operation::text||':week_closed','refuse:'||p_operation::text||':captain_replaced','refuse:'||p_operation::text||':captain_opted_out','refuse:'||p_operation::text||':team_full','refuse:'||p_operation::text||':weekly_lane_full'));
  ELSIF EXISTS(SELECT FROM farm_v2_terrace.random_recovery_step_v1 j WHERE (j.operation_id,j.step,j.provider)=(p_operation,'core_existing','core')) THEN
   SELECT j.receipt_id INTO terminal FROM farm_v2_terrace.random_recovery_step_v1 j WHERE
-   (j.operation_id,j.step,j.provider)=(p_operation,'farm_refuse_admit','farm') AND j.receipt_id IN ('refuse:'||p_operation::text||':week_closed','refuse:'||p_operation::text||':captain_replaced','refuse:'||p_operation::text||':captain_opted_out');
+   (j.operation_id,j.step,j.provider)=(p_operation,'farm_refuse_admit','farm') AND j.receipt_id IN ('refuse:'||p_operation::text||':week_closed','refuse:'||p_operation::text||':captain_replaced','refuse:'||p_operation::text||':captain_opted_out','refuse:'||p_operation::text||':team_full','refuse:'||p_operation::text||':weekly_lane_full');
  ELSE
   SELECT j.receipt_id INTO terminal FROM farm_v2_terrace.random_recovery_step_v1 j WHERE
    (j.operation_id,j.step,j.provider)=(p_operation,'core_refuse','core');
