@@ -1,3 +1,4 @@
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { isTerraceEventArtCode } from "./farm-v2-terrace-event-art-code";
 import type { IRouter, RequestHandler } from "express";
 import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
@@ -54,7 +55,7 @@ function verifiedReply(value:unknown, operation:Operation) {
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
   }
   const fields=operation==="tap" ? ["status","slot","kind","damage","barrier_left","cleared","marks","quota","event"]
-    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks"];
+    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks","barrier_left"];
   if(!only(value,fields))return;
   if(value.status==="ok") {
     if(operation==="tap" && (!obj(value.quota) || !only(value.quota,["stamp_remaining","assist_remaining","remaining"]) ||
@@ -85,7 +86,7 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
       res.status(403).json({error:"FARM_TERRACE_IDENTITY_REQUIRED"});return;
     }
     const command=canonical(req.body,req.header("x-request-id"),operation,actor.toLowerCase());
-    if(Object.keys(req.query).length || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
+    if(hasUnexpectedTerraceQuery(req) || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
     try {
       const receipt=verifiedReply(await run(command,res.locals.launchToken),operation);
       if(receipt){res.json(receipt);return;}

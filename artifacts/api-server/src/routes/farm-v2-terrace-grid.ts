@@ -1,3 +1,4 @@
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { isTerraceEventArtCode } from "./farm-v2-terrace-event-art-code";
 import type { RequestHandler } from "express";
 import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
@@ -30,18 +31,21 @@ const safeList = (value: unknown, allowed: readonly string[]) =>
   Array.isArray(value) && value.every((item) => fields(item, allowed));
 
 export function safeSnapshot(value: unknown, actor: string) {
-  if (!fields(value, ["status","teamId","week","layer","cleared_layers","buzhou_open","slots","layers","quota","marks",
-    "breaks","harmony","gonggong","effects","bag","seats","events"])) return false;
+  const basicOnly = value !== null && typeof value === "object" && "snapshot_kind" in value && value.snapshot_kind === "native_basic";
+  const common = ["status","teamId","week","layer","cleared_layers","buzhou_open","slots","layers","quota","marks","breaks","harmony","seats"];
+  if (!fields(value,basicOnly ? [...common,"snapshot_kind"] : [...common,"gonggong","effects","bag","events"])) return false;
   const raw = value as Record<string, unknown>;
   if (typeof raw.teamId !== "string" || !uuid.test(raw.teamId) ||
     !safeList(raw.slots, ["slot","row","col","material","barrier","cleared"]) ||
     (raw.layers !== undefined && !safeList(raw.layers, ["layer","cleared","remaining"])) ||
-    !safeList(raw.seats, ["seat","occupant","role","power","active"]) ||
-    !safeList(raw.effects, ["id","name","remaining"]) ||
-    !safeList(raw.events, ["at","tier","label","sprite_code","code","event_code","event_id"]) ||
-    !fields(raw.quota, ["stamp_remaining","assist_remaining","remaining"]) ||
-    !fields(raw.gonggong, ["barrier","marks"])) return false;
-  for(const event of raw.events as Record<string,unknown>[]) {
+    !safeList(raw.seats, basicOnly ? ["seat","role","active"] : ["seat","occupant","role","power","active"]) ||
+    (!basicOnly && (!safeList(raw.effects, ["id","name","remaining"]) ||
+      !safeList(raw.events, ["at","tier","label","sprite_code","code","event_code","event_id"]) ||
+      !fields(raw.gonggong, ["barrier","marks"]))) ||
+    !fields(raw.quota, ["stamp_remaining","assist_remaining","remaining"])) return false;
+  if(basicOnly && (!Array.isArray(raw.layers) || raw.layers.length!==12 ||
+    !(raw.seats as Record<string,unknown>[]).every(s=>s.active===true && ["captain","vice_captain","supervisor","member"].includes(String(s.role))))) return false;
+  for(const event of (basicOnly ? [] : raw.events) as Record<string,unknown>[]) {
     const codes=[event.sprite_code,event.code,event.event_code].filter(c=>c!==undefined);
     if((event.event_id!==undefined && (typeof event.event_id!=="string" || !uuid.test(event.event_id))) ||
        (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
@@ -74,7 +78,7 @@ export function createFarmTerraceGridRead(enabled: () => boolean, query: Query):
     if (typeof actor !== "string" || !uuid.test(actor) || res.locals.authenticatedAppId !== "qiankun-futian") {
       res.status(403).json({error:"FARM_TERRACE_IDENTITY_REQUIRED"});return;
     }
-    if (Object.keys(req.query).length || req.body != null) {
+    if (hasUnexpectedTerraceQuery(req) || (req.body != null && (!fields(req.body, []) || Object.keys(req.body).length !== 0))) {
       res.status(400).json({error:"INVALID_FARM_TERRACE_GRID_REQUEST"});return;
     }
     try {
