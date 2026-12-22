@@ -1,4 +1,4 @@
-import { Badge, Gem, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import type { SignInSnapshot } from "../../signInBridge";
 import { FarmSignInRewardPreview } from "./FarmSignInRewardPreview";
 import { AttendanceBadge } from "./AttendanceBadge";
@@ -23,9 +23,15 @@ const itemImages: Record<string, string> = {
   mystic_upgrade: "mystic-upgrade.webp",
   random_pot: "random-yellow-pot.webp",
 };
-const icons: Record<string, typeof Gem> = {
-  crystals: Gem,
-};
+/** 沿用御策羅盤主站 CrystalIcon 的同一造型與顏色（free 水晶 #38bdf8）。 */
+function CrystalGlyph({ size = 20 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path d="M12 2.2 20.6 8.7 12 21.8 3.4 8.7Z" fill="#38bdf8" fillOpacity="0.9" stroke="#38bdf8" strokeLinejoin="round" strokeWidth="1.2" />
+      <path d="M3.4 8.7h17.2M12 2.2 8.4 8.7l3.6 13.1 3.6-13.1Z" stroke="#e0f2fe" strokeWidth="0.9" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 type Props = {
   snapshot: SignInSnapshot;
@@ -63,8 +69,8 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
           if (image) {
             return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${image}`} />;
           }
-          const Icon = icons[item] ?? Sparkles;
-          return <Icon size={20} strokeWidth={1.6} />;
+          if (item === "crystals") return <CrystalGlyph size={20} />;
+          return <Sparkles size={20} strokeWidth={1.6} />;
         }}
       />
       <footer>

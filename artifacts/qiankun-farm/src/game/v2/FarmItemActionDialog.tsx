@@ -15,6 +15,8 @@ type Props = {
   disabledReason?: string;
   notice?: string;
   result?: ItemActionResult | null;
+  /** 沒有可執行項目時不顯示確認鈕（維持既有行為）。 */
+  hideConfirm?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -25,7 +27,7 @@ type Props = {
  */
 export function FarmItemActionDialog({
   open = true, title, image, name, held, purpose, confirmLabel, busy = false,
-  disabledReason = "", notice = "", result = null, onCancel, onConfirm,
+  disabledReason = "", notice = "", result = null, hideConfirm = false, onCancel, onConfirm,
 }: Props) {
   // 同一個原因只說一次，避免兩段重複警示。
   const warning = Array.from(new Set([disabledReason, notice].filter(Boolean))).join(" ");
@@ -48,7 +50,7 @@ export function FarmItemActionDialog({
         {warning && <p role="alert" className="farm-v2-item-dialog__warn">{warning}</p>}
         <div className="farm-v2-item-dialog__actions">
           <button type="button" className="farm-v2-item-dialog__cancel" onClick={onCancel} disabled={busy}>取消</button>
-          {!result && (
+          {!result && !hideConfirm && (
             <button type="button" className="farm-v2-item-dialog__confirm" onClick={onConfirm}
               disabled={busy || Boolean(disabledReason)}>{busy ? "處理中…" : confirmLabel}</button>
           )}
