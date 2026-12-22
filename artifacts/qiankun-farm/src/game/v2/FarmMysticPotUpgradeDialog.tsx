@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { FarmItemActionDialog } from "./FarmItemActionDialog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import type { PotAsset } from "./workshopRuntime";
 
@@ -38,21 +38,31 @@ export function FarmMysticPotUpgradeDialog({ item, pots, onClose, onUpgrade }: {
       setBusy(false);
     }
   }
-  return <Dialog open onOpenChange={open => {if(!open&&!submitting.current)onClose();}}>
-    <DialogContent className="farm-v2-operation-dialog farm-v2-mystic-pot-upgrade-dialog">
-      <DialogTitle>{rule.name}</DialogTitle>
-      <DialogDescription>使用 1 張符，將任一品種的{from}盆栽升為同品種的{rule.to}級。展示中的盆栽會留在原位。</DialogDescription>
-      {eligible.length===0 ? <p>目前沒有可升級的{from}盆栽。</p> : <>
+  const itemImage = `${import.meta.env.BASE_URL ?? "/"}images/farm/items/${item === "yellow_upgrade" ? "yellow-upgrade" : "mystic-upgrade"}.webp`;
+
+  return <FarmItemActionDialog
+    title={rule.name}
+    image={itemImage}
+    name={rule.name}
+    held={null}
+    purpose={<>
+      <p>使用 1 張符，將任一品種的{from}盆栽升為同品種的{rule.to}級。展示中的盆栽會留在原位。</p>
+      {eligible.length === 0 ? <p>目前沒有可升級的{from}盆栽。</p> : <>
         <label htmlFor={id}>選擇{from}盆栽</label>
-        <select id={id} value={selected?.id ?? ""} disabled={busy} onChange={event=>setPotId(event.target.value)}>
+        <select id={id} value={selected?.id ?? ""} disabled={busy} onChange={event => setPotId(event.target.value)}>
           <option value="">請選擇</option>
-          {eligible.map((pot,index)=><option key={pot.id} value={pot.id}>
-            {FARM_V2_LANDS.find(land=>land.id===pot.species)?.cropName} · {from} · {pot.displayed?"展示中":"未展示"} · #{index+1}
+          {eligible.map((pot, index) => <option key={pot.id} value={pot.id}>
+            {FARM_V2_LANDS.find(land => land.id === pot.species)?.cropName} · {from} · {pot.displayed ? "展示中" : "未展示"} · #{index + 1}
           </option>)}
         </select>
-        <button type="button" disabled={busy||!selected} onClick={()=>void upgrade()}>使用 1 張升級符</button>
       </>}
-      {notice&&<p role="alert">{notice}</p>}
-    </DialogContent>
-  </Dialog>;
+    </>}
+    confirmLabel="使用 1 張升級符"
+    busy={busy}
+    disabledReason={eligible.length === 0 ? `目前沒有可升級的${from}盆栽。` : selected ? "" : "請先選擇要升級的盆栽。"}
+    notice={notice}
+    hideConfirm={eligible.length === 0}
+    onCancel={onClose}
+    onConfirm={() => void upgrade()}
+  />;
 }

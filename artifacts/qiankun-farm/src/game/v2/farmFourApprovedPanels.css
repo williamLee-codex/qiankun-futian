@@ -604,3 +604,23 @@
   background: #443821;
   color: #fff1cf;
 }
+
+/* 靈獸取得／購買／餵食：文字群組水平置中，與圖示至少留 6px。 */
+.farm-four-pets .farm-four-pet-acquire,
+.farm-four-pets .farm-four-pet-feed,
+.farm-four-pets .farm-four-pet-buy-row > button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding-inline:6px;
+}
+.farm-four-pets .farm-four-pet-label {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  margin-inline:6px;
+  line-height:1.1;
+  white-space:nowrap;
+}

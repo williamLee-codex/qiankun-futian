@@ -40,6 +40,10 @@ import { isAssistableTarget } from "./assistRuntime";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
+import { isClaimableToday } from "./signInClaimableDay";
+import { useHeaderOffset } from "./useHeaderOffset";
+import { FarmCoinBalanceHud } from "./FarmCoinBalanceHud";
+import { FarmHudLayer } from "./FarmHudLayer";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -93,6 +97,7 @@ export function FarmV2AuthenticatedView(props: {
   apiBaseUrl: string;
   launchToken: string;
 }) {
+  useHeaderOffset();
   const {
     data,
     error,
@@ -195,6 +200,7 @@ export function FarmV2AuthenticatedView(props: {
   const [newcomerNoticeOpen, setNewcomerNoticeOpen] = useState(false);
   const [firstRechargeNoticeOpen, setFirstRechargeNoticeOpen] = useState(false);
   const [signInData, setSignInData] = useState<Awaited<ReturnType<typeof readSignIn>> | null>(null);
+  const [signInWalletRevision, setSignInWalletRevision] = useState(0);
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [visit, setVisit] = useState<{ key: number; scene: FarmV2PublicCave; startInCave: boolean } | null>(null);
@@ -527,6 +533,7 @@ export function FarmV2AuthenticatedView(props: {
         setSignInData(await readSignIn());
         throw new Error(result.status);
       }
+      setSignInWalletRevision(value => value + 1);
       setSignInData(await readSignIn());
     } catch (error) {
       setSignInError(signInMessage(error));
@@ -759,7 +766,7 @@ export function FarmV2AuthenticatedView(props: {
               const day=i+1;
               const signed=signInData.signedDays?.includes(day)??false;
               const makeup=signInData.makeupDays?.includes(day)??false;
-              const today=day===(signInData.todayClaimDay ?? signInData.cycleDay) && signInData.todayClaimable;
+              const today=isClaimableToday(signInData, day);
               const canMakeup=day===signInData.nextMakeupDay && signInData.makeupClaimable && signInData.nextMakeupRewardSupported!==false;
               const active=!signInBusy && !signed && (today||canMakeup);
               const milestone=day===15||day===30;
@@ -902,6 +909,8 @@ export function FarmV2AuthenticatedView(props: {
           openPanel("護陣");
         }}
       />
+      <FarmHudLayer>
+      <FarmCoinBalanceHud read={readWallet} refreshKey={[data, signInWalletRevision]} />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /></button>
         <button type="button" className="farm-v2-bag-launcher" aria-label="開啟乾坤寶囊" title="乾坤寶囊" disabled={busy||loading} onClick={()=>openPanel("乾坤寶囊")}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/qiankun-bag.webp`} alt="乾坤寶囊" /></button>
@@ -915,6 +924,7 @@ export function FarmV2AuthenticatedView(props: {
           {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
+      </FarmHudLayer>
       </div>
       {friendRetries}
       {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
@@ -977,8 +987,12 @@ export function FarmV2AuthenticatedView(props: {
           if (!refreshed) throw new Error("FARM_VOUCHER_REFRESH_FAILED");
         }} />}
       <Dialog open={!!selectedCharm} onOpenChange={isOpen => {if(!isOpen && !charmSubmitting.current)setSelectedCharm(null);}}>
-        {selectedCharm && <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
-          <DialogTitle>{selectedCharm.name}</DialogTitle>
+        {selectedCharm && <DialogContent className="farm-v2-operation-dialog farm-v2-item-dialog" aria-describedby={undefined}>
+          <DialogTitle className="farm-v2-item-dialog__title">{selectedCharm.name}</DialogTitle>
+          <div className="farm-v2-item-dialog__hero">
+            <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${selectedCharm.id==="farm_protection_1h"?"farm-protection-1h":selectedCharm.id==="instant_harvest"?"instant-harvest":"double-harvest"}.webp`} alt="" draggable={false} />
+          </div>
+          <p className="farm-v2-item-dialog__held">目前持有：{charmInventory?.[selectedCharm.id] ?? 0} 張</p>
           <p>{selectedCharm.id==="farm_protection_1h" ? "使用 1 張，六田防借運 1 小時。尚未到期時再用，時間會累加。"
             : selectedCharm.id==="instant_harvest" ? "使用 1 張，作用於六田所有仍在生長的作物，以使用當下的剩餘時間為準。剩餘 4 小時內（含）立即收成入庫；超過 4 小時縮短 4 小時。已成熟或空田不受影響。"
             : "使用 1 張，同時作用於第一至第五田中現有作物、且尚未套用雙倍符的田。每田下次成功收成多入庫一份原始產量，不影響成熟時間；第六田不適用。"}</p>

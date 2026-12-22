@@ -15,6 +15,8 @@ export type SignInSnapshot = {
   progress?: {
     cycleNumber: number;
     completedCycles: number;
+    /** 既有 farm_v2_signin_perfect_badges 的領取筆數；後端未能提供時為 null。 */
+    perfectBadges?: number | null;
     rewardSnapshot: {
       version: "2.1";
       daily: SignInRewardCell[];
