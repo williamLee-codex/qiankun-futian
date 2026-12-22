@@ -36,5 +36,13 @@ try{
  assert.equal((await one("select farm_v2_terrace.freeze_harmony_name_deed_week_v1('2026-12-14'::date) out")).status,'source_unverified');
  await choices(from);await clock('2027-01-04');assert.equal((await renew(from)).status,'succession_required');assert.equal(await balance(),28);
  assert.equal(await one('select count(*)::int out from farm_v2_terrace.ordinary_continuation_receipts_v1 where team_id=$1',[t.teamId]),3);assert.equal(await one('select count(*)::int out from farm_v2_bank.ledger where user_id=$1',[a]),4);
+ // Installation order: random is allowed to be added later without invalidating
+ // the six existing member/captain continuation receipts.
+ await db.exec(read('0013_farm_v2_terrace_native_random_opt_in.candidate.sql'));
+ await db.exec(read('0015_farm_v2_terrace_random_recovery.candidate.sql'));
+ await db.exec("set farm_v2.terrace_random_admission_install='reviewed-candidate';set farm_v2.terrace_random_confirmed_admit_install='reviewed-candidate'");
+ await db.exec(read('farm-terrace-random-dual-db-admission.candidate.sql'));await db.exec(read('farm-terrace-native-random-confirmed-admit.candidate.sql'));
+ assert.equal(await one("select count(*)::int out from farm_v2_terrace.team_admission_receipts_v1 where admission_kind='ordinary_renewal'"),6);
+ const kinds=await one("select pg_get_expr(conbin,conrelid) out from pg_constraint where conrelid='farm_v2_terrace.team_admission_receipts_v1'::regclass and conname='team_admission_receipts_v1_admission_kind_check'");assert.ok(kinds.includes('ordinary_random')&&kinds.includes('ordinary_renewal'));
  console.log('TERRACE_NATIVE_ORDINARY_CONTINUATION_68_58_58_PASS');
 }catch(e){console.error(JSON.stringify({message:e.message,code:e.code,where:e.where,detail:e.detail}));process.exitCode=1;}finally{await db.close();}

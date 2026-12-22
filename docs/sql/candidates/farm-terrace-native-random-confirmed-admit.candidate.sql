@@ -12,13 +12,20 @@ BEGIN
    AND conname='team_admission_receipts_v1_admission_kind_check' AND contype='c'
    AND pg_get_expr(conbin,conrelid) IN (
     '(admission_kind = ANY (ARRAY[''direct_join''::text, ''ordinary_create''::text]))',
-    '(admission_kind = ANY (ARRAY[''ordinary_create''::text, ''direct_join''::text]))'))
+    '(admission_kind = ANY (ARRAY[''ordinary_create''::text, ''direct_join''::text]))',
+    '(admission_kind = ANY (ARRAY[''direct_join''::text, ''ordinary_create''::text, ''ordinary_renewal''::text]))'))
  THEN RAISE EXCEPTION 'TERRACE_RANDOM_NATIVE_ADMIT_BASELINE_REQUIRED'; END IF;
 END $install$;
 
-ALTER TABLE farm_v2_terrace.team_admission_receipts_v1 DROP CONSTRAINT team_admission_receipts_v1_admission_kind_check;
-ALTER TABLE farm_v2_terrace.team_admission_receipts_v1 ADD CONSTRAINT team_admission_receipts_v1_admission_kind_check
- CHECK(admission_kind IN ('direct_join','ordinary_create','ordinary_random'));
+DO $kinds$ DECLARE prior_ text; BEGIN
+ SELECT pg_get_expr(conbin,conrelid) INTO prior_ FROM pg_constraint WHERE conrelid='farm_v2_terrace.team_admission_receipts_v1'::regclass AND conname='team_admission_receipts_v1_admission_kind_check' AND contype='c';
+ ALTER TABLE farm_v2_terrace.team_admission_receipts_v1 DROP CONSTRAINT team_admission_receipts_v1_admission_kind_check;
+ IF prior_='(admission_kind = ANY (ARRAY[''direct_join''::text, ''ordinary_create''::text, ''ordinary_renewal''::text]))' THEN
+  ALTER TABLE farm_v2_terrace.team_admission_receipts_v1 ADD CONSTRAINT team_admission_receipts_v1_admission_kind_check CHECK(admission_kind IN ('direct_join','ordinary_create','ordinary_random','ordinary_renewal'));
+ ELSE
+  ALTER TABLE farm_v2_terrace.team_admission_receipts_v1 ADD CONSTRAINT team_admission_receipts_v1_admission_kind_check CHECK(admission_kind IN ('direct_join','ordinary_create','ordinary_random'));
+ END IF;
+END $kinds$;
 
 CREATE FUNCTION farm_v2_terrace.admit_confirmed_random_pair_v1(p_operation uuid,p_actor uuid,p_attempt uuid,p_core_receipt uuid)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $admit$
