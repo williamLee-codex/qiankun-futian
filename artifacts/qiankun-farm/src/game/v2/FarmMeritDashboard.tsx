@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from "react";
-import {workshopReadFailure,type MeritCandidateTransport,type MeritWorkshopSnapshot} from "./farmV2MeritContract";
+import {notifyCommittedMeritDonation,workshopReadFailure,type MeritCandidateTransport,type MeritWorkshopSnapshot} from "./farmV2MeritContract";
 import {displayRankUnits,type RankBoardRead,type RankKind,type RankPanelTransport} from "./farmV2RankReadContract";
 import {previewForDisplaySeat,rankRewardPreviewDisplay,type RewardPreview} from "./farmV2RankRewardPreview";
 import {farmMeritDashboardArtLayout as layout} from "./farmMeritDashboardArtLayout";
@@ -36,8 +36,9 @@ interface Props {
  embeddedInDialog?:boolean;
  rankTransport?:Pick<RankPanelTransport,"board">;
  onClose:()=>void;
+ onDonationCommitted?:()=>void;
 }
-export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDialog=false}:Props) {
+export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCommitted,embeddedInDialog=false}:Props) {
  const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&window.matchMedia("(max-width: 680px)").matches);
  const [section,setSection]=useState<Section>("ranking");
  const [kind,setKind]=useState<RankKind>("week");
@@ -121,7 +122,7 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,embeddedInDi
   donatingNow.current=true;setDonating(true);setDonationMessage("");
   try{
    if(confirm){
-    await transport.donate(amount);
+    notifyCommittedMeritDonation(await transport.donate(amount),onDonationCommitted);
     setDonation(null);setDonationMessage("捐獻完成。");
     void transport.state().then(setData,()=>undefined);
    } else {

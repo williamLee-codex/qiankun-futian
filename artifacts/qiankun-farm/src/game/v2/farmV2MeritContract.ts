@@ -36,6 +36,15 @@ export function decodeMeritWorkshopCommand(input: unknown): MeritWorkshopCommand
 }
 
 
+/** The API client has already matched the native receipt's request ID and amount.
+ * Notify the caller only for a committed receipt. A failed read/notification
+ * after settlement must not turn a successful donation into a retry prompt. */
+export function notifyCommittedMeritDonation(receipt: unknown, onCommitted?: () => unknown): void {
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt) ||
+      (receipt as { status?: unknown }).status !== "committed")
+    throw new Error("FARM_MERIT_RECEIPT_INVALID");
+  if (onCommitted) void Promise.resolve().then(onCommitted).catch(() => undefined);
+}
 export const MERIT_QUICK_DONATION_COINS = [100,500,1000,5000,10000] as const;
 export type MeritLocation =
   | {screen:"farm"|"mountain"}

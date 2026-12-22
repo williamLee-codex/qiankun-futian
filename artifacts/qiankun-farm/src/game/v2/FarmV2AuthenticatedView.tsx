@@ -927,7 +927,12 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} onDonationCommitted={()=>{
+        // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
+        // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
+        void refresh();
+        if(window.parent!==window)window.parent.postMessage({type:"qiankun-farm-v2:wallet-updated"},window.location.origin);
+      }}/></Suspense>} : {}), ...(liveRank ? {heaven: (back: () => void) => <Suspense fallback={hallLoading(back)}><HeavenInterior enabled embeddedInDialog assetBase={import.meta.env.BASE_URL} transport={liveRank} sharedInboxHref={sharedInboxHref} onClose={back}/></Suspense>} : {})}} backRef={androidBack ? hallBack : undefined} onReturn={()=>setHallVisit(null)} />}
       {bonusOpen && <FarmFieldBonusBoard open={bonusOpen} onOpenChange={setBonusOpen} warehouse={data.warehouse}
         plots={data.plots} firstEntered={data.firstFarmEnteredAt} spiritOverview={data.spiritOverview}
         activeTalismans={charmInventory?.activeEffects} fieldBonusSources={data.fieldBonusSources}
