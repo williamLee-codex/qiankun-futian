@@ -1,3 +1,5 @@
+import {bindFarmQaReleaseChild} from "./farm-v2-friend-qa-release-child.mjs";
+import type {FriendReleasePair} from "./farm-friend-production-binder.mjs";
 import {verifyScopedFarmFriendRuntime} from "./farm-v2-friend-runtime-catalog.mjs";
 import {farmAuthorityContext} from "./farm-v2-authority-context";
 import {planRestrictedFriendAssets} from "./farm-v2-friend-restricted-asset-plan";
@@ -14,7 +16,7 @@ import type {farmV2PlatformFetch} from "./farm-v2-platform-fetch";
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const t=/^fvs1\.[A-Za-z0-9_-]{43}$/;
 const refused=()=>new Error("FARM_FRIEND_BATCH_CANDIDATE_CLOSED");
-type RunRestrictedAssetTransaction=(claim:Readonly<CandidateAssetScope>,compute:(snapshot:unknown)=>Promise<unknown>)=>Promise<unknown>;
+type RunRestrictedAssetTransaction=(claim:Readonly<CandidateAssetScope>,compute:(snapshot:unknown)=>Promise<unknown>,heldDigest?:string)=>Promise<unknown>;
 type ReadCommittedChild=(targetId:string,dayStart:number)=>Promise<{
  readonly operationId:string; readonly targetOperationId:string;
  readonly coreSettled:boolean; readonly receipt:unknown;
@@ -183,7 +185,7 @@ export function bindNativeCandidateFriendBatchChild(input:{
 
 type TrustedCandidateCall=Pick<FriendBatchInvocation,
   "actorId"|"appId"|"sessionExpires"|"signedCoreProofExpires"|"qaActors"|"roster"|"profile"|"checkPrivateScope"> & {
-  coreOrigin:string;farmOrigin:string;farmSource:string;coreSource:string;
+  coreOrigin:string;farmOrigin:string;farmSource:string;coreSource:string;releaseProof?:boolean;
   scopedTransport?:typeof farmV2PlatformFetch;
   lease:Omit<FriendBatchCandidateLease,"dayStart"|"parentId">;
   verifyHeldGrant:(scope:Readonly<CandidateHeldGrantScope>,raw:unknown)=>Promise<number|null>;
@@ -201,6 +203,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
     Promise<(Pick<FriendBatchInvocation,"journal"|"withBatchLock">&{pool:CandidateFriendDatabase["pool"];checkBatchFence():Promise<boolean>;readCommittedChild:ReadCommittedChild;
       registerHeldChild?:CandidateRegisterChild; runAssetTransaction?:RunRestrictedAssetTransaction;
       verifyHeldGrant?:(claim:Readonly<CandidateHeldGrantScope>,reply:unknown)=>Promise<number|null>;
+      verifyReleaseHeldGrant?:(claim:Readonly<FriendReleasePair>,reply:unknown)=>Promise<(FriendReleasePair&{persisted:true;expiresAt:number;heldDigest:string;effectivePaidCrystals:number;targetPaidCrystals:number})|null>;
       recordCommittedEnd?:(scope:Readonly<CandidateHeldEndScope>,proof:string)=>Promise<boolean>;
       readAndSignFarmEvidence?:(challenge:string,scope:Readonly<CandidateHeldEndScope>)=>Promise<string|null>})|null>;
 }){
@@ -232,6 +235,21 @@ export function composeNativeCandidatePlayerBatch(deps:{
        (typeof journal.recordCommittedEnd==="function"&&typeof journal.readAndSignFarmEvidence!=="function"))return null;
      // Inside an active batch, every child rechecks the native lock connection.
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
+     if(scope.releaseProof===true){
+       if(process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1!=="1"||!journal.registerHeldChild||!journal.runAssetTransaction||
+          !journal.verifyReleaseHeldGrant||journal.recordCommittedEnd||journal.readAndSignFarmEvidence)return null;
+       const child=await bindFarmQaReleaseChild({
+         input:{...input,actorId:scope.actorId},request,scope:{...scope,sessionExpires:who.expiresAt},db:deps.database.pool,journal,
+         checkLive:checkPrivateScope,deriveChildId:friendBatchChildId,
+         compute:(p:Omit<Parameters<typeof planRestrictedFriendAssets>[0],"revisedSpiritRules">)=>planRestrictedFriendAssets({...p,
+           revisedSpiritRules:process.env.FARM_V2_VERIFIED_SPIRIT_CHANCES==="1"}),
+         audit:(row:unknown)=>console.info("farm_friend_release_qa_exact_operation",row)
+       });
+       return {...scope,...journal,...child,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
+         signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
+     }
+     if(process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1")return null;
+
      const child=bindNativeCandidateFriendBatchChild({...input,database:deps.database,actorId:scope.actorId,qaActors:new Set(scope.qaActors),
        coreOrigin:scope.coreOrigin,lease:scope.lease,checkPrivateScope,readCommittedChild:journal.readCommittedChild,
        scopedTransport:scope.scopedTransport,

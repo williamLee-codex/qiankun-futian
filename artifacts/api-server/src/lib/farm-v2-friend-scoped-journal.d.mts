@@ -5,7 +5,7 @@ import type {composeNativeCandidatePlayerBatch} from "./farm-v2-friend-player-ba
 type Open=Parameters<typeof composeNativeCandidatePlayerBatch>[0]["openBoundJournal"];
 export function makeFarmScopedCandidateJournal(config:{
  runtimePool:Pool;verifierPool:Pool;ambientPools:readonly Pool[];coreSecret:string|undefined;
- sendPlatform(url:URL,init:RequestInit):Promise<Response>;now?:()=>number;
+ sendPlatform(url:URL,init:RequestInit):Promise<Response>;now?:()=>number;releaseProof?:boolean;
  loadPinnedScope():Promise<FarmHostedQaScope|null>;
  verifyPoolBinding(pool:Pool,scope:FarmHostedQaScope):Promise<boolean>;
  attestVerifierConnection(client:PoolClient,scope:unknown):Promise<boolean>;

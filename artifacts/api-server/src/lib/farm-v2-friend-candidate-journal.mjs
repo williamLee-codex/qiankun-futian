@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {makeProductionHeldVerifier} from "./farm-friend-release-held-verifier.mjs";
 import {makeScopedCandidateHeldVerifier} from "./farm-v2-friend-held-ingress.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { makeCommittedEndEvidenceSigner, makeCommittedEndRecorder } from "./farm-v2-friend-committed-ack.mjs";
@@ -12,13 +14,13 @@ const forbidden=new Set(["27c600af-0d47-402f-bcb8-ad34679a2acc","8d4355a2-dd91-4
 /** Unmounted candidate-only native journal provider. The dedicated pool/catalog
  * attestation must come from the private composition, never an HTTP body. */
 export function makeCandidateOpenBoundJournal({
- pool,ambientPools,verifyPoolBinding,loadPinnedScope,issueJournalCapability,resolveEndAuthority,now=Date.now,
+ pool,ambientPools,verifyPoolBinding,loadPinnedScope,issueJournalCapability,resolveEndAuthority,releaseProof=false,now=Date.now,
 }){
  const validPool=()=>pool&&Array.isArray(ambientPools)&&ambientPools.length>=2&&
    ambientPools.every(p=>p&&p!==pool)&&typeof pool.connect==="function"&&typeof pool.query==="function";
  return async function openBoundJournal({actorId,requestId,kind,scope}){
   if(!validPool()||typeof verifyPoolBinding!=="function"||typeof loadPinnedScope!=="function"||typeof issueJournalCapability!=="function"||
-     scope?.appId!==app||scope.profile!==profile||scope.actorId!==actorId||!id.test(actorId??"")||forbidden.has(actorId)||
+     scope?.appId!==app||(releaseProof!==(scope?.releaseProof===true))||scope.profile!==profile||scope.actorId!==actorId||!id.test(actorId??"")||forbidden.has(actorId)||
      !id.test(requestId??"")||!["ASSIST","BORROW"].includes(kind)||!Array.isArray(scope.qaActors)||
      !scope.qaActors.includes(actorId)||typeof scope.checkPrivateScope!=="function")return null;
   const p=await loadPinnedScope(), l=scope.lease;
@@ -27,7 +29,7 @@ export function makeCandidateOpenBoundJournal({
      p.farmDeployment===p.coreDeployment||scope.coreOrigin!=="https://"+p.coreHost||
      !l||l.marker!==p.marker||l.farmDeployment!==p.farmDeployment||l.coreDeployment!==p.coreDeployment)return null;
   const until=Math.min(p.expiresAt,l.expires,scope.sessionExpires,scope.signedCoreProofExpires);
-  if(!Number.isSafeInteger(until)||until<=now()||!await scope.checkPrivateScope()||!await verifyPoolBinding(pool,p))return null;
+  if(!Number.isSafeInteger(until)||until<=now()||(releaseProof&&p.expiresAt-now()>1800000)||!await scope.checkPrivateScope()||!await verifyPoolBinding(pool,p))return null;
   // The independently trusted issuer registers only a digest under this exact
   // login/pin. Never use the Farm login token as a journal capability.
   const cap=await issueJournalCapability(Object.freeze({...p,actorId,requestId,kind,expiresAt:until}));
@@ -120,21 +122,21 @@ export function makeCandidateOpenBoundJournal({
       claim.operationId===claim.targetOperationId||!Number.isSafeInteger(claim.dayStart)||claim.dayStart<0||
       !await checkBatchFence())deny();
    const q=await client.query(
-     "select farm_v2_friend_candidate_journal_v1.register_child($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid) as out",
+     releaseProof?"select farm_v2_friend_candidate_journal_v1.register_release_child($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid) as out":"select farm_v2_friend_candidate_journal_v1.register_child($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid) as out",
      [opaque,claim.targetId,claim.dayStart,claim.operationId,claim.targetOperationId]);
    if(q.rows?.length!==1||typeof q.rows[0].out!=="boolean")deny();
    return q.rows[0].out;
   }
-  async function runAssetTransaction(claim,compute){
+  async function runAssetTransaction(claim,compute,heldDigest){
    needLock();
-   if(typeof compute!=="function"||claim?.actorId!==actorId||claim.parentId!==requestId||claim.kind!==kind||
+   if(typeof compute!=="function"||(releaseProof?!/^[a-f0-9]{64}$/.test(heldDigest??""):heldDigest!==undefined)||claim?.actorId!==actorId||claim.parentId!==requestId||claim.kind!==kind||
       !id.test(claim.targetId??"")||claim.targetId===actorId||!scope.qaActors.includes(claim.targetId)||
       !id.test(claim.operationId??"")||!id.test(claim.targetOperationId??"")||
       claim.operationId===claim.targetOperationId||!Number.isSafeInteger(claim.dayStart)||claim.dayStart<0||
       !await checkBatchFence())deny();
    const client=await pool.connect();
-   const args=[opaque,claim.targetId,claim.dayStart,claim.operationId,claim.targetOperationId];
-   const statement="select farm_v2_friend_candidate_journal_v1.asset_tx($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::jsonb) as out";
+   const args=[opaque,claim.targetId,claim.dayStart,claim.operationId,claim.targetOperationId,...(releaseProof?[heldDigest]:[])];
+   const statement=releaseProof?"select farm_v2_friend_candidate_journal_v1.release_asset_tx($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6,$7::jsonb) as out":"select farm_v2_friend_candidate_journal_v1.asset_tx($1,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::jsonb) as out";
    let reusable=false,commitAttempted=false;
    try{
     await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
@@ -162,18 +164,18 @@ export function makeCandidateOpenBoundJournal({
   const checkEndScope=async()=>await live()&&await checkBatchFence();
   const canConfirm=authority?.farmSign?.type==="private"&&authority.key?.type==="public"&&
    typeof authority.attestedVerifierQuery==="function";
-  const recorder=canConfirm?
+  const recorder=!releaseProof&&canConfirm?
    makeCommittedEndRecorder({
     cap,pins:endPins,
     key:authority.key,fingerprint:authority.fingerprint,attestedVerifierQuery:authority.attestedVerifierQuery,
     readCommittedChild,now,checkPrivateScope:checkEndScope,
    }):null;
-  const signer=canConfirm?makeCommittedEndEvidenceSigner({
+  const signer=!releaseProof&&canConfirm?makeCommittedEndEvidenceSigner({
    pins:endPins,cap,coreVerify:authority.key,coreFingerprint:authority.fingerprint,
    farmSign:authority.farmSign,farmFingerprint:authority.farmFingerprint,
    readCommittedChild,now,checkPrivateScope:checkEndScope,
   }):null;
-  const held=canConfirm?makeScopedCandidateHeldVerifier({
+  const held=!releaseProof&&canConfirm?makeScopedCandidateHeldVerifier({
    pins:{...endPins,marker:p.marker,issuerOrigin:"https://"+p.coreHost,keyId:authority.fingerprint,environmentSlug:profile},
    key:authority.key,cap,attestedVerifierQuery:authority.attestedVerifierQuery,checkScope:checkEndScope,now,
   }):null;
@@ -182,9 +184,28 @@ export function makeCandidateOpenBoundJournal({
       !scope.qaActors.includes(claim.targetId)||!await checkEndScope())return null;
    return held(claim,reply);
   }:undefined;
+  const releaseHeld=releaseProof&&canConfirm?makeProductionHeldVerifier({
+   pins:{keyId:authority.fingerprint,coreDeployment:p.coreDeployment,coreSource:p.coreSource,
+     farmDeployment:p.farmDeployment,farmSource:p.farmSource},publicKey:authority.key,clock:now,
+   async storeVerifiedHold(h){
+    if(h.actorId!==actorId||h.parentId!==requestId||h.kind!==kind||!scope.qaActors.includes(h.targetId)
+       ||h.expiresAtMs>expiresAt||!await checkEndScope())return null;
+    const capDigest=createHash("sha256").update(opaque,"utf8").digest("hex");
+    const {rows}=await authority.attestedVerifierQuery(
+     "select farm_v2_friend_candidate_journal_v1.record_release_hold($1,$2::jsonb,$3,$4,$5) as out",
+     [capDigest,JSON.stringify(h),h.heldDigest,h.verifiedAtMs,h.expiresAtMs]);
+    return rows?.length===1&&rows[0].out===true&&await checkEndScope()?{...h,persisted:true}:null;
+   }
+  }):null;
+  const verifyReleaseHeldGrant=releaseHeld?async (pair,reply)=>{
+   if(pair?.actorId!==actorId||pair.parentId!==requestId||pair.kind!==kind||
+      !scope.qaActors.includes(pair.targetId)||!await checkEndScope())return null;
+   return releaseHeld(pair,reply);
+  }:undefined;
+
   // Do not pass the launch token into the signed pair or database verifier.
   const recordCommittedEnd=recorder?({launchToken:_,...pair},proof)=>recorder(pair,proof):undefined;
   const readAndSignFarmEvidence=signer?(challenge,{launchToken:_,...pair})=>signer(challenge,pair):undefined;
-  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,runAssetTransaction,verifyHeldGrant,recordCommittedEnd,readAndSignFarmEvidence});
+  return Object.freeze({pool,journal,withBatchLock,checkBatchFence,readCommittedChild,registerHeldChild,runAssetTransaction,verifyHeldGrant,recordCommittedEnd,readAndSignFarmEvidence,verifyReleaseHeldGrant});
  }
 }

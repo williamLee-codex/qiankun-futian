@@ -21,7 +21,7 @@ export async function readHostedFarmFriendScope(pool,env,now=Date.now){
      typeof s.coreHost!=="string"||!hosted.test(s.coreHost)||s.coreHost===host||/(gwim8ol3j|r4kvz0i8s)/.test(s.coreHost)||
      !dpl.test(s.coreDeployment??"")||s.coreDeployment===deployment||!sha.test(s.coreSource??"")||
      !uuid.test(s.marker??"")||!/^[a-f0-9]{64}$/.test(s.keyId??"")||
-     !Number.isSafeInteger(t)||!Number.isSafeInteger(s.expiresAt)||s.expiresAt<=t||s.expiresAt-t>7200000||
+     !Number.isSafeInteger(t)||!Number.isSafeInteger(s.expiresAt)||s.expiresAt<=t||s.expiresAt-t>(env.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1"?1800000:7200000)||
      !Array.isArray(s.qaActors)||s.qaActors.length<1||s.qaActors.length>64||new Set(s.qaActors).size!==s.qaActors.length||
      s.qaActors.some(x=>typeof x!=="string"||!uuid.test(x)||excluded.has(x)))return null;
   return Object.freeze({profile:s.profile,marker:s.marker,farmHost:host,coreHost:s.coreHost,

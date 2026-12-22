@@ -3,6 +3,7 @@ import {getVercelOidcToken} from "@vercel/oidc";
 type Env=Readonly<Record<string,string|undefined>>;
 type PeerScope=Readonly<{farmOrigin:string;coreOrigin:string;farmDeployment:string;farmSource:string;expiresAt:number}>;
 const corePath="/api/replit/farm-v2/friends/fixed664-qa/";
+const releasePath=corePath+"release-proof-begin";
 const allowed=new Set([corePath+"identity",corePath+"peer-proof",corePath+"batch-authorization",corePath+"authorization",corePath+"roster"]);
 const closed=()=>Error("FARM_QA_PEER_TRANSPORT_CLOSED");
 
@@ -19,9 +20,11 @@ export function makeFarmQaPeerTransport({scope,env,live,token=getVercelOidcToken
    e.FARM_V2_FRIEND_PLAYER_CANDIDATE_V1==="1"&&e.FARM_V2_FRIEND_BATCH_HELD_BEGIN_V1==="0"&&
    e.FARM_V2_FRIEND_BATCH_OPERATOR_V1==="0"&&e.FARM_V2_FRIEND_HOSTED_PREVIEW==="0"&&
    "https://"+e.VERCEL_URL===p.farmOrigin&&e.VERCEL_DEPLOYMENT_ID===p.farmDeployment&&e.VERCEL_GIT_COMMIT_SHA===p.farmSource&&
-   Number.isSafeInteger(t)&&Number.isSafeInteger(p.expiresAt)&&p.expiresAt>t&&p.expiresAt-t<=7200000&&
+   Number.isSafeInteger(t)&&Number.isSafeInteger(p.expiresAt)&&p.expiresAt>t&&p.expiresAt-t<=(e.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1"?1800000:7200000)&&
    /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(p.coreOrigin)&&p.coreOrigin!==p.farmOrigin&&
-   !/(r4kvz0i8s|gwim8ol3j)/.test(p.coreOrigin)&&url.origin===p.coreOrigin&&allowed.has(url.pathname)&&
+   !/(r4kvz0i8s|gwim8ol3j)/.test(p.coreOrigin)&&url.origin===p.coreOrigin&&(e.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1"
+    ? (url.pathname===releasePath||(allowed.has(url.pathname)&&url.pathname!==corePath+"batch-authorization"&&url.pathname!==corePath+"authorization"))
+    : allowed.has(url.pathname))&&
    !url.username&&!url.password&&!url.search&&!url.hash;
  }
  return async function call(url:URL,init:RequestInit){

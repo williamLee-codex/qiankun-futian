@@ -8,7 +8,7 @@ import {makeFarmScopedCandidateJournal} from "./farm-v2-friend-scoped-journal.mj
 import {makeFarmScopedPeerProof} from "./farm-v2-friend-peer-proof.mjs";
 import {readHostedFarmFriendScope} from "./farm-v2-friend-qa-scope.mjs";
 import {makeFarmQaPeerTransport} from "./farm-v2-friend-qa-peer-transport";
-import {verifyScopedFarmFriendRuntime} from "./farm-v2-friend-runtime-catalog.mjs";
+import {verifyScopedFarmFriendRuntime,verifyScopedFarmFriendReleaseRuntime} from "./farm-v2-friend-runtime-catalog.mjs";
 
 const coreProject="prj_0hL06cdlv0cUn60xaEjjWDinuEw0", issuerRef="jfedyxmfnhghwvszsycg";
 type Scope=NonNullable<Awaited<ReturnType<typeof readHostedFarmFriendScope>>>;
@@ -27,11 +27,12 @@ function same(a:Scope,b:Scope|null){
 }
 
 export function openHostedFarmFriendQaRuntime(){
+ const releaseProof=process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1";
  const runtime=createDedicatedFarmFriendQaConnection("farm_v2_qa_friend_runtime");
  const verifier=createDedicatedFarmFriendQaConnection("farm_v2_qa_friend_verifier");
  if(!runtime||!verifier||!process.env.FARM_FRIEND_QA_PEER_SECRET)return null;
  const database=createCandidateFriendDatabase(runtime.pool,runtime.db,{ordinary:pool,authority:farmAuthorityPool});
- const read=()=>readHostedFarmFriendScope(runtime.pool,process.env);
+ const read=()=>releaseProof===(process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1")?readHostedFarmFriendScope(runtime.pool,process.env):Promise.resolve(null);
  const readAttestedIdentityPin=async(signal:AbortSignal)=>{
   const p=await read();
   return p&&!signal.aborted?{origin:p.coreOrigin,project:coreProject,deployment:p.coreDeployment,source:p.coreSource,
@@ -73,7 +74,7 @@ export function openHostedFarmFriendQaRuntime(){
     async readTarget(id:string){return targets.get(id)??null;},
    };
    return {...p,actorId:who.actorId,appId:who.appId,sessionExpires:who.expiresAt,signedCoreProofExpires:proof.expiresAt,
-    profile:"fixed664-qa",roster,scopedTransport,checkPrivateScope,
+    profile:"fixed664-qa",roster,scopedTransport,checkPrivateScope,releaseProof,
     lease:{marker:p.marker,farmDeployment:p.farmDeployment,coreDeployment:p.coreDeployment,expires:p.expiresAt},
     // The hosted adapter requires the journal's restricted hold and evidence;
     // there is no direct privileged fallback.
@@ -83,10 +84,10 @@ export function openHostedFarmFriendQaRuntime(){
    const scopedTransport=input.scope.scopedTransport;
    if(!scopedTransport)return null;
    const open=makeFarmScopedCandidateJournal({
-    runtimePool:runtime.pool,verifierPool:verifier.pool,ambientPools:[pool,farmAuthorityPool],
+    runtimePool:runtime.pool,verifierPool:verifier.pool,ambientPools:[pool,farmAuthorityPool],releaseProof,
     coreSecret:process.env.FARM_FRIEND_QA_PEER_SECRET,sendPlatform:scopedTransport,
     loadPinnedScope:read,
-    verifyPoolBinding:async (candidate:typeof runtime.pool)=>candidate===runtime.pool&&await verifyScopedFarmFriendRuntime(candidate),
+    verifyPoolBinding:async (candidate:typeof runtime.pool)=>candidate===runtime.pool&&await (releaseProof?verifyScopedFarmFriendReleaseRuntime(candidate):verifyScopedFarmFriendRuntime(candidate)),
     async attestVerifierConnection(c){
      const {rows}=await c.query(`select session_user=current_user and session_user='farm_v2_qa_friend_verifier'
        and pg_catalog.current_database()='farm_friend_trade_qa'
@@ -113,7 +114,7 @@ export function openHostedFarmFriendQaRuntime(){
     },
    });
    const journal=await open(input);
-   return journal?.registerHeldChild&&journal.runAssetTransaction&&journal.verifyHeldGrant&&journal.recordCommittedEnd&&journal.readAndSignFarmEvidence?journal:null;
+   return journal?.registerHeldChild&&journal.runAssetTransaction&&(releaseProof?journal.verifyReleaseHeldGrant:journal.verifyHeldGrant&&journal.recordCommittedEnd&&journal.readAndSignFarmEvidence)?journal:null;
   },
  });
  return runner;

@@ -52,3 +52,35 @@ export async function verifyScopedFarmFriendRuntime(pool) {
    return result?.rows?.length===1&&result.rows[0].runtime_ready===true;
  }catch{return false;}
 }
+
+/** The release QA bridge adds two runtime wrappers and one verifier wrapper.
+ * The former production release RPCs and operator tables remain execute-denied
+ * to both QA app roles, and no QA runtime may act as verifier or operator. */
+export async function verifyScopedFarmFriendReleaseRuntime(pool) {
+ if(!await verifyScopedFarmFriendRuntime(pool))return false;
+ try{
+  const {rows}=await pool.query(`
+  select
+   (select count(*) from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='farm_v2_friend_candidate_journal_v1' and p.proname in('register_release_child','release_asset_tx')
+       and p.prosecdef and pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE') and not pg_catalog.has_function_privilege('farm_v2_qa_friend_verifier',p.oid,'EXECUTE'))=2
+   and (select count(*) from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='farm_v2_friend_candidate_journal_v1' and p.proname='record_release_hold'
+       and p.prosecdef and not pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE')
+       and pg_catalog.has_function_privilege('farm_v2_qa_friend_verifier',p.oid,'EXECUTE'))=1
+   and not pg_catalog.has_schema_privilege(current_user,'farm_v2_friend_batch_release','USAGE')
+   and not pg_catalog.has_schema_privilege('farm_v2_qa_friend_verifier','farm_v2_friend_batch_release','USAGE')
+   and not exists(select from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='farm_v2_friend_batch_release' and
+       (pg_catalog.has_function_privilege(current_user,p.oid,'EXECUTE')
+       or pg_catalog.has_function_privilege('farm_v2_qa_friend_verifier',p.oid,'EXECUTE')))
+   and not exists(select from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+     where (n.nspname='farm_v2_friend_batch_release' or (n.nspname='farm_v2_friend_candidate_journal_v1' and c.relname='release_commit_v1')) and c.relkind in('r','p') and
+       (not c.relrowsecurity
+       or pg_catalog.has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+       or pg_catalog.has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE')
+       or pg_catalog.has_table_privilege('farm_v2_qa_friend_verifier',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+       or pg_catalog.has_any_column_privilege('farm_v2_qa_friend_verifier',c.oid,'SELECT,INSERT,UPDATE'))) as ready`);
+  return rows?.length===1&&rows[0].ready===true;
+ }catch{return false;}
+}
