@@ -38,6 +38,7 @@ import { withFarmFriendAuthority } from "../lib/farm-v2-friend-authority";
 import { readFarmV2Friends, readReleasedFriendRosterStatus, visitFarmV2Cave } from "../lib/farm-v2-friends";
 import { projectFarmV2BonusSources } from "../lib/farm-v2-bonus-sources";
 import { mountFarmV2ReleasedRosterStatus } from "./farm-v2-released-roster";
+import { mountFarmV2FriendBatchRelease } from "./farm-v2-friend-batch-release";
 import { mutateFarmV2Workshop } from "../lib/farm-v2-workshop";
 import {
   claimFarmV2ChaosSeeds,
@@ -404,6 +405,8 @@ router.get("/farm/v2/bonuses", async (_req, res) => {
   }
 });
 mountFarmV2ReleasedRosterStatus(router, readReleasedFriendRosterStatus);
+// No production composer until paired recovery is attested; no staging fallback.
+mountFarmV2FriendBatchRelease(router);
 router.post("/farm/v2/chaos-crystal/sync", async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (!chaosMailOn()) {
