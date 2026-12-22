@@ -115,3 +115,12 @@ it("does not mislabel the closed terrace as an available interior",()=>{
   expect(screen.queryByRole("button",{name:"功德殿功能"})).toBeNull();
   expect(screen.queryByRole("button",{name:"靈山六峰"})).toBeNull();
 });
+
+it("opens only the injected ordinary creation surface from the terrace hall",()=>{
+  const source=document.createElement("button");
+  render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={()=>{}}
+    interiors={{terrace:()=> <span>普通建隊表單</span>}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"建立隊伍"}));
+  expect(screen.getByText("普通建隊表單")).toBeTruthy();
+  expect(screen.queryByRole("button",{name:/加入|自動|開荒/})).toBeNull();
+});

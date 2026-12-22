@@ -1,5 +1,7 @@
 import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
+import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
+import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -233,6 +235,41 @@ export function createFarmV2Api(input: {
       );
     }
   }
+
+  const teamCreatePath = "farm/v2/terrace/team/create";
+  let teamUserId: string | undefined;
+  async function teamJournalKey() {
+    if (normalizedApiBase.origin !== browserOrigin) throw new Error("FARM_TERRACE_TEAM_SAME_ORIGIN_REQUIRED");
+    await session();
+    if (!teamUserId) throw new Error("FARM_TERRACE_TEAM_IDENTITY_REQUIRED");
+    return `farm-v2:ordinary-create:${normalizedApiBase.toString()}:${teamUserId}`;
+  }
+  function readTeamIntent(key: string): { name: string; badge: number; requestId: string } | null {
+    const stored = sessionStorage.getItem(key);
+    if (stored === null) return null;
+    const raw = JSON.parse(stored);
+    if (!raw || !reviewTeamName(raw.name).ok || !reviewBadge(raw.badge) ||
+        typeof raw.requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(raw.requestId))
+      throw new Error("FARM_TERRACE_TEAM_JOURNAL_INVALID");
+    return raw;
+  }
+
+  async function teamNameApplication(name?:string,id?:string): Promise<{status:"none"|"pending"|"approved"|"rejected";name?:string}> {
+    if(normalizedApiBase.origin !== browserOrigin) throw new Error("FARM_TERRACE_TEAM_SAME_ORIGIN_REQUIRED");
+    if(name!==undefined&&(!reviewTeamName(name).ok||typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)))
+      throw new Error("INVALID_FARM_TEAM_NAME_REQUEST");
+    const token=await session();
+    const raw=await decode<{status?:unknown;name?:unknown}>(await timedFetch("farm/v2/terrace/team/name-application",{
+      method:name===undefined?"GET":"POST",headers:{...authHeader(token),...(name===undefined?{}:{"content-type":"application/json","x-request-id":id!})},
+      ...(name===undefined?{}:{body:JSON.stringify({name})}), cache:"no-store",redirect:"error",signal:AbortSignal.timeout(60_000),
+    }));
+    if(raw?.status==="none") return {status:"none"};
+    if(raw?.status!=="pending"&&raw?.status!=="approved"&&raw?.status!=="rejected")throw new Error("FARM_TEAM_NAME_RECEIPT_INVALID");
+    const reviewed=reviewTeamName(raw.name);
+    if(!reviewed.ok)throw new Error("FARM_TEAM_NAME_RECEIPT_INVALID");
+    return {status:raw.status,name:reviewed.name};
+  }
+
   async function session(): Promise<string> {
     if (revoked) throw new FarmV2ApiError(401, "FARM_SESSION_NOT_ACTIVE");
     sessionPromise ??= (async () => {
@@ -263,6 +300,7 @@ export function createFarmV2Api(input: {
         typeof result.reauthenticateUrl !== "string"
       )
         throw new Error("INVALID_FARM_SESSION_RESPONSE");
+      teamUserId = result.userId;
       restorePendingRequests(result.userId);
       const login = new URL(result.reauthenticateUrl);
       if (
@@ -424,7 +462,45 @@ export function createFarmV2Api(input: {
     });
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
-    readHallCapabilities: () => request<{merit?:boolean;rankRead?:boolean}>("farm/v2/capabilities","GET"),
+    readHallCapabilities: async () => {
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true};
+    },
+
+    terraceTeamNameApplication: {
+      read: () => teamNameApplication(),
+      submit: (name:string,id:string) => teamNameApplication(name,id),
+    },
+    terraceTeamCreate: {
+      pending: async () => {
+        const key = await teamJournalKey();
+        return readTeamIntent(key);
+      },
+      create: async (name: string, badge: number) => {
+        const key = await teamJournalKey();
+        const token = await session();
+        const prior = readTeamIntent(key);
+        if (prior && (prior.name !== name || prior.badge !== badge))
+          throw new Error("FARM_TERRACE_CREATE_PENDING_INTENT");
+        const intent = prior ?? { name, badge, requestId: crypto.randomUUID() };
+        sessionStorage.setItem(key, JSON.stringify(intent));
+        const response = await timedFetch(teamCreatePath, {
+          method: "POST", headers: { ...authHeader(token), "content-type": "application/json", "x-request-id": intent.requestId },
+          body: JSON.stringify({ name, badge }), cache: "no-store", redirect: "error",
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (response.status === 409) {
+          const raw = await response.clone().json().catch(() => null);
+          if (raw?.error === "FARM_TERRACE_TEAM_CREATE_NOT_AVAILABLE" && isTeamCreateDefiniteConflict(raw.status)) {
+            sessionStorage.removeItem(key);
+            return interpretCreateResult({status: raw.status});
+          }
+        }
+        const result = interpretCreateResult(await decode<unknown>(response));
+        if (result.ok) sessionStorage.removeItem(key);
+        return result;
+      },
+    },
     readMeritCapability: async () => (await request<{merit?:boolean}>("farm/v2/capabilities", "GET"))?.merit === true,
     meritTransport: {
       state: () => request<MeritWorkshopSnapshot>("farm/v2/merit", "GET"),

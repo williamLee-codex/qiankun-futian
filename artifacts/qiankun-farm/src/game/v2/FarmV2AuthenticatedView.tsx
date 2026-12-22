@@ -1,3 +1,4 @@
+import {FarmTeamNameApplicationInterior} from "./FarmTeamNameApplicationInterior";
 import { buildInboxHref } from "./farmInboxHref";
 import {isAndroidFarmClient,useAndroidFarmBack} from "./farmAndroidBack";
 import { describeFarmHarvestReceipts } from "./farmHarvestReceiptText";
@@ -142,12 +143,16 @@ export function FarmV2AuthenticatedView(props: {
   const [meritEnabled, setMeritEnabled] = useState(false);
   const [rankReadEnabled, setRankReadEnabled] = useState(false);
   const canReadHall = data !== null;
+  const [teamNameApplication,setTeamNameApplication]=useState(false);
+  const [ordinaryTeamCreate, setOrdinaryTeamCreate] = useState(false);
   useEffect(() => {
     let active = true;
     setMeritEnabled(false);
     setRankReadEnabled(false);
+    setOrdinaryTeamCreate(false);
+    setTeamNameApplication(false);
     if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); }
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setTeamNameApplication(flags.teamNameApplication === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi, canReadHall]);
@@ -927,7 +932,7 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...(teamNameApplication && firstPurchaseApi ? {terrace: () => <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{void refresh(undefined,true);}}/>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();
