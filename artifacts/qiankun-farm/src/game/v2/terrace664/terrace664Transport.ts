@@ -1,0 +1,378 @@
+import type { TerraceSlot } from "./terrace664Grid";
+import type { TalismanCode } from "./terrace664Spec";
+
+export type TerraceEffect = { id: TalismanCode; name: string; remaining: number };
+
+export type TerraceSeat = {
+  seat: number;
+  occupant: string;
+  role: string;
+  power: number;
+  active: boolean;
+};
+
+export type TerraceQuota = {
+  /** Mark strikes left today on this seat. */
+  stampRemaining: number;
+  /** Assist strikes left today on this seat. */
+  assistRemaining: number;
+  /** Total strikes left today. */
+  remaining: number;
+};
+
+export type TerraceGonggong = { barrier: number; marks: number };
+
+export type TerraceLayerSummary = {
+  layer: number;
+  cleared: boolean;
+  remaining: number;
+};
+
+export type TerraceEventLog = {
+  code?: string;
+  tier: 0 | 1 | 2 | 3 | 4;
+  at: number;
+  label: string;
+};
+
+/**
+ * Everything the map renders. The server owns the sealed layout, the damage and
+ * the marks; this snapshot is only ever read, never recomputed on the client.
+ */
+export type TerraceMutationScope = { teamId: string; week: string; layer: number };
+
+export type TerraceSnapshot = {
+  teamId?: string;
+  week: string;
+  layer: number;
+  buzhouOpen: boolean;
+  clearedLayers: number;
+  slots: readonly TerraceSlot[];
+  /** Optional per-layer record so the map can browse layers without re-cutting the grid. */
+  layers: readonly TerraceLayerSummary[];
+  quota: TerraceQuota;
+  marks: number;
+  breaks: number;
+  harmony: number;
+  gonggong: TerraceGonggong;
+  effects: readonly TerraceEffect[];
+  bag: Partial<Record<TalismanCode, number>>;
+  seats: readonly TerraceSeat[];
+  events: readonly TerraceEventLog[];
+};
+
+export type TerraceStrikeOutcome = {
+  status: "ok" | "daily_limit" | "weekly_closed" | "wrong_layer" | "slot_not_strikeable" | "unconfirmed";
+  slot: number | null;
+  kind: "mark" | "assist" | "auto" | null;
+  damage: number;
+  barrierLeft: number;
+  cleared: boolean;
+  marks: number;
+  quota: TerraceQuota;
+  event: TerraceEventLog | null;
+};
+
+export type TerraceDamageOutcome = {
+  status: "ok" | "rock_required" | "no_obstacles" | "wrong_layer" | "unconfirmed";
+  targets: readonly { slot: number; damage: number; barrierLeft: number; cleared: boolean }[];
+  marks: number;
+};
+
+export type TerraceGonggongOutcome = {
+  status: "ok" | "daily_limit" | "closed" | "unconfirmed";
+  damage: number;
+  marks: number;
+  barrierLeft: number;
+};
+
+export type TerraceBoardsSnapshot = {
+  harmony: readonly { rank: number; player: string; team: string; value: number }[];
+  craft: readonly { rank: number; player: string; team: string; value: number }[];
+  breach: readonly { rank: number; player: string; team: string; value: number }[];
+};
+
+export type TerraceQuestLine = {
+  code: string;
+  label: string;
+  progress: number;
+  target: number;
+  claimed: boolean;
+};
+
+export type TerraceQuests = {
+  treasureHunt: readonly TerraceQuestLine[];
+  medals: readonly (TerraceQuestLine & { earned: boolean })[];
+};
+
+export type TerracePendingTeamCreate = { requestId: string; name: string; badge: number };
+
+export type TerraceTransport = {
+  read(): Promise<unknown>;
+  /**
+   * Read-only authoritative terrain for the team's current layer. Absent when
+   * the deployment has not mounted `GET farm/v2/terrace/fixed-grid`.
+   */
+  fixedGrid?(): Promise<unknown>;
+  strike(input: { requestId: string; scope?: TerraceMutationScope; slot: number | null; auto: boolean }): Promise<unknown>;
+  activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
+  useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
+  gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /**
+   * Take an empty seat on the team's current week. Absent until the deployment
+   * mounts the attested join authority, so the panel can tell the player the
+   * truth instead of offering a button that cannot work.
+   */
+  join?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /** Random team match. Same request-id and scope rules as join. */
+  match?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /** 自動開荒 status and switch. The switch is a mutation and keeps a request id. */
+  autoStatus?(input: { teamId: string; week: string }): Promise<unknown>;
+  autoToggle?(input: { requestId: string; teamId: string; week: string; enabled: boolean }): Promise<unknown>;
+  /** 建隊：body 恰為 name 與 badge，request id 只走 header。 */
+  createTeam?(input: TerracePendingTeamCreate): Promise<unknown>;
+  pendingTeamCreate?(): TerracePendingTeamCreate | undefined;
+  boards(): Promise<unknown>;
+  quests(): Promise<unknown>;
+};
+
+const MATERIALS = new Set(["soil", "root", "rock"]);
+const TALISMAN_IDS = new Set(["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12"]);
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INVALID_TERRACE_PAYLOAD");
+  return value as Record<string, unknown>;
+}
+
+function count(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("INVALID_TERRACE_COUNT");
+  return value;
+}
+
+function text(value: unknown): string {
+  if (typeof value !== "string" || !value) throw new Error("INVALID_TERRACE_TEXT");
+  return value;
+}
+
+function list(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("INVALID_TERRACE_LIST");
+  return value;
+}
+
+function quota(value: unknown): TerraceQuota {
+  const source = object(value);
+  return {
+    stampRemaining: count(source.stamp_remaining),
+    assistRemaining: count(source.assist_remaining),
+    remaining: count(source.remaining),
+  };
+}
+
+function slots(value: unknown): TerraceSlot[] {
+  const seen = new Set<number>();
+  return list(value).map((entry) => {
+    const cell = object(entry);
+    const slot = count(cell.slot);
+    if (seen.has(slot)) throw new Error("DUPLICATE_TERRACE_SLOT");
+    seen.add(slot);
+    const material = text(cell.material);
+    if (!MATERIALS.has(material)) throw new Error("INVALID_TERRACE_MATERIAL");
+    return {
+      slot,
+      row: count(cell.row),
+      col: count(cell.col),
+      material: material as TerraceSlot["material"],
+      barrier: count(cell.barrier),
+      cleared: cell.cleared === true,
+    };
+  });
+}
+
+function effects(value: unknown): TerraceEffect[] {
+  return list(value).map((entry) => {
+    const effect = object(entry);
+    const id = text(effect.id);
+    if (!TALISMAN_IDS.has(id)) throw new Error("UNKNOWN_TERRACE_EFFECT");
+    return { id: id as TalismanCode, name: text(effect.name), remaining: count(effect.remaining) };
+  });
+}
+
+function seats(value: unknown): TerraceSeat[] {
+  return list(value).map((entry) => {
+    const seat = object(entry);
+    return {
+      seat: count(seat.seat),
+      occupant: text(seat.occupant),
+      role: text(seat.role),
+      power: count(seat.power),
+      active: seat.active === true,
+    };
+  });
+}
+
+function events(value: unknown): TerraceEventLog[] {
+  return list(value).map((entry) => {
+    const event = object(entry);
+    const tier = count(event.tier);
+    if (tier > 4) throw new Error("INVALID_TERRACE_TIER");
+    const code = event.sprite_code ?? event.code ?? event.event_code;
+    return { tier: tier as 0 | 1 | 2 | 3 | 4, at: count(event.at), label: text(event.label),
+      ...(code == null ? {} : { code: typeof code === "string" ? code : "" }) };
+  });
+}
+
+export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
+  const source = object(value);
+  if (source.status !== undefined && source.status !== "ok") throw new Error("TERRACE_UNAVAILABLE");
+  const bag = object(source.bag ?? {});
+  const bagOut: Partial<Record<TalismanCode, number>> = {};
+  for (const [key, raw] of Object.entries(bag)) {
+    if (!TALISMAN_IDS.has(key)) throw new Error("UNKNOWN_TERRACE_BAG_ITEM");
+    bagOut[key as TalismanCode] = count(raw);
+  }
+  const gonggong = object(source.gonggong);
+  return {
+    ...(source.teamId===undefined ? {} : {teamId:text(source.teamId)}),
+    week: text(source.week),
+    layer: count(source.layer),
+    buzhouOpen: source.buzhou_open === true,
+    clearedLayers: count(source.cleared_layers),
+    slots: slots(source.slots),
+    layers: source.layers === undefined ? [] : list(source.layers).map((entry) => {
+      const row = object(entry);
+      return { layer: count(row.layer), cleared: row.cleared === true, remaining: count(row.remaining) };
+    }),
+    quota: quota(source.quota),
+    marks: count(source.marks),
+    breaks: count(source.breaks),
+    harmony: count(source.harmony),
+    gonggong: { barrier: count(gonggong.barrier), marks: count(gonggong.marks) },
+    effects: effects(source.effects),
+    bag: bagOut,
+    seats: seats(source.seats),
+    events: events(source.events),
+  };
+}
+
+export function parseStrikeOutcome(value: unknown): TerraceStrikeOutcome {
+  const source = object(value);
+  const status = text(source.status);
+  const allowed = ["ok", "daily_limit", "weekly_closed", "wrong_layer", "slot_not_strikeable", "unconfirmed"];
+  if (!allowed.includes(status)) throw new Error("UNKNOWN_TERRACE_STRIKE_STATUS");
+  if (status !== "ok") {
+    return { status: status as TerraceStrikeOutcome["status"], slot: null, kind: null, damage: 0, barrierLeft: 0, cleared: false, marks: 0, quota: { stampRemaining: 0, assistRemaining: 0, remaining: 0 }, event: null };
+  }
+  const kind = text(source.kind);
+  if (!["mark", "assist", "auto"].includes(kind)) throw new Error("UNKNOWN_TERRACE_STRIKE_KIND");
+  const event = source.event === null || source.event === undefined ? null : events([source.event])[0];
+  return {
+    status: "ok",
+    slot: source.slot === null || source.slot === undefined ? null : count(source.slot),
+    kind: kind as "mark" | "assist" | "auto",
+    damage: count(source.damage),
+    barrierLeft: count(source.barrier_left),
+    cleared: source.cleared === true,
+    marks: count(source.marks),
+    quota: quota(source.quota),
+    event,
+  };
+}
+
+export type TerraceJoinOutcome = {
+  status: "ok" | "already_joined" | "weekly_closed" | "weekly_team_limit" | "team_full" | "general_seats_full" | "unknown_team_week" | "unconfirmed";
+  seat: number | null;
+  notice: string;
+};
+
+const JOIN_STATUSES = ["ok", "already_joined", "weekly_closed", "weekly_team_limit", "team_full", "general_seats_full", "unknown_team_week", "unconfirmed"] as const;
+
+export function parseJoinOutcome(value: unknown): TerraceJoinOutcome {
+  const source = object(value);
+  const status = text(source.status);
+  if (!(JOIN_STATUSES as readonly string[]).includes(status)) throw new Error("UNKNOWN_TERRACE_JOIN_STATUS");
+  const seat = source.seat === null || source.seat === undefined ? null : count(source.seat);
+  const notice = typeof source.notice === "string" ? source.notice : "";
+  return { status: status as TerraceJoinOutcome["status"], seat, notice };
+}
+
+export function parseDamageOutcome(value: unknown): TerraceDamageOutcome {
+  const source = object(value);
+  const status = text(source.status);
+  if (!["ok", "rock_required", "no_obstacles", "wrong_layer", "unconfirmed"].includes(status)) {
+    throw new Error("UNKNOWN_TERRACE_DAMAGE_STATUS");
+  }
+  if (status !== "ok") return { status: status as TerraceDamageOutcome["status"], targets: [], marks: 0 };
+  return {
+    status: "ok",
+    targets: list(source.targets).map((entry) => {
+      const target = object(entry);
+      return {
+        slot: count(target.slot),
+        damage: count(target.damage),
+        barrierLeft: count(target.barrier_left),
+        cleared: target.cleared === true,
+      };
+    }),
+    marks: count(source.marks),
+  };
+}
+
+export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {
+  const source = object(value);
+  const status = text(source.status);
+  if (!["ok", "daily_limit", "closed", "unconfirmed"].includes(status)) throw new Error("UNKNOWN_GONGGONG_STATUS");
+  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: 0 };
+  return {
+    status: "ok",
+    damage: count(source.damage),
+    marks: count(source.marks),
+    barrierLeft: count(source.barrier_left),
+  };
+}
+
+function boardRows(value: unknown): TerraceBoardsSnapshot["harmony"] {
+  return list(value).map((entry) => {
+    const row = object(entry);
+    return { rank: count(row.rank), player: text(row.player), team: text(row.team), value: count(row.value) };
+  });
+}
+
+export function parseBoards(value: unknown): TerraceBoardsSnapshot {
+  const source = object(value);
+  return {
+    harmony: boardRows(source.harmony),
+    craft: boardRows(source.craft),
+    breach: boardRows(source.breach),
+  };
+}
+
+function questLines(value: unknown): TerraceQuestLine[] {
+  return list(value).map((entry) => {
+    const quest = object(entry);
+    return {
+      code: text(quest.code),
+      label: text(quest.label),
+      progress: count(quest.progress),
+      target: count(quest.target),
+      claimed: quest.claimed === true,
+    };
+  });
+}
+
+export function parseQuests(value: unknown): TerraceQuests {
+  const source = object(value);
+  return {
+    treasureHunt: questLines(source.treasure_hunt),
+    medals: list(source.medals).map((entry) => {
+      const medal = object(entry);
+      return {
+        code: text(medal.code),
+        label: text(medal.label),
+        progress: count(medal.progress),
+        target: count(medal.target),
+        claimed: medal.claimed === true,
+        earned: medal.earned === true,
+      };
+    }),
+  };
+}
