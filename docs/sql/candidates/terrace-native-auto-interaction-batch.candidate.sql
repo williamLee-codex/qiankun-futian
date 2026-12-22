@@ -15,6 +15,9 @@ DECLARE
  receipt jsonb;
  key_ text;
  i integer;
+ team_used bigint;
+ all_used bigint;
+ remaining_ bigint;
 BEGIN
  IF to_regprocedure('farm_v2_terrace.read_native_auto_interaction_plan_v1(uuid,uuid,date,date)') IS NULL
  THEN RAISE EXCEPTION 'TERRACE_AUTO_INTERACTION_PLAN_UNAVAILABLE'; END IF;
@@ -32,10 +35,17 @@ BEGIN
  -- Serialize the plan read against the exact native interaction writer,
  -- which takes this player/week lock after the team lock.
  PERFORM pg_advisory_xact_lock(hashtextextended('terrace-spell-actor-v1:'||p_actor::text||':'||p_week::text,0));
+ SELECT count(*) FILTER(WHERE team_id=p_team),count(*) INTO team_used,all_used
+ FROM farm_v2_terrace.native_event_interactions_v1 WHERE actor_id=p_actor AND day=p_day;
+ remaining_:=greatest(0,least(3-team_used,9-all_used));
  plan_:=farm_v2_terrace.read_native_auto_interaction_plan_v1(p_actor,p_team,p_week,p_day);
- IF plan_ IS NULL OR cardinality(plan_)>3 OR
+ IF plan_ IS NULL OR cardinality(plan_) IS DISTINCT FROM remaining_ OR
     (cardinality(plan_)>0 AND (array_ndims(plan_) IS DISTINCT FROM 1 OR array_lower(plan_,1) IS DISTINCT FROM 1))
     OR EXISTS (SELECT FROM unnest(plan_) AS x(ambient) WHERE ambient IS NULL OR ambient !~ '^ambient-0[1-6]$')
+    OR (SELECT count(DISTINCT ambient) FROM unnest(plan_) AS x(ambient))<>cardinality(plan_)
+    OR EXISTS (SELECT FROM farm_v2_terrace.native_event_interactions_v1 e
+       WHERE (e.actor_id,e.team_id,e.week,e.day)=(p_actor,p_team,p_week,p_day)
+          AND e.ambient=ANY(plan_))
  THEN RAISE EXCEPTION 'TERRACE_AUTO_INTERACTION_PLAN_INVALID'; END IF;
 
  FOR i IN 1..cardinality(plan_) LOOP

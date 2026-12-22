@@ -23,7 +23,8 @@ BEGIN
  OR NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=to_regprocedure('public.farm_v2_break_rank_mail_maintenance_v1()')
   AND encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')='3d0be5d56ecd319bf94b5ec250312f0624d20d7276cdfc6256ecbb1bb532ab69')
  OR to_regprocedure('public.farm_v2_resolve_verified_wallet_owner(text)') IS NULL
- OR (SELECT count(*) FROM (VALUES
+ -- Accept only complete exact old 0025 or approved cffd100e Peak tuple.
+ OR ((SELECT count(*) FROM (VALUES
   ('core.inbox_enqueue(uuid,text,text,text,text,text,jsonb,text,timestamptz,timestamptz)',
    '4bf112589130591f51e3e685129ade3fabb8ba30c381aecf3af3f4f7b6752961'),
   ('farm_v2_rank.authorize_reward_mail(uuid,text,text,text,text,jsonb,text,timestamptz,timestamptz)',
@@ -34,6 +35,17 @@ BEGIN
    '63b95ccedea5435dd6f9242610a724b4811e53b488c91ed22de5527f325439cb')
  ) v(signature,sha) JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(v.signature)
  WHERE encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')=v.sha)<>4
+ AND (SELECT count(*) FROM (VALUES
+  ('core.inbox_enqueue(uuid,text,text,text,text,text,jsonb,text,timestamptz,timestamptz)',
+   '4bf112589130591f51e3e685129ade3fabb8ba30c381aecf3af3f4f7b6752961'),
+  ('farm_v2_rank.authorize_reward_mail(uuid,text,text,text,text,jsonb,text,timestamptz,timestamptz)',
+   '93e06f18960f1a23c84220237a8783dbbc15da71db7163ec0616a265c6a3ba46'),
+  ('farm_v2_rewards.rank_inbox_grant(uuid,uuid,text,integer)',
+   'ff730e24dbbad6e13a9fae5759758b48c85e47666f8882f4eaa48acfdd8cf078'),
+  ('public.inbox_action(text,uuid)',
+   '63b95ccedea5435dd6f9242610a724b4811e53b488c91ed22de5527f325439cb')
+ ) v(signature,sha) JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(v.signature)
+ WHERE encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')=v.sha)<>4)
  OR EXISTS(SELECT FROM (VALUES ('anon'),('authenticated'),('service_role'),('farm_v2_runtime')) r(role_name)
  WHERE has_table_privilege(r.role_name,'farm_v2_rank.reward_mail_grants','INSERT,UPDATE,DELETE,TRUNCATE'))
  THEN RAISE EXCEPTION 'TERRACE_RANK_PAYOUT_ORIGINAL_COMMON_MAIL_REQUIRED'; END IF;
