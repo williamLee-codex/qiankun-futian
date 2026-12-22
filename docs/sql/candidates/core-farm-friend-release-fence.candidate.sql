@@ -168,4 +168,14 @@ CREATE TRIGGER aa_farm_friend_batch_stage_core BEFORE UPDATE OF auth_user_id,sta
   FOR EACH ROW EXECUTE FUNCTION farm_core_friend_fence_release.check_identity();
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA farm_core_friend_fence_release FROM PUBLIC, anon, authenticated, service_role;
+-- Exact PostgREST interface for the protected Core bridge; no activation grant.
+CREATE FUNCTION public.farm_v2_begin_friend_batch_release_child(
+  p_actor_id uuid,p_target_id uuid,p_operation_id uuid,p_target_operation_id uuid,
+  p_request_id text,p_kind text,p_parent_id uuid,p_day_start bigint
+) RETURNS jsonb LANGUAGE sql SECURITY DEFINER VOLATILE SET search_path=pg_catalog AS $body$
+  SELECT farm_core_friend_fence_release.begin_child(
+    p_actor_id,p_target_id,p_operation_id,p_target_operation_id,p_request_id,p_kind,p_parent_id,p_day_start)
+$body$;
+REVOKE ALL ON FUNCTION public.farm_v2_begin_friend_batch_release_child(uuid,uuid,uuid,uuid,text,text,uuid,bigint)
+  FROM PUBLIC, anon, authenticated, service_role;
 COMMIT;
