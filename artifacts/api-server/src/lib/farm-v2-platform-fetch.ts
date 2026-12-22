@@ -13,7 +13,20 @@ export async function farmV2PlatformFetch(url: URL, init: RequestInit) {
         url.username || url.password || !url.pathname.startsWith('/api/replit/')) {
       throw new Error('INVALID_FARM_PLATFORM_IDENTITY_TARGET');
     }
-    headers.set('x-vercel-trusted-oidc-idp-token', await getVercelOidcToken());
+    const genuineOidc = await getVercelOidcToken();
+    headers.set('x-vercel-trusted-oidc-idp-token', genuineOidc);
+    headers.delete('x-qiankun-farm-qa-oidc');
+    if (process.env.VERCEL_ENV === 'preview' &&
+        process.env.VERCEL_PROJECT_ID === 'prj_yHLoOaazys2QKouxgRwWox4czYRy' &&
+        process.env.VERCEL_GIT_COMMIT_REF === 'qa/terrace-full-two-actor-20261222' &&
+        url.origin === process.env.QA_TERRACE_CORE_ORIGIN &&
+        /^farm-v2-test-core-20261216-[a-z0-9]+-williamlee-codexs-projects\.vercel\.app$/.test(url.hostname) &&
+        ['/api/replit/farm-v2/identity', '/api/replit/farm-v2/authorization'].includes(url.pathname) &&
+        Date.now() >= Date.parse(process.env.QA_TERRACE_WINDOW_START ?? '') &&
+        Date.now() < Date.parse(process.env.QA_TERRACE_WINDOW_END ?? '') &&
+        Date.parse(process.env.QA_TERRACE_WINDOW_END ?? '') - Date.parse(process.env.QA_TERRACE_WINDOW_START ?? '') <= 1800000) {
+      headers.set('x-qiankun-farm-qa-oidc', genuineOidc);
+    }
     // Only a server-bound credential for this exact configured target may pass SSO.
     // This does not replace the existing shared-secret or Session checks.
     const automationSecret = process.env.FARM_V2_PLATFORM_AUTOMATION_SECRET;

@@ -47,3 +47,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local prebuilt QA upload artifact, not part of source commit
+.vercel/
