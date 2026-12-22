@@ -2003,3 +2003,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 .farm-v2-hud-layer{position:fixed;inset:0;pointer-events:none;z-index:40;}
 .farm-v2-hud-layer > *{pointer-events:auto;}
 .farm-v2-hud-layer .farm-v2-coin-hud{pointer-events:none;}
+/* Three interactive columns in the detached HUD, without changing artwork. */
+.farm-v2-hud-layer > .farm-v2-corner-tools{width:156px!important;}
+.farm-v2-hud-layer > .farm-v2-corner-tools>button{min-inline-size:44px;min-height:44px!important;}
+@media(max-width:600px){.farm-v2-hud-layer > .farm-v2-corner-tools{width:144px!important;}}
