@@ -108,4 +108,62 @@ END $fn$;
 REVOKE ALL ON FUNCTION farm_v2_friend_batch_release.native_hold(uuid,uuid,uuid,uuid,text,text,bigint,text),
  farm_v2_friend_batch_release.journal(uuid,uuid,text,text,jsonb),
  farm_v2_friend_batch_release.pair(uuid,uuid,uuid,text,text,bigint,boolean) FROM PUBLIC;
+-- Separate operator-only path: the signed Core escrow is never a mutation hold.
+CREATE TABLE farm_v2_friend_batch_release.begin_recovery (
+ operation uuid PRIMARY KEY REFERENCES farm_v2_friend_batch_release.pairs(operation),
+ digest text NOT NULL CHECK(digest ~ '^[0-9a-f]{64}$'),expires bigint NOT NULL
+);
+ALTER TABLE farm_v2_friend_batch_release.begin_recovery ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON farm_v2_friend_batch_release.begin_recovery FROM PUBLIC;
+CREATE FUNCTION farm_v2_friend_batch_release.fence_lost_begin(
+ p_actor uuid,p_target uuid,p_parent uuid,p_child text,p_kind text,p_day bigint,
+ p_left uuid,p_right uuid,p_digest text,p_expires bigint
+) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE a record; n int:=0;
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' OR p_digest IS NULL
+  OR p_digest !~ '^[0-9a-f]{64}$' OR p_expires IS NULL OR p_expires<=p_day OR p_expires>p_day+86400000
+ THEN RETURN false; END IF;
+ IF NOT EXISTS (SELECT FROM farm_v2_friend_batch_release.pairs p WHERE
+    (p.actor,p.target,p.parent,p.child_request,p.kind,p.day_start,p.operation,p.target_operation)
+     =(p_actor,p_target,p_parent,p_child,p_kind,p_day,p_left,p_right))
+ THEN RETURN false; END IF;
+ FOR a IN SELECT * FROM public.farm_v2_authorization_attempt WHERE id IN(p_left,p_right) ORDER BY user_id FOR UPDATE
+ LOOP
+  IF a.user_id IS DISTINCT FROM (CASE WHEN a.id=p_left THEN p_actor ELSE p_target END)::text
+    OR a.request_id IS DISTINCT FROM p_child OR a.action IS DISTINCT FROM 'FRIEND:'||p_kind OR a.state NOT IN('OPEN','FENCED')
+    OR (a.state='OPEN' AND a.core_settled_at IS NOT NULL)
+  THEN RETURN false; END IF;
+  n:=n+1;
+ END LOOP;
+ IF n<>2 OR EXISTS(SELECT FROM farm_v2_friend_batch_release.verified_holds WHERE operation=p_left)
+   OR EXISTS(SELECT FROM public.farm_v2_mutation WHERE user_id=p_actor::text AND request_id=p_child)
+ THEN RETURN false; END IF;
+ INSERT INTO farm_v2_friend_batch_release.begin_recovery VALUES(p_left,p_digest,p_expires) ON CONFLICT DO NOTHING;
+ IF NOT EXISTS (SELECT FROM farm_v2_friend_batch_release.begin_recovery WHERE
+    (operation,digest,expires)=(p_left,p_digest,p_expires)) THEN RETURN false; END IF;
+ UPDATE public.farm_v2_authorization_attempt SET state='FENCED',settled_at=coalesce(settled_at,clock_timestamp())
+ WHERE id IN(p_left,p_right) AND state='OPEN';
+ RETURN true;
+END $fn$;
+CREATE FUNCTION farm_v2_friend_batch_release.record_lost_begin_end(p_left uuid,p_right uuid,p_digest text)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE p farm_v2_friend_batch_release.pairs%ROWTYPE; n int;
+BEGIN
+ SELECT * INTO p FROM farm_v2_friend_batch_release.pairs WHERE operation=p_left AND target_operation=p_right;
+ IF NOT FOUND OR NOT EXISTS(SELECT FROM farm_v2_friend_batch_release.begin_recovery WHERE operation=p_left AND digest=p_digest)
+ THEN RETURN false; END IF;
+ WITH halves AS MATERIALIZED (
+  SELECT id FROM public.farm_v2_authorization_attempt WHERE id IN(p_left,p_right)
+   AND state='FENCED' AND settled_at IS NOT NULL AND request_id=p.child_request AND action='FRIEND:'||p.kind
+   AND ((id=p_left AND user_id=p.actor::text) OR (id=p_right AND user_id=p.target::text))
+  ORDER BY user_id FOR UPDATE
+ )
+ UPDATE public.farm_v2_authorization_attempt SET core_settled_at=coalesce(core_settled_at,clock_timestamp())
+ WHERE id IN (SELECT id FROM halves) AND (SELECT count(*) FROM halves)=2;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ RETURN n=2;
+END $fn$;
+REVOKE ALL ON FUNCTION farm_v2_friend_batch_release.fence_lost_begin(uuid,uuid,uuid,text,text,bigint,uuid,uuid,text,bigint),
+ farm_v2_friend_batch_release.record_lost_begin_end(uuid,uuid,text) FROM PUBLIC;
 COMMIT;

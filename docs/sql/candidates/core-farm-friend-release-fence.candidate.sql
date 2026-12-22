@@ -22,7 +22,7 @@ ALTER TABLE farm_core_friend_fence_release.activation ENABLE ROW LEVEL SECURITY;
 CREATE TABLE farm_core_friend_fence_release.claims (
   operation_id uuid PRIMARY KEY REFERENCES public.farm_v2_friend_operations(id),
   parent_id uuid NOT NULL, day_start bigint NOT NULL,
-  member_threshold int NOT NULL CHECK (member_threshold IN (30,50))
+  member_threshold int NOT NULL CHECK (member_threshold IN (30,50)), recovery_payload text, recovery_signature text, recovery_expires bigint
 );
 CREATE TABLE farm_core_friend_fence_release.witnesses (
   operation_id uuid NOT NULL REFERENCES farm_core_friend_fence_release.claims(operation_id),
@@ -115,7 +115,7 @@ BEGIN
       ON f.id=c.operation_id WHERE f.actor_id=actor AND f.state='OPEN' AND f.id<>operation)
   THEN RAISE EXCEPTION 'FARM_BATCH_MEMBERSHIP_BUSY' USING ERRCODE='55P03'; END IF;
   result:=public.farm_v2_begin_friend_operation(actor,target,operation,target_operation,child_request,kind);
-  INSERT INTO farm_core_friend_fence_release.claims VALUES(operation,parent,day_start,minimum) ON CONFLICT DO NOTHING;
+  INSERT INTO farm_core_friend_fence_release.claims(operation_id,parent_id,day_start,member_threshold) VALUES(operation,parent,day_start,minimum) ON CONFLICT DO NOTHING;
   IF NOT EXISTS(SELECT FROM farm_core_friend_fence_release.claims c WHERE c.operation_id=operation
       AND c.parent_id=parent AND c.day_start=begin_child.day_start AND c.member_threshold=minimum)
   THEN RAISE EXCEPTION 'FARM_AUTHORIZATION_CONFLICT'; END IF;
@@ -168,14 +168,30 @@ CREATE TRIGGER aa_farm_friend_batch_stage_core BEFORE UPDATE OF auth_user_id,sta
   FOR EACH ROW EXECUTE FUNCTION farm_core_friend_fence_release.check_identity();
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA farm_core_friend_fence_release FROM PUBLIC, anon, authenticated, service_role;
--- Exact PostgREST interface for the protected Core bridge; no activation grant.
+-- Protected roster BEGIN stores the exact recovery-only signed envelope in the
+-- same Core transaction as the original two permits. It cannot mint Farm assets.
 CREATE FUNCTION public.farm_v2_begin_friend_batch_release_child(
-  p_actor_id uuid,p_target_id uuid,p_operation_id uuid,p_target_operation_id uuid,
-  p_request_id text,p_kind text,p_parent_id uuid,p_day_start bigint
-) RETURNS jsonb LANGUAGE sql SECURITY DEFINER VOLATILE SET search_path=pg_catalog AS $body$
-  SELECT farm_core_friend_fence_release.begin_child(
-    p_actor_id,p_target_id,p_operation_id,p_target_operation_id,p_request_id,p_kind,p_parent_id,p_day_start)
-$body$;
-REVOKE ALL ON FUNCTION public.farm_v2_begin_friend_batch_release_child(uuid,uuid,uuid,uuid,text,text,uuid,bigint)
-  FROM PUBLIC, anon, authenticated, service_role;
+ p_actor_id uuid,p_target_id uuid,p_operation_id uuid,p_target_operation_id uuid,
+ p_request_id text,p_kind text,p_parent_id uuid,p_day_start bigint,
+ p_recovery_payload text,p_recovery_signature text,p_recovery_expires bigint
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path=pg_catalog AS $body$
+DECLARE out jsonb; ms bigint:=floor(extract(epoch FROM clock_timestamp())*1000)::bigint;
+BEGIN
+ IF p_recovery_payload IS NULL OR length(p_recovery_payload)>4096 OR p_recovery_payload !~ '^[A-Za-z0-9_-]+$'
+  OR p_recovery_signature IS NULL OR p_recovery_signature !~ '^[A-Za-z0-9_-]{86}$'
+  OR p_recovery_expires IS NULL OR p_recovery_expires<=ms OR p_recovery_expires>ms+15000
+  OR p_recovery_expires>p_day_start+86400000 THEN RETURN NULL; END IF;
+ out:=farm_core_friend_fence_release.begin_child(p_actor_id,p_target_id,p_operation_id,p_target_operation_id,
+       p_request_id,p_kind,p_parent_id,p_day_start);
+ UPDATE farm_core_friend_fence_release.claims SET recovery_payload=p_recovery_payload,
+    recovery_signature=p_recovery_signature,recovery_expires=p_recovery_expires
+    WHERE operation_id=p_operation_id AND recovery_payload IS NULL;
+ IF NOT EXISTS(SELECT FROM farm_core_friend_fence_release.claims WHERE operation_id=p_operation_id
+    AND (recovery_payload,recovery_signature,recovery_expires) IS NOT DISTINCT FROM
+        (p_recovery_payload,p_recovery_signature,p_recovery_expires))
+ THEN RAISE EXCEPTION 'FARM_AUTHORIZATION_CONFLICT'; END IF;
+ RETURN out;
+END $body$;
+REVOKE ALL ON FUNCTION public.farm_v2_begin_friend_batch_release_child(uuid,uuid,uuid,uuid,text,text,uuid,bigint,text,text,bigint)
+ FROM PUBLIC, anon, authenticated, service_role;
 COMMIT;

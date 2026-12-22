@@ -34,4 +34,18 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION public.farm_v2_end_friend_batch_release_child(uuid,uuid,uuid,text,text,bigint,uuid,uuid)
  FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.farm_v2_read_exact_friend_batch_begin_recovery(p_left uuid)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER STABLE SET search_path=pg_catalog AS $fn$
+ SELECT jsonb_build_object('actorId',f.actor_id,'targetId',f.target_id,'parentId',c.parent_id,
+   'requestId',f.request_id,'kind',f.kind,'dayStart',c.day_start,'operationId',f.id,
+   'targetOperationId',f.target_operation_id,'payload',c.recovery_payload,
+   'signature',c.recovery_signature,'expiresAt',c.recovery_expires)
+ FROM farm_core_friend_fence_release.claims c JOIN public.farm_v2_friend_operations f ON f.id=c.operation_id
+ WHERE c.operation_id=p_left AND c.recovery_payload IS NOT NULL AND c.recovery_signature IS NOT NULL
+ AND c.recovery_expires IS NOT NULL
+ AND EXISTS(SELECT FROM public.farm_v2_paid_operations x WHERE x.id=f.id AND x.user_id=f.actor_id)
+ AND EXISTS(SELECT FROM public.farm_v2_paid_operations x WHERE x.id=f.target_operation_id AND x.user_id=f.target_id)
+$fn$;
+REVOKE ALL ON FUNCTION public.farm_v2_read_exact_friend_batch_begin_recovery(uuid)
+ FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
