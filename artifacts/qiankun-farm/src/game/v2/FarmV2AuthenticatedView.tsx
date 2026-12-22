@@ -927,7 +927,7 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} interiors={{...hallInteriors, ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();
