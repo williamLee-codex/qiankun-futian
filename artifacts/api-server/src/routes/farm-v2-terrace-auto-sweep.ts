@@ -6,7 +6,7 @@ import type { RequestHandler } from "express";
 // This registration candidate must not be promoted until the native strike,
 // durable entitlement, positive interaction plan and private scheduler authority
 // are all verified. Registration alone never enables this double-gated handler.
-export const TERRACE_AUTO_SWEEP_SQL = "select farm_v2_terrace.run_due_auto_hunts_v1() as result";
+export const TERRACE_AUTO_SWEEP_SQL = "select farm_v2_terrace.invoke_scheduled_auto_hunts_v1() as result";
 type Env = Record<string, string | undefined>;
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
