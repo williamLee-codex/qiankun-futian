@@ -49,7 +49,14 @@ export function mutateFarmV2FriendHostedPreview(input:FriendMutation, roster:Rea
     throw new Error("FARM_FRIEND_PREVIEW_LEASE_EXPIRED");
   return mutateWithPolicy(input,roster,lease);
 }
-function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease) {
+/** Native release entry: exact signed hold is rechecked inside the same
+ * transaction before touching assets; the deferred receipt trigger rechecks it again. */
+export function mutateFarmV2FriendHeldRelease(input:BatchBorrowMutation,roster:ReadOneClickCoreRoster,expectedDigest:string) {
+  if (process.env.FARM_V2_FRIEND_BATCH_RELEASE_ENABLED!=="1" || !/^[a-f0-9]{64}$/.test(expectedDigest))
+    throw new Error("FARM_FRIEND_BATCH_DISABLED");
+  return mutateWithPolicy(input,roster,undefined,expectedDigest);
+}
+function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVerifiedCoreRoster?:ReadOneClickCoreRoster,hosted?:HostedFriendLease,releaseDigest?:string) {
   const oneClick=readVerifiedCoreRoster!==undefined;
   const landId=input.landId ?? 0;
   if (
@@ -85,6 +92,14 @@ function mutateWithPolicy(input:BatchBorrowMutation & {landId?:number}, readVeri
           ${authority.operationId}::uuid,${p2}::uuid,${hosted.coreProofExpires}::bigint
         ) as locked`);
         if(fence.rows[0]?.locked!==true)throw new Error("FARM_FRIEND_PREVIEW_LEASE_EXPIRED");
+      }else if(releaseDigest) {
+        const p2=authority.participants?.find(p=>p.userId===input.targetId)?.operationId;
+        if(!p2)throw new Error("FARM_FRIEND_BATCH_DISABLED");
+        const hold=await tx.execute(sql`select farm_v2_friend_batch_release.native_hold(
+          ${authority.operationId}::uuid,${p2}::uuid,${input.userId}::uuid,${input.targetId}::uuid,
+          ${input.requestId},${input.kind},${input.expectedFarmDayStart}::bigint,${releaseDigest}
+        ) as held`);
+        if(hold.rows[0]?.held!==true)throw new Error("FARM_FRIEND_BATCH_DISABLED");
       }else if(oneClick) {
         const gate=await tx.execute(sql`select pg_catalog.inet_server_addr()='127.0.0.1'::inet AND pg_catalog.current_database()='farm_v2_friend_one_click' AS isolated`);
         if(gate.rows[0]?.isolated!==true)throw new Error("FARM_FRIEND_ONE_CLICK_DISPOSABLE_ONLY");

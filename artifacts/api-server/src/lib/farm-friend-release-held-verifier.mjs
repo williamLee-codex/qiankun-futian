@@ -36,6 +36,6 @@ export function makeProductionHeldVerifier({pins, publicKey, storeVerifiedHold, 
       effectivePaidCrystals:claim.effectivePaidCrystals,targetPaidCrystals:claim.targetPaidCrystals}));
     if (physical?.persisted!==true || physical.heldDigest!==digest || physical.expiresAtMs!==claim.expiresAt ||
         !fields.every(k=>physical[k]===pair[k])) return null;
-    return Object.freeze({...pair,persisted:true,expiresAt:claim.expiresAt});
+    return Object.freeze({...pair,persisted:true,expiresAt:claim.expiresAt,heldDigest:digest,effectivePaidCrystals:claim.effectivePaidCrystals,targetPaidCrystals:claim.targetPaidCrystals});
   };
 }
