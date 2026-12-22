@@ -16,3 +16,28 @@ test('coin keeps the image and numeric balance and adds an accessible caption on
  assert.match(tsx, /className="farm-v2-coin-hud__caption" aria-hidden="true">福田金幣</);
  assert.match(tsx, /reward-coins\.webp/);
 });
+
+test('exterior HUD offsets never carry into own or visited cave; mobile retains old fixed band', () => {
+ const css = read('../../index.css');
+ const prefix = 'body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior)';
+ assert.ok(css.includes(prefix + ' .farm-v2-hud-layer > :is(.farm-v2-coin-hud, .farm-v2-corner-tools)'));
+ assert.ok(css.includes(prefix + ' .farm-v2-hud-layer > .farm-v2-coin-hud { left: var(--farm-hud-left); }'));
+ assert.ok(css.includes(prefix + ' .farm-v2-hud-layer > .farm-v2-corner-tools { right: var(--farm-hud-right) !important; }'));
+ assert.doesNotMatch(css, /(?:^|\n)\.farm-v2-hud-layer > :is\(\.farm-v2-coin-hud, \.farm-v2-corner-tools\)\s*\{/);
+ assert.match(css, /\.farm-v2-corner-tools\{position:fixed;/);
+ assert.match(css, /\.farm-v2-coin-hud\{position:fixed;/);
+ assert.match(css, /body:has\(\.farm-v2-hud-layer > \.farm-v2-corner-tools\) \.farm-v2-interaction\.desktop\.cave-open > \.farm-v2-cave-viewport\s*\{\s*padding-top: clamp\(0px, calc\(\(100dvh \* 1670 \/ 941 \+ 416px - 100vw\) \* 941 \/ 1670\), calc\(128px \+ env\(safe-area-inset-top, 0px\)\)\);/);
+ // Same desktop canvas ratio as the native fit rule; no gameplay/art coordinates change.
+ assert.match(read('./FarmSceneInteractionLayer.tsx'), /const caveSize = desktop \? \{ width: 1670, height: 941 \}/);
+});
+
+test('desktop cave safety is either the unchanged side gutter or a cleared top band', () => {
+ const ratio=1670/941, gutter=208, band=128;
+ for(const [width,height] of [[768,600],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2200,1080],[2560,1080],[3440,1440]]){
+  const reserve=Math.min(band,Math.max(0,(height*ratio+2*gutter-width)/ratio));
+  const actualWidth=Math.min(width,(height-reserve)*ratio), side=(width-actualWidth)/2;
+  assert.ok(side+0.001>=gutter||reserve===band, `${width}x${height}: side=${side}, reserve=${reserve}`);
+  assert.ok(reserve>=0&&reserve<=band);
+ }
+ assert.equal(Math.min(band,Math.max(0,(1080*ratio+2*gutter-2560)/ratio)),0);
+});

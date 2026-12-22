@@ -2000,12 +2000,22 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
   pointer-events: none;
   z-index: 40;
 }
-.farm-v2-hud-layer > :is(.farm-v2-coin-hud, .farm-v2-corner-tools) {
+/* The measured 16px in-scene positions belong to the exterior farm only. In a cave,
+   retain the previous viewport-fixed HUD above the cave image and its return/panel controls. */
+body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior) .farm-v2-hud-layer > :is(.farm-v2-coin-hud, .farm-v2-corner-tools) {
   position: absolute;
   top: var(--farm-hud-top) !important;
 }
-.farm-v2-hud-layer > .farm-v2-coin-hud { left: var(--farm-hud-left); }
-.farm-v2-hud-layer > .farm-v2-corner-tools { right: var(--farm-hud-right) !important; }
+body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior) .farm-v2-hud-layer > .farm-v2-coin-hud { left: var(--farm-hud-left); }
+body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior) .farm-v2-hud-layer > .farm-v2-corner-tools { right: var(--farm-hud-right) !important; }
+/* On desktop caves, use existing viewport space only when the centered image
+   cannot leave the old corner tools a safe side gutter. 208px = 156px tools +
+   30px old edge + 16px clearance (rounded up); 128px clears the old viewport
+   HUD band. The native 1670/941 canvas fit rule remains unchanged. Mobile uses
+   its existing safe band and is deliberately excluded. */
+body:has(.farm-v2-hud-layer > .farm-v2-corner-tools) .farm-v2-interaction.desktop.cave-open > .farm-v2-cave-viewport {
+  padding-top: clamp(0px, calc((100dvh * 1670 / 941 + 416px - 100vw) * 941 / 1670), calc(128px + env(safe-area-inset-top, 0px)));
+}
 .farm-v2-coin-hud__amount { display: grid; justify-items: center; line-height: 1.15; }
 .farm-v2-coin-hud__caption { color: #f4dda2; font-size: 10px; text-shadow: 0 1px 2px #2a1536; white-space: nowrap; }
 .farm-v2-hud-layer > *{pointer-events:auto;}
