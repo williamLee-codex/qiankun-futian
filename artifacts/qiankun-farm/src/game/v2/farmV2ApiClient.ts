@@ -1,3 +1,4 @@
+import { terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
 import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
@@ -461,9 +462,10 @@ export function createFarmV2Api(input: {
     });
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,requestId), () => crypto.randomUUID()),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true};
     },
 
     terraceTeamNameApplication: {
