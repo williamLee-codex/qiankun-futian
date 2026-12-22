@@ -22,7 +22,7 @@ BEGIN
  IF p_tenure>p_at OR NOT EXISTS(SELECT FROM farm_v2_terrace.week_clock_v1(p_at) c WHERE c.week=p_week AND NOT c.weekly_closed)
  OR NOT EXISTS(SELECT FROM farm_v2_terrace.team_seats_v1 s
   WHERE (s.week,s.team_id,s.role,s.role_ordinal,s.occupant_id,s.seated_at)=(p_week,p_team,'captain',1,p_actor,p_tenure))
- OR NOT EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 t
+ OR NOT EXISTS(SELECT FROM farm_v2_terrace.weekly_team_identity_v1 t
   WHERE (t.week,t.team_id,t.name_key)=(p_week,p_team,p_name_key))
  THEN RETURN jsonb_build_object('status','not_eligible','qualifyingWeeks',0,'qualifies',false); END IF;
 
@@ -68,7 +68,7 @@ BEGIN
  PERFORM FROM farm_v2_terrace.team_seats_v1 WHERE
   (week,team_id,role,role_ordinal,occupant_id,seated_at)=(p_week,p_team,'captain',1,p_actor,p_tenure) FOR SHARE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','not_eligible'); END IF;
- SELECT t.display_name INTO name_ FROM farm_v2_terrace.ordinary_team_identity_v1 t
+ SELECT t.display_name INTO name_ FROM farm_v2_terrace.weekly_team_identity_v1 t
  WHERE (t.week,t.team_id,t.name_key)=(p_week,p_team,p_name_key) FOR SHARE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','not_eligible'); END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-wallet:'||p_actor::text,0));

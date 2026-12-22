@@ -62,7 +62,7 @@ BEGIN
   OR EXISTS(SELECT FROM farm_v2_terrace.harmony_score_reached_v1 h WHERE (h.week,h.team_id)=(p_week,t.team_id)
      AND h.value>coalesce(s.harmony,0)) AS invalid
  FROM farm_v2_terrace.team_weeks_v1 t
- LEFT JOIN farm_v2_terrace.ordinary_team_identity_v1 i USING(week,team_id)
+ LEFT JOIN farm_v2_terrace.weekly_team_identity_v1 i USING(week,team_id)
  LEFT JOIN farm_v2_terrace.board_team_scores_v1 l USING(week,team_id)
  LEFT JOIN farm_v2_terrace.live_team_scores_v1 s USING(week,team_id)
  LEFT JOIN farm_v2_terrace.harmony_score_reached_v1 cap ON (cap.week,cap.team_id,cap.value)=(t.week,t.team_id,s.harmony)
