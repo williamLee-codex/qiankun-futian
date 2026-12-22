@@ -16,7 +16,7 @@ export type FarmV2Capabilities = {
   merit: boolean;
   meritDonation: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -63,6 +63,7 @@ export function readFarmV2Capabilities(
       eventLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED),
       manualGrid: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_MANUAL_PRIMARY_ENABLED),
       teamCreate: farmTerraceOrdinaryCreateEnabled(env, actor),
+      teamJoin: typeof actor === "string" && ordinaryActor.test(actor) && enabled(env.FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED),
     },
     harvest: {
       manual0051: enabled(env.FARM_V2_MANUAL_HARVEST_0051),
