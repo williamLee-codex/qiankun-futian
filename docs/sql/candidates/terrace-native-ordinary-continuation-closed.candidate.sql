@@ -1,7 +1,7 @@
 -- Existing 12/13 approved ordinary renewal: consecutive 68,58,58... coins;
 -- same team ID/name if the actual incumbent captain opts in. No auto opt-in.
--- Closed candidate, no runtime/worker grants. Succession/name release are
--- explicitly not guessed by this same-captain transaction.
+-- Closed candidate, no new runtime/worker grants. Captain succession remains
+-- separate; an ordinary name is released only under the approved continuation rules.
 BEGIN;
 DO $install$ BEGIN
  IF current_setting('farm_v2.terrace_continuation_install',true) IS DISTINCT FROM 'reviewed-candidate'
@@ -112,4 +112,58 @@ BEGIN
  RETURN jsonb_build_object('status','renewed','week',next_,'teamId',p_team,'charged',fee_,'walletReceipt',ledger_);
 END $renew$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.set_continuation_choice_v1(uuid,uuid,text,date,uuid,timestamptz,boolean),farm_v2_terrace.renew_ordinary_incumbent_v1(uuid,date) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+-- Historical identity and immutable purchase/weekly receipts survive release.
+-- The existing create/renew/Name Deed purchases already share the same name lock.
+-- With continuation closed, preserve the original permanent ordinary-name hold.
+DO $name_constraint$
+DECLARE def_ text;
+BEGIN
+ IF EXISTS(SELECT FROM farm_v2_terrace.team_admission_control_v1 WHERE singleton AND ordinary_create_enabled)
+ THEN RAISE EXCEPTION 'TERRACE_ORDINARY_CREATE_MUST_BE_CLOSED'; END IF;
+ SELECT pg_get_constraintdef(oid) INTO def_ FROM pg_constraint
+ WHERE conrelid='farm_v2_terrace.ordinary_team_identity_v1'::regclass
+ AND conname='ordinary_team_identity_v1_name_key_key' AND contype='u';
+ IF def_ IS DISTINCT FROM 'UNIQUE (name_key)' THEN RAISE EXCEPTION 'TERRACE_ORDINARY_NAME_CONSTRAINT_CHANGED';END IF;
+ ALTER TABLE farm_v2_terrace.ordinary_team_identity_v1 DROP CONSTRAINT ordinary_team_identity_v1_name_key_key;
+ ALTER TABLE farm_v2_terrace.ordinary_team_identity_v1 ADD CONSTRAINT ordinary_team_identity_v1_week_name_key_key UNIQUE(week,name_key);
+END $name_constraint$;
+CREATE FUNCTION farm_v2_terrace.ordinary_name_available_v1(p_week date,p_key text)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog AS $avail$
+DECLARE previous_team uuid; prior_captain uuid; prior_tenure timestamptz; deed_exists boolean;
+BEGIN
+ IF p_week IS NULL OR p_key IS NULL OR length(p_key)=0 THEN RETURN false; END IF;
+ IF EXISTS(SELECT FROM farm_v2_terrace.weekly_team_identity_v1 WHERE week=p_week AND name_key=p_key)
+ OR EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 WHERE week=p_week AND name_key=p_key)
+ THEN RETURN false; END IF;
+ IF to_regclass('farm_v2_terrace.name_deed_ownership_v1') IS NOT NULL THEN
+  EXECUTE 'SELECT EXISTS(SELECT FROM farm_v2_terrace.name_deed_ownership_v1 WHERE name_key=$1)' INTO deed_exists USING p_key;
+  IF deed_exists IS DISTINCT FROM false THEN RETURN false;END IF;
+ END IF;
+ IF NOT EXISTS(SELECT FROM farm_v2_terrace.continuation_gate_v1 WHERE singleton AND enabled) THEN
+  RETURN NOT EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 WHERE name_key=p_key);
+ END IF;
+ SELECT team_id INTO previous_team FROM farm_v2_terrace.weekly_team_identity_v1 WHERE week=p_week-7 AND name_key=p_key;
+ IF NOT FOUND THEN RETURN true;END IF;
+ SELECT occupant_id,seated_at INTO prior_captain,prior_tenure FROM farm_v2_terrace.team_seats_v1
+ WHERE (week,team_id,seat_no)=(p_week-7,previous_team,1) AND role='captain';
+ -- Missing captain evidence is not evidence of relinquishment.
+ IF NOT FOUND OR prior_captain IS NULL OR prior_tenure IS NULL THEN RETURN false;END IF;
+ RETURN NOT EXISTS(SELECT FROM farm_v2_terrace.continuation_choices_v1
+  WHERE (week,team_id,actor_id,seated_at)=(p_week-7,previous_team,prior_captain,prior_tenure) AND enabled);
+END $avail$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.ordinary_name_available_v1(date,text) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+-- Replace the single original name-hold predicate, preserving debit, auth, replay,
+-- 664 initialization, security definer, owner, ACL and all other original logic.
+DO $create_name$
+DECLARE oid_ oid:='farm_v2_terrace.create_ordinary_team_v1(uuid,uuid,text,text,smallint)'::regprocedure;
+ def_ text; old_ constant text:='IF EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 t WHERE t.name_key=key_) THEN';
+ owner_ oid; acl_ aclitem[]; sec_ boolean;
+BEGIN
+ SELECT pg_get_functiondef(oid),proowner,proacl,prosecdef INTO def_,owner_,acl_,sec_ FROM pg_proc WHERE oid=oid_;
+ IF sec_ IS DISTINCT FROM true OR length(def_)-length(replace(def_,old_,''))<>length(old_)
+ THEN RAISE EXCEPTION 'TERRACE_ORDINARY_CREATE_NAME_CONTRACT_CHANGED'; END IF;
+ EXECUTE replace(def_,old_,'IF NOT farm_v2_terrace.ordinary_name_available_v1(week_,key_) THEN');
+ IF NOT EXISTS(SELECT FROM pg_proc WHERE oid=oid_ AND proowner=owner_ AND proacl IS NOT DISTINCT FROM acl_ AND prosecdef=sec_)
+ THEN RAISE EXCEPTION 'TERRACE_ORDINARY_CREATE_PERMISSION_CHANGED';END IF;
+END $create_name$;
 COMMIT;

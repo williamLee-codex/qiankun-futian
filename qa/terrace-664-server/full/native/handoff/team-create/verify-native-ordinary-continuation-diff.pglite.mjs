@@ -51,5 +51,34 @@ try{
  const oa=await attempt(a,'renewed-random-opt-in','random-opt-in');await runtime();const opt=await one("select farm_v2_terrace.set_random_opt_in_v1($1,$2,'renewed-random-opt-in',$3,$4,$5,true,0) out",[a,oa,t.teamId,from,tenure]);assert.equal(opt.status,'ok');await owner();
  const candidate=(await db.query('select * from farm_v2_terrace.pick_native_random_candidate_v1($1,$2,false)',[c,from])).rows[0];assert.equal(candidate.team_id,t.teamId);assert.equal(candidate.captain_id,a);assert.equal(candidate.active_count,2);
  const ra=await attempt(c,'renewed-random-reserve','match'),operation=randomUUID();const reservation=await one('select farm_v2_terrace.reserve_random_dual_db_intent_v1($1,$2,$3,$4,$5,$6,$7,$8) out',[operation,c,ra,'renewed-random-reserve',from,t.teamId,a,tenure]);assert.equal(reservation.status,'reserved_intent');assert.equal(await one('select count(*)::int out from farm_v2_terrace.team_seats_v1 where (week,team_id,occupant_id)=($1,$2,$3)',[from,t.teamId,c]),0);
+ // An opted-in incumbent with insufficient funds retains the name pending succession.
+ const d='22000000-0000-4000-8000-000000000004';
+ await db.query('insert into auth.users values($1)',[d]);
+ await db.query('insert into farm_v2_bank.wallets(user_id,balance) values($1,200)',[d]);
+ await db.query("insert into farm_v2_terrace.approved_team_name_v1 values($1,'Renew QA','renew-qa',clock_timestamp()+interval '10 minutes')",[d]);
+ await clock('2027-01-04');
+ const da=await attempt(d,'reuse-name','create');await runtime();
+ const make=()=>one("select farm_v2_terrace.create_ordinary_team_v1($1,$2,'reuse-name','Renew QA',1::smallint) out",[d,da]);
+ assert.equal((await make()).status,'name_taken');await owner();
+ assert.equal(await one('select balance::int out from farm_v2_bank.wallets where user_id=$1',[d]),200);
+ // The last captain explicitly declines continuation. The same reviewed name
+ // is available in the next week, but the old immutable team history stays intact.
+ await clock(from);const no=await attempt(a,'no-renew','renew-opt-in');await runtime();
+ assert.equal((await one("select farm_v2_terrace.set_continuation_choice_v1($1,$2,'no-renew',$3,$4,$5,false) out",[a,no,from,t.teamId,tenure])).status,'ok');await owner();
+ await clock('2027-01-04');await db.exec('update farm_v2_terrace.continuation_gate_v1 set enabled=false');await runtime();
+ assert.equal((await make()).status,'name_taken');await owner();
+ await db.exec('update farm_v2_terrace.continuation_gate_v1 set enabled=true');await runtime();const fresh=await make();
+ assert.equal(fresh.status,'created');assert.notEqual(fresh.teamId,t.teamId);assert.equal(fresh.charged,88);assert.deepEqual(await make(),fresh);
+ await owner();assert.equal(await one('select balance::int out from farm_v2_bank.wallets where user_id=$1',[d]),112);
+ assert.equal(await one("select count(*)::int out from farm_v2_terrace.weekly_team_identity_v1 where name_key='renew-qa' and team_id=$1",[t.teamId]),4);
+ assert.equal(await one("select count(*)::int out from farm_v2_terrace.weekly_team_identity_v1 where name_key='renew-qa' and week='2027-01-04'"),1);
  console.log('TERRACE_NATIVE_ORDINARY_CONTINUATION_68_58_58_PASS');
+ // Local fixture only: an already-owned permanent name must not be sold
+ // through the ordinary 88-coin create route, even without a current assignment.
+ const fixtureReceipt=randomUUID();await db.query("insert into public.core_wallet_ledger values($1)",[fixtureReceipt]);await db.query("insert into farm_v2_terrace.name_deed_ownership_v1 values($1,'deed-qa','Deed QA',$2,clock_timestamp())",[c,fixtureReceipt]);
+ await db.query("insert into farm_v2_terrace.approved_team_name_v1 values($1,'Deed QA','deed-qa',clock_timestamp()+interval '10 minutes')",[b]);
+ await db.query("update farm_v2_bank.wallets set balance=200 where user_id=$1",[b]);const deedAttempt=await attempt(b,'reject-deed-ordinary','create');await runtime();
+ assert.equal((await one("select farm_v2_terrace.create_ordinary_team_v1($1,$2,'reject-deed-ordinary','Deed QA',1::smallint) out",[b,deedAttempt])).status,'name_taken');await owner();
+ assert.equal(await one('select balance::int out from farm_v2_bank.wallets where user_id=$1',[b]),200);
+ console.log('TERRACE_NATIVE_RELEASED_ORDINARY_NAME_REUSE_PASS');
 }catch(e){console.error(JSON.stringify({message:e.message,code:e.code,where:e.where,detail:e.detail}));process.exitCode=1;}finally{await db.close();}
