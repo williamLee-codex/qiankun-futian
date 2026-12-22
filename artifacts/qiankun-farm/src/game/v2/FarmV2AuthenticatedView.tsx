@@ -914,7 +914,7 @@ export function FarmV2AuthenticatedView(props: {
           openPanel("護陣");
         }}
       />
-      <FarmHudLayer>
+      <FarmHudLayer sceneRef={sceneToolsAnchor}>
       <FarmCoinBalanceHud read={readWallet} refreshKey={[data, signInWalletRevision]} />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /></button>
