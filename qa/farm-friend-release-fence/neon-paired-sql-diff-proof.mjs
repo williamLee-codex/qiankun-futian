@@ -12,6 +12,8 @@ const fail=()=>{throw Error("FARM_QA_SCOPE_REFUSED")};
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const text=/^[a-zA-Z0-9._:-]{1,120}$/;
 const pgHost=/^ep-[a-z0-9-]+\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.neon\.tech$/;
+const qaDb=Object.freeze({core:"core_friend_trade_qa",farm:"farm_friend_trade_qa"});
+const qaHost="ep-round-mouse-bihg7t2g.c-5.ap-southeast-1.aws.neon.tech";
 const roleNames={core:"farm_v2_friend_release_core_operator",farm:"farm_v2_friend_release_farm_operator",verifier:"farm_v2_friend_release_verifier"};
 const abi={
  core:[
@@ -32,9 +34,9 @@ function validateScope(scope){
  if(scope?.purpose!=="isolated-neon-friend-diff-no-write"||!scope.approvalRef||!text.test(scope.approvalRef))fail();
  for(const name of ["core","farm"]){
   const auth=scope[name];
-  if(!pgHost.test(auth?.host??"")||!text.test(auth?.db??"")||/prod|qowjznvinqoxekiyjyvy/i.test(auth.db))fail();
+  if(!pgHost.test(auth?.host??"")||auth.host!==qaHost||auth.db!==qaDb[name])fail();
  }
- if(scope.core.host===scope.farm.host||!uuid.test(scope.actorId)||!uuid.test(scope.targetId)||scope.actorId===scope.targetId)fail();
+ if(scope.core.db===scope.farm.db||!uuid.test(scope.actorId)||!uuid.test(scope.targetId)||scope.actorId===scope.targetId)fail();
 }
 function dsn(name,scope){
  const auth=scope[name==="core"?"core":"farm"];
@@ -52,6 +54,8 @@ async function attest(pool,name,scope){
  const fsig=[...abi[name],...(name==="core"?[]:abi[name==="farm"?"verifier":"farm"])];
  const {rows:[r]}=await pool.query(
   `select current_database() as db,session_user as "role",
+   (current_setting('neon.project_id',true)='sweet-rain-50764830' and
+    current_setting('neon.branch_id',true)='br-red-pond-bidf0s14') as "exactBranch",
    session_user=current_user and r.rolcanlogin and not(r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication) as restricted,
    NOT EXISTS(select from pg_catalog.pg_auth_members m where m.member=r.oid) as "noMembership",
    ARRAY(SELECT coalesce(has_function_privilege(current_user,to_regprocedure(x),'EXECUTE'),false)
@@ -59,7 +63,7 @@ async function attest(pool,name,scope){
    ARRAY(SELECT coalesce(to_regprocedure(x) IS NOT NULL,false) FROM unnest($1::text[]) WITH ORDINALITY z(x,n) ORDER BY n) as present
    from pg_catalog.pg_roles r where r.rolname=session_user`,[fsig]
  );
- if(r?.db!==auth.db||r.role!==roleNames[name]||r.restricted!==true||r.noMembership!==true||
+ if(r?.db!==auth.db||r.role!==roleNames[name]||r.exactBranch!==true||r.restricted!==true||r.noMembership!==true||
     !r.present?.every(x=>x===true)||r.acl?.length!==fsig.length||
     !r.acl.every((x,i)=>x===(i<abi[name].length)))fail();
 }
