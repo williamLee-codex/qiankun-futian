@@ -1,3 +1,4 @@
+import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
 import { canonicalMountainWorkshop, canonicalMountainWorkshopReady } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
@@ -185,6 +186,11 @@ router.get("/farm/v2/chaos/mail/sweep", async (req, res) => {
   }
   res.json({ ordinary: result[0], crystal: result[1] });
 });
+router.get("/farm/v2/terrace/auto-hunt/sweep", createFarmTerraceAutoSweep(async () => {
+  const { rows } = await pool.query(TERRACE_AUTO_SWEEP_SQL);
+  if (rows.length !== 1) throw new Error("FARM_TERRACE_AUTO_SWEEP_RESULT_MISSING");
+  return rows[0]?.result;
+}));
 router.get("/farm/v2/rank-settlement/sweep", async (req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
