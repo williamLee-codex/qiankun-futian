@@ -118,6 +118,9 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   }, [api]);
   const mutationInFlight = useRef(false);
   const readSequence = useRef(0);
+  const [connection, setConnection] = useState<"normal" | "recovering" | "failed">("normal");
+  const recovery = useRef<ReturnType<NonNullable<typeof api>["recoverState"]> | null>(null);
+  const recoveryFailed = useRef(false);
 
   const refresh = useCallback(
     async (mutationResult?: unknown, refreshPaid = false) => {
@@ -135,7 +138,19 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           mutationResult,
           () => {
             directRead = true;
-            return api!.readState({ refreshPaid });
+            return api!.readState({ refreshPaid }).catch((cause: unknown) => {
+              const code = cause instanceof Error ? cause.message : "";
+              const disconnected = ["FARM_SESSION_NOT_ACTIVE", "AUTH_REQUIRED", "FARM_SESSION_AUTHORITY_UNAVAILABLE",
+                "FARM_V2_REQUEST_FAILED", "FARM_V2_STATE_FAILED"].includes(code) ||
+                cause instanceof TypeError || (cause instanceof Error && ["TimeoutError", "AbortError"].includes(cause.name));
+              if (!disconnected || !api?.recoverState || recoveryFailed.current || sequence !== readSequence.current) throw cause;
+              setConnection("recovering");
+              if (!recovery.current) recovery.current = api.recoverState().catch(error => {
+                recoveryFailed.current = true;
+                throw error;
+              }).finally(() => { recovery.current = null; });
+              return recovery.current;
+            });
           },
         );
         const nextData = {
@@ -184,10 +199,12 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
           }),
         }));
         setError(null);
+        setConnection("normal");
         return true;
       } catch (cause) {
         if (sequence !== readSequence.current) return false;
         setData(null);
+        if (recoveryFailed.current) setConnection("failed");
         setPendingWorkshop(api?.pendingWorkshop() ?? []);
         setReauthenticateUrl(api?.getReauthenticationUrl() ?? null);
         setError(
@@ -208,7 +225,25 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
   useEffect(() => {
     // A new visit observes settled recharges; background reads stay cached.
     void refresh(undefined, true);
+    let hiddenAt = 0;
+    let lastResume = 0;
+    const resume = () => {
+      const now = Date.now();
+      if (now - lastResume < 1000 || recoveryFailed.current || recovery.current || mutationInFlight.current) return;
+      lastResume = now;
+      void refresh();
+    };
+    const visibility = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt >= 60_000) resume();
+      hiddenAt = 0;
+    };
+    const pageShow = (event: PageTransitionEvent) => { if (event.persisted) resume(); };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pageshow", pageShow);
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pageshow", pageShow);
       readSequence.current += 1;
     };
   }, [refresh]);
@@ -264,7 +299,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
         const sessionInvalid = code === "FARM_SESSION_NOT_ACTIVE" ||
           code === "FARM_V2_LAUNCH_TOKEN_REQUIRED" ||
           code === "AUTH_REQUIRED";
-        if (sessionInvalid) setData(null);
+        if (sessionInvalid) void refresh();
         setReauthenticateUrl(sessionInvalid ? api?.getReauthenticationUrl() ?? null : null);
         setError(cause instanceof FarmV2ApiError ? cause : code || "FARM_V2_MUTATION_FAILED");
         return false;
@@ -287,7 +322,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "FARM_V2_MUTATION_FAILED";
       if (code === "AUTH_REQUIRED" || code === "FARM_SESSION_NOT_ACTIVE") {
-        setData(null);
+        void refresh();
         setReauthenticateUrl(api.getReauthenticationUrl());
       }
       setError(cause instanceof FarmV2ApiError ? cause : code);
@@ -471,6 +506,7 @@ export function useFarmV2Scene(baseUrl: string, launchToken: string | null) {
     pendingWorkshop,
     endSession,
     data,
+    connection,
     error,
     errorDetails,
     loading,

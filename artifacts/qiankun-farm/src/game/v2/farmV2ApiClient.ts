@@ -1,3 +1,4 @@
+import { recoverFarmConnection } from "./farmConnectionRecovery";
 import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -133,7 +134,7 @@ export function createFarmV2Api(input: {
 
   const browserOrigin = (globalThis as { location?: { origin?: string } })
     .location?.origin;
-  const browserResume = launchToken === "browser-session";
+  let browserResume = launchToken === "browser-session";
   if (
     browserResume &&
     (!browserOrigin || normalizedApiBase.origin !== browserOrigin)
@@ -146,6 +147,7 @@ export function createFarmV2Api(input: {
   let reauthenticateUrl: string | null = null;
   const pendingRequests = new Map<string, string>();
   let journalKey: string | null = null;
+  let pendingOwner: string | null = null;
   let transferInFlight = false;
   function savePendingRequests() {
     if (!journalKey) return;
@@ -159,6 +161,8 @@ export function createFarmV2Api(input: {
     }
   }
   function restorePendingRequests(userId: string) {
+    if (pendingOwner !== userId) pendingRequests.clear();
+    pendingOwner = userId;
     journalKey = `farm-v2:pending:${normalizedApiBase.toString()}:${userId}`;
     try {
       const saved = JSON.parse(
@@ -284,6 +288,7 @@ export function createFarmV2Api(input: {
     body?: unknown,
     resumeFromState = false,
     originalRequestId?: string,
+    recoverySignal?: AbortSignal,
   ): Promise<T> {
     const token = resumeFromState ? "cookie-session" : await session();
     // Response negotiation must not change durable operation identity: a
@@ -324,7 +329,7 @@ export function createFarmV2Api(input: {
           cache: "no-store",
           redirect: "error",
           // Backend acknowledgement 50s < host proxy 55s < browser 60s.
-          signal: AbortSignal.timeout(60_000),
+          signal: recoverySignal ?? AbortSignal.timeout(60_000),
         });
         const result = await decode<T>(response);
         if (donation) {
@@ -393,7 +398,7 @@ export function createFarmV2Api(input: {
         }
         // At most one automatic retry, using the same operation/request ID.
         // Unconfirmed requests retain their ID for a subsequent explicit retry.
-        if (!retryable || attempt >= 1) throw error;
+        if (recoverySignal || !retryable || attempt >= 1) throw error;
       }
     }
   }
@@ -543,6 +548,23 @@ export function createFarmV2Api(input: {
         return await request<FarmCoinBalances>("farm/v2/wallet/transfer", "POST", { direction, amount });
       } finally { transferInFlight = false; }
     },
+    recoverState: () => recoverFarmConnection(async signal => {
+      if (revoked || !browserOrigin || normalizedApiBase.origin !== browserOrigin) throw new Error("AUTH_REQUIRED");
+      const response = await fetch(new URL("/api/apps/qiankun-futian/launch?farmV2=1", browserOrigin), {
+        method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+      });
+      if (response.status !== 204) throw new Error("FARM_SESSION_RECOVERY_FAILED");
+    }, async signal => {
+      // Only an authoritative GET follows renewal. Never replay an uncertain write.
+      const state = await request<FarmV2State>("farm/v2/state", "GET", undefined, true, undefined, signal);
+      if (typeof state?.player?.userId !== "string" || !state.player.userId.trim() ||
+          (pendingOwner !== null && pendingOwner !== state.player.userId))
+        throw new Error("INVALID_FARM_RECOVERY_IDENTITY");
+      restorePendingRequests(state.player.userId);
+      browserResume = true;
+      sessionPromise = Promise.resolve("cookie-session");
+      return state;
+    }),
     readState: async (options?: { refreshPaid?: boolean }) => {
       const path = options?.refreshPaid ? "farm/v2/state?refreshPaid=1" : "farm/v2/state";
       if (!browserResume || sessionPromise)

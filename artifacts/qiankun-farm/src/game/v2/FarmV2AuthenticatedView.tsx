@@ -107,6 +107,7 @@ export function FarmV2AuthenticatedView(props: {
     refresh,
     mutate,
     quickAction,
+    connection,
     reauthenticateUrl,
     workshop,
     pendingWorkshop,
@@ -596,20 +597,18 @@ export function FarmV2AuthenticatedView(props: {
     else setNotice("操作未確認，請檢查錯誤並重新讀取。");
   }
 
-  // A direct /farm-v2/ visit may have no farm cookie even when the platform
-  // login is still valid. Attempt the official launch exactly once per tab,
-  // without storing credentials or looping on an unavailable login.
   useEffect(() => {
-    if (loading || data || props.launchToken !== "browser-session" ||
-        !["FARM_SESSION_NOT_ACTIVE", "AUTH_REQUIRED"].includes(error ?? "")) return;
-    const key = "farm-v2:launch-recovery-attempted";
-    try {
-      if (sessionStorage.getItem(key) === "1") return;
-      sessionStorage.setItem(key, "1");
-    } catch { return; }
-    const destination = new URL("/api/apps/qiankun-futian/launch?farmV2=1", window.location.origin);
-    window.location.assign(destination.toString());
-  }, [loading, data, error, props.launchToken]);
+    if (connection !== "failed") return;
+    const timer = window.setTimeout(() => {
+      (window.top ?? window).location.replace(new URL("/", window.location.origin).href);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [connection]);
+
+  if (connection === "recovering")
+    return <section role="status">正在重新連接乾坤福田……</section>;
+  if (connection === "failed")
+    return <section role="alert">福田暫時無法連線，即將返回御策羅盤</section>;
 
   if (loading && !data)
     return <section role="status">正在讀取正式農田資料…</section>;
