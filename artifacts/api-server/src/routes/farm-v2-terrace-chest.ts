@@ -1,3 +1,5 @@
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
+import {createHash} from "node:crypto";
 import type {IRouter,RequestHandler} from "express";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,7 +65,7 @@ export function createFarmTerraceChestHandler(deps:{
     if(req.method!=="GET"&&req.method!=="POST"){res.status(405).json({error:"TERRACE_CHEST_METHOD"});return;}
     let command:Command|undefined;
     try{
-      if(Object.keys(req.query).length || (req.method==="GET"&&req.body!=null))throw Error("CHEST_INPUT");
+      if(hasUnexpectedTerraceQuery(req) || (req.method==="GET"&&req.body!=null))throw Error("CHEST_INPUT");
       if(req.method==="POST")command=requestBody(req.body);
     }catch{res.status(400).json({error:"TERRACE_CHEST_INPUT"});return;}
     try{res.json(command ? receipt(await deps.open(actor,command)) : counts(await deps.read(actor)));}
@@ -71,16 +73,62 @@ export function createFarmTerraceChestHandler(deps:{
   };
 }
 
-type Pool = {query(statement:string,values:unknown[]):Promise<{rows:{result?:unknown}[]}>};
+type ChestQuery=(statement:string,values?:unknown[])=>Promise<{rows:Row[]}>;
+type ChestClient={query:ChestQuery;release(destroy?:boolean):void};
+type Pool={query(statement:string,values:unknown[]):Promise<{rows:{result?:unknown}[]}>;connect?:()=>Promise<ChestClient>};
+const readSql="SELECT farm_v2_terrace_chest_delivery.read_mine($1::uuid) AS result";
+const openSql="SELECT farm_v2_terrace_chest_delivery.open_mine($1::uuid,$2::uuid,$3::text,$4::integer) AS result";
+const checkNative=`select pg_get_functiondef(r.oid)||chr(10)||pg_get_functiondef(o.oid) definition,
+ (session_user=current_user and current_user='farm_v2_runtime' and not(u.rolsuper or u.rolbypassrls)
+ and r.prosecdef and o.prosecdef and r.provolatile='s' and o.provolatile='v'
+ and 'search_path=pg_catalog'=any(r.proconfig) and 'search_path=pg_catalog'=any(o.proconfig)
+ and has_function_privilege(current_user,r.oid,'EXECUTE') and has_function_privilege(current_user,o.oid,'EXECUTE')
+ and not exists(select from (values('anon'),('authenticated'),('service_role')) x(role)
+  where has_function_privilege(x.role,r.oid,'EXECUTE') or has_function_privilege(x.role,o.oid,'EXECUTE'))
+ and not exists(select from unnest(array[r.oid,o.oid]) f(oid)
+  join pg_catalog.pg_proc q using(oid) cross join lateral aclexplode(coalesce(q.proacl,acldefault('f',q.proowner))) a where a.grantee=0)
+ and to_regclass('farm_v2_terrace_chest_delivery.native_gate_v1') is not null
+ and (select count(*) from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+  where ((n.nspname='terrace_chest' and c.relname in ('native_open_events','open_receipts'))
+      or (n.nspname='farm_v2_terrace_sealed_private' and c.relname in ('awards','opened_evidence','source_watermark')))
+   and c.relrowsecurity and not has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))=5)
+ ready from pg_catalog.pg_proc r join pg_catalog.pg_proc o on o.oid=to_regprocedure($2)
+ join pg_catalog.pg_roles u on u.rolname=current_user where r.oid=to_regprocedure($1)`;
+const chestSignatures=["farm_v2_terrace_chest_delivery.read_mine(uuid)",
+ "farm_v2_terrace_chest_delivery.open_mine(uuid,uuid,text,integer)"];
+
+export async function runNativeChest(pool:Pick<Pool,"connect">,pin:string|undefined,actor:string,cmd?:Command){
+ if(!pin||!/^[a-f0-9]{64}$/.test(pin)||!pool.connect)throw Error("CHEST_NATIVE_REQUIRED");
+ const c=await pool.connect();
+ let active=false,committing=false,destroy=false;
+ try{
+  await c.query("BEGIN ISOLATION LEVEL READ COMMITTED");active=true;
+  const auth=(await c.query(checkNative,chestSignatures)).rows;
+  if(auth.length!==1||auth[0].ready!==true||typeof auth[0].definition!=="string"||
+      createHash("sha256").update(auth[0].definition).digest("hex")!==pin)throw Error("CHEST_NATIVE_REQUIRED");
+  const rows=(await c.query(cmd?openSql:readSql,cmd?[actor,cmd.id,cmd.tier,cmd.mode==="one"?1:2147483647]:[actor])).rows;
+  if(rows.length!==1)throw Error("CHEST_NATIVE_RECEIPT");
+  const result=cmd?receipt(rows[0].result):counts(rows[0].result);
+  if(cmd?.mode==="one"&&"items" in result&&result.items.length>1)throw Error("CHEST_NATIVE_RECEIPT");
+  if(!cmd){
+   await c.query("ROLLBACK");active=false;return result;
+  }
+  committing=true;await c.query("COMMIT");active=false;committing=false;
+  return result;
+ }catch(e){destroy=committing||!active;throw e}
+ finally{
+  if(active&&!committing){try{await c.query("ROLLBACK")}catch{destroy=true}}
+  c.release(destroy);
+ }
+}
 export function mountFarmTerraceChest(router:Pick<IRouter,"get"|"post">,pool:Pool) {
- const read=async(actor:string)=>(await pool.query(
-   "SELECT farm_v2_terrace_chest_delivery.read_mine($1::uuid) AS result",[actor])).rows[0]?.result;
+ const native=()=>process.env.VERCEL_ENV==="production"||process.env.FARM_V2_TERRACE_CHEST_NATIVE_ONLY==="1";
+ const pin=()=>process.env.FARM_V2_TERRACE_CHEST_NATIVE_SHA256;
  const handle=createFarmTerraceChestHandler({
    enabled:()=>process.env.FARM_V2_TERRACE_CHEST_ENABLED==="1",
-   read,
-   open:async(actor,cmd)=>(await pool.query(
-     "SELECT farm_v2_terrace_chest_delivery.open_mine($1::uuid,$2::uuid,$3::text,$4::integer) AS result",
-     [actor,cmd.id,cmd.tier,cmd.mode==="one"?1:2147483647])).rows[0]?.result,
+   read:async(actor)=>native()?runNativeChest(pool,pin(),actor):(await pool.query(readSql,[actor])).rows[0]?.result,
+   open:async(actor,cmd)=>native()?runNativeChest(pool,pin(),actor,cmd):(await pool.query(openSql,
+      [actor,cmd.id,cmd.tier,cmd.mode==="one"?1:2147483647])).rows[0]?.result,
  });
  router.get("/farm/v2/terrace/chests",handle);
  router.post("/farm/v2/terrace/chests",handle);
