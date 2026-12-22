@@ -22,6 +22,7 @@ import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, trans
 import { createFarmTerraceGridWrite } from "./farm-v2-terrace-grid-writes";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
 import { createManualTerraceTap } from "./farm-v2-terrace-manual-tap";
+import { createNativeGonggong } from "./farm-v2-terrace-native-gonggong";
 import { farmAuthorityContext } from "../lib/farm-v2-authority-context";
 import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
 import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
@@ -460,6 +461,11 @@ router.post("/farm/v2/terrace/grid/tap", createFarmTerraceGridWrite("tap",
     authority: () => farmAuthorityContext.getStore(),
     query: (sql, params) => pool.query(sql, params),
   })));
+router.post("/farm/v2/terrace/grid/gonggong", createFarmTerraceGridWrite("gonggong",
+  () => process.env.FARM_V2_TERRACE_GRID_664_ENABLED === "1" &&
+    process.env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED === "1" &&
+    process.env.FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED === "1",
+  createNativeGonggong({authorize: withFarmAuthority,authority: () => farmAuthorityContext.getStore(),query: (sql,params) => pool.query(sql,params)})));
 router.post("/farm/v2/terrace/team/join",(req,res,next)=>{
   res.setHeader("Cache-Control","private, no-store");
   if(process.env.FARM_V2_TERRACE_TEAM_DIRECT_JOIN_ENABLED!=="1"){

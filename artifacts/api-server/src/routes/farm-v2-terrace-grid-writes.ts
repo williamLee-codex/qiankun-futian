@@ -54,7 +54,7 @@ function verifiedReply(value:unknown, operation:Operation) {
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
   }
   const fields=operation==="tap" ? ["status","slot","kind","damage","barrier_left","cleared","marks","quota","event"]
-    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks","barrier_left"];
+    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks"];
   if(!only(value,fields))return;
   if(value.status==="ok") {
     if(operation==="tap" && (!obj(value.quota) || !only(value.quota,["stamp_remaining","assist_remaining","remaining"]) ||
