@@ -1,4 +1,4 @@
-import { recoverFarmConnection } from "./farmConnectionRecovery";
+import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
 import type { FarmV2QuickAction, planFarmV2QuickAction } from "./farmV2QuickActionPlan";
@@ -396,9 +396,9 @@ export function createFarmV2Api(input: {
           pendingRequests.delete(operation);
           savePendingRequests();
         }
-        // At most one automatic retry, using the same operation/request ID.
-        // Unconfirmed requests retain their ID for a subsequent explicit retry.
-        if (recoverySignal || !retryable || attempt >= 1) throw error;
+        // Only reads may retry automatically.
+        // Unconfirmed writes retain their ID for receipt checking or explicit retry.
+        if (method === "POST" || recoverySignal || !retryable || attempt >= 1) throw error;
       }
     }
   }

@@ -46,7 +46,7 @@ test("cookie authentication retains original mutation ID after uncertain result"
         reauthenticateUrl: "https://farm.example/launch",
       });
     ids.push(o.headers["x-request-id"]);
-    return ++attempts < 3
+    return ++attempts < 2
       ? Response.json({ error: "FARM_API_UNAVAILABLE" }, { status: 503 })
       : Response.json({ ok: true });
   };
@@ -55,6 +55,7 @@ test("cookie authentication retains original mutation ID after uncertain result"
     launchToken: "browser-session",
   });
   await assert.rejects(api.exchangeCrops(1, 5));
+  assert.equal(ids.length, 1);
   await api.exchangeCrops(1, 5);
   assert.equal(new Set(ids).size, 1);
   assert.ok(ids[0]);
@@ -200,14 +201,14 @@ test('resume lost seed request reuses original handler, quantity and request id 
  globalThis.fetch=async(url,o)=>{if(url.endsWith('/session'))return Response.json({userId:'u',sessionToken:'cookie-session',reauthenticateUrl:'https://farm.example/launch'});paths.push(url);ids.push(o.headers['x-request-id']);bodies.push(JSON.parse(o.body));return ++calls<=2?Response.json({error:'FARM_API_UNAVAILABLE'},{status:503}):Response.json({seedsAdded:20});};
  const api=createFarmV2Api({baseUrl:'https://farm.example/api/farm-backend/',launchToken:'browser-session'});
  const original={requestId:'original-seed-request',landId:1,packs:1};
- await assert.rejects(api.resumeSeedPurchase(original));await api.resumeSeedPurchase(original);
+ await assert.rejects(api.resumeSeedPurchase(original));assert.equal(ids.length,1);await assert.rejects(api.resumeSeedPurchase(original));assert.equal(ids.length,2);await api.resumeSeedPurchase(original);
  assert.ok(paths.every(p=>p.endsWith('/farm/v2/seeds/1/purchase?snapshot=1')));assert.deepEqual(ids,['original-seed-request','original-seed-request','original-seed-request']);assert.ok(bodies.every(b=>b.packs===1));
 });
 test('recovery cannot overwrite a different unresolved purchase key',async()=>{
  globalThis.location={origin:'https://farm.example'};globalThis.sessionStorage={getItem:()=>null,setItem:()=>{}};
  const ids=[];globalThis.fetch=async(url,o)=>url.endsWith('/session')?Response.json({userId:'u',sessionToken:'cookie-session',reauthenticateUrl:'https://farm.example/launch'}):(ids.push(o.headers['x-request-id']),Response.json({error:'FARM_API_UNAVAILABLE'},{status:503}));
  const api=createFarmV2Api({baseUrl:'https://farm.example/api/farm-backend/',launchToken:'browser-session'});await assert.rejects(api.purchaseSeeds(1,1));
- await assert.rejects(api.resumeSeedPurchase({requestId:'another-original',landId:1,packs:1}),/FARM_SEED_RECOVERY_CONFLICT/);assert.equal(ids.length,2);assert.equal(new Set(ids).size,1);
+ await assert.rejects(api.resumeSeedPurchase({requestId:'another-original',landId:1,packs:1}),/FARM_SEED_RECOVERY_CONFLICT/);assert.equal(ids.length,1);assert.equal(new Set(ids).size,1);
 });
 
 test("earth voucher preserves one ID through unresolved and wrong-grade receipts", async () => {
@@ -256,4 +257,34 @@ test("merit journal binds receipt, refuses a second amount and reuses UUID after
   assert.equal((await reloaded.meritTransport.donate(100)).status,"committed");
   assert.deepEqual(writes,[writes[0],writes[0]]);
   assert.equal(reloaded.meritTransport.pendingAmount(),undefined);
+});
+
+test("a disconnect journals a write once, then renews and reads without replay", async () => {
+  globalThis.location = { origin: "https://farm.example" };
+  const saved = new Map();
+  globalThis.sessionStorage = {getItem: key=>saved.get(key) ?? null,setItem:(key,val)=>saved.set(key,val)};
+  const writes=[];
+  const calls=[];
+  globalThis.fetch=async(url,init)=>{
+    calls.push([String(url),init.method]);
+    if(String(url).includes("/launch?")) return new Response(null,{status:204});
+    if(String(url).endsWith("/state")) return Response.json({player:{userId:"u"},lands:[]});
+    if(String(url).includes("/sow")) {
+      writes.push(init.headers["x-request-id"]);
+      if(writes.length===1) throw new TypeError("network");
+      return Response.json({});
+    }
+    assert.fail("unexpected request");
+  };
+  const api=createFarmV2Api({baseUrl:"https://farm.example/api/farm-backend/",launchToken:"browser-session"});
+  await api.readState();
+  await assert.rejects(api.sow(1), /network/);
+  const id=writes[0];
+  assert.ok(id);
+  assert.equal(writes.length,1);
+  await api.recoverState();
+  assert.deepEqual(calls.slice(-2).map(x=>x[1]),["POST","GET"]);
+  assert.equal(writes.length,1);
+  await api.sow(1);
+  assert.deepEqual(writes,[id,id]);
 });
