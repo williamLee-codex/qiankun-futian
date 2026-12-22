@@ -23,7 +23,7 @@ export type FarmTerrace664Props = {
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -39,15 +39,19 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
+  const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
   const [tab, setTab] = useState<Tab>("map");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [friendTeamId,setFriendTeamId]=useState("");
+  const validTeamId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(friendTeamId.trim());
   const [armed, setArmed] = useState<"T04" | null>(null);
-  const [mobile, setMobile] = useState(false);
+  const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&typeof window.matchMedia==="function"&&!window.matchMedia("(min-width: 768px)").matches);
+  useEffect(()=>{if(typeof window.matchMedia!=="function")return;const q=window.matchMedia("(min-width: 768px)");const sync=()=>setMobile(!q.matches);sync();q.addEventListener?.("change",sync);return()=>q.removeEventListener?.("change",sync);},[]);
   const locked = useRef(false);
 
   const read = useCallback(async () => {
@@ -78,6 +82,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     }
   }, []);
 
+  const joinFriend = () => run(async()=>{
+    if(!joinEnabled||!transport.join||!validTeamId)return;
+    const id=friendTeamId.trim().toLowerCase();
+    const result=await transport.join({requestId:crypto.randomUUID(),teamId:id}) as {status?:unknown;teamId?:unknown;seat?:unknown};
+    if(result?.status==="joined"&&result.teamId===id&&Number.isInteger(result.seat)){setFriendTeamId("");setMessage("\u5df2加入好友隊伍");await read();}
+    else setMessage(STATUS_TEXT.unconfirmed);
+  });
   const layers = useMemo(() => TERRACE_LAYERS, []);
   const geometry = useMemo(() => {
     if (!snapshot) return null;
@@ -96,6 +107,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
 
   const strike = (slot: number) => run(async () => {
     if (!snapshot) return;
+    if (armed === "T04" && manualOnly) {setArmed(null);return;}
     if (armed === "T04") {
       const cell = snapshot.slots.find((entry) => entry.slot === slot);
       const outcome = parseDamageOutcome(await transport.useDamage({ requestId: crypto.randomUUID(), id: "T04", slot: cell ? cell.slot : null }));
@@ -147,7 +159,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   });
 
   const barrier = snapshot && geometry ? remainingBarrier(geometry) : 0;
-  const progress = snapshot ? Math.round((1 - barrier / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
+  const progress = snapshot?.layers.length===12 ? Math.round((1 - snapshot.layers.reduce((sum,entry)=>sum+entry.remaining,0) / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
   return <section className="terrace664" aria-label="天工仙境 664 格">
     <header className="terrace664__head">
@@ -159,11 +171,15 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <progress max={100} value={snapshot ? Math.max(0, Math.min(100, progress)) : 0} aria-label="靈障進度" />
     </header>
 
+    {manualOnly && joinEnabled && <div className="terrace664__actions">
+      {snapshot?.teamId && <p>本隊代碼：<code>{snapshot.teamId}</code></p>}
+      <label>好友隊伍代碼 <input value={friendTeamId} maxLength={36} onChange={e=>setFriendTeamId(e.target.value)} autoComplete="off" disabled={busy}/></label>
+      <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
+    </div>}
     {!manualOnly && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
       <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
       <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>
-      <button type="button" onClick={() => setMobile((value) => !value)} aria-pressed={mobile}>{mobile ? "手機格線" : "桌機格線"}</button>
     </div>}
 
     {tab === "map" && <>
@@ -221,7 +237,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <div className="terrace664__team">
         <h4>隊伍</h4>
         <ul>
-          {snapshot?.seats.map((seat) => <li key={seat.seat}>{seat.seat}. {seat.role}・{seat.occupant}・戰力 {seat.power}{seat.active ? "" : "・未在席"}</li>)}
+          {snapshot?.seats.map((seat) => <li key={seat.seat}>{seat.seat}. {seat.role}・{seat.occupant}・戰力 {seat.power ?? "\u2014"}{seat.active ? "" : "・未在席"}</li>)}
         </ul>
       </div>
 

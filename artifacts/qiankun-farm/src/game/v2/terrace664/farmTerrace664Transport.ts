@@ -15,7 +15,7 @@ const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot
   "rock_required","no_obstacles","closed",
   // 建隊加入 answers. `unconfirmed` is deliberately absent so a resent join
   // keeps its request id and the server can return the first receipt.
-  "already_joined","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]);
+  "joined","already_member_or_used","team_limit","already_joined","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]);
 
 export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
 export const TERRACE_664_MATCH_PATH = "farm/v2/terrace/team/match";
@@ -38,7 +38,7 @@ export function terrace664Transport(
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
   const pending = new Map<string,{id:string; flight?:Promise<unknown>}>();
-  function send(path:string,key:string,body:object,offeredId:string) {
+  function send(path:string,key:string,body:object,offeredId:string,headerOnly=false) {
     let entry=pending.get(key);
     if(!entry) {
       if(pending.size>=128) return Promise.reject(new Error("FARM_TERRACE_PENDING_LIMIT"));
@@ -51,7 +51,7 @@ export function terrace664Transport(
     if(entry.flight) return entry.flight;
     const record=entry;
     record.flight=Promise.resolve().then(()=>request(
-      path,"POST",{requestId:record.id,...body},record.id,
+      path,"POST",headerOnly ? body : {requestId:record.id,...body},record.id,
     )).then(result=>{
       if(terrace664TerminalReceipt(result)) {
         pending.delete(key);
@@ -75,10 +75,10 @@ export function terrace664Transport(
     activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
     useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),
     gonggong: ({ requestId,scope }) => post("gonggong",scope,{},requestId),
-    join: ({ requestId, scope }) => {
-      if(!scope?.teamId || !scope.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
-      const context={teamId:scope.teamId,week:scope.week};
-      return send(TERRACE_664_JOIN_PATH,JSON.stringify(["team/join",context]),{scope:context},requestId);
+    join: ({ requestId, scope, teamId }) => {
+      const id=(teamId??scope?.teamId)?.toLowerCase();
+      if(!id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
+      return send(TERRACE_664_JOIN_PATH,JSON.stringify(["team/join",id]),{teamId:id},requestId,true);
     },
     match: ({ requestId, scope }) => {
       if(!scope?.week) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));

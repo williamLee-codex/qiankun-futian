@@ -25,7 +25,7 @@ export function FarmOrdinaryTeamInterior({api,onCreated,approvedName}: {
     try {
       const result=await api.create(name,badge);
       setMessage(result.message);
-      if (result.ok) {setPending(null);setDone(true);onCreated();}
+      if (result.ok || result.status === "already_created") {setPending(null);setDone(true);onCreated();}
       else setPending(await api.pending());
     } catch {setMessage("未能確認建隊結果，請以同一筆重試。");}
     finally {active.current=false;setBusy(false);}

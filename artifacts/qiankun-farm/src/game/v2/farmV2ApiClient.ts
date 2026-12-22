@@ -1,5 +1,5 @@
 import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
-import { terrace664Transport } from "./terrace664/farmTerrace664Transport.ts";
+import { terrace664Transport, terrace664TerminalReceipt } from "./terrace664/farmTerrace664Transport.ts";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
 import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
@@ -336,9 +336,12 @@ export function createFarmV2Api(input: {
     const upgradeBody = path === "farm/v2/consumables/planter-upgrade"
       ? body as {itemId:PlanterUpgradeItem;potId:string} : undefined;
     // A previously unacknowledged old Mystic request keeps its original ID.
+    const terraceTap = method==="POST" && path==="farm/v2/terrace/grid/tap";
+    const terraceJoin = method==="POST" && path==="farm/v2/terrace/team/join";
+    const terraceBody = terraceTap && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
-      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), body]);
+      : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody]);
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
@@ -351,7 +354,7 @@ export function createFarmV2Api(input: {
     const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
       ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : donation && requestId ? { ...donation, requestId } : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : terraceTap && requestId ? {...(terraceBody as object),requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -404,6 +407,7 @@ export function createFarmV2Api(input: {
             throw new Error("FARM_PLANTER_RECEIPT_INVALID");
           }
         }
+        if ((terraceTap || terraceJoin) && !terrace664TerminalReceipt(result)) return result;
         pendingRequests.delete(operation);
         savePendingRequests();
         return result;
@@ -463,10 +467,10 @@ export function createFarmV2Api(input: {
     });
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
-    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,requestId), () => crypto.randomUUID()),
+    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join"].includes(path) ? undefined : requestId), () => crypto.randomUUID()),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
     },
 
     terraceTeamNameApplication: {

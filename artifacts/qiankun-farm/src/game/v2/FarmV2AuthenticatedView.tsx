@@ -146,6 +146,8 @@ export function FarmV2AuthenticatedView(props: {
   const canReadHall = data !== null;
   const [teamNameApplication,setTeamNameApplication]=useState(false);
   const [manualGridEnabled,setManualGridEnabled]=useState(false);
+  const [teamJoinEnabled,setTeamJoinEnabled]=useState(false);
+  const [manualGridVersion,setManualGridVersion]=useState(0);
   const [ordinaryTeamCreate, setOrdinaryTeamCreate] = useState(false);
   useEffect(() => {
     let active = true;
@@ -153,9 +155,10 @@ export function FarmV2AuthenticatedView(props: {
     setRankReadEnabled(false);
     setOrdinaryTeamCreate(false);
     setManualGridEnabled(false);
+    setTeamJoinEnabled(false);
     setTeamNameApplication(false);
     if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamNameApplication(flags.teamNameApplication === true); }
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTeamNameApplication(flags.teamNameApplication === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi, canReadHall]);
@@ -935,7 +938,7 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();

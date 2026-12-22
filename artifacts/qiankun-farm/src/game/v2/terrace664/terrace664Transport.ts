@@ -7,7 +7,7 @@ export type TerraceSeat = {
   seat: number;
   occupant: string;
   role: string;
-  power: number;
+  power: number | null;
   active: boolean;
 };
 
@@ -42,6 +42,7 @@ export type TerraceEventLog = {
 export type TerraceMutationScope = { teamId: string; week: string; layer: number };
 
 export type TerraceSnapshot = {
+  basicOnly?: true;
   teamId?: string;
   week: string;
   layer: number;
@@ -123,7 +124,7 @@ export type TerraceTransport = {
    * mounts the attested join authority, so the panel can tell the player the
    * truth instead of offering a button that cannot work.
    */
-  join?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  join?(input: { requestId: string; scope?: TerraceMutationScope; teamId?: string }): Promise<unknown>;
   /** Random team match. Same request-id and scope rules as join. */
   match?(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
   /** 自動開荒 status and switch. The switch is a mutation and keeps a request id. */
@@ -197,14 +198,14 @@ function effects(value: unknown): TerraceEffect[] {
   });
 }
 
-function seats(value: unknown): TerraceSeat[] {
+function seats(value: unknown, basicOnly = false): TerraceSeat[] {
   return list(value).map((entry) => {
     const seat = object(entry);
     return {
       seat: count(seat.seat),
-      occupant: text(seat.occupant),
+      occupant: basicOnly ? "已入席" : text(seat.occupant),
       role: text(seat.role),
-      power: count(seat.power),
+      power: basicOnly ? null : count(seat.power),
       active: seat.active === true,
     };
   });
@@ -224,14 +225,17 @@ function events(value: unknown): TerraceEventLog[] {
 export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
   const source = object(value);
   if (source.status !== undefined && source.status !== "ok") throw new Error("TERRACE_UNAVAILABLE");
-  const bag = object(source.bag ?? {});
+  const basicOnly = source.snapshot_kind === "native_basic";
+  if (source.snapshot_kind !== undefined && !basicOnly) throw new Error("INVALID_TERRACE_SNAPSHOT_KIND");
+  const bag = object(basicOnly ? {} : source.bag ?? {});
   const bagOut: Partial<Record<TalismanCode, number>> = {};
   for (const [key, raw] of Object.entries(bag)) {
     if (!TALISMAN_IDS.has(key)) throw new Error("UNKNOWN_TERRACE_BAG_ITEM");
     bagOut[key as TalismanCode] = count(raw);
   }
-  const gonggong = object(source.gonggong);
+  const gonggong = basicOnly ? null : object(source.gonggong);
   return {
+    ...(basicOnly ? {basicOnly: true as const} : {}),
     ...(source.teamId===undefined ? {} : {teamId:text(source.teamId)}),
     week: text(source.week),
     layer: count(source.layer),
@@ -246,11 +250,11 @@ export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
     marks: count(source.marks),
     breaks: count(source.breaks),
     harmony: count(source.harmony),
-    gonggong: { barrier: count(gonggong.barrier), marks: count(gonggong.marks) },
-    effects: effects(source.effects),
+    gonggong: gonggong ? { barrier: count(gonggong.barrier), marks: count(gonggong.marks) } : {barrier:0,marks:0},
+    effects: basicOnly ? [] : effects(source.effects),
     bag: bagOut,
-    seats: seats(source.seats),
-    events: events(source.events),
+    seats: seats(source.seats,basicOnly),
+    events: basicOnly ? [] : events(source.events),
   };
 }
 
