@@ -1,22 +1,36 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type FarmCoinHudReader = () => Promise<{ coins: number }>;
 
 /**
- * 左上角福田金幣餘額。只讀 farm/v2/wallet 的權威餘額，
- * refreshKey 變動（例如交易後重新讀取場景）時再讀一次，不自行加減。
+ * 左上角福田金幣餘額。只讀 farm/v2/wallet 的權威餘額。
+ *
+ * refreshKey 只當觸發訊號：同一組值不論傳入的是新陣列或新物件都不會重讀，
+ * 所以呼叫端可以放心傳入依賴資料，不會造成重複請求或無限刷新。
  */
 export function FarmCoinBalanceHud({ read, refreshKey }: { read?: FarmCoinHudReader; refreshKey?: unknown }) {
   const [balance, setBalance] = useState<number | null>(null);
+  const [key, setKey] = useState(() => JSON.stringify(refreshKey ?? null));
+  const lastKey = useRef(key);
+  const pending = useRef(0);
+
+  const nextKey = JSON.stringify(refreshKey ?? null);
+  if (nextKey !== key) {
+    setKey(nextKey);
+    lastKey.current = nextKey;
+  }
 
   useEffect(() => {
     if (!read) return;
+    const ticket = ++pending.current;
     let active = true;
     read().then(value => {
-      if (active && Number.isFinite(value?.coins)) setBalance(Math.max(0, Math.trunc(value.coins)));
-    }).catch(() => { if (active) setBalance(null); });
+      if (active && ticket === pending.current && Number.isFinite(value?.coins)) {
+        setBalance(Math.max(0, Math.trunc(value.coins)));
+      }
+    }).catch(() => { if (active && ticket === pending.current) setBalance(null); });
     return () => { active = false; };
-  }, [read, refreshKey]);
+  }, [read, key]);
 
   const ready = balance !== null;
   return (

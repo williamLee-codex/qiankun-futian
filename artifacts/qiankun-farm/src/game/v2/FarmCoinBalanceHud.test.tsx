@@ -14,6 +14,15 @@ describe("左上角福田金幣餘額", () => {
     expect(document.querySelector(".farm-v2-coin-hud")?.getAttribute("aria-label")).toBe("福田金幣餘額 12345");
   });
 
+  it("does not refetch when an equal-valued array is passed again", async () => {
+    const read = vi.fn(async () => ({ coins: 55 }));
+    const { rerender } = render(<FarmCoinBalanceHud read={read} refreshKey={[1, 2]} />);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    rerender(<FarmCoinBalanceHud read={read} refreshKey={[1, 2]} />);
+    rerender(<FarmCoinBalanceHud read={read} refreshKey={[1, 2]} />);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("re-reads after a transaction changes the refresh key", async () => {
     const read = vi.fn(async () => ({ coins: 88 }));
     const { rerender } = render(<FarmCoinBalanceHud read={read} refreshKey={0} />);
