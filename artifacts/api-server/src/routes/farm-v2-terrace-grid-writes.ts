@@ -53,9 +53,10 @@ function verifiedReply(value:unknown, operation:Operation) {
     return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
   }
   const fields=operation==="tap" ? ["status","slot","kind","damage","barrier_left","cleared","marks","quota","event"]
-    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks","barrier_left"];
+    : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks"];
   if(!only(value,fields))return;
   if(value.status==="ok") {
+    if(operation==="gonggong" && [value.damage,value.marks].some(n=>typeof n!=="number" || !Number.isSafeInteger(n) || n<=0)) return;
     if(operation==="tap" && (!obj(value.quota) || !only(value.quota,["stamp_remaining","assist_remaining","remaining"]) ||
         (value.event!=null && (!obj(value.event) || !only(value.event,["tier","at","label","sprite_code","code","event_code","event_id"]))))) return;
     if(operation==="tap" && obj(value.event)) {
@@ -95,11 +96,13 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
 
 /** Mount only after the Farm launch identity middleware with an attested native
  * transaction that returns an exact prior receipt before checking live scope. */
-export function mountFarmTerraceGridWrites(router:Pick<IRouter,"post">,run?:Run,manualTap?:Run) {
+export function mountFarmTerraceGridWrites(router:Pick<IRouter,"post">,run?:Run,manualTap?:Run,nativeGonggong?:Run) {
   for(const operation of Object.keys(paths) as Operation[]) {
-    const handler=operation==="tap"?manualTap:run;
+    // Neither a generic grid handler nor its flag proves native mountain authority.
+    const handler=operation==="tap"?manualTap:operation==="gonggong"?nativeGonggong:run;
     router.post("/farm/v2/terrace/grid/"+paths[operation],createFarmTerraceGridWrite(operation,()=>Boolean(handler) &&
         (operation!=="tap" || process.env.FARM_V2_TERRACE_MANUAL_PRIMARY_ENABLED==="1") &&
+        (operation!=="gonggong" || process.env.FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED==="1") &&
         process.env.FARM_V2_TERRACE_GRID_664_ENABLED==="1" &&
         process.env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED==="1",
       handler??(async()=>null)));

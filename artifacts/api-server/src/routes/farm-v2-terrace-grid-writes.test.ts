@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createFarmTerraceGridWrite } from "./farm-v2-terrace-grid-writes";
+import { createFarmTerraceGridWrite, mountFarmTerraceGridWrites } from "./farm-v2-terrace-grid-writes";
 const actor = "00000000-0000-4000-8000-000000000101";
 const teamId = "00000000-0000-4000-8000-000000000201";
 const scope = { teamId, week: "2026-12-14", layer: 12 };
@@ -64,4 +64,30 @@ it("only returns an actual tier-matching sprite code and separately validates th
   expect(await call(handler)).toMatchObject({status:200,data:{event}});
   expect((await call(handler)).status).toBe(503);
   expect((await call(handler)).status).toBe(503);
+});
+
+it("holds Gonggong closed unless a separately enabled native authority is wired; never sends stone HP", async () => {
+ const oldRun = vi.fn(async () => ({status:"ok", damage:80, marks:1, barrier_left:25}));
+ const newer = vi.fn<() => Promise<unknown>>().mockResolvedValueOnce({status:"ok",damage:80,marks:1})
+   .mockResolvedValueOnce({status:"ok",damage:80,marks:1,barrier_left:0});
+ const payload = {requestId:"known",scope:{...scope,layer:13}};
+ const { post } = { post: vi.fn<(path:string,handler:Handler)=>void>() };
+ const handler = () => post.mock.calls.find(([path])=>path.endsWith("/gonggong"))![1];
+ vi.stubEnv("FARM_V2_TERRACE_GRID_664_ENABLED","1");
+ vi.stubEnv("FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED","1");
+ vi.stubEnv("FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED","1");
+ try {
+   mountFarmTerraceGridWrites({post} as never,oldRun);
+   expect((await call(handler(),payload)).status).toBe(404);
+   expect(oldRun).not.toHaveBeenCalled();
+   post.mockClear();
+   mountFarmTerraceGridWrites({post} as never,oldRun,undefined,newer);
+   vi.stubEnv("FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED","0");
+   expect((await call(handler(),payload)).status).toBe(404);
+   expect(newer).not.toHaveBeenCalled();
+   vi.stubEnv("FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED","1");
+   expect(await call(handler(),payload)).toEqual({status:200,data:{status:"ok",damage:80,marks:1}});
+   expect(await call(handler(),payload)).toEqual({status:503,data:{error:"FARM_TERRACE_WRITE_UNAVAILABLE"}});
+   expect(oldRun).not.toHaveBeenCalled();
+ } finally { vi.unstubAllEnvs(); }
 });

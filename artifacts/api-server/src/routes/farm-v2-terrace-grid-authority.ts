@@ -89,30 +89,6 @@ async function damage(sql: TerraceSql, command: Extract<TerraceGridCommand, { op
   return projectDamage(receipt, barrier);
 }
 
-/**
- * 共工神石 needs an external commit authority that owns the barrier and the
- * treasure settlement. Until that provider is installed the transaction answers
- * `authority_unavailable` and the route stays closed.
- */
-async function gonggong(sql: TerraceSql, command: Extract<TerraceGridCommand, { operation: "gonggong" }>) {
-  const { actorId, teamId, week, requestId } = command;
-  const { rows } = await sql(
-    `select case when c.week_key <> $4::date then jsonb_build_object('status','stale_week')
-                 else farm_v2_terrace.gonggong_commit_at($1::uuid,$2::uuid,$3::uuid,$4::date,now()) end as receipt
-       from farm_v2_terrace.clock_at(now()) c`,
-    [teamId, actorId, requestId, week],
-  );
-  const receipt = receiptOf(rows);
-  if (!receipt) return { status: "unconfirmed" };
-  const status = String(receipt.status);
-  if (status === "ok") {
-    return { status: "ok", damage: int(receipt.damage), marks: int(receipt.marks), barrier_left: int(receipt.barrier_left) };
-  }
-  if (status === "daily_limit") return { status: "daily_limit" };
-  if (status === "closed" || status === "weekly_closed" || status === "not_open") return { status: "closed" };
-  return { status: "unconfirmed" };
-}
-
 /** Compatibility-only scheduler entry; held closed until the native worker is integrated. */
 export async function runAutoDaily(
   _sql: TerraceSql,
@@ -139,6 +115,6 @@ export function createTerraceGridAuthority(sql: TerraceSql) {
     if (command.operation === "tap") return { status: "unconfirmed" }; // awaiting the native atomic strike
     if (command.operation === "talisman") return activate(sql, command);
     if (command.operation === "damage") return damage(sql, command);
-    return gonggong(sql, command);
+    return { status: "unconfirmed" }; // 共工神石 requires its separately attested native writer.
   };
 }

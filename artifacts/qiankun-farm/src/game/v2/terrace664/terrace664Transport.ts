@@ -83,7 +83,6 @@ export type TerraceGonggongOutcome = {
   status: "ok" | "daily_limit" | "closed" | "unconfirmed";
   damage: number;
   marks: number;
-  barrierLeft: number;
 };
 
 export type TerraceBoardsSnapshot = {
@@ -321,12 +320,11 @@ export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {
   const source = object(value);
   const status = text(source.status);
   if (!["ok", "daily_limit", "closed", "unconfirmed"].includes(status)) throw new Error("UNKNOWN_GONGGONG_STATUS");
-  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: 0 };
+  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0 };
   return {
     status: "ok",
     damage: count(source.damage),
     marks: count(source.marks),
-    barrierLeft: count(source.barrier_left),
   };
 }
 
