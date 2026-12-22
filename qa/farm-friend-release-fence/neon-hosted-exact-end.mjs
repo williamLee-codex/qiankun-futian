@@ -29,6 +29,7 @@ const sql={
 };
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/, short=/^[A-Za-z0-9._:-]{1,120}$/;
 const hash=/^[a-f0-9]{64}$/;
+const qaSignerFingerprint="040ca7584e49adaed858e73d853731847d38ac2a92a4d3b3bf485b9582a8bcaf";
 const fail=()=>{throw Error("FARM_HOSTED_QA_REFUSED")};
 const same=(x,y)=>x&&keys.every(k=>x[k]===y[k]);
 const ordered=(x)=>keys.map(k=>x[k]);
@@ -39,15 +40,22 @@ function plan(input){
  const pins=input?.pins;
  if(input?.purpose!=="hosted-friend-qa-exact-end"||input.marker!==marker||!short.test(input.approvalRef??"")||
     !short.test(input.caseId??"")||!short.test(input.operator??"")||input.actorId!==actor||
-    !hash.test(pins?.keyId??"")||pins.coreDeployment!==exactIds.core||pins.farmDeployment!==exactIds.farm||
+    pins?.keyId!==qaSignerFingerprint||pins.coreDeployment!==exactIds.core||pins.farmDeployment!==exactIds.farm||
     pins.coreSource!==coreSha||pins.farmSource!==farmSha||
     !Array.isArray(input.approvedTargets)||input.approvedTargets.length!==50||
     input.approvedTargets.some(x=>!id.test(x)||x===input.actorId)||new Set(input.approvedTargets).size!==50)fail();
- const publicKey=createPublicKey({key:Buffer.from(input.publicKeySpkiBase64,"base64"),format:"der",type:"spki"});
+ // The existing native-hold disposition has already passed Farm signature
+ // verification. Only recovery of a hold never saved by Farm needs this key.
+ if(input.publicKeySpkiBase64===undefined||input.publicKeySpkiBase64==="")return null;
+ if(typeof input.publicKeySpkiBase64!=="string"||!/^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/.test(input.publicKeySpkiBase64))fail();
+ const encoded=Buffer.from(input.publicKeySpkiBase64,"base64");
+ if(encoded.length!==44||encoded.toString("base64")!==input.publicKeySpkiBase64)fail();
+ const publicKey=createPublicKey({key:encoded,format:"der",type:"spki"});
  if(publicKey.asymmetricKeyType!=="ed25519"||createHash("sha256").update(publicKey.export({format:"der",type:"spki"})).digest("hex")!==pins.keyId)fail();
  return publicKey;
 }
-function verifyEntry(x,scope){
+function verifyEntry(x,scope,publicKey){
+ if(x?.expected==="LOST_BEGIN_NO_WRITE"&&!publicKey)fail();
  if(!x||x.actorId!==scope.actorId||!scope.approvedTargets.includes(x.targetId)||
     ![x.operationId,x.targetOperationId,x.parentId].every(t=>id.test(t??""))||x.operationId===x.targetOperationId||
     !Number.isSafeInteger(x.dayStart)||x.dayStart!==day(Date.now())||
@@ -84,6 +92,8 @@ async function attest(n,pool){
  if(v?.role!==roles[n]||v.db!==n+"_friend_trade_qa"||v.scoped!==true||v.allowed!==true)fail();
 }
 async function recoverScoped(scope,entry,publicKey,pools,ready){
+ verifyEntry(entry,scope,publicKey);
+ const recoverLost=entry.expected==="LOST_BEGIN_NO_WRITE"&&!!publicKey;
  let verifiedFarmDigest;
  const matchedExpiry=await ready();
  if(!matchedExpiry)fail();
@@ -96,7 +106,7 @@ async function recoverScoped(scope,entry,publicKey,pools,ready){
     await c.query("BEGIN");
     const out=await c.query(q,args);
     const actual=out.rows[0]?.disposition;
-    if(entry.expected==="LOST_BEGIN_NO_WRITE"){
+    if(recoverLost){
      if(actual!==null)fail();
     } else {
      if(!same(actual,entry)||actual.outcome!==entry.expected||!hash.test(actual.heldDigest)||
@@ -107,18 +117,18 @@ async function recoverScoped(scope,entry,publicKey,pools,ready){
     checkWindow(scope);await c.query("COMMIT");return out;
    }catch(e){await c.query("ROLLBACK").catch(()=>{});throw e;}finally{c.release();}
   }
-  if(q===sql.lostFence && entry.expected==="LOST_BEGIN_NO_WRITE"&&eq(args.slice(0,8),ordered(entry))&&hash.test(args[8])){
+  if(q===sql.lostFence && recoverLost&&eq(args.slice(0,8),ordered(entry))&&hash.test(args[8])){
    const out=await pools.farm.query(q,args);
    if(out.rows[0]?.fenced===true)verifiedFarmDigest=args[8];
    return out;
   }
-  if(q===(entry.expected==="LOST_BEGIN_NO_WRITE"?sql.lostEnd:sql.farmEnd)&&verifiedFarmDigest&&
+  if(q===(recoverLost?sql.lostEnd:sql.farmEnd)&&verifiedFarmDigest&&
      eq(args,[entry.operationId,entry.targetOperationId,verifiedFarmDigest]))return pools.farm.query(q,args);
   fail();
  };
  const coreQuery=async(q,args)=>{
   checkWindow(scope);
-  if(q===sql.coreEscrow&&entry.expected==="LOST_BEGIN_NO_WRITE"&&eq(args,[entry.operationId])){
+  if(q===sql.coreEscrow&&recoverLost&&eq(args,[entry.operationId])){
    const out=await pools.core.query(q,args);
    if(!same(out.rows[0]?.escrow,entry))fail();
    return out;
@@ -129,7 +139,7 @@ async function recoverScoped(scope,entry,publicKey,pools,ready){
  const result=await recoverProductionFriendPair({operationId:entry.operationId,
   caseId:scope.caseId,operator:scope.operator,evidence:entry.evidenceRef},
   {core:{query:coreQuery},farm:{query:farmQuery},verifyOperatorRuntime:ready,
-   lostBegin:{publicKey,pins:scope.pins},audit:async row=>{
+   ...(recoverLost?{lostBegin:{publicKey,pins:scope.pins}}:{}),audit:async row=>{
     // No signed authorization, player fields, DSN, driver messages or receipt body.
     console.log(JSON.stringify({operationId:row.operationId,phase:row.phase,...(row.outcome?{outcome:row.outcome}:{})}));
    }});
@@ -150,10 +160,11 @@ try {
   checkWindow(scope);
   let entries;
   if(mode==="recover"){
+   phase="operation-scope-check";
    entries=JSON.parse(fs.readFileSync(itemPath==="-"?0:itemPath,"utf8"));
    if(!Array.isArray(entries)||entries.length<1||entries.length>100||
       new Set(entries.flatMap(x=>[x.operationId,x.targetOperationId])).size!==entries.length*2)fail();
-   entries.forEach(e=>verifyEntry(e,scope));
+   entries.forEach(e=>verifyEntry(e,scope,publicKey));
   }
   phase="operator-scope-check";
   const dsns=Object.fromEntries(Object.keys(roles).map(n=>[n,connection(n)]));
