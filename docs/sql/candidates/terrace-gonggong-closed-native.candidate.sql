@@ -34,7 +34,7 @@ END $permit$;
 CREATE FUNCTION farm_v2_terrace.resolve_gonggong_commit_authority_v1(p_actor uuid,p_key text,p_team uuid,p_week date,p_at timestamptz)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $proof$
 DECLARE c record; ids uuid[]; q bigint; joined timestamptz; access_ jsonb; pets jsonb; friends int;
- base int; mark_ jsonb; chest jsonb; display_ jsonb; extra int;
+ base int; mark_ jsonb; chest jsonb; extra int;
 BEGIN
  SELECT * INTO c FROM farm_v2_terrace.live_clock_v1(p_at);
  IF c.week IS DISTINCT FROM p_week OR c.weekly_closed OR public.farm_v2_identity_active(p_actor) IS NOT TRUE THEN RAISE EXCEPTION 'GONGGONG_SCOPE'; END IF;
@@ -47,12 +47,11 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'GONGGONG_POWER_FACTS_UNVERIFIED'; END IF;
  friends:=farm_v2_terrace.lock_native_strike_friend_count_v1(p_actor,p_team,p_week,p_at);
  base:=farm_v2_terrace.compute_native_base_power_v1(access_,pets,q,friends,random());
- -- T04--T10 are forbidden on layer 13; never consume them. No Ding/mark
- -- stacking policy is established for this layer, so fail closed beforehand.
+ -- Approved layer-13 rule (2026-12-22): 山河社稷圖 and 造化神鼎 do not
+ -- amplify Gonggong. Do not roll or consume these display effects here;
+ -- their authoritative display rows and ordinary terrace behavior are unchanged.
+ -- T04--T10 are forbidden on layer 13; only the native mark resolver is used.
  PERFORM pg_advisory_xact_lock(hashtextextended('terrace-spell-actor-v1:'||p_actor::text||':'||p_week::text,0));
- PERFORM pg_advisory_xact_lock(hashtextextended('farm_v2_terrace/display/'||p_actor::text,0));
- display_:=public.farm_v2_terrace_treasure_effects_at(p_actor,p_at);
- IF display_->'double_damage_chance_bps' IS DISTINCT FROM '0'::jsonb OR display_->'mark_bonus_bps' IS DISTINCT FROM '0'::jsonb THEN RAISE EXCEPTION 'GONGGONG_DISPLAY_RULE_PENDING'; END IF;
  mark_:=farm_v2_terrace.resolve_native_mark_effect_v1(p_actor,p_key,p_team,p_week,'mark',1+floor(random()*5)::int,base,p_at);
  IF mark_->>'primaryKind' IS DISTINCT FROM 'mark' OR jsonb_typeof(mark_->'marks') IS DISTINCT FROM 'number' OR jsonb_typeof(mark_->'extraDamageOnly') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'GONGGONG_MARK_UNVERIFIED'; END IF;
  extra:=(mark_->>'extraDamageOnly')::int;
