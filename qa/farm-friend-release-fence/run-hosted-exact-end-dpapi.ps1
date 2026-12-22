@@ -15,11 +15,12 @@ try {
  $runner=Join-Path $PSScriptRoot 'neon-hosted-exact-end.mjs'
  & $node $runner 'validate-plan' $Manifest
  if($LASTEXITCODE -ne 0){throw 'manifest'}
- $vault='C:Userswilliriend-exact-qa-window-prep-20261222'
+ $vault=Join-Path ([Environment]::GetFolderPath('UserProfile')) 'friend-exact-qa-window-prep-20261222'
  $trust=Join-Path $vault 'windows-server-trust.pem'
- if(!(Test-Path -LiteralPath $trust -PathType Leaf)){throw 'trust'}
+ $credentialEnvelope=Join-Path $vault 'recovery-roles.dpapi'
+ if(!(Test-Path -LiteralPath $trust -PathType Leaf) -or !(Test-Path -LiteralPath $credentialEnvelope -PathType Leaf)){throw 'local-profile'}
  Add-Type -AssemblyName System.Security.Cryptography.ProtectedData
- $bytes=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $vault 'recovery-roles.dpapi')),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+ $bytes=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($credentialEnvelope),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
  $settings=[Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
  if($settings.project -cne 'sweet-rain-50764830' -or $settings.branch -cne 'br-red-pond-bidf0s14' -or
     $settings.host -cne 'ep-round-mouse-bihg7t2g.c-5.ap-southeast-1.aws.neon.tech'){throw 'profile'}
@@ -31,7 +32,7 @@ try {
  $child.ArgumentList.Add($Mode)
  $child.ArgumentList.Add((Resolve-Path -LiteralPath $Manifest).Path)
  if($Mode -eq 'recover'){$child.ArgumentList.Add((Resolve-Path -LiteralPath $Operations).Path)}
- $child.Environment['NODE_EXTRA_CA_CERTS']=$trust
+ $child.Environment['QA_FRIEND_TRUST_PEM_PATH']=$trust
  foreach($side in @('core','farm')){
   $role="farm_v2_friend_release_${side}_operator"
   $value=$settings.roles.PSObject.Properties[$role].Value

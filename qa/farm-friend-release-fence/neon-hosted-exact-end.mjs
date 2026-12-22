@@ -157,9 +157,16 @@ try {
   }
   phase="operator-scope-check";
   const dsns=Object.fromEntries(Object.keys(roles).map(n=>[n,connection(n)]));
-  const {Pool}=createRequire(new URL("../../lib/db/package.json",import.meta.url))("pg");
+  const ownRequire=createRequire(new URL("../../lib/db/package.json",import.meta.url));
+  // Reuse the existing local Farm checkout with the lockfile's pg, not a new install.
+  const fallback=createRequire("C:/Users/willi/farm-664-custom-qa-release-20261217/package.json");
+  let load=ownRequire;try{load.resolve("pg/package.json");}catch{load=fallback;}
+  if(load("pg/package.json").version!=="8.22.0")fail();
+  const {Pool}=load("pg");
+  const ca=fs.readFileSync(process.env.QA_FRIEND_TRUST_PEM_PATH,"utf8");
+  if(!ca.includes("-----BEGIN CERTIFICATE-----"))fail();
   for(const [n,connectionString] of Object.entries(dsns)){
-   pools[n]=new Pool({connectionString,ssl:{rejectUnauthorized:true},max:1,connectionTimeoutMillis:5000,query_timeout:5000,
+   pools[n]=new Pool({connectionString,ssl:{ca,rejectUnauthorized:true,servername:host},max:1,connectionTimeoutMillis:5000,query_timeout:5000,
     application_name:"farm-friend-hosted-qa-exact-recovery"});
   }
   const ready=async()=>{checkWindow(scope); await Promise.all(Object.keys(roles).map(n=>attest(n,pools[n])));return true;};
