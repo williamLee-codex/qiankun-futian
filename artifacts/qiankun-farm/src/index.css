@@ -1990,7 +1990,24 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 @media(max-width:600px){.farm-v2-item-dialog{width:min(360px,94vw)!important;padding:14px!important;}}
 
 /* 獨立懸浮層：不受場景容器的 transform／filter／contain 影響。 */
-.farm-v2-hud-layer{position:fixed;inset:0;pointer-events:none;z-index:40;}
+.farm-v2-hud-layer {
+  --farm-hud-edge: 16px;
+  --farm-hud-left: calc(max(var(--farm-hud-scene-left, 0px), env(safe-area-inset-left, 0px)) + var(--farm-hud-edge));
+  --farm-hud-right: calc(max(var(--farm-hud-scene-right, 0px), env(safe-area-inset-right, 0px)) + var(--farm-hud-edge));
+  --farm-hud-top: calc(max(var(--farm-hud-scene-top, 0px), env(safe-area-inset-top, 0px)) + var(--farm-hud-edge));
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.farm-v2-hud-layer > :is(.farm-v2-coin-hud, .farm-v2-corner-tools) {
+  position: absolute;
+  top: var(--farm-hud-top) !important;
+}
+.farm-v2-hud-layer > .farm-v2-coin-hud { left: var(--farm-hud-left); }
+.farm-v2-hud-layer > .farm-v2-corner-tools { right: var(--farm-hud-right) !important; }
+.farm-v2-coin-hud__amount { display: grid; justify-items: center; line-height: 1.15; }
+.farm-v2-coin-hud__caption { color: #f4dda2; font-size: 10px; text-shadow: 0 1px 2px #2a1536; white-space: nowrap; }
 .farm-v2-hud-layer > *{pointer-events:auto;}
 .farm-v2-hud-layer .farm-v2-coin-hud{pointer-events:none;}
 /* Three interactive columns in the detached HUD, without changing artwork. */

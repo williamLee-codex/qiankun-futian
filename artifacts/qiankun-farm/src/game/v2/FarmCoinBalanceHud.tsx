@@ -36,7 +36,10 @@ export function FarmCoinBalanceHud({ read, refreshKey }: { read?: FarmCoinHudRea
   return (
     <div className="farm-v2-coin-hud" role="status" aria-label={ready ? `福田金幣餘額 ${balance}` : "福田金幣餘額讀取中"}>
       <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/reward-coins.webp`} alt="" draggable={false} />
-      <span className="farm-v2-coin-hud__value">{ready ? balance.toLocaleString("zh-TW") : "—"}</span>
+      <div className="farm-v2-coin-hud__amount">
+        <span className="farm-v2-coin-hud__value">{ready ? balance.toLocaleString("zh-TW") : "—"}</span>
+        <span className="farm-v2-coin-hud__caption" aria-hidden="true">福田金幣</span>
+      </div>
       {!ready && <span className="sr-only">福田金幣：—</span>}
     </div>
   );
