@@ -42,7 +42,7 @@ BEGIN
  IF p_actor IS NULL OR p_parent IS NULL OR p_kind NOT IN('ASSIST','BORROW') OR p_verb NOT IN('read','open','checkpoint','seal')
  THEN RETURN NULL; END IF;
  PERFORM 1 FROM farm_v2_friend_batch_release.activation WHERE singleton AND enabled FOR SHARE;
- IF NOT FOUND THEN RETURN NULL; END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FARM_FRIEND_BATCH_DISABLED'; END IF;
  IF p_verb='open' THEN
    IF jsonb_typeof(p_value) IS DISTINCT FROM 'object' OR p_value->>'actorId' IS DISTINCT FROM p_actor::text
     OR p_value->>'requestId' IS DISTINCT FROM p_parent::text OR coalesce(p_value->>'kind','BORROW') IS DISTINCT FROM p_kind

@@ -93,7 +93,7 @@ export async function runFarmV2FriendBatchRelease(input:Readonly<Input>) {
     seal:async(_a,_r,receipt)=>(await journalRPC("seal",receipt)).receipt};
   const saved=await journal.read(input.actorId,input.requestId);
   if(input.mode==="receipt"){
-    if(!saved)return {status:404,body:{error:"FRIEND_BATCH_RECEIPT_NOT_FOUND"}};
+    if(!saved)return {status:404,body:{error:"FRIEND_BATCH_RECEIPT_NOT_FOUND",batchReady:true}};
     if(saved.receipt) return safe(saved.receipt);
     const {successful,skipped}=saved.progress??{successful:0,skipped:0};
     return safe({status:"pending",successful,skipped,pending:saved.plan.targets.length-successful-skipped});
