@@ -47,7 +47,7 @@ test("UI requires server check plus correct thresholds and leaves cave on read-o
 });
 
 test("257b production client reuses its verified session owner and rejects a different origin before journaling",()=>{
- const client=fs.readFileSync(dir+"farmV2ApiClient.ts","utf8");
+ const client=fs.readFileSync(dir+"farmV2ApiClient.ts","utf8").replace(/\r\n/g,"\n");
  assert.match(client,/restorePendingRequests\(result\.userId\)/);
  assert.match(client,/pendingOwner = userId/);
  assert.match(client,/FARM_FRIEND_BATCH_ORIGIN_MISMATCH[^\n]+\n\s*await session\(\);\n\s*if \(!pendingOwner\)/);
