@@ -77,3 +77,12 @@ export function starRows(sequence: StarKind[], perRow = STARS_PER_ROW): StarKind
   for (let index = 0; index < sequence.length; index += perRow) rows.push(sequence.slice(index, index + perRow));
   return rows;
 }
+
+/**
+ * 累積全勤次數的唯一來源。completedCycles 是已結束週期數，
+ * 週期即使沒有 30/30 也會結束，因此不得用於品階。
+ */
+export function perfectBadgeCount(progress: { perfectBadges?: number | null } | null | undefined): number | null {
+  const value = progress?.perfectBadges;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}

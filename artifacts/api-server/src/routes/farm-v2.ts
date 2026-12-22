@@ -1212,13 +1212,34 @@ router.post("/farm/v2/activity/inspect", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+/**
+ * 累積全勤次數以既有 farm_v2_signin_perfect_badges 的領取紀錄為準，
+ * 不新增資料表、不重算歷史獎勵；讀不到就回 null，前端不顯示品階。
+ */
+async function readPerfectBadgeCount(userId: string): Promise<number | null> {
+  try {
+    const counted = await pool.query(
+      "select count(*)::int as count from public.farm_v2_signin_perfect_badges where user_id=$1",
+      [userId],
+    );
+    const value = counted.rows[0]?.count;
+    return Number.isInteger(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 router.get("/farm/v2/signin", async (_req, res, next) => {
   try {
+    const userId = String(res.locals.authenticatedUserId);
     const result = await pool.query(
       "select farm_v2_rewards.signin($1,'status',null) as result",
-      [String(res.locals.authenticatedUserId)],
+      [userId],
     );
     const data = result.rows[0]?.result ?? { status: "not_initialized" };
+    if (data?.progress && typeof data.progress === "object") {
+      data.progress.perfectBadges = await readPerfectBadgeCount(userId);
+    }
     res.setHeader("Cache-Control", "no-store");
     res.status(data.status === "ready" ? 200 : 409).json(data);
   } catch (error) { next(error); }

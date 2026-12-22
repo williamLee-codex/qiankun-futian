@@ -50,6 +50,7 @@ import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { isClaimableToday } from "./signInClaimableDay";
 import { useHeaderOffset } from "./useHeaderOffset";
 import { FarmCoinBalanceHud } from "./FarmCoinBalanceHud";
+import { FarmHudLayer } from "./FarmHudLayer";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
@@ -935,7 +936,8 @@ export function FarmV2AuthenticatedView(props: {
           openPanel("護陣");
         }}
       />
-      <FarmCoinBalanceHud read={readWallet} refreshKey={data} />
+      <FarmHudLayer>
+      <FarmCoinBalanceHud read={readWallet} refreshKey={[data, signInData]} />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /></button>
         <button type="button" className="farm-v2-bag-launcher" aria-label="開啟乾坤寶囊" title="乾坤寶囊" disabled={busy||loading} onClick={()=>openPanel("乾坤寶囊")}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/qiankun-bag.webp`} alt="乾坤寶囊" /></button>
@@ -949,6 +951,7 @@ export function FarmV2AuthenticatedView(props: {
           {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
+      </FarmHudLayer>
       <FarmSceneQuickActions plots={data.plots} busy={busy || loading} onAction={action => void runQuick(action)} />
       </div>
       {friendRetries}
@@ -1182,7 +1185,7 @@ export function FarmV2AuthenticatedView(props: {
         plots={data.plots} chaosPending={chaosPending} ordinaryChaosDelivery={ordinaryChaosDelivery}
         farmerReceipt={data.farmerHarvestNotice}
         claimChaos={() => { if (ordinaryChaosDelivery === "legacy") void execute("claimChaos", 6); }}
-        sharedInboxHref={sharedInboxHref}
+        sharedInboxHref={sharedInboxHref === "/inbox" ? "/inbox" : undefined}
         count={plot => data.seedInventory[plot.cropId] ?? 0}
         quantity={id => cultivationPacks[id] ?? 1}
         setQuantity={(id, n) => setCultivationPacks(current => ({ ...current, [id]: n }))}

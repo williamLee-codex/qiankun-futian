@@ -1998,3 +1998,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 .farm-v2-item-dialog__confirm{background:linear-gradient(180deg,#7b4fb5,#5a2f8f);color:#ffe9a8;}
 .farm-v2-item-dialog__actions button:disabled{opacity:.55;cursor:default;}
 @media(max-width:600px){.farm-v2-item-dialog{width:min(360px,94vw)!important;padding:14px!important;}}
+
+/* 獨立懸浮層：不受場景容器的 transform／filter／contain 影響。 */
+.farm-v2-hud-layer{position:fixed;inset:0;pointer-events:none;z-index:40;}
+.farm-v2-hud-layer > *{pointer-events:auto;}
+.farm-v2-hud-layer .farm-v2-coin-hud{pointer-events:none;}

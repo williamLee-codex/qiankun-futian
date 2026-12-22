@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceBadge, starRows, starSequence, APPEARANCE_CAP } from "./attendanceBadge";
+import { attendanceBadge, starRows, starSequence, APPEARANCE_CAP, perfectBadgeCount } from "./attendanceBadge";
 
 const tierAt = (n: number) => attendanceBadge(n)?.tier;
 
@@ -68,5 +68,15 @@ describe("星級排列", () => {
     expect(starRows(starSequence(attendanceBadge(99)))).toHaveLength(2);
     expect(starRows(starSequence(attendanceBadge(14)))).toHaveLength(1);
     expect(starRows([])).toEqual([]);
+  });
+});
+
+describe("累積全勤來源", () => {
+  it("uses perfectBadges and ignores the finished-cycle counter", () => {
+    expect(perfectBadgeCount({ perfectBadges: 7 })).toBe(7);
+    expect(perfectBadgeCount({ perfectBadges: 0 })).toBe(0);
+    // 已結束 40 個週期但沒有全勤紀錄：不得顯示任何品階。
+    expect(perfectBadgeCount({ perfectBadges: undefined } as never)).toBeNull();
+    expect(attendanceBadge(perfectBadgeCount({ perfectBadges: null }))).toBeNull();
   });
 });
