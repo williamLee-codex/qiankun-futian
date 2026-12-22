@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {execFileSync} from "node:child_process";
+import {pathToFileURL} from "node:url";
+const {PGlite}=await import(pathToFileURL(process.env.PGLITE_MODULE));
+const db=new PGlite();
+const read=file=>fs.readFileSync(new URL("../../docs/sql/candidates/"+file,import.meta.url),"utf8");
+const uid=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const day=Math.floor((Date.now()+10800000)/86400000)*86400000-10800000;
+const child="farm-assist-all:"+day+":"+uid(6);
+const args=[uid(1),uid(2),uid(3),child,"ASSIST",day,uid(4),uid(5)];
+try {
+ const original=fs.readFileSync(new URL("candidate-proof.mjs",import.meta.url),"utf8");
+ const setup=/await db\.exec\(\x60([\s\S]+?)\x60\);/.exec(original);
+ assert.ok(setup,"reference fixture schema");
+ await db.exec(setup[1]);
+ await db.exec(execFileSync("git", ["show","HEAD:artifacts/api-server/scripts/dev/platform-fixtures/supabase/migrations/0131_farm_v2_friend_operation_barrier.sql"],{encoding:"utf8"}));
+ await db.exec(`
+ create table public.farm_v2_mutation(user_id text,request_id text,action text,transaction_state text,response jsonb);
+ create table public.farm_v2_authorization_attempt(id uuid,user_id text,request_id text,action text,state text,settled_at timestamptz,core_settled_at timestamptz);
+ set farm_v2.friend_core_fence_release_install='reviewed-candidate';
+ set farm_v2.friend_asset_fence_install='reviewed-candidate';
+ set farm_v2.friend_batch_end_install='reviewed-candidate';`);
+ for(const file of ["core-farm-friend-release-fence.candidate.sql","farm-friend-held-receipt-fence.candidate.sql",
+  "core-farm-friend-release-end.candidate.sql","farm-friend-held-exact-end.candidate.sql"]) await db.exec(read(file));
+ for(const [u] of [[uid(1)],[uid(2)]]) await db.query("insert into auth.users(id) values ($1)",[u]);
+ await db.query("insert into public.farm_v2_paid_operations values($1,'OPEN'),($2,'OPEN')",args.slice(6));
+ await db.query("insert into public.farm_v2_friend_operations(id,target_operation_id,actor_id,target_id,request_id,kind,state) values($1,$2,$3,$4,$5,$6,'OPEN')",[args[6],args[7],args[0],args[1],args[3],args[4]]);
+ await db.query("insert into farm_core_friend_fence_release.claims values($1,$2,$3,30)",[args[6],args[2],day]);
+ await db.query("insert into public.farm_v2_authorization_attempt values($1,$2,$5,'FRIEND:ASSIST','OPEN',null,null),($3,$4,$5,'FRIEND:ASSIST','OPEN',null,null)",[args[6],args[0],args[7],args[1],child]);
+ const digest="a".repeat(64);
+ await db.query("insert into farm_v2_friend_batch_release.verified_holds values($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10)",[...args,digest,1]);
+ const farm=()=>db.query("select farm_v2_friend_batch_release.fence_for_exact_end($1) as x",[args[6]]);
+ const core=params=>db.query("select public.farm_v2_end_friend_batch_release_child($1,$2,$3,$4,$5,$6,$7,$8) as x",params);
+ const mark=hash=>db.query("select farm_v2_friend_batch_release.record_exact_end($1,$2,$3) as x",[args[6],args[7],hash]);
+ await db.exec("set role service_role");
+ await assert.rejects(core(args),/permission denied/);
+ await db.exec("reset role");
+ const p=(await farm()).rows[0].x;
+ assert.equal(p?.outcome,"NO_WRITE","only after durably fencing matching Farm permits");
+ assert.equal((await db.query("select count(*)::int as n from public.farm_v2_authorization_attempt where state='FENCED'")).rows[0].n,2);
+ const wrong=[...args]; wrong[2]=uid(99);
+ assert.equal((await core(wrong)).rows[0].x,null);
+ assert.equal((await core(args)).rows[0].x.settled,true);
+ assert.equal((await core(args)).rows[0].x.settled,true);
+ assert.equal((await mark("b".repeat(64))).rows[0].x,false);
+ assert.equal((await mark(digest)).rows[0].x,true);
+ assert.equal((await mark(digest)).rows[0].x,true);
+ console.log("EXACT_END_SQL_PASS: no service grant, both Farm fences before no-write, wrong parent/digest denied, exact paired End and marking replay");
+} finally { await db.close(); }

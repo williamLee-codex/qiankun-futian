@@ -1,0 +1,28 @@
+const assert=require("node:assert/strict"), fs=require("node:fs"), vm=require("node:vm");
+const ts=require(process.env.CORE_PROOF_TS);
+const path="artifacts/api-server/src/routes/farm-v2-friend-batch-release.ts";
+const code=ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+assert.deepEqual(code.diagnostics,[]);
+const exportsRoute={},env={};
+vm.runInNewContext(code.outputText,{exports:exportsRoute,process:{env}});
+const map={};const router={all:(url,method)=>map[url]=method};
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+let calls=0;
+const res=(locals={})=>({locals,result:null,setHeader(){},status(code){this.code=code;return this;},json(body){this.result=body}});
+const req={method:"POST",get:()=>id(2),body:{},query:{}};
+(async()=>{
+ exportsRoute.mountFarmV2FriendBatchRelease(router);
+ env.FARM_V2_FRIEND_BATCH_RELEASE_ENABLED="1";
+ const p="/farm/v2/friends/assist-all";
+ let result=res();await map[p](req,result);assert.equal(result.code,404);
+ exportsRoute.mountFarmV2FriendBatchRelease(router,async x=>{calls++;assert.equal(x.actorId,id(1));assert.equal(x.requestId,id(2));return {status:200,body:{ok:true}};});
+ env.FARM_V2_FRIEND_BATCH_RELEASE_ENABLED="0";
+ result=res();await map[p](req,result);assert.equal(result.code,404);
+ env.FARM_V2_FRIEND_BATCH_RELEASE_ENABLED="1";
+ result=res();await map[p](req,result);assert.equal(result.code,401);
+ const loc={authenticatedUserId:id(1),authenticatedAppId:"qiankun-futian",launchToken:"fvs1."+"x".repeat(43)};
+ result=res(loc);await map[p]({...req,body:{actorId:id(3)}},result);assert.equal(result.code,400);
+ result=res(loc);await map[p](req,result);assert.equal(result.code,200);
+ assert.equal(calls,1);
+ console.log("FARM_MOUNT_RELEASE_PASS: missing composer and disabled flag block; verified actor only; competing subject refuses");
+})().catch(e=>{console.error(e);process.exitCode=1});
