@@ -8,8 +8,9 @@ describe("Farm V2 server capability authority", () => {
       friends: { oneClick: false, batch: false },
       talisman: false,
       merit: false,
+      meritDonation: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, manualGrid: false, eventLive: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -52,4 +53,15 @@ it("scopes QA ordinary create before any SQL or payment authority opens", () => 
   expect(readFarmV2Capabilities(env).terrace.teamCreate).toBe(false);
   expect(readFarmV2Capabilities({FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_QA_ACTOR:"*"},qa).terrace.teamCreate).toBe(false);
   expect(readFarmV2Capabilities({FARM_V2_TERRACE_TEAM_ORDINARY_CREATE_ENABLED:"1"},other).terrace.teamCreate).toBe(true);
+});
+
+it("advertises explicit daily Terrace events only when all independent gates are on", () => {
+  const keys=["FARM_V2_TERRACE_GRID_664_ENABLED","FARM_V2_TERRACE_GRID_READ_V1_ENABLED","FARM_V2_TERRACE_NATIVE_EVENT_ENABLED"];
+  for(const missing of keys){
+    const flags=Object.fromEntries(keys.map(key=>[key,key===missing?"0":"1"]));
+    expect(readFarmV2Capabilities(flags).terrace.eventLive).toBe(false);
+  }
+  const flags=Object.fromEntries(keys.map(key=>[key,"1"]));
+  expect(readFarmV2Capabilities(flags).terrace.eventLive).toBe(true);
+  expect(readFarmV2Capabilities(flags).terrace.manualGrid).toBe(false);
 });

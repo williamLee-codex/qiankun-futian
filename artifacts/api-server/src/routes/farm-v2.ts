@@ -1,3 +1,4 @@
+import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { canonicalMountainWorkshop, canonicalMountainWorkshopReady } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
@@ -327,6 +328,55 @@ mountFarmV2MountainRead(router, async owner => {
   return {ownerId:result.ownerId,snapshot:result.snapshot,plantReady};
 });
 router.get("/farm/v2/terrace/hud", createFarmTerraceStageHud(() => process.env.FARM_V2_TERRACE_STAGE_HUD_ENABLED === "1", (sql, params) => pool.query(sql, params)));
+router.post("/farm/v2/terrace/grid/event",(req,res,next)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  if(process.env.FARM_V2_TERRACE_GRID_664_ENABLED!=="1" || process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED!=="1" || process.env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED!=="1"){
+    res.status(404).json({error:"FARM_TERRACE_EVENT_CLOSED"});return;
+  }
+  const body=req.body, scope=body?.scope;
+  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  const id=req.header("x-request-id")??"";
+  if(hasUnexpectedTerraceQuery(req) || !body || Array.isArray(body) ||
+     Object.keys(body).length!==3 || !scope || Array.isArray(scope) || Object.keys(scope).length!==3 ||
+     body.requestId!==id || !/^[A-Za-z0-9._:-]{1,120}$/.test(id) ||
+     typeof body.ambient!=="string" || !/^ambient-0[1-6]$/.test(body.ambient) ||
+     typeof scope.teamId!=="string" || !uuid.test(scope.teamId) ||
+     typeof scope.week!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(scope.week) ||
+     !Number.isInteger(scope.layer) || scope.layer<1 || scope.layer>13){
+    res.status(400).json({error:"FARM_TERRACE_EVENT_INVALID_INTENT"});return;
+  }
+  next();
+},authorizedRoute(async(req,res)=>{
+  const actor=String(res.locals.authenticatedUserId), access=farmAuthorityContext.getStore();
+  if(res.locals.authenticatedAppId!=="qiankun-futian" || !access || access.userId!==actor){
+    res.status(403).json({error:"FARM_TERRACE_EVENT_IDENTITY_REQUIRED"});return;
+  }
+  const {scope,ambient,requestId}=req.body;
+  try {
+    const {rows}=await pool.query(
+      "select farm_v2_terrace.interact_with_authorization_v1($1::uuid,$2::uuid,$3::text,$4::uuid,$5::date,$6::smallint,$7::text) as result",
+      [actor,access.operationId,requestId,scope.teamId,scope.week,scope.layer,ambient]);
+    const value=rows.length===1 ? rows[0].result as Record<string,unknown> : undefined;
+    const remaining=value?.remaining, day=value?.day_key;
+    if(value?.ambient_id===ambient && value.week_key===scope.week && typeof day==="string" &&
+       /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isInteger(remaining) && Number(remaining)>=0 && Number(remaining)<=2) {
+      if(value.status==="none" && value.tier==="none"){
+        res.json({status:"none",remaining});return;
+      }
+      const event=value.event;
+      if(value.status==="ok" && event && typeof event==="object" && !Array.isArray(event) &&
+         verifiedTerraceEventIdentity(event as Record<string,unknown>)){
+        const e=event as Record<string,unknown>;
+        res.json({status:"ok",remaining,event:{event_id:e.event_id,sprite_code:e.sprite_code,at:e.at,tier:e.tier,label:e.label}});return;
+      }
+    }
+    if(value?.status==="identity_required"){res.status(403).json({error:"FARM_TERRACE_EVENT_IDENTITY_REQUIRED"});return;}
+    if(["weekly_closed","wrong_layer","daily_limit"].includes(String(value?.status))){
+      res.status(409).json({error:"FARM_TERRACE_EVENT_NOT_AVAILABLE",status:value?.status});return;
+    }
+  } catch { /* Do not disclose stored rewards or PostgreSQL errors before settlement. */ }
+  res.status(503).json({error:"FARM_TERRACE_EVENT_UNCONFIRMED"});
+}));
 mountFarmTerraceChest(router, pool);
 mountFarmTerraceFruitShop(router, {
   query: (sql, values) => pool.query(sql, values as unknown[]),
