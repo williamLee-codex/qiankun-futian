@@ -1,3 +1,4 @@
+import {releasedFriendBatchThreshold,type ReleasedFriendBatchKind} from "./farmReleasedFriendBatchTransport";
 import {attachReleasedStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
 import {useState,type Ref} from "react";
 import {friendActions, mutualVisitSummary, sliceFriendsPage, type FarmFriendsRosterRow, type FarmFriendsRosterData} from "./friendsRosterModel";
@@ -33,6 +34,8 @@ export interface RosterProps {
   onInvite?:()=>void;
   /** Only wire this to the same released 仙緣活躍榜 used by 天道榜冊. */
   onOpenSocialRanking?:()=>void;
+  batchChecks?:Partial<Record<ReleasedFriendBatchKind,{ready:boolean;saved:boolean}>>;
+  onBatch?:(kind:ReleasedFriendBatchKind)=>void;
 }
 
 const safeLocalImage=(path:string|null|undefined) =>
@@ -124,6 +127,20 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
     <label className="farm-friend-search"><span className="sr-only">搜尋仙友</span><input value={props.query} placeholder="搜尋仙友" type="search" onChange={e=>props.onSearch(e.currentTarget.value)}/></label>
     <button className="farm-friends-invite farm-friends-hit" type="button" disabled={busy||!data.invitationEnabled||!props.onInvite} aria-label="一鍵邀請來訪" onClick={props.onInvite}/>
     <button className="farm-friends-refresh farm-friends-hit" type="button" disabled={busy} aria-label="重新讀取" onClick={props.onRefresh}/>
+    {props.onBatch&&(["ASSIST","BORROW"] as const).some(kind=>props.batchChecks?.[kind]?.ready===true)&&
+      <div className="farm-friends-batch" aria-label="好友批次操作">
+        {(["ASSIST","BORROW"] as const).map(kind=>{
+          const gate=props.batchChecks?.[kind];
+          const min=releasedFriendBatchThreshold[kind];
+          const allowed=props.statsVerified!==false&&data.friends.length>=min;
+          const label=kind==="ASSIST"?"一鍵協助收成":"一鍵借運";
+          return <button key={kind} type="button" data-friend-batch={kind}
+            disabled={busy||gate?.ready!==true||(!allowed&&!gate.saved)}
+            onClick={()=>props.onBatch?.(kind)}>
+            {label}{gate?.saved?" · 查核":allowed?"":(" · "+min+" 位解鎖")}
+          </button>;
+        })}
+      </div>}
     {mode==="desktop" ? <table className="farm-friends-table farm-friends-rows" aria-label="仙友名冊">
       <thead className="sr-only"><tr>{headings.map((name)=><th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{slots(page.slots).map(i=>{

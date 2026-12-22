@@ -7,12 +7,13 @@ import {emptyReleasedFriends,readReleasedFriendsData} from "./farmReleasedFriend
 import {sliceFriendsPage,type FarmFriendsRosterData} from "./friendsRosterModel";
 import {readReleasedRosterStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
 import type {FarmV2PublicCave} from "./publicCave";
+import {releasedFriendBatchThreshold,type ReleasedFriendBatchJournal,type ReleasedFriendBatchKind} from "./farmReleasedFriendBatchTransport";
 import "./farmFriendsReleasedEntry.css";
 
-type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void};
+type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;refreshAssets?:()=>Promise<boolean>};
 type Visit={id:string;scene:FarmV2PublicCave};
 const preview="(min-width:768px)";
-export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose}:Props){
+export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,refreshAssets}:Props){
  const room=useRef<HTMLDialogElement>(null);
  const list=useRef<HTMLElement>(null);
  const mounted=useRef(false);
@@ -20,6 +21,9 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose}
  const [mobile,device]=useState(()=>typeof window!=="undefined"&&!matchMedia(preview).matches);
  const [generation,refresh]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState("");
  const [roster,setRoster]=useState<{g:number;data:FarmFriendsRosterData|null}|null>(null);
+ const sending=useRef(false);
+ const [batchBusy,setBatchBusy]=useState(false);
+ const [batchChecks,setBatchChecks]=useState<Partial<Record<ReleasedFriendBatchKind,{ready:boolean;saved:boolean}>>>({});
  const [cave,setCave]=useState<Visit|null>(null);
  const [loadingCave,setLoadingCave]=useState(false), [notice,setNotice]=useState("");
  const settled=roster?.g===generation, data=settled?roster.data:null;
@@ -73,7 +77,37 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose}
    if(mounted.current&&attempt.current===request){visiting.current=false;setLoadingCave(false);}
   }
  }
+ useEffect(()=>{
+  let live=true;
+  setBatchChecks({});
+  if(!batch||!data||cave)return;
+  for(const kind of ["ASSIST","BORROW"] as const)void batch.inspect(kind).then(({requestId,result})=>{
+    if(live)setBatchChecks(current=>({...current,[kind]:{ready:result.status!=="unavailable",saved:requestId!==null}}));
+  },()=>{});
+  return()=>{live=false;};
+ },[batch,data,cave]);
+ async function applyBatch(kind:ReleasedFriendBatchKind){
+  if(!batch||!data||batchChecks[kind]?.ready!==true||sending.current||visiting.current)return;
+  const eligible=data.friends.length>=releasedFriendBatchThreshold[kind];
+  if(!eligible&&!batchChecks[kind]?.saved)return;
+  const label=kind==="ASSIST"?"一鍵協助收成":"一鍵借運";
+  if(eligible&&!window.confirm(batchChecks[kind]?.saved?"確認續辦原本的批次交易？":"確認執行"+label+"？"))return;
+  sending.current=true;setBatchBusy(true);
+  try {
+   const {requestId,result}=await (eligible?batch.submit(kind):batch.inspect(kind));
+   if(result.status==="complete"||result.status==="expired"){
+    // Preserve the same pending intent until the authoritative assets refresh.
+    const refreshed=await refreshAssets?.().catch(()=>false);
+    if(refreshed&&requestId)await batch.acknowledge(kind,requestId);
+    if(mounted.current)setNotice(result.status==="complete"
+      ? "已確認："+result.successful+" 完成、"+result.skipped+" 略過。"+(refreshed?"":"資產顯示待重新整理。")
+      : "此批次已逾期。");
+   }else if(mounted.current)setNotice("批次結果尚未確認；請從原交易查核，不會另外送出一筆。");
+  }catch{if(mounted.current)setNotice("目前無法確認結果，請稍後以原交易查核。");}
+  finally{sending.current=false;if(mounted.current){setBatchBusy(false);refresh(n=>n+1);}}
+ }
  function back(){
+  if(sending.current)return;
   if(cave){returnTo.current=cave.id;setCave(null);return;}
   attempt.current++;onClose();
  }
@@ -88,7 +122,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
    </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"}
    verifiedStatusById={status?.key===statusKey?status.value:undefined}
-   query={query} page={page} busy={!settled||loadingCave} statsVerified={!!data} statusMessage={message}
+   query={query} page={page} busy={!settled||loadingCave||batchBusy} batchChecks={data?batchChecks:undefined} onBatch={applyBatch} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}
    onPage={setPage} onSearch={value=>{setPage(1);setQuery(value);}}
    onRefresh={()=>{setNotice("");refresh(n=>n+1);}}/>}

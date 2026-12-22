@@ -1,4 +1,4 @@
-import { makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
+import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
 import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
@@ -583,7 +583,7 @@ export function createFarmV2Api(input: {
       }),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
-    releasedFriendBatch: makeReleasedFriendBatchTransport(async (path, method, requestId) => {
+    releasedFriendBatch: journalReleasedFriendBatch(makeReleasedFriendBatchTransport(async (path, method, requestId) => {
       const token = await session();
       return timedFetch(path, {
         method, headers: { ...authHeader(token), "x-request-id": requestId,
@@ -592,7 +592,16 @@ export function createFarmV2Api(input: {
         credentials:"same-origin", redirect:"error", cache:"no-store",
         signal:AbortSignal.timeout(15_000),
       });
-    }),
+    }),async kind=>{
+      // Same verified, same-origin session scope as ordinary team intents;
+      // persist only a random request ID, never the session or player assets.
+      await teamJournalKey();
+      return "farm-v2:released-friend-batch:"+normalizedApiBase.toString()+":"+teamUserId+":"+kind;
+    }, {
+      getItem:key=>sessionStorage.getItem(key),
+      setItem:(key,value)=>sessionStorage.setItem(key,value),
+      removeItem:key=>sessionStorage.removeItem(key),
+    },()=>crypto.randomUUID()),
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     readFriendsStatus: (ids:readonly string[]) =>
