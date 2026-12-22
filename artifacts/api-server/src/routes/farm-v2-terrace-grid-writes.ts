@@ -1,5 +1,6 @@
+import { isTerraceEventArtCode } from "./farm-v2-terrace-event-art-code";
 import type { IRouter, RequestHandler } from "express";
-import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
+import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseDamageOutcome, parseGonggongOutcome, parseStrikeOutcome } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -62,7 +63,7 @@ function verifiedReply(value:unknown, operation:Operation) {
       const codes=[value.event.sprite_code,value.event.code,value.event.event_code].filter(c=>c!==undefined);
       if((value.event.event_id!==undefined && (typeof value.event.event_id!=="string" || !uuid.test(value.event.event_id))) ||
          (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
-           typeof value.event.tier!=="number" || !eventArtName(value.event.tier,"",codes[0])))) return;
+           typeof value.event.tier!=="number" || !isTerraceEventArtCode(value.event.tier,codes[0])))) return;
     }
     if(operation==="damage" && (!Array.isArray(value.targets) ||
         !value.targets.every(t=>obj(t) && only(t,["slot","damage","barrier_left","cleared"])))) return;

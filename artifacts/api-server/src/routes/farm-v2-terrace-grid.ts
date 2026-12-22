@@ -1,6 +1,7 @@
+import { isTerraceEventArtCode } from "./farm-v2-terrace-event-art-code";
 import type { RequestHandler } from "express";
 import { layerColumns } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Grid";
-import { TERRACE_LAYERS, eventArtName } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
+import { TERRACE_LAYERS } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Spec";
 import { parseTerraceSnapshot } from "../../../qiankun-farm/src/game/v2/terrace664/terrace664Transport";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -44,7 +45,7 @@ export function safeSnapshot(value: unknown, actor: string) {
     const codes=[event.sprite_code,event.code,event.event_code].filter(c=>c!==undefined);
     if((event.event_id!==undefined && (typeof event.event_id!=="string" || !uuid.test(event.event_id))) ||
        (codes.length>0 && (typeof codes[0]!=="string" || codes.some(c=>c!==codes[0]) ||
-          typeof event.tier!=="number" || !eventArtName(event.tier,"",codes[0])))) return false;
+          typeof event.tier!=="number" || !isTerraceEventArtCode(event.tier,codes[0])))) return false;
   }
   const v = parseTerraceSnapshot(raw);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.week) || v.layer < 1 || v.layer > 13 ||
