@@ -23,12 +23,20 @@ describe("左上角福田金幣餘額", () => {
     await waitFor(() => expect(document.querySelector(".farm-v2-coin-hud__value")?.textContent).toBe("0"));
   });
 
-  it("shows nothing until the wallet answers, and never a broken number", async () => {
+  it("shows a dash, never a fake zero, until the wallet answers", async () => {
+    const read = vi.fn(() => new Promise<{ coins: number }>(() => {}));
+    const { container } = render(<FarmCoinBalanceHud read={read} />);
+    expect(container.querySelector(".farm-v2-coin-hud")).not.toBeNull();
+    expect(container.querySelector(".farm-v2-coin-hud__value")?.textContent).toBe("—");
+    expect(container.textContent).toContain("福田金幣：—");
+    expect(container.querySelector(".farm-v2-coin-hud")?.getAttribute("aria-label")).toBe("福田金幣餘額讀取中");
+  });
+
+  it("keeps the dash when the wallet cannot be read", async () => {
     const read = vi.fn(async () => ({ coins: Number.NaN }));
     const { container } = render(<FarmCoinBalanceHud read={read} />);
-    expect(container.querySelector(".farm-v2-coin-hud")).toBeNull();
     await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(container.querySelector(".farm-v2-coin-hud")).toBeNull();
+    expect(container.querySelector(".farm-v2-coin-hud__value")?.textContent).toBe("—");
   });
 
   it("uses the farm coin image", async () => {
