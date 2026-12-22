@@ -13,6 +13,7 @@ DECLARE
  candidate record;
  taps jsonb;
  interactions jsonb;
+ qualification jsonb;
  ran integer := 0;
  skipped integer := 0;
 BEGIN
@@ -41,9 +42,24 @@ BEGIN
    -- after only the first page. An authorized retry resumes from native receipts.
    IF ran+skipped>=32 THEN skipped:=skipped+1; EXIT; END IF;
    BEGIN
-     -- The native tap locks current team, seat, entitlement, opt-in and
-     -- daily scope before mutating. Keep those locks across the interaction
-     -- phase; never perform the latter following an orphaned replay receipt.
+     -- Obtain the current team/seat, entitlement, opt-in and paid-authority
+     -- locks before any interaction write. Both native phases keep these locks.
+     qualification:=farm_v2_terrace.lock_scheduled_auto_paid_qualification_v1(
+       candidate.actor_id,candidate.team_id,candidate.week,candidate.day,candidate.seated_at);
+     IF qualification->>'status' IS DISTINCT FROM 'ok' THEN
+       RAISE EXCEPTION 'TERRACE_AUTO_QUALIFICATION_UNCONFIRMED';
+     END IF;
+
+     interactions:=farm_v2_terrace.commit_paid_auto_interaction_batch_v1(
+       candidate.actor_id,candidate.team_id,candidate.week,candidate.day);
+     IF interactions->>'status' IS DISTINCT FROM 'ok'
+        OR jsonb_typeof(interactions->'initial_remaining') IS DISTINCT FROM 'number'
+        OR coalesce(interactions->>'initial_remaining','') !~ '^[0-3]$'
+        OR (interactions->'initial_remaining') IS DISTINCT FROM (interactions->'applied')
+     THEN RAISE EXCEPTION 'TERRACE_AUTO_INTERACTION_UNCONFIRMED'; END IF;
+
+     -- Do not acknowledge a replayed/orphaned tap receipt. A non-settled tap
+     -- aborts the subtransaction, including any interaction writes above.
      taps:=farm_v2_terrace.commit_paid_auto_tap_batch_v1(
        candidate.actor_id,candidate.team_id,candidate.week,candidate.day);
      IF taps->>'status' IS DISTINCT FROM 'taps_settled'
@@ -54,13 +70,6 @@ BEGIN
        RAISE EXCEPTION 'TERRACE_AUTO_TAPS_UNCONFIRMED';
      END IF;
 
-     interactions:=farm_v2_terrace.commit_paid_auto_interaction_batch_v1(
-       candidate.actor_id,candidate.team_id,candidate.week,candidate.day);
-     IF interactions->>'status' IS DISTINCT FROM 'ok'
-        OR jsonb_typeof(interactions->'initial_remaining') IS DISTINCT FROM 'number'
-        OR coalesce(interactions->>'initial_remaining','') !~ '^[0-3]$'
-        OR (interactions->'initial_remaining') IS DISTINCT FROM (interactions->'applied')
-     THEN RAISE EXCEPTION 'TERRACE_AUTO_INTERACTION_UNCONFIRMED'; END IF;
      ran:=ran+1;
    EXCEPTION WHEN OTHERS THEN
      -- Per-candidate subtransaction rolls back any writes made by either
