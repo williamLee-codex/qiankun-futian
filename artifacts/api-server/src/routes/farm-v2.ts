@@ -1,3 +1,4 @@
+import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { canonicalMountainWorkshop, canonicalMountainWorkshopReady } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
@@ -569,7 +570,7 @@ router.get(
       // pre-reconciliation snapshot.
       const state = await ensureFarmV2PlayerInitialized({ userId });
       res.setHeader("Cache-Control", "no-store");
-      res.json(await withCurrentSpiritStatus(state));
+      res.json({ ...await withCurrentSpiritStatus(state), caveLingyun: computeCaveLingyun(state.player.warehouseState) });
     } catch (error) {
       next(error);
     }
