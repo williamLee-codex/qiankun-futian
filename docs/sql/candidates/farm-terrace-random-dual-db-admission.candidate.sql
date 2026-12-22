@@ -21,7 +21,7 @@ REVOKE ALL ON farm_v2_terrace.random_dual_db_admission_gate_v1 FROM PUBLIC,anon,
 CREATE FUNCTION farm_v2_terrace.reserve_random_dual_db_intent_v1(
  p_operation uuid,p_actor uuid,p_attempt uuid,p_request text,p_week date,p_team uuid,p_captain uuid,p_term timestamptz
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $reserve$
-DECLARE op farm_v2_terrace.random_recovery_v1%ROWTYPE; stamp timestamptz; w record; receipt text; state_ text;
+DECLARE op farm_v2_terrace.random_recovery_v1%ROWTYPE; stamp timestamptz; w record; receipt text; state_ text; identity_ok boolean;
 BEGIN
  IF p_operation IS NULL OR p_actor IS NULL OR p_attempt IS NULL OR p_team IS NULL OR p_captain IS NULL OR p_captain=p_actor
  OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_week IS NULL OR NOT isfinite(p_week)
@@ -46,7 +46,11 @@ BEGIN
  PERFORM FROM farm_v2_terrace.team_weeks_v1 t WHERE (t.week,t.team_id)=(p_week,p_team) FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','not_available'); END IF;
  PERFORM FROM farm_v2_terrace.ordinary_team_identity_v1 i WHERE (i.week,i.team_id)=(p_week,p_team) FOR SHARE;
- IF NOT FOUND THEN RETURN jsonb_build_object('status','not_available'); END IF;
+ IF NOT FOUND THEN
+  IF to_regprocedure('farm_v2_terrace.native_ordinary_team_identity_exists_v1(date,uuid)') IS NULL THEN RETURN jsonb_build_object('status','not_available'); END IF;
+  EXECUTE 'select farm_v2_terrace.native_ordinary_team_identity_exists_v1($1,$2)' INTO identity_ok USING p_week,p_team;
+  IF identity_ok IS NOT TRUE THEN RETURN jsonb_build_object('status','not_available'); END IF;
+ END IF;
  PERFORM FROM farm_v2_terrace.team_seats_v1 c WHERE (c.week,c.team_id,c.role,c.role_ordinal,c.occupant_id,c.seated_at)=(p_week,p_team,'captain',1,p_captain,p_term) FOR SHARE;
  IF NOT FOUND OR public.farm_v2_identity_active(p_captain) IS NOT TRUE THEN RETURN jsonb_build_object('status','not_available'); END IF;
  PERFORM FROM farm_v2_terrace.random_opt_in_v1 o WHERE (o.week,o.team_id,o.captain_id,o.seated_at)=(p_week,p_team,p_captain,p_term) AND o.enabled FOR SHARE;
@@ -76,7 +80,7 @@ REVOKE ALL ON FUNCTION farm_v2_terrace.reserve_random_dual_db_intent_v1(uuid,uui
 CREATE FUNCTION farm_v2_terrace.lock_random_dual_db_seat_v1(p_operation uuid,p_core_receipt text)
 RETURNS TABLE(week date,team_id uuid,actor_id uuid,request_key text,lane smallint,seat_no smallint)
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET lock_timeout='250ms' AS $lock$
-DECLARE op farm_v2_terrace.random_recovery_v1%ROWTYPE; w record; stamp timestamptz; lane_ smallint; seat_ smallint; seats integer; members integer;
+DECLARE op farm_v2_terrace.random_recovery_v1%ROWTYPE; w record; stamp timestamptz; lane_ smallint; seat_ smallint; seats integer; members integer; identity_ok boolean;
 BEGIN
  IF p_operation IS NULL OR p_core_receipt IS NULL OR length(p_core_receipt)>120
  OR current_setting('transaction_isolation')<>'read committed' THEN RETURN; END IF;
@@ -97,7 +101,11 @@ BEGIN
  PERFORM FROM farm_v2_terrace.team_weeks_v1 t WHERE (t.week,t.team_id)=(op.week,op.team_id) FOR UPDATE;
  IF NOT FOUND THEN RETURN; END IF;
  PERFORM FROM farm_v2_terrace.ordinary_team_identity_v1 i WHERE (i.week,i.team_id)=(op.week,op.team_id) FOR SHARE;
- IF NOT FOUND THEN RETURN; END IF;
+ IF NOT FOUND THEN
+  IF to_regprocedure('farm_v2_terrace.native_ordinary_team_identity_exists_v1(date,uuid)') IS NULL THEN RETURN; END IF;
+  EXECUTE 'select farm_v2_terrace.native_ordinary_team_identity_exists_v1($1,$2)' INTO identity_ok USING op.week,op.team_id;
+  IF identity_ok IS NOT TRUE THEN RETURN; END IF;
+ END IF;
  PERFORM FROM farm_v2_terrace.team_seats_v1 c WHERE
   (c.week,c.team_id,c.role,c.role_ordinal,c.occupant_id,c.seated_at)=(op.week,op.team_id,'captain',1,op.captain_id,op.captain_seated_at) FOR SHARE;
  IF NOT FOUND THEN RETURN; END IF;

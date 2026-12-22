@@ -39,10 +39,17 @@ try{
  // Installation order: random is allowed to be added later without invalidating
  // the six existing member/captain continuation receipts.
  await db.exec(read('0013_farm_v2_terrace_native_random_opt_in.candidate.sql'));
- await db.exec(read('0015_farm_v2_terrace_random_recovery.candidate.sql'));
+ await db.exec(read('0015_farm_v2_terrace_random_recovery.candidate.sql'));await db.exec(read('0014_farm_v2_terrace_native_random_roster.candidate.sql'));
  await db.exec("set farm_v2.terrace_random_admission_install='reviewed-candidate';set farm_v2.terrace_random_confirmed_admit_install='reviewed-candidate'");
  await db.exec(read('farm-terrace-random-dual-db-admission.candidate.sql'));await db.exec(read('farm-terrace-native-random-confirmed-admit.candidate.sql'));
  assert.equal(await one("select count(*)::int out from farm_v2_terrace.team_admission_receipts_v1 where admission_kind='ordinary_renewal'"),6);
  const kinds=await one("select pg_get_expr(conbin,conrelid) out from pg_constraint where conrelid='farm_v2_terrace.team_admission_receipts_v1'::regclass and conname='team_admission_receipts_v1_admission_kind_check'");assert.ok(kinds.includes('ordinary_random')&&kinds.includes('ordinary_renewal'));
+ // Real renewed week (origin ordinary identity remains in Dec 7): same-name
+ // immutable snapshot is usable by the newly installed native random selector
+ // and intent reservation without consuming any seat or inventing a friend.
+ await clock(from);const c='22000000-0000-4000-8000-000000000003';await db.query('insert into auth.users values($1)',[c]);await db.exec('update farm_v2_terrace.random_opt_in_gate_v1 set enabled=true;update farm_v2_terrace.random_dual_db_admission_gate_v1 set enabled=true');
+ const oa=await attempt(a,'renewed-random-opt-in','random-opt-in');await runtime();const opt=await one("select farm_v2_terrace.set_random_opt_in_v1($1,$2,'renewed-random-opt-in',$3,$4,$5,true,0) out",[a,oa,t.teamId,from,tenure]);assert.equal(opt.status,'ok');await owner();
+ const candidate=(await db.query('select * from farm_v2_terrace.pick_native_random_candidate_v1($1,$2,false)',[c,from])).rows[0];assert.equal(candidate.team_id,t.teamId);assert.equal(candidate.captain_id,a);assert.equal(candidate.active_count,2);
+ const ra=await attempt(c,'renewed-random-reserve','match'),operation=randomUUID();const reservation=await one('select farm_v2_terrace.reserve_random_dual_db_intent_v1($1,$2,$3,$4,$5,$6,$7,$8) out',[operation,c,ra,'renewed-random-reserve',from,t.teamId,a,tenure]);assert.equal(reservation.status,'reserved_intent');assert.equal(await one('select count(*)::int out from farm_v2_terrace.team_seats_v1 where (week,team_id,occupant_id)=($1,$2,$3)',[from,t.teamId,c]),0);
  console.log('TERRACE_NATIVE_ORDINARY_CONTINUATION_68_58_58_PASS');
 }catch(e){console.error(JSON.stringify({message:e.message,code:e.code,where:e.where,detail:e.detail}));process.exitCode=1;}finally{await db.close();}

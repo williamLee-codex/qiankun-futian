@@ -33,6 +33,19 @@ $evidence$;
 -- fully authorized allocator must recheck every condition under native locks.
 REVOKE ALL ON FUNCTION farm_v2_terrace.random_roster_evidence_v1(uuid,date,timestamptz)
  FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+-- Exact original native identity, or a later immutable weekly snapshot
+-- established by the genuine paid continuation receipt. No name inference.
+CREATE FUNCTION farm_v2_terrace.native_ordinary_team_identity_exists_v1(p_week date,p_team uuid)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $identity$
+DECLARE ok boolean;
+BEGIN
+ IF p_week IS NULL OR p_team IS NULL THEN RETURN false; END IF;
+ IF EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 i WHERE (i.week,i.team_id)=(p_week,p_team)) THEN RETURN true; END IF;
+ IF to_regclass('farm_v2_terrace.weekly_team_identity_v1') IS NULL THEN RETURN false; END IF;
+ EXECUTE 'SELECT EXISTS(SELECT FROM farm_v2_terrace.weekly_team_identity_v1 i WHERE (i.week,i.team_id)=($1,$2) AND i.name_key IS NOT NULL)' INTO ok USING p_week,p_team;
+ RETURN coalesce(ok,false);
+END $identity$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.native_ordinary_team_identity_exists_v1(date,uuid) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 -- Approved 2026-12-13 handoff ordering: active Name Deed teams (1–49),
 -- ordinary teams (2–49), then fewest active members, random among ties.
 -- The trusted caller chooses whether the separately gated Name Deed feature
@@ -53,8 +66,7 @@ BEGIN
   IF p_name_deed_enabled THEN RETURN; END IF;
   RETURN QUERY SELECT r.team_id,r.captain_id,r.captain_seated_at,r.active_count,r.free_seats,false
    FROM farm_v2_terrace.random_roster_evidence_v1(p_actor,p_week,stamp) r
-   JOIN farm_v2_terrace.ordinary_team_identity_v1 i ON (i.week,i.team_id)=(p_week,r.team_id)
-   WHERE r.active_count BETWEEN 2 AND 49
+   WHERE r.active_count BETWEEN 2 AND 49 AND farm_v2_terrace.native_ordinary_team_identity_exists_v1(p_week,r.team_id)
    ORDER BY r.active_count,random() LIMIT 1;
   RETURN;
  END IF;
@@ -63,7 +75,7 @@ BEGIN
   LEFT JOIN LATERAL farm_v2_terrace.read_current_name_deed_v1(r.team_id,p_week,stamp) d
    ON (d.owner_id,d.captain_seated_at)=(r.captain_id,r.captain_seated_at)
   WHERE (p_name_deed_enabled AND d.owner_id IS NOT NULL AND r.active_count BETWEEN 1 AND 49)
-   OR (d.owner_id IS NULL AND r.active_count BETWEEN 2 AND 49 AND EXISTS(SELECT FROM farm_v2_terrace.ordinary_team_identity_v1 i WHERE (i.week,i.team_id)=(p_week,r.team_id)))
+   OR (d.owner_id IS NULL AND r.active_count BETWEEN 2 AND 49 AND farm_v2_terrace.native_ordinary_team_identity_exists_v1(p_week,r.team_id))
   ORDER BY (d.owner_id IS NOT NULL) DESC,r.active_count,random() LIMIT 1;
 END $pick$;
 REVOKE ALL ON FUNCTION farm_v2_terrace.pick_native_random_candidate_v1(uuid,date,boolean)
