@@ -1,6 +1,6 @@
 01cc997120026bb57bd8439ec5354f17b12a53ee34dafa19a13f822c72062afa  config.json
 636d3edef2d2de542ef35fff1d38438a0e5bfa01ea32195ee72b3558cacdf5e9  functions/api/index.func/.vc-config.json
-146dfeac797d3c0672978d80991d12a404c676a250576ecd30ae2a3af886f1c6  functions/api/index.func/api/index.mjs
+eda5afab98e3e1cfa75661bed30e42066bb92b66bc309b3e02baeb6d6f51b3ba  functions/api/index.func/api/index.mjs
 076ec0b6610cb34b493eedf40bae38dfc2861b2851b70ef092169a11ce7a96b3  functions/api/index.func/api/qa-oidc.cjs
 700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7  functions/api/index.func/certs/supabase-prod-ca-2021.crt
 5f0e657eaf5c69aaf9336783070bbfab883a74758705682b0847c080af5ae3d1  functions/api/index.func/dist/index.mjs

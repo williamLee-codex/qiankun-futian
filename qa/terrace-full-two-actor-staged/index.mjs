@@ -29,13 +29,24 @@ export function configuration(env, now=Date.now()) {
   return {core:core.origin,start,end,actors:new Set([BASE_ACTOR,SECOND_ACTOR]),join:true,gridRead:true,mode:env.QA_TERRACE_MODE};
  } catch{return null;}
 }
-export function routeFor(method,url) {
- if(typeof url!=='string'||!url.startsWith('/api/')||url.includes('#')||url.includes('%')) return null;
- const [path,...tail]=url.split('?'); if(tail.length>1)return null;
- const route=routes.get(`${method} ${path}`); if(!route)return null;
- if(tail.length&&tail[0]!==`path=${path.slice(5)}`)return null;
- return route;
+// Vercel's fixed rewrite may expose the original URL, or /api/index with
+// the single path capture. Decode only encoded separators in that capture;
+// do not normalize arbitrary URL paths, escape sequences, or query parameters.
+export function canonicalRoute(method,url) {
+ if(typeof url!=='string'||!url.startsWith('/api/')||url.includes('#')) return null;
+ const [original,...tail]=url.split('?'); if(tail.length>1||original.includes('%'))return null;
+ let path=original;
+ if(tail.length){
+  const capture=/^path=([a-z0-9_-]+(?:(?:\/|%2[fF])[a-z0-9_-]+)*)$/.exec(tail[0]);
+  if(!capture||capture[0]!==tail[0])return null;
+  const target='/api/'+capture[1].replace(/%2f/gi,'/');
+  if(original!=='/api/index'&&original!==target)return null;
+  path=target;
+ }
+ const route=routes.get(`${method} ${path}`);
+ return route?{route,path}:null;
 }
+export function routeFor(method,url) {return canonicalRoute(method,url)?.route??null;}
 // Closed by default. Native SQL independently enforces actual installed authority, control state and permissions; the manifest is an explicit candidate selection, not DB readiness proof.
 export function routeAllowed(route,cfg){return !!cfg&&cfg.mode==='full-two-actor'&&['health','capabilities','grid','tap','create','join'].includes(route);}
 export function actorAllowed(route,actor,cfg){return routeAllowed(route,cfg)&&cfg.actors.has(actor)&&(route!=='create'||actor===BASE_ACTOR)&&(route!=='join'||actor===SECOND_ACTOR);}
@@ -43,7 +54,7 @@ const unavailable=(res,status,error)=>{res.statusCode=status;res.setHeader('Cont
 let native;
 export default async function qaTerraceEntry(req,res){
  const cfg=configuration(e); if(!cfg)return unavailable(res,503,'QA_TERRACE_ENTRY_CLOSED');
- const route=routeFor(req.method,req.url); if(!routeAllowed(route,cfg))return unavailable(res,404,'QA_TERRACE_ROUTE_CLOSED');
+ const selected=canonicalRoute(req.method,req.url), route=selected?.route; if(!routeAllowed(route,cfg))return unavailable(res,404,'QA_TERRACE_ROUTE_CLOSED');
  if(route!=='health') {
   // Only genuine opaque Farm session tokens. Reject conflicting auth header and launch-token alias.
   const header=req.headers.authorization, alias=req.headers['x-launch-token'];
@@ -64,6 +75,7 @@ export default async function qaTerraceEntry(req,res){
   native??=import('../dist/serverless.mjs').then(m=>m.default);
   const app=await native;
   if(!configuration(e))return unavailable(res,503,'QA_TERRACE_ENTRY_CLOSED');
+  req.url=selected.path; // exact whitelisted path only; the rewrite capture is never forwarded as user input.
   return app(req,res); // exact original middleware independently validates token and performs native authority transaction.
  } catch{return unavailable(res,503,'QA_TERRACE_NATIVE_UNAVAILABLE');}
 }
