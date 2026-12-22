@@ -15,7 +15,8 @@
   "exclude": [
     "../qiankun-farm/src/game/v2/**/*.test.ts",
     "../qiankun-farm/src/game/v2/farmAndroidBack.ts",
-    "../qiankun-farm/src/game/v2/useTiangongLayout.ts"
+    "../qiankun-farm/src/game/v2/useTiangongLayout.ts",
+    "../qiankun-farm/src/game/v2/useHeaderOffset.ts"
   ],
   "references": [
     {

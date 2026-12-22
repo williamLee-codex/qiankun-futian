@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FarmItemActionDialog } from "./FarmItemActionDialog";
 import { FARM_V2_LANDS } from "./canonicalLandData";
 import type { FarmRandomEarthPotRedemption } from "./farmV2ApiClient";
 
@@ -47,19 +47,27 @@ export function FarmRandomYellowPotVoucherDialog({ grade = "黃", onClose, onRed
     }
   }
 
-  return <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose(); }}>
-    <DialogContent className="farm-v2-operation-dialog" aria-describedby={undefined}>
-      <DialogTitle>{grade === "地" ? "隨機地級盆栽符" : "隨機黃級盆栽兌換道具"}</DialogTitle>
-      {settled ? <div className="farm-v2-voucher-result">
-        <img src={`${import.meta.env.BASE_URL}images/plants/${settled.species}-${grade === "地" ? 3 : 1}.webp`}
-          width={128} height={192} alt={`${settled.name}${grade}級盆栽`} />
-        <p role="status">已取得：{settled.name}・{grade}級盆栽 ×1</p>
-      </div>
-        : <p>使用 1 張道具，隨機取得六個品種之一的{grade}級盆栽。</p>}
-      {notice && <p role="alert">{notice}</p>}
-      {!settled && !unavailable && <button type="button" onClick={() => void redeem()} disabled={busy}>
-        {busy ? "兌換確認中…" : "確認兌換 1 張"}
-      </button>}
-    </DialogContent>
-  </Dialog>;
+  const itemImage = grade === "地"
+    ? `${import.meta.env.BASE_URL ?? "/"}images/farm/items/random-earth-pot.png`
+    : `${import.meta.env.BASE_URL ?? "/"}images/farm/items/random-yellow-pot.webp`;
+
+  return <FarmItemActionDialog
+    title={grade === "地" ? "隨機地級盆栽符" : "隨機黃級盆栽兌換道具"}
+    image={itemImage}
+    name={grade === "地" ? "隨機地級盆栽符" : "隨機黃級盆栽兌換道具"}
+    held={null}
+    purpose={<p>使用 1 張道具，隨機取得六個品種之一的{grade}級盆栽。</p>}
+    confirmLabel={grade === "地" ? "確認兌換地級盆栽" : "確認兌換黃級盆栽"}
+    busy={busy}
+    disabledReason={unavailable ? "沒有可兌換的道具，未扣除。" : ""}
+    notice={notice}
+    result={settled ? {
+      image: `${import.meta.env.BASE_URL ?? "/"}images/plants/${settled.species}-${grade === "地" ? 3 : 1}.webp`,
+      name: settled.name,
+      grade,
+      quantity: 1,
+    } : null}
+    onCancel={onClose}
+    onConfirm={() => void redeem()}
+  />;
 }

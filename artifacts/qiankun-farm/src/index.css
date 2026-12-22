@@ -1937,7 +1937,7 @@ body {
 
 /* Farm V2 scene tool layout: keep controls inside the artwork, below the platform header. */
 .farm-v2-scene-tools-anchor{position:relative;isolation:isolate;width:100%;}
-.farm-v2-corner-tools{position:absolute;top:clamp(8px,1.2vw,16px);right:clamp(8px,1.2vw,16px);z-index:30;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,.6vw,9px);width:clamp(110px,13vw,164px);align-items:start;}
+.farm-v2-corner-tools{position:fixed;top:calc(var(--farm-header-offset,64px) + env(safe-area-inset-top,0px) + clamp(4px,.8vw,10px));right:calc(env(safe-area-inset-right,0px) + clamp(8px,1.2vw,16px));z-index:40;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,auto);gap:clamp(4px,.6vw,9px);width:clamp(150px,18vw,222px);align-items:start;}
 .farm-v2-corner-tools button{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;left:auto!important;bottom:auto!important;display:flex;align-items:center;justify-content:center;width:100%!important;height:auto!important;min-width:0;aspect-ratio:1;padding:0!important;margin:0!important;border:0;background:transparent;cursor:pointer;}
 .farm-v2-corner-tools button img{display:block;width:100%;height:100%;object-fit:contain;}
 @media(max-width:600px){.farm-v2-corner-tools{width:110px;gap:4px;}}
@@ -1966,3 +1966,40 @@ html, body { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 .panel-modal { scrollbar-width: none; -ms-overflow-style: none; }
 .panel-modal::-webkit-scrollbar { display: none; }
+
+/* 全勤徽章：星星在徽章正上方、水平置中，並預留兩排空間避免版面跳動。 */
+.attendance-badge{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;}
+.attendance-badge__stars{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;}
+.attendance-badge__row{display:flex;align-items:center;justify-content:center;}
+.attendance-badge__star{display:block;object-fit:contain;}
+.attendance-badge__art{display:grid;place-items:center;}
+.attendance-badge__art img{display:block;width:100%;height:100%;object-fit:contain;}
+.attendance-badge__empty{color:#c6d3c9;font-size:20px;line-height:1;}
+.attendance-badge__count{font-size:11px;color:#d8e2da;white-space:nowrap;}
+
+/* 左上角福田金幣餘額：與右上工具同層，位於共用 Header 之下。 */
+.farm-v2-coin-hud{position:fixed;left:calc(env(safe-area-inset-left,0px) + clamp(8px,1.2vw,16px));top:calc(var(--farm-header-offset,64px) + env(safe-area-inset-top,0px) + clamp(4px,.8vw,10px));z-index:40;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:999px;background:rgba(46,26,74,.92);border:1px solid #d9b25a;box-shadow:0 3px 10px rgba(0,0,0,.45);pointer-events:none;}
+.farm-v2-coin-hud img{display:block;width:clamp(20px,2.6vw,26px);height:clamp(20px,2.6vw,26px);object-fit:contain;}
+.farm-v2-coin-hud__value{color:#ffe9a8;font-weight:700;font-size:clamp(13px,1.5vw,16px);font-variant-numeric:tabular-nums;}
+
+/* 道具使用／兌換共用對話框：乾坤福田深紫底、金邊，寬度收斂。 */
+.farm-v2-item-dialog{background:linear-gradient(180deg,#3a2159 0%,#2b1745 100%)!important;border:2px solid #d9b25a!important;border-radius:14px!important;color:#f6ecff!important;width:min(420px,92vw)!important;max-width:92vw!important;max-height:86dvh;overflow:auto;padding:16px!important;gap:8px!important;box-shadow:0 12px 34px rgba(0,0,0,.55);}
+.farm-v2-item-dialog__title{text-align:center;color:#ffe9a8;font-size:16px;margin:0;}
+.farm-v2-item-dialog__hero{display:flex;justify-content:center;align-items:center;min-height:96px;}
+.farm-v2-item-dialog__hero img{display:block;width:auto;height:auto;max-width:128px;max-height:128px;object-fit:contain;}
+.farm-v2-item-dialog__name{text-align:center;font-weight:700;margin:0;color:#fff3d0;}
+.farm-v2-item-dialog__held{text-align:center;margin:0;font-size:13px;color:#d9c9f2;}
+.farm-v2-item-dialog__purpose{font-size:13px;line-height:1.55;color:#e8dcff;}
+.farm-v2-item-dialog__purpose p{margin:0;}
+.farm-v2-item-dialog__warn{color:#ffc9a8;font-size:13px;margin:0;}
+.farm-v2-item-dialog__actions{display:flex;gap:10px;justify-content:center;margin-top:4px;}
+.farm-v2-item-dialog__actions button{min-height:44px;min-width:96px;border-radius:10px;font-weight:700;cursor:pointer;border:1px solid #d9b25a;}
+.farm-v2-item-dialog__cancel{background:transparent;color:#f0e3ff;}
+.farm-v2-item-dialog__confirm{background:linear-gradient(180deg,#7b4fb5,#5a2f8f);color:#ffe9a8;}
+.farm-v2-item-dialog__actions button:disabled{opacity:.55;cursor:default;}
+@media(max-width:600px){.farm-v2-item-dialog{width:min(360px,94vw)!important;padding:14px!important;}}
+
+/* 獨立懸浮層：不受場景容器的 transform／filter／contain 影響。 */
+.farm-v2-hud-layer{position:fixed;inset:0;pointer-events:none;z-index:40;}
+.farm-v2-hud-layer > *{pointer-events:auto;}
+.farm-v2-hud-layer .farm-v2-coin-hud{pointer-events:none;}
