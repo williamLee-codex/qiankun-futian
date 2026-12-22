@@ -1,0 +1,82 @@
+-- Private purchase component. No finalized Harmony producer, routing, or grants.
+BEGIN;
+CREATE TABLE farm_v2_terrace.name_deed_finalized_harmony_evidence_v1(
+ week date NOT NULL,team_id uuid NOT NULL,name_key text NOT NULL CHECK(length(name_key) BETWEEN 1 AND 120),
+ place smallint NOT NULL CHECK(place BETWEEN 1 AND 3),
+ board text NOT NULL CHECK(board='harmony'), settlement_sha text NOT NULL CHECK(settlement_sha~'^[0-9a-f]{64}$'),
+ finalized_at timestamptz NOT NULL CHECK(isfinite(finalized_at)),
+ PRIMARY KEY(week,team_id),UNIQUE(week,board,place),
+ FOREIGN KEY(week,team_id) REFERENCES farm_v2_terrace.team_weeks_v1
+);
+ALTER TABLE farm_v2_terrace.name_deed_finalized_harmony_evidence_v1 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON farm_v2_terrace.name_deed_finalized_harmony_evidence_v1
+ FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+CREATE TRIGGER name_deed_podium_immutable_v1 BEFORE UPDATE OR DELETE OR TRUNCATE
+ ON farm_v2_terrace.name_deed_finalized_harmony_evidence_v1 FOR EACH STATEMENT
+ EXECUTE FUNCTION farm_v2_terrace.break_snapshot_no_edit_v1();
+ALTER TABLE farm_v2_terrace.name_deed_ownership_v1 ADD CONSTRAINT name_deed_wallet_transaction_fk
+ FOREIGN KEY(purchase_receipt_id) REFERENCES public.core_wallet_ledger(id);
+
+CREATE FUNCTION farm_v2_terrace.purchase_name_deed_v1(
+ p_actor uuid,p_team uuid,p_week date,p_tenure timestamptz,p_name_key text
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $buy$
+DECLARE name_ text; saved record; receipt jsonb; tx jsonb; wallet_state text; c record; at_ timestamptz; count_ int; id_ uuid;
+ reason constant text := 'farm_terrace_name_deed_purchase';
+ purchase_key constant text := 'farm-v2:terrace:name-deed:v1';
+BEGIN
+ IF p_actor IS NULL OR p_team IS NULL OR p_week IS NULL OR NOT isfinite(p_week)
+ OR p_tenure IS NULL OR NOT isfinite(p_tenure) OR p_name_key IS NULL
+ OR public.farm_v2_identity_active(p_actor) IS NOT TRUE
+ THEN RETURN jsonb_build_object('status','identity_required'); END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('farm_v2_terrace/team-admission/'||p_actor::text,0));
+ SELECT d.name_key,d.purchase_receipt_id INTO saved FROM farm_v2_terrace.name_deed_ownership_v1 d WHERE owner_id=p_actor;
+ IF FOUND THEN
+  IF saved.name_key<>p_name_key THEN RETURN jsonb_build_object('status','already_owns_another_name'); END IF;
+  RETURN jsonb_build_object('status','already_owned','transactionId',saved.purchase_receipt_id);
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('farm_v2_terrace/team-name/'||p_name_key,0));
+ IF EXISTS(SELECT FROM farm_v2_terrace.name_deed_ownership_v1 d WHERE d.name_key=p_name_key)
+ THEN RETURN jsonb_build_object('status','name_already_owned'); END IF;
+ PERFORM FROM farm_v2_terrace.team_weeks_v1 WHERE (week,team_id)=(p_week,p_team) FOR UPDATE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('status','not_eligible'); END IF;
+ PERFORM FROM farm_v2_terrace.team_seats_v1 WHERE
+  (week,team_id,role,role_ordinal,occupant_id,seated_at)=(p_week,p_team,'captain',1,p_actor,p_tenure) FOR SHARE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('status','not_eligible'); END IF;
+ SELECT t.display_name INTO name_ FROM farm_v2_terrace.ordinary_team_identity_v1 t
+ WHERE (t.week,t.team_id,t.name_key)=(p_week,p_team,p_name_key) FOR SHARE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('status','not_eligible'); END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('farm-v2-wallet:'||p_actor::text,0));
+ SELECT status INTO wallet_state FROM public.core_wallets WHERE owner_id=p_actor FOR UPDATE;
+ at_:=clock_timestamp();
+ SELECT * INTO c FROM farm_v2_terrace.week_clock_v1(at_);
+ IF c.week IS DISTINCT FROM p_week OR c.weekly_closed IS DISTINCT FROM false OR p_tenure>at_
+ THEN RETURN jsonb_build_object('status','stale_scope'); END IF;
+ SELECT count(*) INTO count_ FROM farm_v2_terrace.name_deed_finalized_harmony_evidence_v1 e
+ WHERE (e.team_id,e.name_key)=(p_team,p_name_key) AND e.week<p_week
+   AND e.finalized_at>=((e.week+7+time '05:00') AT TIME ZONE 'Asia/Taipei') AND e.finalized_at<=at_;
+ IF count_<3 THEN RETURN jsonb_build_object('status','finalized_evidence_required'); END IF;
+ IF wallet_state IS NULL THEN RETURN jsonb_build_object('status','insufficient_funds'); END IF;
+ IF wallet_state IS DISTINCT FROM 'active' THEN RETURN jsonb_build_object('status','wallet_not_active'); END IF;
+ receipt:=public.core_wallet_spend_crystals(p_actor,99,purchase_key,reason,p_name_key,reason);
+ IF receipt->>'result_status' IN ('insufficient_funds','wallet_not_active') THEN
+   RETURN jsonb_build_object('status',receipt->>'result_status');
+ END IF;
+ tx:=receipt->'transaction';
+ IF receipt->>'result_status' IS DISTINCT FROM 'created'
+ OR tx->>'owner_id' IS DISTINCT FROM p_actor::text OR tx->>'amount' IS DISTINCT FROM '99'
+ OR tx->>'currency' IS DISTINCT FROM 'crystal' OR tx->>'direction' IS DISTINCT FROM 'debit'
+ OR tx->>'reason' IS DISTINCT FROM reason OR tx->>'reference_type' IS DISTINCT FROM reason
+ OR tx->>'reference_id' IS DISTINCT FROM p_name_key OR tx->>'idempotency_key' IS DISTINCT FROM purchase_key
+ OR tx->>'reversal_of' IS NOT NULL
+ OR coalesce((tx->>'free_crystal_amount')::int,-1) NOT BETWEEN 0 AND 99
+ OR coalesce((tx->>'paid_crystal_amount')::int,-1) NOT BETWEEN 0 AND 99
+ OR ((tx->>'free_crystal_amount')::int+(tx->>'paid_crystal_amount')::int) IS DISTINCT FROM 99
+ THEN RAISE EXCEPTION 'NAME_DEED_CENTRAL_RECEIPT_UNCONFIRMED'; END IF;
+ id_:=(tx->>'id')::uuid;
+ INSERT INTO farm_v2_terrace.name_deed_ownership_v1(owner_id,name_key,display_name,purchase_receipt_id,awarded_at)
+ VALUES(p_actor,p_name_key,name_,id_,at_);
+ RETURN jsonb_build_object('status','purchased','transactionId',id_);
+END $buy$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.purchase_name_deed_v1(uuid,uuid,date,timestamptz,text)
+ FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+COMMIT;
