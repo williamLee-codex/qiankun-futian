@@ -1043,7 +1043,7 @@ export function FarmV2AuthenticatedView(props: {
           onRefresh={() => void refreshTasks()} onReward={refresh} />
       </FarmRewardTasksDialog>
       {panelOpen&&panelTab==="好友"&&firstPurchaseApi&&<Suspense fallback={<p role="status">開啟仙緣閣中…</p>}>
-        <FriendsReleasedEntry load={firstPurchaseApi.readFriends} loadStatus={firstPurchaseApi.readFriendsStatus} visit={firstPurchaseApi.visitCave}
+        <FriendsReleasedEntry load={firstPurchaseApi.readFriends} loadStatus={firstPurchaseApi.readFriendsStatus} visit={firstPurchaseApi.visitCave} batch={firstPurchaseApi.releasedFriendBatch} refreshAssets={()=>refresh(undefined,true)}
           onClose={()=>{setPanelOpen(false);requestAnimationFrame(()=>friendsTarget.current?.focus({preventScroll:true}));}}/>
       </Suspense>}
       <Dialog open={panelOpen && !["福田倉庫", "乾坤寶囊", "福田任務","好友"].includes(panelTab)} onOpenChange={open => {
