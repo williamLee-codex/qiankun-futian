@@ -39,6 +39,14 @@
   ],
   "crons": [
     {
+      "path": "/api/farm/v2/terrace/auto-hunt/sweep",
+      "schedule": "0 0 * * 1"
+    },
+    {
+      "path": "/api/farm/v2/terrace/auto-hunt/sweep",
+      "schedule": "0 21 * * 1-6"
+    },
+    {
       "path": "/api/farm/v2/recovery/sweep",
       "schedule": "0 3 * * *"
     },
