@@ -1,3 +1,4 @@
+import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import { rankTransport } from "./farmV2RankTransport.ts";
 import type { MeritWorkshopSnapshot, MeritWorkshopQuote } from "./farmV2MeritContract";
@@ -506,6 +507,27 @@ export function createFarmV2Api(input: {
       }),
     readFieldBonusSources: () =>
       request<{ fieldBonusSources?: import("./farmFieldBonusSources").FarmFieldBonusSources }>("farm/v2/bonuses", "GET"),
+    releasedFriendBatch: journalReleasedFriendBatch(makeReleasedFriendBatchTransport(async (path, method, requestId) => {
+      const token = await session();
+      return timedFetch(path, {
+        method, headers: { ...authHeader(token), "x-request-id": requestId,
+          ...(method === "POST" ? {"content-type":"application/json"} : {}) },
+        ...(method === "POST" ? {body:"{}"} : {}),
+        credentials:"same-origin", redirect:"error", cache:"no-store",
+        signal:AbortSignal.timeout(15_000),
+      });
+    }),async kind=>{
+      // Use the verified owner of the existing request journal. Persist only
+      // a random request ID, never the session or player assets.
+      if (normalizedApiBase.origin !== browserOrigin) throw new Error("FARM_FRIEND_BATCH_ORIGIN_MISMATCH");
+      await session();
+      if (!pendingOwner) throw new Error("FARM_FRIEND_BATCH_SIGN_IN_REQUIRED");
+      return "farm-v2:released-friend-batch:"+normalizedApiBase.toString()+":"+pendingOwner+":"+kind;
+    }, {
+      getItem:key=>sessionStorage.getItem(key),
+      setItem:(key,value)=>sessionStorage.setItem(key,value),
+      removeItem:key=>sessionStorage.removeItem(key),
+    },()=>crypto.randomUUID()),
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
     readFriendsStatus: (ids:readonly string[]) =>
