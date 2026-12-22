@@ -65,7 +65,7 @@ export type BorrowAllResult = {status:"complete"|"pending"|"expired";successful:
  */
 export async function runBorrowAllPlan(input:{
   actorId:string;requestId:string;savedPlan:BorrowAllPlan;now:()=>number;
-  progress?:BatchProgress;hasBudget?:()=>boolean;checkpoint?:(progress:BatchProgress)=>Promise<void>;
+  progress?:BatchProgress;hasBudget?:()=>boolean;checkpoint?:(progress:BatchProgress)=>Promise<void>; receiptOnly?:boolean;
   borrow:(action:BatchChildAction)=>Promise<BatchChildReceipt>;
   lookupReceipt?:(action:BatchChildAction)=>Promise<BatchChildReceipt|null>;
 }): Promise<BorrowAllResult> {
@@ -91,7 +91,7 @@ export async function runBorrowAllPlan(input:{
     return null;
   }
   const childAction=(target:Target):BatchChildAction=>({actorId,...target,expectedFarmDayStart:dayStart});
-  async function readExpired():Promise<BorrowAllResult>{
+  async function readSettledPrefix(incomplete: "pending"|"expired"="expired"):Promise<BorrowAllResult>{
     // Only the next resolved receipt can bridge a lost checkpoint. Never infer a
     // result from an absent/unsettled receipt, and never call a mutation here.
     for(const target of targets.slice(successful+skipped)){
@@ -101,21 +101,27 @@ export async function runBorrowAllPlan(input:{
       if(!state)break;
       if(state==="successful")successful++;else skipped++;
     }
-    return result(successful+skipped===targets.length?"complete":"expired");
+    return result(successful+skipped===targets.length?"complete":incomplete);
   }
-  if(trustedDay(now())!==dayStart)return readExpired();
+  if(input.receiptOnly===true)return readSettledPrefix("pending");
+  if(trustedDay(now())!==dayStart)return readSettledPrefix();
   for(const target of targets.slice(successful+skipped)){
-    if(trustedDay(now())!==dayStart)return readExpired();
+    if(trustedDay(now())!==dayStart)return readSettledPrefix();
     if(input.hasBudget&&!input.hasBudget())return result("pending");
     const acknowledged={successful,skipped};
     try{
-      const state=outcome(await borrow(childAction(target)));
+      const action=childAction(target);
+      // Reconcile an already durable child before any live roster lookup. A
+      // previously settled receipt survives changed eligibility; malformed or
+      // unconfirmed receipts can never cause a second native economic action.
+      const prior=input.lookupReceipt?await input.lookupReceipt(action):null;
+      const state=outcome(prior===null?await borrow(action):prior);
       if(state==="successful")successful++;
       else if(state==="skipped")skipped++;
       else return result("pending");
     }catch(error){
       const code=error instanceof Error?error.message:undefined;
-      if(code==="BORROW_ALL_FARM_DAY_ROLLED")return readExpired();
+      if(code==="BORROW_ALL_FARM_DAY_ROLLED")return readSettledPrefix();
       if(error instanceof FriendBatchLocked)return {...result("pending"),blocked:"FRIEND_BATCH_LOCKED",effectiveFriendCount:error.effectiveFriendCount,required:error.required};
       if(code&&safelySkipped.has(code))skipped++;
       else return result("pending");

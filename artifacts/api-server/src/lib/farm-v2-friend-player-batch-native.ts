@@ -235,6 +235,19 @@ export function composeNativeCandidatePlayerBatch(deps:{
        (typeof journal.recordCommittedEnd==="function"&&typeof journal.readAndSignFarmEvidence!=="function"))return null;
      // Inside an active batch, every child rechecks the native lock connection.
      const checkPrivateScope=async()=>await scope.checkPrivateScope()&&await journal.checkBatchFence();
+     // Direct read of the pinned journal, not the normal child function: the
+     // latter can settle Core for an already committed but unsettled pair.
+     const peekSettledChildReceipt=async(a:BatchChildAction)=>{
+       if(a.actorId!==scope.actorId||a.targetId===a.actorId||!scope.qaActors.includes(a.targetId)||
+          a.requestId!==friendBatchChildId(a.actorId,input.requestId,a.targetId,input.kind)||
+          !Number.isSafeInteger(a.expectedFarmDayStart)||startOfFarmDay(a.expectedFarmDayStart)!==a.expectedFarmDayStart||
+          !await checkPrivateScope())throw refused();
+       const saved=await journal.readCommittedChild(a.targetId,a.expectedFarmDayStart);
+       if(!await checkPrivateScope())throw refused();
+       if(!saved||!saved.coreSettled)return null;
+       if(!id.test(saved.operationId)||!id.test(saved.targetOperationId)||saved.operationId===saved.targetOperationId)throw refused();
+       return result(saved.receipt,input.kind);
+     };
      if(scope.releaseProof===true){
        if(process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1!=="1"||!journal.registerHeldChild||!journal.runAssetTransaction||
           !journal.verifyReleaseHeldGrant||journal.recordCommittedEnd||journal.readAndSignFarmEvidence)return null;
@@ -245,7 +258,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
            revisedSpiritRules:process.env.FARM_V2_VERIFIED_SPIRIT_CHANCES==="1"}),
          audit:(row:unknown)=>console.info("farm_friend_release_qa_exact_operation",row)
        });
-       return {...scope,...journal,...child,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
+       return {...scope,...journal,...child,peekSettledChildReceipt,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
          signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
      }
      if(process.env.FARM_FRIEND_QA_RELEASE_PROOF_V1==="1")return null;
@@ -269,7 +282,7 @@ export function composeNativeCandidatePlayerBatch(deps:{
         const until=await provider(exact,reply);
         return typeof until==="number"&&until<=Math.min(scope.signedCoreProofExpires,scope.sessionExpires,who.expiresAt)?until:null;
        }});
-     return {...scope,...journal,...child,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
+     return {...scope,...journal,...child,peekSettledChildReceipt,checkPrivateScope,sessionExpires:who.expiresAt,requestId:input.requestId,kind:input.kind,
        signedCoreProofExpires:Math.min(scope.lease.expires,scope.signedCoreProofExpires)};
    }
  });

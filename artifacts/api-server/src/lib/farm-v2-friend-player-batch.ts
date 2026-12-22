@@ -1,6 +1,6 @@
 import {runJournaledBorrowAll,type BorrowAllJournal,type JournalEntry} from "./farm-v2-borrow-all-journal";
 import {verifyFriendBatchStageRoster} from "./farm-v2-friend-batch-stage-core";
-import {verifyFriendBatchUnlock,type FriendBatchKind,type BorrowAllResult} from "./farm-v2-borrow-all";
+import {verifyFriendBatchUnlock,runBorrowAllPlan,type FriendBatchKind,type BorrowAllResult} from "./farm-v2-borrow-all";
 
 const appId="qiankun-futian";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -27,6 +27,8 @@ export type FriendBatchInvocation = {
   withBatchLock(key:string,fn:()=>Promise<BorrowAllResult>):Promise<BorrowAllResult|null>;
   mutateHeldChild(action:Parameters<Child>[0],loadRoster:()=>ReturnType<typeof verifyFriendBatchStageRoster>):ReturnType<Child>;
   readChildReceipt:ReadChild;
+  /** Strictly read-only: a finalized child may be reported, never ended or mutated here. */
+  peekSettledChildReceipt?:ReadChild;
 };
 type ServiceDependencies = {
   enabled():boolean;
@@ -89,7 +91,18 @@ export function makeFriendBatchPlayerService(deps:ServiceDependencies){
    if(input.mode!=="start"&&!saved)return msg(404,{error:"FRIEND_BATCH_NOT_FOUND"});
    if(input.mode==="receipt"){
      const {successful,skipped}=saved?.progress??{successful:0,skipped:0};
-     return msg(200,safeResult({status:"pending",successful,skipped,pending:saved!.plan.targets.length-successful-skipped}));
+     if(!inv.peekSettledChildReceipt)return msg(200,safeResult({status:"pending",successful,skipped,pending:saved!.plan.targets.length-successful-skipped}));
+     // This GET may bridge a lost parent checkpoint from durable child receipts,
+     // but must not run native End, create a child, write progress or seal.
+     const projection=await runBorrowAllPlan({actorId,requestId,savedPlan:saved!.plan,
+       now:deps.now,progress:saved!.progress,receiptOnly:true,
+       hasBudget:()=>!request.signal.aborted&&deps.now()<Math.min(now+5000,inv.sessionExpires,inv.signedCoreProofExpires),
+       borrow:async()=>{throw Error("FRIEND_BATCH_READ_ONLY");},
+       lookupReceipt:async a=>{await requireLive();if(a.actorId!==actorId||!actors.has(a.targetId))throw Error("FRIEND_BATCH_SUBJECT_MISMATCH");
+         return inv.peekSettledChildReceipt!(a);
+       }});
+     // "complete" belongs only to an independently durable sealed parent.
+     return msg(200,safeResult({...projection,status:projection.status==="complete"?"pending":projection.status}));
    }
    let proof:ReturnType<typeof verifyFriendBatchStageRoster>|undefined;
    const loadRoster=async()=>{
