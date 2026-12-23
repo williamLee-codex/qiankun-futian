@@ -1,5 +1,6 @@
 import { createNativeGonggongPanel,GONGGONG_PANEL_PATH } from "./farm-v2-terrace-native-gonggong-panel";
 import { createFarmTerraceAutoStatus, createFarmTerraceAutoToggle, parseNativeAutoToggleIntent, TERRACE_AUTO_CONTROL_PATH, TERRACE_AUTO_STATUS_SQL, TERRACE_AUTO_TOGGLE_SQL } from "./farm-v2-terrace-auto-control";
+import { createNativeRandomHandler, nativeRandomReady, RANDOM_STATUS_PATH, RANDOM_MATCH_PATH } from "./farm-v2-terrace-native-random";
 import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
@@ -327,6 +328,12 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+const nativeRandomDeps={ready:()=>nativeRandomReady(process.env),query:(sql:string,args:unknown[])=>pool.query(sql,args),authority:()=>farmAuthorityContext.getStore()};
+router.get(RANDOM_STATUS_PATH,createNativeRandomHandler(nativeRandomDeps,'read'));
+for(const [path,mode] of [[RANDOM_STATUS_PATH,'opt-in'],[RANDOM_MATCH_PATH,'match']] as const){
+ const handler=createNativeRandomHandler(nativeRandomDeps,mode),authorized=authorizedRoute(handler);
+ router.post(path,(req,res,next)=>nativeRandomDeps.ready()?authorized(req,res,next):handler(req,res,next));
+}
 const nameDeedDeps = {ready:()=>nameDeedReady(process.env), query:(sql:string,args:string[])=>pool.query(sql,args), authority:()=>farmAuthorityContext.getStore()};
 const nameDeedPurchase = createNameDeedHandler(nameDeedDeps,"purchase");
 const nameDeedAuthorizedPurchase = authorizedRoute(nameDeedPurchase);

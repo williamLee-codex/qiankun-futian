@@ -1,7 +1,15 @@
 -- Closed release candidate. Exact authenticated captain scope only. No historical fill.
 BEGIN;
 DO $guard$
+DECLARE spend regprocedure:=to_regprocedure('public.core_wallet_spend_crystals(uuid,integer,text,text,text,text)');
 BEGIN
+ IF spend IS NULL OR current_user<>session_user OR NOT EXISTS(SELECT FROM pg_proc WHERE oid=spend AND pg_get_userbyid(proowner)=current_user)
+ OR coalesce(current_setting('farm_v2.terrace_core_crystal_spend_sha256',true),'') !~ '^[0-9a-f]{64}$'
+ OR encode(sha256(convert_to(pg_get_functiondef(spend),'UTF8')),'hex') IS DISTINCT FROM current_setting('farm_v2.terrace_core_crystal_spend_sha256',true)
+ OR coalesce(current_setting('farm_v2.terrace_core_crystal_spend_acl_sha256',true),'') !~ '^[0-9a-f]{64}$'
+ OR (SELECT encode(sha256(convert_to(coalesce(proacl,acldefault('f',proowner))::text,'UTF8')),'hex') FROM pg_proc WHERE oid=spend) IS DISTINCT FROM current_setting('farm_v2.terrace_core_crystal_spend_acl_sha256',true)
+ OR EXISTS(SELECT FROM unnest(ARRAY['anon','authenticated','farm_v2_runtime']) r WHERE has_function_privilege(r,spend,'EXECUTE'))
+ THEN RAISE EXCEPTION 'TERRACE_NAME_DEED_CORE_SPEND_AUTHORITY_REQUIRED'; END IF;
  IF to_regclass('farm_v2_terrace.name_deed_purchase_gate_v1') IS NULL OR to_regprocedure('farm_v2_terrace.purchase_name_deed_v1(uuid,uuid,date,timestamptz,text)') IS NULL OR to_regprocedure('farm_v2_terrace.read_name_deed_eligibility_v1(uuid,uuid,date,timestamptz,text,timestamptz)') IS NULL OR to_regclass('farm_v2_terrace.weekly_team_identity_v1') IS NULL OR NOT EXISTS(SELECT FROM farm_v2_terrace.name_deed_purchase_gate_v1 WHERE singleton AND NOT enabled) THEN RAISE EXCEPTION 'TERRACE_NAME_DEED_CLOSED_BASELINE_REQUIRED'; END IF;
 END $guard$;
 CREATE FUNCTION farm_v2_terrace.read_native_name_deed_status_v1(p_actor uuid)
@@ -30,6 +38,8 @@ DECLARE name_ text; receipt jsonb; at_ timestamptz; c record;
 BEGIN
  IF session_user<>'farm_v2_runtime' OR p_actor IS NULL OR p_attempt IS NULL OR p_request IS NULL OR p_request !~ '^[A-Za-z0-9._:-]{1,120}$' OR p_team IS NULL OR p_week IS NULL OR NOT isfinite(p_week) OR p_tenure IS NULL OR NOT isfinite(p_tenure) OR public.farm_v2_identity_active(p_actor) IS NOT TRUE THEN RETURN jsonb_build_object('status','identity_required'); END IF;
  PERFORM FROM public.farm_v2_authorization_attempt a WHERE (a.id,a.user_id,a.request_id,a.action,a.state)=(p_attempt,p_actor::text,p_request,'POST:/farm/v2/terrace/name-deed/purchase','OPEN') FOR SHARE;
+ IF NOT FOUND THEN RETURN jsonb_build_object('status','identity_required'); END IF;
+ PERFORM FROM public.farm_v2_paid_operations p WHERE (p.id,p.user_id,p.request_id,p.action,p.state)=(p_attempt,p_actor,p_request,'POST:/farm/v2/terrace/name-deed/purchase','OPEN') FOR SHARE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','identity_required'); END IF;
  PERFORM FROM farm_v2_terrace.name_deed_purchase_gate_v1 WHERE singleton AND enabled FOR SHARE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','closed'); END IF;
