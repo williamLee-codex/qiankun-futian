@@ -1,3 +1,4 @@
+import { createNativeGonggongPanel,GONGGONG_PANEL_PATH } from "./farm-v2-terrace-native-gonggong-panel";
 import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
@@ -17,7 +18,7 @@ import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
-import { readFarmV2Capabilities, guardFarmTerraceOrdinaryCreate } from "../lib/farm-v2-capabilities";
+import { readFarmV2Capabilities, guardFarmTerraceOrdinaryCreate, farmTerraceGonggongEnabled } from "../lib/farm-v2-capabilities";
 import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, transferFarmCoins } from "../lib/farm-v2-bank-http";
@@ -502,6 +503,8 @@ for (const operation of ["talisman","damage"] as const) {
         process.env.FARM_V2_TERRACE_NATIVE_TALISMAN_ENABLED === "1",
       createNativeTalisman(operation,{authorize:withFarmAuthority,authority:()=>farmAuthorityContext.getStore(),query:(sql,params)=>pool.query(sql,params)})));
 }
+router.get(GONGGONG_PANEL_PATH,createNativeGonggongPanel(
+ () => farmTerraceGonggongEnabled(process.env),(sql,params)=>pool.query(sql,params)));
 router.post("/farm/v2/terrace/grid/gonggong", createFarmTerraceGridWrite("gonggong",
   () => process.env.FARM_V2_TERRACE_GRID_664_ENABLED === "1" &&
     process.env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED === "1" &&
