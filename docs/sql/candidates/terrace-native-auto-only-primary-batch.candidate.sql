@@ -1,5 +1,6 @@
 -- Exact native auto-only extraction from 8eaba8e7/970e5385. Manual control and
 -- manual RPC already exist in d732ec3a closed native bundle; never reinstall them.
+-- Formal increment: existing manual control stays enabled; only auto remains closed.
 BEGIN;
 DO $guard$
 BEGIN
@@ -8,7 +9,7 @@ BEGIN
  OR to_regprocedure('farm_v2_terrace.auto_hunt_daily_clock_v1(timestamptz)') IS NULL
  OR to_regclass('farm_v2_terrace.auto_hunt_team_opt_in_v1') IS NULL
  OR to_regclass('farm_v2_terrace.auto_hunt_entitlement_v1') IS NULL
- OR NOT EXISTS(SELECT FROM farm_v2_terrace.manual_primary_control_v1 WHERE singleton AND NOT enabled)
+ OR NOT EXISTS(SELECT FROM farm_v2_terrace.manual_primary_control_v1 WHERE singleton AND enabled)
  OR NOT EXISTS(SELECT FROM farm_v2_terrace.auto_hunt_run_control_v1 WHERE singleton AND NOT enabled)
  THEN RAISE EXCEPTION 'TERRACE_AUTO_ONLY_CLOSED_NATIVE_BASE_REQUIRED'; END IF;
 END $guard$;
