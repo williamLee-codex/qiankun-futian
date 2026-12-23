@@ -1,6 +1,6 @@
 import type { TalismanCode } from "./terrace664Spec";
 import { parseTerraceEventIntent, terraceEventTerminalReceipt } from "./terrace664Transport.ts";
-import type { TerraceEventIntent, TerracePendingTeamCreate, TerraceTransport } from "./terrace664Transport";
+import type { TerraceEventIntent, TerraceTalismanIntent, TerracePendingTeamCreate, TerraceTransport } from "./terrace664Transport";
 
 /**
  * Client binding for the 664 grid. The paths mirror the approved prototype
@@ -13,7 +13,7 @@ export const TERRACE_664_BASE = "farm/v2/terrace/grid";
 
 type Scope = import("./terrace664Transport").TerraceMutationScope;
 const terminal = new Set(["ok","daily_limit","weekly_closed","wrong_layer","slot_not_strikeable",
-  "rock_required","no_obstacles","closed",
+  "rock_required","no_obstacles","closed","no_eligible_fruit","layer_talisman_already_queued","weekly_limit","missing_item","insufficient_talisman",
   // 建隊加入 answers. `unconfirmed` is deliberately absent so a resent join
   // keeps its request id and the server can return the first receipt.
   "joined","already_member_or_used","team_limit","already_joined","weekly_team_limit","team_full","general_seats_full","unknown_team_week"]);
@@ -37,6 +37,7 @@ export function terrace664Transport(
   newRequestId: () => string,
   pendingTeamCreate?: () => TerracePendingTeamCreate | undefined,
   pendingEvent?: () => Promise<TerraceEventIntent|null>,
+  pendingTalisman?: () => Promise<TerraceTalismanIntent|null>,
 ): TerraceTransport {
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
@@ -83,6 +84,8 @@ export function terrace664Transport(
       return post("event",checked.scope,{ambient:checked.ambient},requestId);
     },
     pendingEvent,
+    talismanPanel:()=>request(`${TERRACE_664_BASE}/talisman`,"GET"),
+    pendingTalisman,
     join: ({ requestId, scope, teamId }) => {
       const id=(teamId??scope?.teamId)?.toLowerCase();
       if(!id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));

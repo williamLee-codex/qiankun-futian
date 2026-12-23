@@ -145,7 +145,12 @@ export type TerraceQuests = {
 
 export type TerracePendingTeamCreate = { requestId: string; name: string; badge: number };
 
+export type TerraceTalismanIntent = { scope: TerraceMutationScope; id: TalismanCode; slot?: number | null };
+export type TerraceTalismanPanel = TerraceMutationScope & { bag: Partial<Record<TalismanCode,number>>; effects: TerraceEffect[] };
+
 export type TerraceTransport = {
+  talismanPanel?():Promise<unknown>;
+  pendingTalisman?():Promise<TerraceTalismanIntent|null>;
   read(): Promise<unknown>;
   /**
    * Read-only authoritative terrain for the team's current layer. Absent when
@@ -236,6 +241,41 @@ function effects(value: unknown): TerraceEffect[] {
     if (!TALISMAN_IDS.has(id)) throw new Error("UNKNOWN_TERRACE_EFFECT");
     return { id: id as TalismanCode, name: text(effect.name), remaining: count(effect.remaining) };
   });
+}
+
+export function parseTerraceTalismanIntent(value:unknown): TerraceTalismanIntent {
+  const raw=object(value), scope=object(raw.scope), id=text(raw.id);
+  const checked=parseTerraceEventIntent({ambient:"ambient-01",scope}).scope;
+  if (!TALISMAN_IDS.has(id) || checked.layer>12) throw new Error("INVALID_TALISMAN_INTENT");
+  if (id==="T04" ? !Number.isSafeInteger(raw.slot) || Number(raw.slot)<0 :
+      id==="T06" ? raw.slot!==null : raw.slot!==undefined) throw new Error("INVALID_TALISMAN_TARGET");
+  return {scope:checked,id:id as TalismanCode,...(raw.slot===undefined?{}:{slot:raw.slot as number|null})};
+}
+export function parseTerraceTalismanPanel(value:unknown):TerraceTalismanPanel {
+  const raw=object(value);
+  if(raw.status!=="ok") throw new Error("TALISMAN_PANEL_UNAVAILABLE");
+  const scope=parseTerraceEventIntent({ambient:"ambient-01",scope:{teamId:raw.teamId,week:raw.week,layer:raw.layer}}).scope;
+  const bag:TerraceTalismanPanel["bag"]={};
+  for(const [id,qty] of Object.entries(object(raw.bag))) {
+    if(!TALISMAN_IDS.has(id)) throw new Error("INVALID_TALISMAN_BAG");
+    bag[id as TalismanCode]=count(qty);
+  }
+  return {...scope,bag,effects:effects(raw.effects)};
+}
+const TALISMAN_REFUSALS=["weekly_closed","wrong_layer","daily_limit","closed","no_eligible_fruit","layer_talisman_already_queued","weekly_limit","rock_required","no_obstacles","slot_not_strikeable","missing_item","insufficient_talisman"];
+export function parseTerraceTalismanReceipt(value:unknown,intent:TerraceTalismanIntent) {
+  const raw=object(value),status=text(raw.status);
+  if(TALISMAN_REFUSALS.includes(status)) return {status};
+  if(status!=="ok") throw new Error("TALISMAN_RECEIPT_UNCONFIRMED");
+  if(intent.id==="T04" || intent.id==="T06") {
+    const damage=parseDamageOutcome(raw);
+    return {status,targets:damage.targets};
+  }
+  if(["T07","T08","T09","T10"].includes(intent.id)) {
+    if(raw.activation!=="queued" || raw.layer!==intent.scope.layer) throw new Error("INVALID_TALISMAN_QUEUE");
+    return {status,activation:"queued" as const};
+  }
+  return {status};
 }
 
 function seats(value: unknown, basicOnly = false): TerraceSeat[] {

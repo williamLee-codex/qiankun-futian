@@ -19,16 +19,17 @@ import type {
   TerraceEventIntent,
   TerraceEventOutcome,
   TerraceSnapshot,
+  TerraceTalismanPanel, TerraceTalismanIntent,
   TerraceTransport,
 } from "./terrace664Transport";
-import { parseTerraceEventOutcome, parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
+import { parseTerraceTalismanPanel,parseTerraceTalismanReceipt,parseTerraceEventOutcome, parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
 
 export type FarmTerrace664Props = {
   transport: TerraceTransport;
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -51,7 +52,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
@@ -76,7 +77,26 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     return ()=>{active=false;};
   },[eventEnabled,transport]);
   const validTeamId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(friendTeamId.trim());
+  const [panel,setPanel]=useState<TerraceTalismanPanel|null>(null);
+  const [talismanPending,setTalismanPending]=useState<TerraceTalismanIntent|null>(null);
+  const [talismanReady,setTalismanReady]=useState(false);
+  const [panelFailed,setPanelFailed]=useState(false);
+  const scopeMatches=Boolean(panel&&snapshot?.teamId===panel.teamId&&snapshot.week===panel.week&&snapshot.layer===panel.layer&&snapshot.layer<=12);
+  const loadPanel=useCallback(async()=>{
+    setPanel(null);setPanelFailed(false);
+    if(!talismanEnabled||!transport.talismanPanel)return;
+    try {setPanel(parseTerraceTalismanPanel(await transport.talismanPanel()));}
+    catch {setPanelFailed(true);}
+  },[talismanEnabled,transport]);
+  useEffect(()=>{
+    let live=true;
+    setPanel(null);setTalismanReady(false);setTalismanPending(null);
+    if(talismanEnabled&&transport.pendingTalisman)void transport.pendingTalisman().then(intent=>{if(live){setTalismanPending(intent);setTalismanReady(true);}}).catch(()=>{if(live)setPanelFailed(true);});
+    return()=>{live=false;};
+  },[talismanEnabled,transport]);
+  useEffect(()=>{if(snapshot?.teamId&&snapshot.layer<=12)void loadPanel();else setPanel(null);},[snapshot,loadPanel]);
   const [armed, setArmed] = useState<"T04" | null>(null);
+  useEffect(()=>{setArmed(null);},[snapshot?.teamId,snapshot?.week,snapshot?.layer,talismanEnabled]);
   const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&typeof window.matchMedia==="function"&&!window.matchMedia("(min-width: 768px)").matches);
   useEffect(()=>{if(typeof window.matchMedia!=="function")return;const q=window.matchMedia("(min-width: 768px)");const sync=()=>setMobile(!q.matches);sync();q.addEventListener?.("change",sync);return()=>q.removeEventListener?.("change",sync);},[]);
   const locked = useRef(false);
@@ -146,8 +166,29 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const order = geometry && mobile ? mobileTranspose(geometry).order : geometry?.slots.map((cell) => cell.slot) ?? [];
   const columns = geometry ? (mobile ? mobileTranspose(geometry).cols : geometry.cols) : 1;
 
+  const submitTalisman = async(intent:TerraceTalismanIntent)=>{
+    setTalismanPending(intent);
+    const answer=intent.id==="T04"||intent.id==="T06"?
+      await transport.useDamage({requestId:crypto.randomUUID(),id:intent.id,scope:intent.scope,slot:intent.slot??null}):
+      await transport.activate({requestId:crypto.randomUUID(),id:intent.id,scope:intent.scope});
+    const result=parseTerraceTalismanReceipt(answer,intent);
+    setPanel(null);setTalismanPending(null);setArmed(null);
+    setMessage(result.status==="ok"?("activation" in result?"已排定本層果實獎勵，破障後結算":"靈符已啟用"):(STATUS_TEXT[result.status]??"靈符未使用"));
+    await read();
+  };
+  const talismanUse=(id:TalismanCode,slot?:number|null)=>run(async()=>{
+    if(!talismanEnabled||!talismanReady||!scopeMatches||!panel||talismanPending||!(panel.bag[id]!>0))return;
+    if((id==="T11"||id==="T12")&&!eventEnabled)return;
+    await submitTalisman({id,scope:{teamId:panel.teamId,week:panel.week,layer:panel.layer},...(slot===undefined?{}:{slot})});
+  });
   const strike = (slot: number) => run(async () => {
     if (!snapshot) return;
+    if(talismanPending)return;
+    if(armed==="T04"&&talismanEnabled){
+      const cell=snapshot.slots.find(entry=>entry.slot===slot);
+      if(!cell||cell.material!=="rock"||!scopeMatches||!panel||!(panel.bag.T04!>0)||!talismanReady)return;
+      await submitTalisman({id:"T04",slot,scope:{teamId:panel.teamId,week:panel.week,layer:panel.layer}});return;
+    }
     if (armed === "T04" && manualOnly) {setArmed(null);return;}
     if (armed === "T04") {
       const cell = snapshot.slots.find((entry) => entry.slot === slot);
@@ -244,8 +285,8 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
             data-material={cell.material}
             data-cleared={cell.cleared ? "yes" : "no"}
             aria-label={`${MATERIAL_LABELS[cell.material]} ${cell.barrier} 靈障`}
-            aria-disabled={!open || busy}
-            disabled={!open || busy}
+            aria-disabled={!open || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
+            disabled={!open || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
             onClick={() => void strike(slot)}>{cell.cleared ? "空" : cell.barrier}</button>;
         })}
       </div>
@@ -262,7 +303,24 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       </p>
       <p role="status" className="terrace664__message">{message}</p>
 
-      {!manualOnly && <div className="terrace664__talents">
+      {talismanEnabled && transport.talismanPanel && <div className="terrace664__talents">
+        <h4>天工靈符</h4>
+        {talismanPending&&<button type="button" disabled={busy||!talismanReady} onClick={()=>void run(()=>submitTalisman(talismanPending))}>確認尚未結清的靈符交易</button>}
+        {!scopeMatches ? <p role="status">{panelFailed?"暫時無法取得權威靈符背包":"靈符背包尚未載入"}</p>:<>
+          <ul aria-label="已啟用效果">{panel?.effects.map((effect,i)=><li key={`${effect.id}-${i}`}>{effect.name} · 餘 {effect.remaining}</li>)}</ul>
+          <ul aria-label="靈符背包">{TALISMANS.map(entry=>{
+            const count=panel?.bag[entry.code]??0;
+            return <li key={entry.code}>
+              <span>{entry.name} · {entry.effect} · {count}</span>
+              <button type="button" disabled={busy||!talismanReady||Boolean(talismanPending)||!count||((entry.code==="T11"||entry.code==="T12")&&!eventEnabled)}
+                aria-pressed={entry.code==="T04"?armed==="T04":undefined}
+                onClick={()=>entry.code==="T04"?setArmed(armed==="T04"?null:"T04"):void talismanUse(entry.code,entry.code==="T06"?null:undefined)}>使用{entry.name}</button>
+            </li>;
+          })}</ul>
+          {armed==="T04"&&<p role="status">請選擇可敲擊的岩石格</p>}
+        </>}
+      </div>}
+      {!manualOnly && !talismanEnabled && <div className="terrace664__talents">
         <h4>天工靈符</h4>
         <ul>
           {snapshot?.effects.map((effect) => <li key={effect.id}>{effect.name}・剩 {effect.remaining}</li>)}
