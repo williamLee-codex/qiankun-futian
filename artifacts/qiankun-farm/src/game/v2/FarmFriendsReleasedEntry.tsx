@@ -6,14 +6,15 @@ import {mapServerLands} from "./farmV2SceneAdapter";
 import {emptyReleasedFriends,readReleasedFriendsData} from "./farmReleasedFriendsData";
 import {sliceFriendsPage,type FarmFriendsRosterData} from "./friendsRosterModel";
 import {readReleasedRosterStatus,type ReleasedRosterStatus} from "./farmReleasedRosterStatus";
+import type {FriendsRosterViewerMetrics} from "./friendsRosterViewerMetrics";
 import type {FarmV2PublicCave} from "./publicCave";
 import {releasedFriendBatchThreshold,type ReleasedFriendBatchJournal,type ReleasedFriendBatchKind} from "./farmReleasedFriendBatchTransport";
 import "./farmFriendsReleasedEntry.css";
 
-type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;refreshAssets?:()=>Promise<boolean>};
+type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;viewerMetrics?:FriendsRosterViewerMetrics;refreshAssets?:()=>Promise<boolean>};
 type Visit={id:string;scene:FarmV2PublicCave};
 const preview="(min-width:768px)";
-export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,refreshAssets}:Props){
+export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,viewerMetrics,refreshAssets}:Props){
  const room=useRef<HTMLDialogElement>(null);
  const list=useRef<HTMLElement>(null);
  const mounted=useRef(false);
@@ -111,8 +112,16 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   if(cave){returnTo.current=cave.id;setCave(null);return;}
   attempt.current++;onClose();
  }
+ function batchAvailability(kind:ReleasedFriendBatchKind){
+  const label=kind==="ASSIST"?"協助收成":"借運";
+  const gate=batchChecks[kind];
+  if(gate?.ready!==true)return label+"狀態尚未確認";
+  if(gate.saved)return label+"原交易可查核";
+  const min=releasedFriendBatchThreshold[kind];
+  return label+"已開放"+((data?.friends.length??0)<min?"，需 "+min+" 位仙友解鎖":"，符合好友人數門檻");
+ }
  const message=!settled?"正在讀取仙友名冊":!data?"名冊暫時無法讀取，請重新讀取。":
-  loadingCave?"正在開啟好友洞府":notice||(!data.friends.length?"目前沒有雙向仙友。":"可拜訪洞府；借運與協助收成尚未開放。");
+  loadingCave?"正在開啟好友洞府":notice||(!data.friends.length?"目前沒有雙向仙友。":"可拜訪洞府。")+batchAvailability("ASSIST")+"；"+batchAvailability("BORROW")+"。";
  if(typeof document==="undefined")return null;
  // Keep the visiting cave out of the own-farm cave visibility selector.
  return createPortal(<dialog ref={room} className="farm-friends-released-shell" data-released-cave={cave?true:undefined} aria-label={cave?"好友洞府":"仙緣閣"}
@@ -121,7 +130,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
     <FarmSceneInteractionLayer plots={mapServerLands(cave.scene.lands)} state={cave.scene}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
    </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"}
-   verifiedStatusById={status?.key===statusKey?status.value:undefined}
+   verifiedStatusById={status?.key===statusKey?status.value:undefined} viewerMetrics={viewerMetrics}
    query={query} page={page} busy={!settled||loadingCave||batchBusy} batchChecks={data?batchChecks:undefined} onBatch={applyBatch} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}
    onPage={setPage} onSearch={value=>{setPage(1);setQuery(value);}}

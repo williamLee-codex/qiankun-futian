@@ -66,7 +66,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
   const stats=[
     fraction(summary.friendCount,props.viewerMetrics ? props.viewerMetrics.capacity : data.capacity),number(summary.activeFarmers),fraction(data.points,data.pointLimit),
     percent(props.viewerMetrics?.growth),percent(props.viewerMetrics?.harvest),fraction(data.invited,summary.friendCount),
-    fraction(data.visited,summary.friendCount),fraction(data.borrowed,data.operationDailyLimit),fraction(data.assisted,data.operationDailyLimit),
+    fraction(data.visited,summary.friendCount),fraction(data.borrowed,data.operationDailyLimit??(props.verifiedStatusById?summary.actionLimit:null)),fraction(data.assisted,data.operationDailyLimit??(props.verifiedStatusById?summary.actionLimit:null)),
   ];
   const avatar=(row:FarmFriendsRosterRow)=> {
     const src=safeLocalImage(row.avatarPath);
@@ -137,7 +137,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
           return <button key={kind} type="button" data-friend-batch={kind}
             disabled={busy||gate?.ready!==true||(!allowed&&!gate.saved)}
             onClick={()=>props.onBatch?.(kind)}>
-            {label}{gate?.saved?" · 查核":allowed?"":(" · "+min+" 位解鎖")}
+            {label}{gate?.ready!==true?" · 尚未確認":gate.saved?" · 查核":allowed?"":(" · "+min+" 位解鎖")}
           </button>;
         })}
       </div>}
