@@ -22,12 +22,13 @@ function monday(v:unknown):v is string{
 export function safeTalismanPanel(v:unknown):boolean{
  if(!obj(v)||!exact(v,["status","teamId","week","layer","bag","effects"])||v.status!=="ok"||
  typeof v.teamId!=="string"||!uuid.test(v.teamId)||!monday(v.week)||typeof v.layer!=="number"||
- !Number.isInteger(v.layer)||v.layer<1||v.layer>12||!obj(v.bag)||!Array.isArray(v.effects))return false;
+ !Number.isInteger(v.layer)||v.layer<1||v.layer>13||!obj(v.bag)||!Array.isArray(v.effects))return false;
  if(!Object.entries(v.bag).every(([k,n])=>id.test(k)&&typeof n==="number"&&Number.isSafeInteger(n)&&n>0))return false;
  const seen=new Set<string>();
  return v.effects.every(e=>{
    if(!obj(e)||!exact(e,["id","name","remaining"])||typeof e.id!=="string"||!Object.hasOwn(labels,e.id)||
    e.name!==labels[e.id]||typeof e.remaining!=="number"||!Number.isSafeInteger(e.remaining)||e.remaining<=0||seen.has(e.id))return false;
+   if(v.layer===13&&!["T01","T02","T03","T11","T12"].includes(e.id))return false;
    seen.add(e.id);return true;
  });
 }

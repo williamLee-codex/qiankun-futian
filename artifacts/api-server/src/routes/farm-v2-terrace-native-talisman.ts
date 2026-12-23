@@ -10,11 +10,12 @@ type Deps={
 export function createNativeTalisman(operation:Operation,deps:Deps){
  const action=operation==="damage"?"POST:/farm/v2/terrace/grid/talisman/damage":"POST:/farm/v2/terrace/grid/talisman";
  return async(c:Command,launchToken:unknown)=>{
-  if(typeof launchToken!=="string"||!launchToken||c.layer<1||c.layer>12||
+  if(typeof launchToken!=="string"||!launchToken||c.layer<1||c.layer>13||
    c.requestId.startsWith("auto-hunt:v1:")||c.requestId.startsWith("auto-event:v1:"))return {status:"unconfirmed"};
   const p=c.parameters as {id?:unknown;slot?:unknown};
   if(typeof p.id!=="string")return {status:"unconfirmed"};
   const id=p.id;
+  if(c.layer===13&&(operation!=="talisman"||!["T01","T02","T03","T11","T12"].includes(id)))return {status:"unconfirmed"};
   let slot:number|null=null;
   if(operation==="damage"){
    if(id==="T04"&&typeof p.slot==="number"&&Number.isSafeInteger(p.slot)&&p.slot>=0)slot=p.slot;
