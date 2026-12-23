@@ -64,3 +64,32 @@ export async function recoverProductionFriendPair({operationId,caseId,operator,e
   await sources.audit({...audit,phase:"complete",outcome:p.outcome});
   return {settled:true,outcome:p.outcome,receipt:p.receipt};
 }
+
+// Closed operator candidate for a registered pair whose Core Begin never
+// committed. No synthetic held digest or signature: the exact native Farm
+// fence is read from one attested connection and the Core tombstone ACK
+// from the other. No player-facing caller or automatic fallback.
+export async function recoverRegisteredNoBeginFriendPair({pair,caseId,operator,evidence},sources){
+ if(!pair||![pair.actorId,pair.targetId,pair.parentId,pair.operationId,pair.targetOperationId].every(v=>typeof v==="string"&&id.test(v))||
+    pair.actorId===pair.targetId||pair.operationId===pair.targetOperationId||!["ASSIST","BORROW"].includes(pair.kind)||
+    !Number.isSafeInteger(pair.dayStart)||pair.dayStart<0||typeof pair.requestId!=="string"||
+    !new RegExp("^farm-"+pair.kind.toLowerCase()+"-all:"+pair.dayStart+":[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$").test(pair.requestId)||
+    !/^[A-Za-z0-9._:-]{1,120}$/.test(caseId)||typeof operator!=="string"||!operator.trim()||
+    typeof evidence!=="string"||!evidence.trim()||await sources.verifyOperatorRuntime()!==true)throw refused();
+ const exact=Object.freeze(Object.fromEntries(keys.map(k=>[k,pair[k]])));
+ const args=keys.map(k=>exact[k]),audit={caseId,operator,evidenceDigest:createHash("sha256").update(evidence).digest("hex"),operationId:pair.operationId};
+ const matches=(v,outcome)=>v?.outcome===outcome&&keys.every(k=>v[k]===exact[k]);
+ await sources.audit({...audit,phase:"attempt-no-begin"});
+ const fenced=await sources.farm.query("select farm_v2_friend_batch_release.fence_registered_no_begin($1,$2,$3,$4,$5,$6,$7,$8) as disposition",args);
+ const disposition=fenced?.rows?.length===1?fenced.rows[0].disposition:null;
+ if(!matches(disposition,"FENCED_NO_WRITE_NO_HOLD"))throw refused();
+ if(await sources.verifyOperatorRuntime()!==true)throw pending();
+ const core=await sources.core.query("select farm_core_friend_fence_release.tombstone_registered_no_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as ack",[...args,JSON.stringify(disposition)]);
+ const ack=core?.rows?.length===1?core.rows[0].ack:null;
+ if(!matches(ack,"NO_BEGIN_TOMBSTONED")||ack.settled!==true)throw pending();
+ if(await sources.verifyOperatorRuntime()!==true)throw pending();
+ const farm=await sources.farm.query("select farm_v2_friend_batch_release.record_registered_no_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as recorded",[...args,JSON.stringify(ack)]);
+ if(farm?.rows?.length!==1||farm.rows[0].recorded!==true)throw pending();
+ await sources.audit({...audit,phase:"complete-no-begin",outcome:"NO_WRITE"});
+ return {settled:true,outcome:"NO_WRITE",receipt:null};
+}
