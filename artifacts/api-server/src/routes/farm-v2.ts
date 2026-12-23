@@ -25,6 +25,7 @@ import { createFarmTerraceGridWrite } from "./farm-v2-terrace-grid-writes";
 import { createFarmTerraceGridRead } from "./farm-v2-terrace-grid";
 import { createManualTerraceTap } from "./farm-v2-terrace-manual-tap";
 import { createNativeTalisman } from "./farm-v2-terrace-native-talisman";
+import { createNativeTalismanPanel } from "./farm-v2-terrace-native-talisman-panel";
 import { createNativeGonggong } from "./farm-v2-terrace-native-gonggong";
 import { farmAuthorityContext } from "../lib/farm-v2-authority-context";
 import { purchaseFarmV2CoinLand } from "../lib/farm-v2-coin-land-unlock";
@@ -485,6 +486,13 @@ router.post("/farm/v2/terrace/grid/tap", createFarmTerraceGridWrite("tap",
     authority: () => farmAuthorityContext.getStore(),
     query: (sql, params) => pool.query(sql, params),
   })));
+router.get("/farm/v2/terrace/grid/talisman", createNativeTalismanPanel(
+  () => process.env.FARM_V2_TERRACE_GRID_664_ENABLED === "1" &&
+    process.env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED === "1" &&
+    process.env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED === "1" &&
+    process.env.FARM_V2_TERRACE_NATIVE_TALISMAN_ENABLED === "1",
+  (sql, params) => pool.query(sql, params),
+));
 for (const operation of ["talisman","damage"] as const) {
   router.post(operation==="damage"?"/farm/v2/terrace/grid/talisman/damage":"/farm/v2/terrace/grid/talisman",
     createFarmTerraceGridWrite(operation,
