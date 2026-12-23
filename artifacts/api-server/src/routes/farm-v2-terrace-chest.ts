@@ -65,7 +65,7 @@ export function createFarmTerraceChestHandler(deps:{
     if(req.method!=="GET"&&req.method!=="POST"){res.status(405).json({error:"TERRACE_CHEST_METHOD"});return;}
     let command:Command|undefined;
     try{
-      if(hasUnexpectedTerraceQuery(req) || (req.method==="GET"&&req.body!=null))throw Error("CHEST_INPUT");
+      if(hasUnexpectedTerraceQuery(req) || (req.method==="GET"&&req.body!=null&&Object.keys(row(req.body)).length!==0))throw Error("CHEST_INPUT");
       if(req.method==="POST")command=requestBody(req.body);
     }catch{res.status(400).json({error:"TERRACE_CHEST_INPUT"});return;}
     try{res.json(command ? receipt(await deps.open(actor,command)) : counts(await deps.read(actor)));}
