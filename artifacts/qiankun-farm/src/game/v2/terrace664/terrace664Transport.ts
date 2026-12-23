@@ -249,7 +249,7 @@ function effects(value: unknown): TerraceEffect[] {
 export function parseTerraceTalismanIntent(value:unknown): TerraceTalismanIntent {
   const raw=object(value), scope=object(raw.scope), id=text(raw.id);
   const checked=parseTerraceEventIntent({ambient:"ambient-01",scope}).scope;
-  if (!TALISMAN_IDS.has(id) || checked.layer>12) throw new Error("INVALID_TALISMAN_INTENT");
+  if (!TALISMAN_IDS.has(id) || (checked.layer===13 && !["T01","T02","T03","T11","T12"].includes(id))) throw new Error("INVALID_TALISMAN_INTENT");
   if (id==="T04" ? !Number.isSafeInteger(raw.slot) || Number(raw.slot)<0 :
       id==="T06" ? raw.slot!==null : raw.slot!==undefined) throw new Error("INVALID_TALISMAN_TARGET");
   return {scope:checked,id:id as TalismanCode,...(raw.slot===undefined?{}:{slot:raw.slot as number|null})};
@@ -263,7 +263,10 @@ export function parseTerraceTalismanPanel(value:unknown):TerraceTalismanPanel {
     if(!TALISMAN_IDS.has(id)) throw new Error("INVALID_TALISMAN_BAG");
     bag[id as TalismanCode]=count(qty);
   }
-  return {...scope,bag,effects:effects(raw.effects)};
+  const active=effects(raw.effects);
+  if(scope.layer===13&&active.some(effect=>!["T01","T02","T03","T11","T12"].includes(effect.id)))
+    throw Error("INVALID_STAGE13_TALISMAN_EFFECT");
+  return {...scope,bag,effects:active};
 }
 const TALISMAN_REFUSALS=["weekly_closed","wrong_layer","daily_limit","closed","no_eligible_fruit","layer_talisman_already_queued","weekly_limit","rock_required","no_obstacles","slot_not_strikeable","missing_item","insufficient_talisman","mountain_not_eligible","membership_required","stale_week","invalid_input","identity_required","missing_talisman"];
 export function parseTerraceTalismanReceipt(value:unknown,intent:TerraceTalismanIntent) {

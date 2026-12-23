@@ -80,7 +80,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const [talismanPending,setTalismanPending]=useState<TerraceTalismanIntent|null>(null);
   const [talismanReady,setTalismanReady]=useState(false);
   const [panelFailed,setPanelFailed]=useState(false);
-  const scopeMatches=Boolean(panel&&snapshot?.teamId===panel.teamId&&snapshot.week===panel.week&&snapshot.layer===panel.layer&&snapshot.layer<=12);
+
   const loadPanel=useCallback(async()=>{
     setPanel(null);setPanelFailed(false);
     if(!talismanEnabled||!transport.talismanPanel)return;
@@ -93,12 +93,16 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     if(talismanEnabled&&transport.pendingTalisman)void transport.pendingTalisman().then(intent=>{if(live){setTalismanPending(intent);setTalismanReady(true);}}).catch(()=>{if(live)setPanelFailed(true);});
     return()=>{live=false;};
   },[talismanEnabled,transport]);
-  useEffect(()=>{if(snapshot?.teamId&&snapshot.layer<=12)void loadPanel();else setPanel(null);},[snapshot,loadPanel]);
+  useEffect(()=>{if(snapshot?.teamId&&snapshot.layer<=13)void loadPanel();else setPanel(null);},[snapshot,loadPanel]);
   const [stone,setStone]=useState<TerraceGonggongPanel|null>(null);
   const [stonePending,setStonePending]=useState<TerraceMutationScope|null>(null);
   const [stoneReady,setStoneReady]=useState(false);
   const [stoneReadFailed,setStoneReadFailed]=useState(false);
   const stoneScopeMatches=Boolean(stone&&snapshot?.teamId===stone.teamId&&snapshot.week===stone.week);
+  const stage13Open=Boolean(gonggongEnabled&&stoneScopeMatches&&stone?.open&&stone.layer===13&&snapshot?.layer===13);
+  const scopeMatches=Boolean(panel&&snapshot?.teamId===panel.teamId&&snapshot.week===panel.week&&snapshot.layer===panel.layer&&
+    (panel.layer<=12||(panel.layer===13&&stage13Open)));
+  const stage13Talisman=(id:TalismanCode)=>panel?.layer!==13||["T01","T02","T03"].includes(id);
   useEffect(()=>{
     let active=true;
     setStoneReady(false);setStonePending(null);
@@ -152,6 +156,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const interact = (ambient:TerraceAmbient) => run(async()=>{
     if(!eventEnabled || !eventJournalReady || !transport.event) return;
     if(eventPending && eventPending.ambient!==ambient) return;
+    if(!eventPending&&snapshot?.layer===13)return;
     const intent=eventPending??(snapshot?.teamId ? {ambient,scope:{teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer}} : null);
     if(!intent) return;
     setEventPending(intent);
@@ -198,7 +203,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   };
   const talismanUse=(id:TalismanCode,slot?:number|null)=>run(async()=>{
     if(!talismanEnabled||!talismanReady||!scopeMatches||!panel||talismanPending||!(panel.bag[id]!>0))return;
-    if((id==="T11"||id==="T12")&&!eventEnabled)return;
+    if(!stage13Talisman(id)||((id==="T11"||id==="T12")&&!eventEnabled))return;
     await submitTalisman({id,scope:{teamId:panel.teamId,week:panel.week,layer:panel.layer},...(slot===undefined?{}:{slot})});
   });
   const strike = (slot: number) => run(async () => {
@@ -347,7 +352,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
             const count=panel?.bag[entry.code]??0;
             return <li key={entry.code}>
               <span>{entry.name} · {entry.effect} · {count}</span>
-              <button type="button" disabled={busy||!talismanReady||Boolean(talismanPending)||!count||((entry.code==="T11"||entry.code==="T12")&&!eventEnabled)}
+              <button type="button" disabled={busy||!talismanReady||Boolean(talismanPending)||!count||!stage13Talisman(entry.code)||((entry.code==="T11"||entry.code==="T12")&&!eventEnabled)}
                 aria-pressed={entry.code==="T04"?armed==="T04":undefined}
                 onClick={()=>entry.code==="T04"?setArmed(armed==="T04"?null:"T04"):void talismanUse(entry.code,entry.code==="T06"?null:undefined)}>使用{entry.name}</button>
             </li>;
@@ -379,11 +384,12 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <div className="terrace664__events">
         <h4>天道事件</h4>
         {eventEnabled && transport.event && <section aria-label="天道互動">
+          {snapshot?.layer===13&&!eventPending&&<p role="status">不周山天道互動尚未開放。</p>}
           {eventPending && <p role="status">有一筆天道互動尚未確認，請點選原環境重試。</p>}
           {eventResult && "remaining" in eventResult && <p role="status">上次互動後剩餘 {eventResult.remaining} 次</p>}
           <div className="terrace664__daily">
             {DAILY_ENVS.map(([ambient,art,label])=><button key={ambient} type="button"
-              disabled={busy||!eventJournalReady||(!snapshot?.teamId&&!eventPending)||Boolean(eventPending&&eventPending.ambient!==ambient)}
+              disabled={busy||!eventJournalReady||(!snapshot?.teamId&&!eventPending)||(!eventPending&&snapshot?.layer===13)||Boolean(eventPending&&eventPending.ambient!==ambient)}
               onClick={()=>void interact(ambient)}>
               <img src={`${assetBase}images/farm/terrace/events/${art}.png`} alt="" loading="lazy"/>
               <span>{label}</span>
