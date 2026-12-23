@@ -4,7 +4,7 @@ import type {Request,Response} from 'express';
 import {createNativeTerraceBoardsRead,safeNativeBoardReply} from './farm-v2-native-terrace-boards';
 const actor='51000000-0000-4000-8000-000000000088',definition='native-source';
 const pin=createHash('sha256').update(definition).digest('hex');
-const rows={harmony:[{rank:1,player:'Team',team:'Team',value:10}],craft:[{rank:1,player:'A',team:'Team',value:2},{rank:1,player:'B',team:'Other',value:2},{rank:3,player:'C',team:'Team',value:1}],breach:[]};
+const rows={harmony:[{rank:1,player:'Team',team:'Team',value:10}],craft:[{rank:1,player:'本人',team:'Team',value:2},{rank:1,player:'其他仙友',team:'Other',value:2},{rank:3,player:'其他仙友',team:'Team',value:1}],breach:[]};
 const path='/farm/v2/terrace/grid/boards',locals={authenticatedUserId:actor,authenticatedAppId:'qiankun-futian'};
 function res(l=locals){const r={locals:l,status:vi.fn(),json:vi.fn(),setHeader:vi.fn()};r.status.mockReturnValue(r);return r;}
 it('reads only the pinned native authority with verified actor and exact catch-all GET',async()=>{
@@ -20,6 +20,7 @@ it('fails closed for disabled, fake actor, body/query selector, fingerprint mism
 it('rejects leaked IDs and non-authoritative competition rankings',()=>{
  expect(safeNativeBoardReply(rows)).toBe(true);
  expect(safeNativeBoardReply({...rows,craft:[{...rows.craft[0],player:actor}]})).toBe(false);
+ expect(safeNativeBoardReply({...rows,craft:[{...rows.craft[0],player:'Real Google Name'}]})).toBe(false);
  expect(safeNativeBoardReply({...rows,craft:[{...rows.craft[0],rank:2}]})).toBe(false);
  expect(safeNativeBoardReply({...rows,craft:[rows.craft[0],{...rows.craft[1],rank:2}]})).toBe(false);
  expect(safeNativeBoardReply({...rows,week:'2026-12-21'})).toBe(false);

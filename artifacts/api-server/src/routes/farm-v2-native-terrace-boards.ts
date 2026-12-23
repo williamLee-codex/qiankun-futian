@@ -31,7 +31,7 @@ export function safeNativeBoardReply(value:unknown):boolean {
    const r=row as Record<string,unknown>;
    if(Object.keys(r).sort().join(',')!=='player,rank,team,value'|| !safeLabel(r.player)|| !safeLabel(r.team)||
      typeof r.value!=='number'||!Number.isSafeInteger(r.value)||r.value<0||typeof r.rank!=='number'||!Number.isSafeInteger(r.rank)||r.rank<prior||
-     (board==='harmony'&&r.player!==r.team)||(previousValue!==undefined&&r.value>previousValue))return false;
+     (board==='harmony'&&r.player!==r.team)||(board!=='harmony'&&!['本人','其他仙友'].includes(r.player))||(previousValue!==undefined&&r.value>previousValue))return false;
    if(previousValue!==r.value){rank=i+1;previousValue=r.value;}
    if(r.rank!==rank)return false;prior=r.rank;return true;
   });
