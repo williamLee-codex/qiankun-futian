@@ -6,7 +6,7 @@ import type { RequestHandler } from "express";
 // Verified Taipei schedule: Mon 08:00 (UTC 0 0 * * 1), Tue-Sun 05:00 (UTC 0 21 * * 1-6).
 // This registration candidate must not be promoted until the native strike,
 // durable entitlement, positive interaction plan and private scheduler authority
-// are all verified. Registration alone never enables this double-gated handler.
+// are all verified. Registration alone never enables this independently gated handler.
 export const TERRACE_AUTO_SWEEP_SQL = "select farm_v2_terrace.invoke_scheduled_auto_hunts_v1() as result";
 type Env = Record<string, string | undefined>;
 const isCount = (value: unknown): value is number =>
@@ -15,7 +15,7 @@ const isCount = (value: unknown): value is number =>
 export function createFarmTerraceAutoSweep(run: () => Promise<unknown>, env: Env = process.env): RequestHandler {
   return async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED !== "1" || env.FARM_V2_TERRACE_AUTO_SWEEP_ENABLED !== "1") {
+    if (env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED !== "1" || env.FARM_V2_TERRACE_AUTO_SWEEP_ENABLED !== "1" || env.FARM_V2_TERRACE_NATIVE_AUTO_RELEASED !== "1") {
       res.status(404).json({ error: "FARM_TERRACE_AUTO_SWEEP_DISABLED" });
       return;
     }
