@@ -711,3 +711,101 @@
     scrollbar-width: none;
   }
 }
+/* The recipe keeps material/illustration separate from the active-vs-result effect. */
+.farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-ability-compare {
+  min-inline-size: 0;
+  border: 1px solid #d8b572;
+  border-radius: 8px;
+  background: linear-gradient(150deg, #302719, #1b1b19);
+  padding: 6px 8px;
+  gap: 4px;
+  color: #fce7ac;
+}
+.farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-ability-heading {
+  font-size: calc(var(--pot-copy) * 1.55);
+  color: #ffe4a6;
+  line-height: 1.12;
+  margin: 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.pot-ability-sides {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch;
+  gap: 6px;
+}
+.pot-ability-side {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-rows: auto auto 1fr auto;
+  align-content: start;
+  gap: 2px;
+  border: 1px solid #9f8050;
+  background: #1e1b16;
+  border-radius: 5px;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+  color: #ffe8ac;
+  line-height: 1.1;
+}
+.pot-ability-side > span {
+  color: #e6c583;
+  font-weight: 650;
+}
+.pot-ability-side > strong,
+.pot-ability-side > b {
+  font-size: calc(var(--pot-copy) * 1.5);
+  font-weight: 750;
+}
+.pot-ability-side > b { color:#fff0c0; }
+.farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-source-display-note {
+  position: static; width: auto; height: auto;
+  clip-path: none; overflow: visible; white-space: normal;
+  color: #ffe3a2;
+  line-height: 1.25;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .pot-recipe-art,
+  .pot-synthesis:has(.pot-charm-upgrade) .pot-recipe-art {
+    height: min(17dvh, var(--pot-visible-height,var(--pot-art)));
+    width: calc(min(17dvh, var(--pot-visible-height,var(--pot-art))) * var(--pot-art-ratio));
+  }
+  .pot-ability-side { padding: 3px 4px; }
+}
+@media (max-width: 760px) and (max-height: 660px) {
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-ability-compare { padding: 3px 4px; gap: 2px; }
+  .pot-ability-sides { gap: 4px; }
+  .pot-ability-side { gap: 1px; }
+  .farm-v2-operation-dialog .pot-synthesis .pot-recipe .pot-ability-heading { font-size: calc(var(--pot-copy) * 1.4); }
+  .pot-ability-side > strong,.pot-ability-side > b { font-size: calc(var(--pot-copy) * 1.4); }
+}
+/* The chaos display has an additional real delivery clock and longer paired
+   abilities; reserve its space from the gallery rather than clipping actions. */
+@media (max-width:760px) and (max-height:840px) {
+  .farm-v2-operation-dialog .pot-synthesis[data-crystal-clock] {
+    --pot-thumb: clamp(18px,calc(4.4dvh - 5px),29px);
+  }
+  .pot-synthesis[data-crystal-clock] .pot-grid { row-gap: 2px; }
+  .pot-synthesis[data-crystal-clock] .pot-recipe-art {
+    height: min(15dvh,var(--pot-visible-height,var(--pot-art)));
+    width: calc(min(15dvh,var(--pot-visible-height,var(--pot-art))) * var(--pot-art-ratio));
+  }
+  .farm-v2-operation-dialog .pot-synthesis[data-crystal-clock] .pot-recipe .pot-ability-compare { padding-block: 4px; gap: 2px; }
+}
+@media (max-width:760px) and (max-height:660px) {
+  .farm-v2-operation-dialog .pot-synthesis[data-crystal-clock] { --pot-thumb:20px; }
+}
+@media (max-width:760px) and (max-height:660px) {
+  .farm-v2-operation-dialog:has(.pot-synthesis[data-crystal-clock]) > h2 {
+    position:absolute; inline-size:1px; block-size:1px; clip-path:inset(50%);
+  }
+  .farm-v2-operation-dialog .pot-synthesis[data-crystal-clock] > header {
+    min-block-size:24px; padding-inline-end:74px; margin-block-end:2px;
+  }
+  .pot-synthesis[data-crystal-clock] > header p {
+    position:absolute; inline-size:1px; block-size:1px; clip-path:inset(50%);
+  }
+  .pot-synthesis[data-crystal-clock] .pot-ability-side { padding:2px 4px; }
+}

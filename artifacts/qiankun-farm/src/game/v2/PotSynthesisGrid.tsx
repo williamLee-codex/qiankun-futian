@@ -5,7 +5,7 @@ import { workshopState, planWorkshopMutation, type WorkshopCommand, type Worksho
 import "./potSynthesisGrid.css";
 import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
 import type { FarmChaosCrystalCycle, SynthesisMaterialShortage } from "./farmV2ApiClient";
-import { nextPotAbilityForGrade, potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
+import { potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
 import { planterUpgradeForGrade, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
 import type { FarmCharmInventory } from "./treasureBagInventory";
 import { potDisplayBonus } from "./potDisplayRuntime";
@@ -58,7 +58,6 @@ export function PotSynthesisGrid(props: {
   const [selectedUpgradePot, setSelectedUpgradePot] = useState("");
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeNotice, setUpgradeNotice] = useState("");
-  const [useDisplayed, setUseDisplayed] = useState(false);
   const [coins, setCoins] = useState<number | null>(null);
   const [walletError, setWalletError] = useState(false);
   const [stage, setStage] = useState<"recipe" | "working" | "success" | "failed">("recipe");
@@ -81,21 +80,24 @@ export function PotSynthesisGrid(props: {
   const upgradeCount = props.upgrade?.inventory == null ? null
     : typeof rawUpgradeCount === "number" && Number.isSafeInteger(rawUpgradeCount) && rawUpgradeCount >= 0 ? rawUpgradeCount : 0;
   const upgradeOpen = props.upgrade?.inventory?.planterUpgradeUsable === true;
-  const command = { kind: "synthesize", species: selected.species, grade, useDisplayed } as const;
+  const command = { kind: "synthesize", species: selected.species, grade, useDisplayed: false } as const;
   const { material, quantity: materialCost } = getSynthesisMaterials(Math.max(0, selected.level - 1));
   const sourceGrade = selected.level > 1 ? POT_GRADES[selected.level - 2] : undefined;
   const required = sourceGrade ? sourcePotCountForUpgrade(selected.species, sourceGrade) : baseCropCountForYellow(selected.species);
-  const displayed = state.pots.find(p => p.species === selected.species && p.displayed && p.grade === sourceGrade);
+  const currentDisplayed = state.pots.find(p => p.species === selected.species && p.displayed);
+  const displayedSource = sourceGrade !== undefined && currentDisplayed?.grade === sourceGrade;
+  const storedSources = state.pots.filter(p => p.species === selected.species && p.grade === sourceGrade && !p.displayed).length;
   const selectedOwnedPot = selected.level > 0 ? state.pots.find(p => p.species === selected.species && p.grade === grade && p.displayed) ?? state.pots.find(p => p.species === selected.species && p.grade === grade && !p.displayed) : undefined;
   const selectedPotCount = state.pots.filter(p => p.species === selected.species && p.grade === grade).length;
   const nextGrade = POT_GRADES[selected.level];
-  const available = selected.level === 1 ? props.warehouse.crops[selected.species] : state.pots.filter(p => p.species === selected.species && p.grade === sourceGrade && !p.displayed).length + (useDisplayed && displayed ? 1 : 0);
+  const available = selected.level === 1 ? props.warehouse.crops[selected.species] : storedSources + (displayedSource ? 1 : 0);
+  const autoConsumesDisplayed = displayedSource && storedSources < required && available >= required;
   const cost = POT_GRADE_COSTS[grade].coins;
   const exchange = getExchangeRate(selected.species);
   const yellowReady = props.warehouse.crops[selected.species] >= required && heldMaterial(material) >= materialCost && coins !== null && coins >= cost;
   const bonus = potDisplayBonus(selected.species, grade);
   const ability = potAbilityForGrade(selected.species, grade);
-  const nextAbility = nextPotAbilityForGrade(selected.species, grade);
+  const currentAbility = currentDisplayed ? potAbilityForGrade(selected.species, currentDisplayed.grade) : undefined;
   const crystal = selected.species === 6 && props.chaosCrystalCycle;
   const hours = crystal ? Math.ceil(crystal.remainingActiveMs / 3_600_000) : 0;
   const delivery = crystal && (crystal.mailDelivery === "paused" ? "寄信暫停，已寄可領"
@@ -161,7 +163,7 @@ export function PotSynthesisGrid(props: {
   useEffect(() => { let active = true; props.readWallet().then(w => { if (!Number.isSafeInteger(w.coins) || w.coins < 0) throw Error("INVALID_WALLET"); if (active) setCoins(w.coins); }).catch(() => { if (active) setWalletError(true); }); return () => { active = false; }; }, [props.readWallet]);
   function select(s: Selection) {
     if (inFlight.current) return;
-    setSelected(s); setUseDisplayed(false); setSelectedUpgradePot(""); setUpgradeNotice("");
+    setSelected(s); setSelectedUpgradePot(""); setUpgradeNotice("");
     if (stage !== "failed") setStage("recipe");
   }
   async function useUpgradeCharm() {
@@ -173,7 +175,7 @@ export function PotSynthesisGrid(props: {
     try {
       await props.upgrade.submit(upgradeItem,upgradePot.id);
       setSelected({...selected,level:POT_GRADES.indexOf(upgradeRule.to)+1});
-      setSelectedUpgradePot(""); setUseDisplayed(false); setStage("recipe");
+      setSelectedUpgradePot(""); setStage("recipe");
       setUpgradeNotice(`${land.cropName}已升為${upgradeRule.to}級。`);
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
@@ -261,7 +263,6 @@ export function PotSynthesisGrid(props: {
               {selected.level === 0
                 ? <p>{land.landName} ・ 生長 {land.growthHours} 小時 ・ 容量 {land.capacity} 株</p>
                 : <>
-                  <p className="pot-recipe-stat"><span>展示加成</span> <strong>靈韻 +{bonus}</strong></p>
                   <p>首次取得圖鑑獎勵：{POT_FIRST_UNLOCK_REWARDS[grade]} 金幣{discovered && "（已解鎖）"}</p>
                 </>}
               <h5 className="pot-material-title"><span>{selected.level === 0 ? "黃階合成材料" : "合成所需材料"}</span><span>{sourceGrade ? "可用 ／ 需求" : "持有 ／ 需求"}</span></h5>
@@ -286,21 +287,31 @@ export function PotSynthesisGrid(props: {
                 <button type="button" className="pot-craft-button" onClick={() => select({ ...selected, level: 1 })}>查看黃階合成配方</button>
               </div>
             </> : <>
-              <div className="pot-effects pot-ability-compare" data-ability={ability.kind} aria-label="盆栽作用">
-                <p className="pot-ability-heading">
-                  <strong>展示功效：{abilityTitle(ability)}</strong>
-                  {ability.kind === "chaos" && <small>{props.chaosCrystalCycle === null ? "寄信狀態未確認"
-                    : delivery || `累計展示 ${ability.displayedHours} 小時，站內信發放`}</small>}
-                </p>
+              <section className="pot-effects pot-ability-compare" data-ability={ability.kind} aria-label="盆栽作用">
+                <h5 className="pot-ability-heading">展示功效：{abilityTitle(ability)}</h5>
+                <div className="pot-ability-sides">
+                  <div className="pot-ability-side" role="group" aria-label="目前展示">
+                    <span>目前展示</span>
+                    <strong>{currentDisplayed ? currentDisplayed.grade + "階" : "尚未展示"}</strong>
+                    <b>{currentAbility ? abilityValue(currentAbility) : "無功效"}</b>
+                    <strong>靈韻 +{currentDisplayed ? potDisplayBonus(selected.species, currentDisplayed.grade) : 0}</strong>
+                  </div>
+                  <div className="pot-ability-side" role="group" aria-label="合成後品階">
+                    <span>{autoConsumesDisplayed ? "合成後接替展示" : "合成品（未展示）"}</span>
+                    <strong>{grade}階</strong>
+                    <b>{abilityValue(ability)}</b>
+                    <strong>靈韻 +{bonus}</strong>
+                  </div>
+                </div>
+                {ability.kind === "chaos" && <small>{props.chaosCrystalCycle === null ? "寄信狀態未確認"
+                  : delivery || `累計展示 ${ability.displayedHours} 小時，站內信發放`}</small>}
                 {crystal && <p className="pot-ability-ranks">
                   {crystal.displayedGrade ? `${crystal.displayedGrade}階展示・${hours ? `剩 ${hours} 小時` : "未滿 1 小時"}` : "未展示，計時暫停"}
                 </p>}
-                <p className="pot-ability-ranks">
-                  <span>{grade}階 {abilityValue(ability)}</span>
-                  {nextAbility && <small>下一階 {nextAbility.grade}階 {abilityValue(nextAbility.ability)}</small>}
-                </p>
-                <small className="pot-ability-rule">核定值，同種限一盆。</small>
-              </div>
+                <p className="pot-source-display-note">{autoConsumesDisplayed
+                  ? "合成後將自動替換展示中的盆栽。"
+                  : "合成品入庫，原展示功效維持不變。"}</p>
+              </section>
               {props.upgrade && upgradeRule && <section className="pot-charm-upgrade" aria-label="在合成介面使用升級符">
                 <div className="pot-charm-row">
                   <strong>{upgradeCount === null ? "升級符數量確認中" : `升級符 ${upgradeCount} 張`}</strong>
@@ -323,10 +334,8 @@ export function PotSynthesisGrid(props: {
                       onClick={() => void useUpgradeCharm()}>{upgradeBusy ? "確認升級中…" : `使用升級符：剩餘 ${upgradeCount} 張`}</button>
                   </>)}
               </section>}
-              {sourceGrade && displayed && !useDisplayed && <small className="pot-source-display-note">另有 1 盆展示中，未列入可用數量。</small>}
-              {sourceGrade && displayed && <label className="pot-display-choice"><input type="checkbox" checked={useDisplayed} disabled={props.busy || stage === "working" || shortages.length > 0} onChange={e => setUseDisplayed(e.target.checked)}/>使用展示中的{sourceGrade}階盆栽；合成品接替展示</label>}
               {placementStatus && <p role="status" aria-live="polite">{placementStatus}</p>}
-              {!shortages.length && <p className={upgradeNotice ? "pot-charm-notice" : undefined} role="status" aria-live="polite">{upgradeNotice || (stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，產品已入庫。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣")}</p>}
+              {!shortages.length && <p className={upgradeNotice ? "pot-charm-notice" : undefined} role="status" aria-live="polite">{upgradeNotice || (stage === "working" ? "正在確認合成…" : stage === "success" ? "合成成功，庫存與展示依最新農田資料更新。" : stage === "failed" ? "尚未確認合成結果，請重新讀取農田，勿重複送出。" : ready ? "材料與金幣已足夠，可合成" : "暫不可合成，請補齊所需材料或金幣")}</p>}
               {shortages.length > 0 && <div role="alert">
                 <p>材料不足，合成未執行。請更新盤點後，再查看庫存。</p>
                 <ul>{shortages.map(item => <li key={item.name}>{item.name}：需求 {item.required}、持有 {item.held}、缺少 {item.missing}</li>)}</ul>

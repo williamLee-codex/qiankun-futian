@@ -90,22 +90,59 @@ describe('42-slot synthesis interaction',()=>{
 
 });
 
-it('distinguishes two owned Chaos Mystic pots from the one on display and allows explicit inclusion at the next grade',async()=>{
+it('distinguishes two owned Chaos Mystic pots from the one on display and automatically includes display only when needed',async()=>{
  const w=base(); w.workshop!.materials.蘊靈砂=4; w.workshop!.pots=[
   {id:'chaos-displayed',species:6,grade:'玄',displayed:true,acquiredAt:1},
   {id:'chaos-storage',species:6,grade:'玄',displayed:false,acquiredAt:2}
  ];
  const transact=vi.fn(async()=>true);
- render(<PotSynthesisGrid warehouse={w} busy={false} readWallet={async()=>({coins:100})} transact={transact}/>);
+ const props={busy:false,readWallet:async()=>({coins:100}),transact};
+ const view=render(<PotSynthesisGrid {...props} warehouse={w}/>);
  fireEvent.click(screen.getByRole('button',{name:'混沌晶華 玄階盆栽，持有 2，展示中'}));
  fireEvent.click(screen.getByRole('button',{name:'查看地階合成配方'}));
- expect(screen.getByText('另有 1 盆展示中，未列入可用數量。')).toBeTruthy();
+ expect(screen.getByText('合成後將自動替換展示中的盆栽。')).toBeTruthy();
+ expect(screen.getByText('2 / 2')).toBeTruthy();
+ expect(screen.queryByRole('checkbox')).toBeNull();
  const button=screen.getByRole('button',{name:'合成地階盆栽'});
- expect(button).toHaveProperty('disabled',true);
- const include=screen.getByRole('checkbox',{name:/使用展示中的玄階盆栽/});
- fireEvent.click(include);
  await waitFor(()=>expect(button).toHaveProperty('disabled',false));
  expect(transact).not.toHaveBeenCalled();
  fireEvent.click(button);
- expect(transact).toHaveBeenCalledWith({kind:'synthesize',species:6,grade:'地',useDisplayed:true},expect.any(Function));
+ expect(transact).toHaveBeenCalledWith({kind:'synthesize',species:6,grade:'地',useDisplayed:false},expect.any(Function));
+ await screen.findByText(/合成成功/);
+ const updated={...w,workshop:{...w.workshop!,pots:[{id:'chaos-result',species:6 as const,grade:'地' as const,displayed:true,acquiredAt:3}]}};
+ view.rerender(<PotSynthesisGrid {...props} warehouse={updated}/>);
+ const displayed=within(screen.getByRole('group',{name:'目前展示'}));
+ expect(displayed.getByText('地階')).toBeTruthy();
+ expect(displayed.getByText('靈韻 +9')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'混沌晶華 地階盆栽，持有 1，展示中'})).toBeTruthy();
+});
+
+it('prioritizes three stored pots and keeps display unchanged',async()=>{
+ const w=base(); w.workshop!.materials.蘊靈砂=99;
+ w.workshop!.pots=[0,1,2,3].map(i=>({id:'pot-'+i,species:1 as const,grade:'黃' as const,displayed:i===0,acquiredAt:i+1}));
+ const transact=vi.fn(async()=>true);
+ const props={busy:false,readWallet:async()=>({coins:1000}),transact};
+ const view=render(<PotSynthesisGrid {...props} warehouse={w}/>);
+ fireEvent.click(screen.getByRole('button',{name:/曜金粟 玄階盆栽/}));
+ expect(screen.getByText('4 / 3')).toBeTruthy();
+ expect(screen.queryByText('合成後將自動替換展示中的盆栽。')).toBeNull();
+ expect(screen.getByText('合成品入庫，原展示功效維持不變。')).toBeTruthy();
+ const button=screen.getByRole('button',{name:'合成玄階盆栽'});
+ await waitFor(()=>expect(button).toHaveProperty('disabled',false));
+ fireEvent.click(button);
+ expect(transact).toHaveBeenCalledWith({kind:'synthesize',species:1,grade:'玄',useDisplayed:false},expect.any(Function));
+ await screen.findByText(/合成成功/);
+ const updated={...w,workshop:{...w.workshop!,pots:[w.workshop!.pots[0],{id:'result',species:1,grade:'玄' as const,displayed:false,acquiredAt:5}]}};
+ view.rerender(<PotSynthesisGrid {...props} warehouse={updated}/>);
+ expect(within(screen.getByRole('group',{name:'目前展示'})).getByText('黃階')).toBeTruthy();
+});
+
+it('does not count a display of another grade in recipe quantity', async()=>{
+ const w=base(); w.workshop!.materials.蘊靈砂=99;
+ w.workshop!.pots=[{id:'different',species:1,grade:'玄',displayed:true,acquiredAt:1},{id:'stored',species:1,grade:'黃',displayed:false,acquiredAt:2}];
+ render(<PotSynthesisGrid warehouse={w} busy={false} readWallet={async()=>({coins:1000})} transact={async()=>true}/>);
+ fireEvent.click(screen.getByRole('button',{name:/曜金粟 玄階盆栽/}));
+ expect(screen.getByText('1 / 3')).toBeTruthy();
+ expect(screen.queryByText('合成後將自動替換展示中的盆栽。')).toBeNull();
+ expect(screen.getByRole('button',{name:'合成玄階盆栽'})).toHaveProperty('disabled',true);
 });

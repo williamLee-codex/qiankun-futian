@@ -26,7 +26,7 @@ describe("responsive synthesis recipe details", () => {
     const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
     expect(summary.getByRole("heading", { name: /混沌晶華.*仙階盆栽/ })).toBeTruthy();
     expect(summary.getByText("持有 1 盆")).toBeTruthy();
-    expect(summary.getByText("靈韻 +24")).toBeTruthy();
+    expect(summary.queryByText("靈韻 +24")).toBeNull();
     expect(summary.getByText(/首次取得圖鑑獎勵/)).toBeTruthy();
     expect(summary.getByRole("list", { name: "合成所需材料" })).toBeTruthy();
     const art = within(recipe.getByRole("group", { name: "所選盆栽原圖" }));
@@ -34,7 +34,10 @@ describe("responsive synthesis recipe details", () => {
     const details = within(recipe.getByRole("group", { name: "詳細說明與合成" }));
     expect(details.getByText(/展示功效：混沌種子與隨機地級盆栽符/)).toBeTruthy();
     expect(details.getByText(/累計展示 720 小時，站內信發放/)).toBeTruthy();
-    expect(details.getByText(/仙階 種子 3 顆、盆栽符 0 張/)).toBeTruthy();
+    const current=within(details.getByRole("group",{name:"目前展示"}));
+    expect(current.getByText("仙階")).toBeTruthy();
+    expect(current.getByText("種子 3 顆、盆栽符 0 張")).toBeTruthy();
+    expect(current.getByText("靈韻 +24")).toBeTruthy();
     expect(details.queryByText(/靈韻合計上限/)).toBeNull();
     expect(details.queryByRole("list", { name: "合成所需材料" })).toBeNull();
     expect(details.queryByText(/首次取得圖鑑獎勵/)).toBeNull();
@@ -62,14 +65,16 @@ describe("responsive synthesis recipe details", () => {
       fireEvent.click(choice!);
       const bonus = expected[land.id - 1][index];
       const summary = within(recipe.getByRole("group", { name: "盆栽簡介" }));
-      expect(summary.getByText("靈韻 +" + bonus)).toBeTruthy();
-      const visibleEffect = within(recipe.getByLabelText("盆栽作用"));
-      expect(visibleEffect.getByText(new RegExp(grade + (land.id === 6 ? "階 種子 " : "階 [+-]") + effects[land.id-1][index]))).toBeTruthy();
+      expect(summary.queryByText("靈韻 +" + bonus)).toBeNull();
+      const visibleEffect = within(recipe.getByRole("group",{name:"合成後品階"}));
+      expect(visibleEffect.getByText(grade+"階")).toBeTruthy();
+      expect(visibleEffect.getByText(new RegExp((land.id === 6 ? "^種子 " : "^[+-]") + effects[land.id-1][index]))).toBeTruthy();
+      expect(visibleEffect.getByText("靈韻 +" + bonus)).toBeTruthy();
       expect(recipe.getByRole("img").getAttribute("src")).toMatch(new RegExp(`/images/plants/${land.id}-${index+1}\\.webp$`));
     }
   }, 15000);
 
-  it("keeps the name, art, benefits, material, displayed-pot choice, reward and final action in reading order", async () => {
+  it("keeps the name, art, benefits, material, automatic display handling, reward and final action in reading order", async () => {
     render(<PotSynthesisGrid warehouse={makeWarehouse()} busy={false} readWallet={wallet} transact={execute} />);
     const choices = within(screen.getByRole("complementary", { name: "選中配方" }));
     await waitFor(() => expect(screen.queryByText(/確認中 \/ 3/)).toBeNull());
@@ -80,14 +85,12 @@ describe("responsive synthesis recipe details", () => {
       choices.getByRole("list", { name: "合成所需材料" }),
       choices.getByRole("img"),
       choices.getByLabelText("盆栽作用"),
-      choices.getByRole("checkbox"),
       choices.getByRole("status"),
       choices.getByRole("button", { name: "合成神階盆栽" }),
     ];
     for (let i = 1; i < ordered.length; i++) expect(ordered[i - 1].compareDocumentPosition(ordered[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const materials = within(choices.getByRole("list", { name: "合成所需材料" }));
-    expect(materials.getByText("0 / 2")).toBeTruthy();
-    fireEvent.click(choices.getByRole("checkbox"));
+    expect(choices.queryByRole("checkbox")).toBeNull();
     expect(materials.getByText("1 / 2")).toBeTruthy();
     expect(materials.getByText("99 / 10")).toBeTruthy();
     expect(materials.getByText("1000 / 600")).toBeTruthy();

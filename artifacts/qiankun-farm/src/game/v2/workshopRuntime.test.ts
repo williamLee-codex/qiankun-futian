@@ -62,7 +62,7 @@ test("POT-DISPLAY-003/POT-LOCATION-001: display source upgrades in place without
   ).warehouse;
   const a = planWorkshopMutation(
     w,
-    { kind: "synthesize", species: 1, grade: "玄", useDisplayed: true },
+    { kind: "synthesize", species: 1, grade: "玄", useDisplayed: false },
     "new",
     4,
   );
@@ -149,4 +149,12 @@ test("FORMATION-EXPIRE-001: expired active right disappears without automaticall
   expect(next.workshop!.activeFormation).toBe(null);
   expect(settleWorkshopTimedRights(next, 11)).toBe(next);
   expect(w.workshop!.activeFormation).toBe("expired");
+});
+
+test("stored sources always win even for an old true command", () => {
+ const w=fixture();
+ w.workshop!.pots=[0,1,2,3].map(i=>({id:String(i),species:1 as const,grade:'黃' as const,displayed:i===0,acquiredAt:i}));
+ const outcome=planWorkshopMutation(w,{kind:'synthesize',species:1,grade:'玄',useDisplayed:true},'result',5);
+ expect(outcome.state.pots).toEqual([w.workshop!.pots[0],{id:'result',species:1,grade:'玄',displayed:false,acquiredAt:5}]);
+ expect(outcome.lingyun).toBe(1);
 });

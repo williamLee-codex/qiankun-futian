@@ -65,6 +65,7 @@ it.each(['timeout', 'invalid'] as const)('keeps the safe uncertain state for %s'
   await screen.findByText(/尚未確認合成結果/);
   expect(screen.getByTestId('pending').textContent).toBe('1');
   expect(button.hasAttribute('disabled')).toBe(true);
-  expect(mutations).toHaveLength(outcome === 'timeout' ? 2 : 1);
+  // An unconfirmed write stays pending; the client never retries POST automatically.
+  expect(mutations).toHaveLength(1);
   expect(new Set(mutations).size).toBe(1);
 });

@@ -145,15 +145,15 @@ export function planWorkshopMutation(
       const current = state.pots.find(
         (p) => p.species === species && p.displayed,
       );
-      if (command.useDisplayed && current?.grade !== from)
-        throw new Error("DISPLAYED_SOURCE_MISMATCH");
-      displayed = command.useDisplayed;
       const sources = state.pots
         .filter(
           (p) => p.species === species && p.grade === from && !p.displayed,
         )
-        .slice(0, required - (displayed ? 1 : 0));
-      if (sources.length !== required - (displayed ? 1 : 0))
+        .slice(0, required);
+      // Legacy useDisplayed is kept in the command for exact request replay.
+      // The authoritative warehouse decides whether the display is consumed.
+      displayed = sources.length === required - 1 && current?.grade === from;
+      if (sources.length + Number(displayed) !== required)
         throw new Error("INSUFFICIENT_SAME_GRADE_POTS");
       const consumed = new Set(sources.map((p) => p.id));
       if (displayed) consumed.add(current!.id);
