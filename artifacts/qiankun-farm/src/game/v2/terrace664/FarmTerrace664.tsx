@@ -30,7 +30,7 @@ export type FarmTerrace664Props = {
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; boardsEnabled?:boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -53,12 +53,14 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,boardsEnabled=false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
+  const [boardsError,setBoardsError]=useState(false);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
   const [tab, setTab] = useState<Tab>("map");
+  useEffect(()=>{if(manualOnly && !boardsEnabled)setTab("map");},[manualOnly,boardsEnabled]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [friendTeamId,setFriendTeamId]=useState("");
@@ -268,8 +270,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   });
 
   const openBoards = () => run(async () => {
+    if(manualOnly && !boardsEnabled)return;
     setTab("boards");
-    setBoards(parseBoards(await transport.boards()));
+    setBoards(null);
+    setBoardsError(false);
+    try{setBoards(parseBoards(await transport.boards()));}catch{setBoardsError(true);}
   });
 
   const openQuests = () => run(async () => {
@@ -296,10 +301,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
     </div>}
     {autoHuntApi&&snapshot?.teamId&&<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>}
-    {!manualOnly && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
+    {(!manualOnly||boardsEnabled) && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
       <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
-      <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>
+      {!manualOnly && <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>}
     </div>}
 
     {tab === "map" && <>
@@ -407,10 +412,11 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       </div>
     </>}
 
-    {tab === "boards" && <div className="terrace664__boards">
+    {tab === "boards" && (!manualOnly||boardsEnabled) && <div className="terrace664__boards">
+      <p role="status">{boardsError ? "暫時無法確認三榜，請重試。" : !boards ? "正在讀取三榜……" : "本週即時榜分，尚非結算發獎結果"}</p>
       {(["harmony", "craft", "breach"] as const).map((board) => <section key={board}>
         <h4>{board === "harmony" ? "同心榜" : board === "craft" ? "天工榜" : "破障榜"}</h4>
-        <ol>{boards?.[board].length ? boards[board].map((row) => <li key={`${board}-${row.rank}-${row.team}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>本週尚無名次</li>}</ol>
+        <ol>{boards?.[board].length ? boards[board].map((row,index) => <li key={`${board}-${row.rank}-${row.team}-${index}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>{boards ? "本週尚無名次" : "尚未確認"}</li>}</ol>
       </section>)}
       <section>
         <h4>核定門檻（僅顯示）</h4>
