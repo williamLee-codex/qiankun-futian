@@ -14,6 +14,23 @@ INSERT INTO farm_v2_terrace.random_dual_db_admission_gate_v1(singleton) VALUES(t
 ALTER TABLE farm_v2_terrace.random_dual_db_admission_gate_v1 ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON farm_v2_terrace.random_dual_db_admission_gate_v1 FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
 
+-- Same approved class at selection, reservation and final seat lock. A Name Deed
+-- team with just its active captain is admissible; ordinary teams still require
+-- two active members. A disabled Name Deed gate never silently downgrades an
+-- already-assigned Name Deed team into the ordinary class.
+CREATE FUNCTION farm_v2_terrace.random_admission_member_floor_v1(p_team uuid,p_week date,p_captain uuid,p_term timestamptz,p_at timestamptz)
+ RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $floor$
+DECLARE deed boolean; gate boolean;
+BEGIN
+ IF to_regprocedure('farm_v2_terrace.read_current_name_deed_v1(uuid,date,timestamptz)') IS NULL THEN RETURN 2; END IF;
+ EXECUTE 'select exists(select from farm_v2_terrace.read_current_name_deed_v1($1,$2,$3) d where (d.owner_id,d.captain_seated_at)=($4,$5))' INTO deed USING p_team,p_week,p_at,p_captain,p_term;
+ IF deed IS DISTINCT FROM true THEN RETURN 2; END IF;
+ IF to_regclass('farm_v2_terrace.name_deed_purchase_gate_v1') IS NULL THEN RETURN 50; END IF;
+ EXECUTE 'select enabled from farm_v2_terrace.name_deed_purchase_gate_v1 where singleton for share' INTO gate;
+ RETURN CASE WHEN gate IS TRUE THEN 1 ELSE 50 END;
+END $floor$;
+REVOKE ALL ON FUNCTION farm_v2_terrace.random_admission_member_floor_v1(uuid,date,uuid,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated,service_role,farm_v2_runtime;
+
 -- Trusted coordinator prep only: accepts a server-selected exact roster tuple,
 -- never a player-selected team. The existing auth permit, captain tenure, opt-in,
 -- open week, native seat and lane checks all run before the durable receipt.
@@ -60,7 +77,7 @@ BEGIN
  OR EXISTS(SELECT FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id,s.occupant_id)=(p_week,p_team,p_actor))
  OR EXISTS(SELECT FROM farm_v2_terrace.team_admission_receipts_v1 r WHERE (r.week,r.team_id,r.actor_id)=(p_week,p_team,p_actor) OR (r.actor_id,r.request_id)=(p_actor,p_request))
  OR (SELECT count(*) FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(p_week,p_team))<>50
- OR (SELECT count(*) FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(p_week,p_team) AND s.occupant_id IS NOT NULL AND s.seated_at<=stamp AND public.farm_v2_identity_active(s.occupant_id) IS TRUE) NOT BETWEEN 2 AND 49
+ OR (SELECT count(*) FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(p_week,p_team) AND s.occupant_id IS NOT NULL AND s.seated_at<=stamp AND public.farm_v2_identity_active(s.occupant_id) IS TRUE) NOT BETWEEN farm_v2_terrace.random_admission_member_floor_v1(p_team,p_week,p_captain,p_term,stamp) AND 49
  OR NOT EXISTS(SELECT FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(p_week,p_team) AND s.occupant_id IS NULL)
  OR NOT EXISTS(SELECT FROM generate_series(1,3) g(lane)
   WHERE NOT EXISTS(SELECT FROM farm_v2_terrace.team_admission_receipts_v1 r WHERE (r.week,r.actor_id,r.lane)=(p_week,p_actor,g.lane))
@@ -123,7 +140,7 @@ BEGIN
  SELECT count(*)::int,count(*) FILTER (WHERE s.occupant_id IS NOT NULL AND s.seated_at<=stamp
   AND public.farm_v2_identity_active(s.occupant_id) IS TRUE)::int INTO seats,members
  FROM farm_v2_terrace.team_seats_v1 s WHERE (s.week,s.team_id)=(op.week,op.team_id);
- IF seats<>50 OR members NOT BETWEEN 2 AND 49 THEN RETURN; END IF;
+ IF seats<>50 OR members NOT BETWEEN farm_v2_terrace.random_admission_member_floor_v1(op.team_id,op.week,op.captain_id,op.captain_seated_at,stamp) AND 49 THEN RETURN; END IF;
 
  SELECT g.lane INTO lane_ FROM generate_series(1,3) g(lane)
  WHERE NOT EXISTS(SELECT FROM farm_v2_terrace.team_admission_receipts_v1 j WHERE (j.week,j.actor_id,j.lane)=(op.week,op.actor_id,g.lane))
