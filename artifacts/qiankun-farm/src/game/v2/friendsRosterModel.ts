@@ -52,9 +52,10 @@ export function orderFriends<T extends FriendRosterEntry>(rows: readonly T[]): T
 
 export function sliceFriendsPage<T extends FriendRosterEntry>(
   rows:readonly T[],
-  options:{mode:"desktop"|"mobile"; page:number; query?:string},
+  options:{mode:"desktop"|"mobile"; page:number; query?:string; pageSize?:number},
 ) {
-  const slots=options.mode === "mobile" ? 5 : 15;
+  const defaultSlots=options.mode === "mobile" ? 5 : 15;
+  const slots=typeof options.pageSize==="number"&&Number.isSafeInteger(options.pageSize)&&options.pageSize>0&&options.pageSize<=defaultSlots?options.pageSize:defaultSlots;
   const term=naturalKey(options.query?.trim() || "");
   const sorted=orderFriends(term ? rows.filter(row=>naturalKey(row.displayName).includes(term)) : rows);
   const totalPages=Math.max(1,Math.ceil(sorted.length/slots));

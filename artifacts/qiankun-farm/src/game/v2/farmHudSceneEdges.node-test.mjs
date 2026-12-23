@@ -26,13 +26,13 @@ test('exterior HUD offsets never carry into own or visited cave; mobile retains 
  assert.doesNotMatch(css, /(?:^|\n)\.farm-v2-hud-layer > :is\(\.farm-v2-coin-hud, \.farm-v2-corner-tools\)\s*\{/);
  assert.match(css, /\.farm-v2-corner-tools\{position:fixed;/);
  assert.match(css, /\.farm-v2-coin-hud\{position:fixed;/);
- assert.match(css, /body:has\(\.farm-v2-hud-layer > \.farm-v2-corner-tools\) \.farm-v2-interaction\.desktop\.cave-open > \.farm-v2-cave-viewport\s*\{\s*padding-top: clamp\(0px, calc\(\(100dvh \* 1670 \/ 941 \+ 416px - 100vw\) \* 941 \/ 1670\), calc\(128px \+ env\(safe-area-inset-top, 0px\)\)\);/);
+ assert.match(css, /body:has\(\.farm-v2-hud-layer > \.farm-v2-corner-tools\) \.farm-v2-interaction\.desktop\.cave-open > \.farm-v2-cave-viewport\s*\{\s*padding-top: clamp\(0px, calc\(\(100dvh \* 1670 \/ 941 \+ 500px - 100vw\) \* 941 \/ 1670\), calc\(160px \+ env\(safe-area-inset-top, 0px\)\)\);/);
  // Same desktop canvas ratio as the native fit rule; no gameplay/art coordinates change.
  assert.match(read('./FarmSceneInteractionLayer.tsx'), /const caveSize = desktop \? \{ width: 1670, height: 941 \}/);
 });
 
 test('desktop cave safety is either the unchanged side gutter or a cleared top band', () => {
- const ratio=1670/941, gutter=208, band=128;
+ const ratio=1670/941, gutter=250, band=160;
  for(const [width,height] of [[768,600],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2200,1080],[2560,1080],[3440,1440]]){
   const reserve=Math.min(band,Math.max(0,(height*ratio+2*gutter-width)/ratio));
   const actualWidth=Math.min(width,(height-reserve)*ratio), side=(width-actualWidth)/2;
@@ -40,4 +40,16 @@ test('desktop cave safety is either the unchanged side gutter or a cleared top b
   assert.ok(reserve>=0&&reserve<=band);
  }
  assert.equal(Math.min(band,Math.max(0,(1080*ratio+2*gutter-2560)/ratio)),0);
+});
+
+test('six HUD captions share a readable compact type style and retain all original icons', () => {
+ const tsx=read('./FarmV2AuthenticatedView.tsx');
+ const hud=tsx.slice(tsx.indexOf('<div className="farm-v2-corner-tools"'),tsx.indexOf('</FarmHudLayer>'));
+ assert.equal((hud.match(/className="farm-tool-caption(?: farm-task-launcher-caption)?"/g)||[]).length,6);
+ assert.match(hud,/farm-recurring-dot/);
+ const css=read('../../index.css');
+ assert.match(css,/--farm-tool-width-base:\s*156px/);
+ assert.match(css,/--farm-tool-width-base:\s*144px/);
+ assert.match(css,/--farm-tool-scale:\s*1\.3/);
+ assert.match(css,/\.farm-tool-caption\s*\{[^}]*font-family:[^}]*Noto Sans TC[^}]*text-align:\s*center/);
 });

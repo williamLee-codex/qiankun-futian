@@ -118,13 +118,6 @@
 }
 .farm-task-board-art .farm-recurring-foot [role=status] {left:46%;width:49%;}
 
-.farm-v2-daily-activity-launcher:has(.farm-task-launcher-caption)>img {mask-image:linear-gradient(to bottom,#000 0 51%,transparent 51% 76%,#000 76%);}
-.farm-task-launcher-caption {
-  position:absolute;z-index:1;left:8%;right:8%;top:51%;height:24%;display:grid;place-items:center;white-space:nowrap;pointer-events:none;
-  color:#ffe7aa;font:800 clamp(9px,1vw,16px)/1.25 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
-  text-align:center;text-shadow:0 1px 2px #321c0a;
-  border:1px solid #be9253;border-radius:4px;background:linear-gradient(#51311a,#26160f);
-}
 @media(max-width:767px) and (orientation:portrait) {
   .farm-reward-task-dialog.farm-task-board-art {width:min(calc(100% - 4px),calc((100dvh - 6px) * .666667),520px);aspect-ratio:1024/1536;}
   /* The outer starry rectangle of the supplied portrait image is matted

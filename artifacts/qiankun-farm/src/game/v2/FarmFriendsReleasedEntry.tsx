@@ -29,7 +29,8 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
  const [loadingCave,setLoadingCave]=useState(false), [notice,setNotice]=useState("");
  const settled=roster?.g===generation, data=settled?roster.data:null;
  const [status,setStatus]=useState<{key:string;value:ReleasedRosterStatus}|null>(null);
- const visible=data&&!cave?sliceFriendsPage(data.friends,{mode:mobile?"mobile":"desktop",page,query}).rows.map(row=>row.id).join(","):"";
+ const pageSize=mobile?3:8;
+ const visible=data&&!cave?sliceFriendsPage(data.friends,{mode:mobile?"mobile":"desktop",page,query,pageSize}).rows.map(row=>row.id).join(","):"";
  const statusKey=generation+":"+visible;
  useEffect(()=>{
   const d=room.current; if(d&&!d.open){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
@@ -112,16 +113,8 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   if(cave){returnTo.current=cave.id;setCave(null);return;}
   attempt.current++;onClose();
  }
- function batchAvailability(kind:ReleasedFriendBatchKind){
-  const label=kind==="ASSIST"?"協助收成":"借運";
-  const gate=batchChecks[kind];
-  if(gate?.ready!==true)return label+"狀態尚未確認";
-  if(gate.saved)return label+"原交易可查核";
-  const min=releasedFriendBatchThreshold[kind];
-  return label+"已開放"+((data?.friends.length??0)<min?"，需 "+min+" 位仙友解鎖":"，符合好友人數門檻");
- }
  const message=!settled?"正在讀取仙友名冊":!data?"名冊暫時無法讀取，請重新讀取。":
-  loadingCave?"正在開啟好友洞府":notice||(!data.friends.length?"目前沒有雙向仙友。":"可拜訪洞府。")+batchAvailability("ASSIST")+"；"+batchAvailability("BORROW")+"。";
+  loadingCave?"正在開啟好友洞府":notice||(!data.friends.length?"目前沒有雙向仙友。":"");
  if(typeof document==="undefined")return null;
  // Keep the visiting cave out of the own-farm cave visibility selector.
  return createPortal(<dialog ref={room} className="farm-friends-released-shell" data-released-cave={cave?true:undefined} aria-label={cave?"好友洞府":"仙緣閣"}
@@ -129,7 +122,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   {cave?<section className="farm-friends-visited-scene" aria-label="好友洞府（唯讀）">
     <FarmSceneInteractionLayer plots={mapServerLands(cave.scene.lands)} state={cave.scene}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
-   </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"}
+   </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"} pageSize={pageSize} releasedLayout
    verifiedStatusById={status?.key===statusKey?status.value:undefined} viewerMetrics={viewerMetrics}
    query={query} page={page} busy={!settled||loadingCave||batchBusy} batchChecks={data?batchChecks:undefined} onBatch={applyBatch} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}

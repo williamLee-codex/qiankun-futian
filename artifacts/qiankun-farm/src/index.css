@@ -2009,18 +2009,46 @@ body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .
 body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior) .farm-v2-hud-layer > .farm-v2-coin-hud { left: var(--farm-hud-left); }
 body:not(:has(.farm-v2-interaction.cave-open)):has(.farm-v2-scene-tools-anchor .farm-v2-canvas.exterior) .farm-v2-hud-layer > .farm-v2-corner-tools { right: var(--farm-hud-right) !important; }
 /* On desktop caves, use existing viewport space only when the centered image
-   cannot leave the old corner tools a safe side gutter. 208px = 156px tools +
-   30px old edge + 16px clearance (rounded up); 128px clears the old viewport
+   cannot leave the old corner tools a safe side gutter. 250px = 196px tools +
+   30px old edge + 16px clearance (rounded up); 160px clears the enlarged viewport
    HUD band. The native 1670/941 canvas fit rule remains unchanged. Mobile uses
    its existing safe band and is deliberately excluded. */
 body:has(.farm-v2-hud-layer > .farm-v2-corner-tools) .farm-v2-interaction.desktop.cave-open > .farm-v2-cave-viewport {
-  padding-top: clamp(0px, calc((100dvh * 1670 / 941 + 416px - 100vw) * 941 / 1670), calc(128px + env(safe-area-inset-top, 0px)));
+  padding-top: clamp(0px, calc((100dvh * 1670 / 941 + 500px - 100vw) * 941 / 1670), calc(160px + env(safe-area-inset-top, 0px)));
 }
 .farm-v2-coin-hud__amount { display: grid; justify-items: center; line-height: 1.15; }
 .farm-v2-coin-hud__caption { color: #f4dda2; font-size: 10px; text-shadow: 0 1px 2px #2a1536; white-space: nowrap; }
 .farm-v2-hud-layer > *{pointer-events:auto;}
 .farm-v2-hud-layer .farm-v2-coin-hud{pointer-events:none;}
 /* Three interactive columns in the detached HUD, without changing artwork. */
-.farm-v2-hud-layer > .farm-v2-corner-tools{width:156px!important;}
-.farm-v2-hud-layer > .farm-v2-corner-tools>button{min-inline-size:44px;min-height:44px!important;}
-@media(max-width:600px){.farm-v2-hud-layer > .farm-v2-corner-tools{width:144px!important;}}
+/* Increase the actual icon cells by 30%; keep the same grid gap and safe edge. */
+.farm-v2-hud-layer > .farm-v2-corner-tools {
+  --farm-tool-width-base: 156px;
+  --farm-tool-gap: clamp(8px,.85vw,12px);
+  --farm-tool-scale: 1.3;
+  width: calc((var(--farm-tool-width-base) - 2 * var(--farm-tool-gap)) * var(--farm-tool-scale) + 2 * var(--farm-tool-gap)) !important;
+  gap: var(--farm-tool-gap) !important;
+}
+.farm-v2-hud-layer > .farm-v2-corner-tools>button {min-inline-size:44px;min-height:44px!important;container-type:inline-size;}
+@media(max-width:600px){.farm-v2-hud-layer > .farm-v2-corner-tools{--farm-tool-width-base: 144px;--farm-tool-gap: 6px;}}
+/* Keep the original art files, masking only the baked title band so the six
+   captions share the same actual font and do not double-print the old words. */
+.farm-v2-corner-tools > button {--farm-tool-label-top: 62%;--farm-tool-label-bottom: 84%;}
+.farm-v2-corner-tools > .farm-v2-bag-launcher {--farm-tool-label-top:75%;--farm-tool-label-bottom:98%;}
+.farm-v2-corner-tools > .farm-v2-coin-launcher {--farm-tool-label-top:62%;--farm-tool-label-bottom:84%;}
+.farm-v2-corner-tools > .farm-v2-signin-launcher {--farm-tool-label-top:64%;--farm-tool-label-bottom:84%;}
+.farm-v2-corner-tools > .farm-v2-newcomer-launcher {--farm-tool-label-top:63%;--farm-tool-label-bottom:83%;}
+.farm-v2-corner-tools > .farm-v2-first-recharge-launcher {--farm-tool-label-top:64%;--farm-tool-label-bottom:85%;}
+.farm-v2-corner-tools > .farm-v2-daily-activity-launcher {--farm-tool-label-top:61%;--farm-tool-label-bottom:80%;}
+.farm-v2-corner-tools > button:has(.farm-tool-caption) > img {mask-image:linear-gradient(to bottom,#000 0 var(--farm-tool-label-top),transparent var(--farm-tool-label-top) var(--farm-tool-label-bottom),#000 var(--farm-tool-label-bottom));}
+.farm-tool-caption {
+  position:absolute;z-index:1;inset-inline:4%;inset-block-start:var(--farm-tool-label-top);
+  height:calc(var(--farm-tool-label-bottom) - var(--farm-tool-label-top));
+  display:grid;place-items:center;box-sizing:border-box;white-space:nowrap;pointer-events:none;
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:clamp(8px,15.8cqw,11px);font-weight:800;line-height:1.1;
+  color:#ffe7aa;text-align:center;text-shadow:0 1px 2px #321c0a;
+  border:1px solid #be9253;border-radius:4px;background:linear-gradient(#51311a,#26160f);
+}
+.farm-tool-caption.farm-task-launcher-caption {font-size:clamp(8px,15.5cqw,10px);}
+.farm-v2-daily-activity-launcher > .farm-recurring-dot {z-index:2;}

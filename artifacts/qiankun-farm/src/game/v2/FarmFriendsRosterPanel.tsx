@@ -18,6 +18,8 @@ export interface RosterProps {
   panelRef?: Ref<HTMLElement>;
   verifiedStatusById?: ReleasedRosterStatus;
   page: number;
+  pageSize?: number;
+  releasedLayout?: boolean;
   query: string;
   busy?: boolean;
   statsVerified?: boolean;
@@ -53,7 +55,7 @@ const slots=(n:number)=>Array.from({length:n},(_,i)=>i);
 export function FarmFriendsRosterPanel(props:RosterProps) {
   const {data,mode,busy=false}=props;
   // Rendering status cannot reorder this page or cause more network attempts.
-  const originalPage=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query});
+  const originalPage=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query,pageSize:props.pageSize});
   const page=props.verifiedStatusById?{...originalPage,rows:originalPage.rows.map(row=>attachReleasedStatus(row,props.verifiedStatusById))}:originalPage;
   const summary=mutualVisitSummary(props.verifiedStatusById?data.friends.map(row=>attachReleasedStatus(row,props.verifiedStatusById)):data.friends);
   const [tab,setTab]=useState<"roster"|"rules">("roster");
@@ -62,12 +64,13 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
   const focusedRow=dayIndex>=0 ? data.friends.find(row=>row.id===focusedDay?.id) : undefined;
   const focusMessage=focusedRow && focusedDay
     ? focusedRow.displayName+" "+focusedDay.date+"："+dayState(focusedRow.active[dayIndex]) : "";
-  const message=props.statusMessage??focusMessage;
+  const message=props.releasedLayout?(props.statusMessage||focusMessage):(props.statusMessage??focusMessage);
   const stats=[
     fraction(summary.friendCount,props.viewerMetrics ? props.viewerMetrics.capacity : data.capacity),number(summary.activeFarmers),fraction(data.points,data.pointLimit),
     percent(props.viewerMetrics?.growth),percent(props.viewerMetrics?.harvest),fraction(data.invited,summary.friendCount),
     fraction(data.visited,summary.friendCount),fraction(data.borrowed,data.operationDailyLimit??(props.verifiedStatusById?summary.actionLimit:null)),fraction(data.assisted,data.operationDailyLimit??(props.verifiedStatusById?summary.actionLimit:null)),
   ];
+  const showStat=(value:string)=>props.statsVerified===false?(props.releasedLayout?"尚未取得":"—"):props.releasedLayout&&value.startsWith("—")?"未提供":props.releasedLayout?value.replace("／—","／未提供"):value;
   const avatar=(row:FarmFriendsRosterRow)=> {
     const src=safeLocalImage(row.avatarPath);
     return <span className="farm-friend-identity"><span className="farm-friend-avatar" aria-hidden="true">{src && <img loading="lazy" src={src} alt="" />}</span><span className="farm-friend-nickname" title={row.displayName}>{row.displayName}</span></span>;
@@ -123,11 +126,11 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
       <button className="farm-friends-hit" type="button" aria-current={tab==="rules"?"page":undefined} aria-label="仙緣規則" onClick={()=>setTab("rules")}/>
     </nav>
     {tab==="rules"?<FarmFriendsRosterRules/>:<>
-    <dl className="farm-friends-stats">{statLabels.map((label,i)=><div key={label}><dt className="sr-only">{label}</dt><dd>{props.statsVerified===false?"—":stats[i]}</dd></div>)}</dl>
+    <dl className="farm-friends-stats">{statLabels.map((label,i)=><div key={label}><dt className={props.releasedLayout?undefined:"sr-only"}>{label}</dt><dd>{showStat(stats[i])}</dd></div>)}</dl>
     <label className="farm-friend-search"><span className="sr-only">搜尋仙友</span><input value={props.query} placeholder="搜尋仙友" type="search" onChange={e=>props.onSearch(e.currentTarget.value)}/></label>
     <button className="farm-friends-invite farm-friends-hit" type="button" disabled={busy||!data.invitationEnabled||!props.onInvite} aria-label="一鍵邀請來訪" onClick={props.onInvite}/>
     <button className="farm-friends-refresh farm-friends-hit" type="button" disabled={busy} aria-label="重新讀取" onClick={props.onRefresh}/>
-    {props.onBatch&&(["ASSIST","BORROW"] as const).some(kind=>props.batchChecks?.[kind]?.ready===true)&&
+    {props.onBatch&&(props.releasedLayout||(["ASSIST","BORROW"] as const).some(kind=>props.batchChecks?.[kind]?.ready===true))&&
       <div className="farm-friends-batch" aria-label="好友批次操作">
         {(["ASSIST","BORROW"] as const).map(kind=>{
           const gate=props.batchChecks?.[kind];
@@ -137,12 +140,12 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
           return <button key={kind} type="button" data-friend-batch={kind}
             disabled={busy||gate?.ready!==true||(!allowed&&!gate.saved)}
             onClick={()=>props.onBatch?.(kind)}>
-            {label}{gate?.ready!==true?" · 尚未確認":gate.saved?" · 查核":allowed?"":(" · "+min+" 位解鎖")}
+            {props.releasedLayout?<><strong>{label}</strong><span>{min} 位好友 · {gate?.ready!==true?"尚未確認":gate.saved?"查核原交易":allowed?"已達門檻":"未達門檻"}</span></>:<>{label}{gate?.ready!==true?" · 尚未確認":gate.saved?" · 查核":allowed?"":(" · "+min+" 位解鎖")}</>}
           </button>;
         })}
       </div>}
     {mode==="desktop" ? <table className="farm-friends-table farm-friends-rows" aria-label="仙友名冊">
-      <thead className="sr-only"><tr>{headings.map((name)=><th scope="col" key={name}>{name}</th>)}</tr></thead>
+      <thead className={props.releasedLayout?undefined:"sr-only"}><tr>{headings.map((name)=><th scope="col" key={name}>{name}</th>)}</tr></thead>
       <tbody>{slots(page.slots).map(i=>{
         const row=page.rows[i];
         return row ? <tr data-roster-slot key={row.id}><th scope="row">{avatar(row)}</th><td>{relationship(row)}</td><td>{farmer(row)}</td><td>{land(row)}</td><td>{activity(row)}</td>{directions.map(([_,kind],k)=><td key={kind}>{action(row,k)}</td>)}</tr>
@@ -159,7 +162,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
       <button className="farm-friends-hit" type="button" aria-label="下一頁" disabled={page.page>=page.totalPages} onClick={()=>props.onPage(page.page+1)}/>
       <span className="sr-only">有效仙友 {props.statsVerified===false?"未核對":summary.friendCount+" 位"}</span>
     </div>
-    <span className={"farm-friend-day-result"+(message?"":" sr-only")} role="status">{message}</span>
+    <span className={"farm-friend-day-result"+(message||props.releasedLayout?"":" sr-only")} role="status" title={props.releasedLayout&&message?message:undefined}>{message}</span>
     </>}
   </section>;
 }

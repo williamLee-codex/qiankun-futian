@@ -45,4 +45,18 @@ describe("仙緣閣名冊", () => {
     mount(() => Promise.resolve({ data: { friends: [{ id, displayName: "明月仙友" }] } }));
     expect(await screen.findByText("明月仙友")).toBeTruthy();
   });
+
+  it("mobile reduced page size keeps visible roster and authoritative status query identical", async () => {
+    const friends=Array.from({length:7},(_,i)=>({id:`10000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,displayName:`仙友${i+1}`}));
+    const loadStatus=vi.fn(async(ids:readonly string[])=>({friends:ids.map(id=>({id,farmerActive:null,unlockedFields:Array(6).fill(null)}))}));
+    vi.stubGlobal("matchMedia",mediaQuery);
+    render(<FarmFriendsReleasedEntry load={async()=>({friends})} loadStatus={loadStatus} visit={visit} onClose={()=>{}}/>);
+    expect(await screen.findByText("仙友1")).toBeTruthy();
+    expect(screen.queryByText("仙友4")).toBeNull();
+    await waitFor(()=>expect(loadStatus).toHaveBeenLastCalledWith(friends.slice(0,3).map(f=>f.id)));
+    fireEvent.click(screen.getByRole("button",{name:"下一頁"}));
+    expect(await screen.findByText("仙友4")).toBeTruthy();
+    await waitFor(()=>expect(loadStatus).toHaveBeenLastCalledWith(friends.slice(3,6).map(f=>f.id)));
+    expect(screen.queryByText("仙友1")).toBeNull();
+  });
 });
