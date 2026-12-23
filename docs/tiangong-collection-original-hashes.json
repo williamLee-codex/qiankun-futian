@@ -1,0 +1,72 @@
+[
+  {
+    "file": "01-amethyst-tree.png",
+    "source": "紫晶寶樹.png",
+    "sha256": "e26b0ddddc06c79cd612f7239bb2e676cd3c037610dc108186ec50bc091ab9f7",
+    "bytes": 1178245,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "05-creation-ding.png",
+    "source": "造化神鼎.png",
+    "sha256": "c39081beaf407612686d44acf7ab3d9fa07c4df6c968321929d8059c0965c2b8",
+    "bytes": 1229184,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "06-dao-wheel.png",
+    "source": "諸天道輪.png",
+    "sha256": "cc1997910508a1dd34b34a20d380d9d4fd68a27652572cb3ed7f019dc6585d08",
+    "bytes": 1179396,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "04-realm-scroll.png",
+    "source": "山河社稷圖.png",
+    "sha256": "3adf30e540973f3d1a2083b4c7ed12438a0d927076f5b58adb7f7f6c900cea63",
+    "bytes": 774219,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "collection-platform.png",
+    "source": "仙緣珍藏平台.png",
+    "sha256": "6a4576a90bb0e05bdc95f617f0e210945345250f249f782f65a6c1932968910e",
+    "bytes": 540483,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "03-cosmic-sacred-tree.png",
+    "source": "乾坤聖樹.png",
+    "sha256": "1f75b1bede5d711de8dd423fe96ba0ff9653da12d619f82708bbf99c8285369c",
+    "bytes": 1067553,
+    "size": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "file": "02-nine-dragon-ding.png",
+    "source": "九龍御鼎.png",
+    "sha256": "782742b3897fba75d98636f23b5fcddd9282b5227cddb9f3be3031ff35a2afa3",
+    "bytes": 1307748,
+    "size": [
+      1024,
+      1024
+    ]
+  }
+]
