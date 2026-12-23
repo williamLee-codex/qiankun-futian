@@ -41,6 +41,44 @@ export type TerraceEventLog = {
  */
 export type TerraceMutationScope = { teamId: string; week: string; layer: number };
 
+export type TerraceAmbient = "ambient-01" | "ambient-02" | "ambient-03" | "ambient-04" | "ambient-05" | "ambient-06";
+export type TerraceEventIntent = { scope: TerraceMutationScope; ambient: TerraceAmbient };
+export type TerraceEventOutcome =
+  | { status: "none"; remaining: number }
+  | { status: "ok"; remaining: number; event: { id: string; tier: 1 | 2 | 3 | 4; code: string; at: number; label: string } }
+  | { status: "daily_limit" | "weekly_closed" | "wrong_layer" };
+
+export function parseTerraceEventIntent(value: unknown): TerraceEventIntent {
+  const raw=object(value), scope=object(raw.scope);
+  if (Object.keys(raw).length!==2 || Object.keys(scope).length!==3 ||
+      typeof raw.ambient!=="string" || !/^ambient-0[1-6]$/.test(raw.ambient) ||
+      typeof scope.teamId!=="string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(scope.teamId) ||
+      typeof scope.week!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(scope.week) ||
+      !Number.isInteger(scope.layer) || Number(scope.layer)<1 || Number(scope.layer)>13) {
+    throw new Error("INVALID_TERRACE_EVENT_INTENT");
+  }
+  return { ambient:raw.ambient as TerraceAmbient,scope:{teamId:scope.teamId,week:scope.week,layer:Number(scope.layer)} };
+}
+
+export function parseTerraceEventOutcome(value: unknown): TerraceEventOutcome {
+  const raw=object(value);
+  if ((raw.status==="daily_limit" || raw.status==="weekly_closed" || raw.status==="wrong_layer") && Object.keys(raw).length===1) return {status:raw.status};
+  const remaining=count(raw.remaining);
+  if (remaining>2) throw new Error("INVALID_TERRACE_EVENT_REMAINING");
+  if (raw.status==="none" && Object.keys(raw).length===2) return {status:"none",remaining};
+  if (raw.status!=="ok" || Object.keys(raw).length!==3) throw new Error("INVALID_TERRACE_EVENT_RECEIPT");
+  const event=object(raw.event),tier=count(event.tier),code=text(event.sprite_code);
+  const prefixes=["initial","resonance","manifest","descent"];
+  if (Object.keys(event).length!==5 || tier<1 || tier>4 || !new RegExp("^"+prefixes[tier-1]+"-0[1-6]$").test(code) ||
+      typeof event.event_id!=="string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(event.event_id) ||
+      count(event.at)===0 || !text(event.label)) throw new Error("INVALID_TERRACE_EVENT_RECEIPT");
+  return {status:"ok",remaining,event:{id:event.event_id,tier:tier as 1|2|3|4,code,at:Number(event.at),label:text(event.label)}};
+}
+
+export function terraceEventTerminalReceipt(value:unknown):boolean {
+  try { parseTerraceEventOutcome(value); return true; } catch { return false; }
+}
+
 export type TerraceSnapshot = {
   basicOnly?: true;
   teamId?: string;
@@ -84,7 +122,6 @@ export type TerraceGonggongOutcome = {
   status: "ok" | "daily_limit" | "closed" | "unconfirmed";
   damage: number;
   marks: number;
-  barrierLeft: number;
 };
 
 export type TerraceBoardsSnapshot = {
@@ -119,6 +156,9 @@ export type TerraceTransport = {
   activate(input: { requestId: string; scope?: TerraceMutationScope; id: TalismanCode }): Promise<unknown>;
   useDamage(input: { requestId: string; scope?: TerraceMutationScope; id: "T04" | "T06"; slot: number | null }): Promise<unknown>;
   gonggong(input: { requestId: string; scope?: TerraceMutationScope }): Promise<unknown>;
+  /** Event remains optional until the authoritative capability is open. */
+  event?(input: TerraceEventIntent & {requestId:string}):Promise<unknown>;
+  pendingEvent?():Promise<TerraceEventIntent|null>;
   /**
    * Take an empty seat on the team's current week. Absent until the deployment
    * mounts the attested join authority, so the panel can tell the player the
@@ -325,12 +365,11 @@ export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {
   const source = object(value);
   const status = text(source.status);
   if (!["ok", "daily_limit", "closed", "unconfirmed"].includes(status)) throw new Error("UNKNOWN_GONGGONG_STATUS");
-  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0, barrierLeft: 0 };
+  if (status !== "ok") return { status: status as TerraceGonggongOutcome["status"], damage: 0, marks: 0 };
   return {
     status: "ok",
     damage: count(source.damage),
     marks: count(source.marks),
-    barrierLeft: count(source.barrier_left),
   };
 }
 

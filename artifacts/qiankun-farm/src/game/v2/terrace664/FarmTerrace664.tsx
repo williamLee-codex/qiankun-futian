@@ -13,20 +13,30 @@ import { layerColumns, mobileTranspose, remainingBarrier, strikeable } from "./t
 import type {
   TerraceBoardsSnapshot,
   TerraceQuests,
+  TerraceAmbient,
+  TerraceEventIntent,
+  TerraceEventOutcome,
   TerraceSnapshot,
   TerraceTransport,
 } from "./terrace664Transport";
-import { parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
+import { parseTerraceEventOutcome, parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
 
 export type FarmTerrace664Props = {
   transport: TerraceTransport;
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean;
 };
 
 type Tab = "map" | "boards" | "quests";
+
+// Existing six daily art assets, approved labels. Manual interaction chooses
+// the environment; only the server draws event occurrence, tier and reward.
+const DAILY_ENVS = [
+  ["ambient-01","daily-01","飲用靈泉"],["ambient-02","daily-02","沐浴淨身"],["ambient-03","daily-03","拔除雜草"],
+  ["ambient-04","daily-04","疏通水道"],["ambient-05","daily-05","靜坐悟道"],["ambient-06","daily-06","照料仙樹"],
+] as const;
 
 const STATUS_TEXT: Record<string, string> = {
   daily_limit: "今日敲擊已用完",
@@ -39,7 +49,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
@@ -48,6 +58,21 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [friendTeamId,setFriendTeamId]=useState("");
+  const [eventResult,setEventResult]=useState<TerraceEventOutcome|null>(null);
+  const [eventPending,setEventPending]=useState<TerraceEventIntent|null>(null);
+  const [eventJournalReady,setEventJournalReady]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    setEventJournalReady(false);
+    setEventPending(null);
+    setEventResult(null);
+    if(eventEnabled && transport.event && transport.pendingEvent) {
+      void transport.pendingEvent().then(intent=>{
+        if(active){setEventPending(intent);setEventJournalReady(true);}
+      }).catch(()=>{if(active)setMessage("暫時無法恢復天道互動紀錄，請重新進入梯田。");});
+    }
+    return ()=>{active=false;};
+  },[eventEnabled,transport]);
   const validTeamId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(friendTeamId.trim());
   const [armed, setArmed] = useState<"T04" | null>(null);
   const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&typeof window.matchMedia==="function"&&!window.matchMedia("(min-width: 768px)").matches);
@@ -81,6 +106,20 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       setBusy(false);
     }
   }, []);
+
+  const interact = (ambient:TerraceAmbient) => run(async()=>{
+    if(!eventEnabled || !eventJournalReady || !transport.event) return;
+    if(eventPending && eventPending.ambient!==ambient) return;
+    const intent=eventPending??(snapshot?.teamId ? {ambient,scope:{teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer}} : null);
+    if(!intent) return;
+    setEventPending(intent);
+    const result=parseTerraceEventOutcome(await transport.event({...intent,requestId:crypto.randomUUID()}));
+    setEventPending(null);
+    setEventResult(result);
+    setMessage(result.status==="ok" ? result.event.label : result.status==="none" ? "本次未觸發天道事件" :
+      result.status==="daily_limit" ? "今日天道互動已達額度" : STATUS_TEXT[result.status]??"本次互動未執行");
+    await read();
+  });
 
   const joinFriend = () => run(async()=>{
     if(!joinEnabled||!transport.join||!validTeamId)return;
@@ -243,7 +282,23 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
 
       <div className="terrace664__events">
         <h4>天道事件</h4>
-        <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => <li key={`${event.at}-${index}`}>第 {event.tier} 階・{event.label}</li>) : <li>尚無事件</li>}</ul>
+        {eventEnabled && transport.event && <section aria-label="天道互動">
+          {eventPending && <p role="status">有一筆天道互動尚未確認，請點選原環境重試。</p>}
+          {eventResult && "remaining" in eventResult && <p role="status">上次互動後剩餘 {eventResult.remaining} 次</p>}
+          <div className="terrace664__daily">
+            {DAILY_ENVS.map(([ambient,art,label])=><button key={ambient} type="button"
+              disabled={busy||!eventJournalReady||(!snapshot?.teamId&&!eventPending)||Boolean(eventPending&&eventPending.ambient!==ambient)}
+              onClick={()=>void interact(ambient)}>
+              <img src={`${assetBase}images/farm/terrace/events/${art}.png`} alt="" loading="lazy"/>
+              <span>{label}</span>
+            </button>)}
+          </div>
+          {eventResult?.status==="ok" && <figure className="terrace664__event-receipt">
+            <img src={`${assetBase}images/farm/terrace/events/${eventResult.event.code}.png`} alt={eventResult.event.label}/>
+            <figcaption>{eventResult.event.label}</figcaption>
+          </figure>}
+        </section>}
+        {snapshot?.basicOnly ? (eventEnabled && !eventResult ? <p>尚無本次互動回執；歷史事件未載入。</p> : null) : <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => <li key={`${event.at}-${index}`}>第 {event.tier} 階・{event.label}</li>) : <li>尚無事件</li>}</ul>}
       </div>
     </>}
 

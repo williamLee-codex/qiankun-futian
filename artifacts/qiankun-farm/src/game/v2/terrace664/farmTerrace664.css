@@ -177,3 +177,11 @@
     min-height: 2rem;
   }
 }
+
+/* Existing daily event art; native buttons retain keyboard/focus semantics. */
+.terrace664__daily { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.terrace664__daily button { min-width:0; padding:.2rem; border:1px solid #6b5a3a; border-radius:.3rem; background:#241d13; color:inherit; font-size:.78rem; }
+.terrace664__daily button img { display:block; width:100%; aspect-ratio:1; object-fit:contain; }
+.terrace664__daily button:disabled { opacity:.55; }
+.terrace664__event-receipt { margin:.3rem 0; text-align:center; }
+.terrace664__event-receipt img { display:block; margin:auto; width:min(100%,12rem); height:auto; }

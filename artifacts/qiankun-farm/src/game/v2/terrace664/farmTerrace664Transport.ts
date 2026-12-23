@@ -1,5 +1,6 @@
 import type { TalismanCode } from "./terrace664Spec";
-import type { TerracePendingTeamCreate, TerraceTransport } from "./terrace664Transport";
+import { parseTerraceEventIntent, terraceEventTerminalReceipt } from "./terrace664Transport.ts";
+import type { TerraceEventIntent, TerracePendingTeamCreate, TerraceTransport } from "./terrace664Transport";
 
 /**
  * Client binding for the 664 grid. The paths mirror the approved prototype
@@ -21,10 +22,11 @@ export const TERRACE_664_JOIN_PATH = "farm/v2/terrace/team/join";
 export const TERRACE_664_MATCH_PATH = "farm/v2/terrace/team/match";
 export const TERRACE_664_AUTO_PATH = "farm/v2/terrace/team/auto";
 export const TERRACE_664_CREATE_PATH = "farm/v2/terrace/team/create";
+export const TERRACE_664_EVENT_PATH = `${TERRACE_664_BASE}/event`;
 
 export function terrace664PostPath(path:string) {
   return path===TERRACE_664_JOIN_PATH ||
-    ["tap","talisman","talisman/damage","gonggong"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
+    ["tap","talisman","talisman/damage","gonggong","event"].some(suffix=>path===`${TERRACE_664_BASE}/${suffix}`);
 }
 export function terrace664TerminalReceipt(result:unknown) {
   return Boolean(result && typeof result==="object" && terminal.has(String((result as {status?:unknown}).status)));
@@ -34,6 +36,7 @@ export function terrace664Transport(
   request: (path: string, method: "GET" | "POST", body?: unknown, originalRequestId?: string) => Promise<unknown>,
   newRequestId: () => string,
   pendingTeamCreate?: () => TerracePendingTeamCreate | undefined,
+  pendingEvent?: () => Promise<TerraceEventIntent|null>,
 ): TerraceTransport {
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
@@ -53,7 +56,7 @@ export function terrace664Transport(
     record.flight=Promise.resolve().then(()=>request(
       path,"POST",headerOnly ? body : {requestId:record.id,...body},record.id,
     )).then(result=>{
-      if(terrace664TerminalReceipt(result)) {
+      if(path===TERRACE_664_EVENT_PATH ? terraceEventTerminalReceipt(result) : terrace664TerminalReceipt(result)) {
         pending.delete(key);
       }
       return result;
@@ -61,7 +64,7 @@ export function terrace664Transport(
     return record.flight;
   }
   function post(suffix:string,scope:Scope|undefined,body:object,offeredId:string) {
-    const maxLayer = suffix === "gonggong" || suffix === "talisman" ? 13 : 12;
+    const maxLayer = suffix === "gonggong" || suffix === "talisman" || suffix === "event" ? 13 : 12;
     if(!scope?.teamId || !scope.week || !Number.isInteger(scope.layer) ||
        scope.layer<1 || scope.layer>maxLayer || (suffix==="gonggong" && scope.layer!==13))
       return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));
@@ -75,6 +78,11 @@ export function terrace664Transport(
     activate: ({ requestId, id,scope }) => post("talisman",scope,{id},requestId),
     useDamage: ({ requestId, id, slot,scope }) => post("talisman/damage",scope,{id,slot},requestId),
     gonggong: ({ requestId,scope }) => post("gonggong",scope,{},requestId),
+    event: ({requestId,...intent}) => {
+      const checked=parseTerraceEventIntent(intent);
+      return post("event",checked.scope,{ambient:checked.ambient},requestId);
+    },
+    pendingEvent,
     join: ({ requestId, scope, teamId }) => {
       const id=(teamId??scope?.teamId)?.toLowerCase();
       if(!id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));

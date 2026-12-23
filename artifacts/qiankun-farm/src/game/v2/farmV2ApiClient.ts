@@ -1,5 +1,7 @@
 import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
-import { terrace664Transport, terrace664TerminalReceipt } from "./terrace664/farmTerrace664Transport.ts";
+import { terrace664Transport, terrace664TerminalReceipt, TERRACE_664_EVENT_PATH } from "./terrace664/farmTerrace664Transport.ts";
+import { parseTerraceEventIntent, parseTerraceEventOutcome } from "./terrace664/terrace664Transport.ts";
+import type { TerraceEventIntent } from "./terrace664/terrace664Transport.ts";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
 import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
@@ -338,10 +340,20 @@ export function createFarmV2Api(input: {
     // A previously unacknowledged old Mystic request keeps its original ID.
     const terraceTap = method==="POST" && path==="farm/v2/terrace/grid/tap";
     const terraceJoin = method==="POST" && path==="farm/v2/terrace/team/join";
-    const terraceBody = terraceTap && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
+    const terraceEvent = method==="POST" && path===TERRACE_664_EVENT_PATH;
+    const terraceBody = (terraceTap || terraceEvent) && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody]);
+    if (terraceEvent) {
+      parseTerraceEventIntent(terraceBody);
+      // A different environment must not create a second interaction while
+      // the previous receipt is unknown, even after reloading the same actor.
+      for (const pendingKey of pendingRequests.keys()) {
+        const [priorPath] = JSON.parse(pendingKey) as [string,unknown];
+        if (priorPath===TERRACE_664_EVENT_PATH && pendingKey!==operation) throw new Error("FARM_TERRACE_EVENT_PENDING");
+      }
+    }
     if (originalRequestId && (!/^[A-Za-z0-9._:-]{1,120}$/.test(originalRequestId) || (pendingRequests.has(operation) && pendingRequests.get(operation) !== originalRequestId))) throw new Error("FARM_SEED_RECOVERY_CONFLICT");
     const requestId =
       method === "POST"
@@ -354,7 +366,7 @@ export function createFarmV2Api(input: {
     const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
       ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : donation && requestId ? { ...donation, requestId } : terraceTap && requestId ? {...(terraceBody as object),requestId} : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : (terraceTap || terraceEvent) && requestId ? {...(terraceBody as object),requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -374,7 +386,19 @@ export function createFarmV2Api(input: {
           // Backend acknowledgement 50s < host proxy 55s < browser 60s.
           signal: recoverySignal ?? AbortSignal.timeout(60_000),
         });
+        if (terraceEvent && response.status===409) {
+          const refusal=await response.clone().json().catch(()=>null);
+          if (refusal?.error==="FARM_TERRACE_EVENT_NOT_AVAILABLE" &&
+              ["daily_limit","weekly_closed","wrong_layer"].includes(refusal.status)) {
+            const result={status:refusal.status};
+            parseTerraceEventOutcome(result);
+            pendingRequests.delete(operation);
+            savePendingRequests();
+            return result as T;
+          }
+        }
         const result = await decode<T>(response);
+        if (terraceEvent) parseTerraceEventOutcome(result);
         if (donation) {
           const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
           if (receipt?.status !== "committed" || receipt.requestId !== requestId ||
@@ -447,6 +471,16 @@ export function createFarmV2Api(input: {
     }
   }
 
+  async function pendingTerraceEvent():Promise<TerraceEventIntent|null> {
+    await session();
+    const entries=[...pendingRequests.keys()].flatMap(key=>{
+      const [path,body]=JSON.parse(key) as [string,unknown];
+      return path===TERRACE_664_EVENT_PATH ? [parseTerraceEventIntent(body)] : [];
+    });
+    if(entries.length>1) throw new Error("FARM_TERRACE_EVENT_PENDING_CONFLICT");
+    return entries[0]??null;
+  }
+
   const pendingMeritAmount = () => [...pendingRequests.keys()].flatMap(key => {
         const [path, body] = JSON.parse(key) as [string, {kind?:string;amount?:number}|null];
         return path === "farm/v2/merit" && body?.kind === "donateMerit" &&
@@ -467,10 +501,10 @@ export function createFarmV2Api(input: {
     });
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
-    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join"].includes(path) ? undefined : requestId), () => crypto.randomUUID()),
+    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join",TERRACE_664_EVENT_PATH].includes(path) ? undefined : requestId), () => crypto.randomUUID(), undefined, pendingTerraceEvent),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
     },
 
     terraceTeamNameApplication: {
