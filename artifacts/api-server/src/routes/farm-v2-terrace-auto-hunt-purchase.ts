@@ -1,3 +1,4 @@
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import type { IRouter, RequestHandler } from "express";
 
 export const TERRACE_AUTO_HUNT_PURCHASE_PATH = "/farm/v2/terrace/auto-hunt/purchase";
@@ -23,7 +24,7 @@ export function createFarmTerraceAutoHuntPurchase(deps: Deps): RequestHandler {
       res.status(403).json({ error: "FARM_AUTO_HUNT_PURCHASE_IDENTITY_REQUIRED" }); return;
     }
     const requestId = req.header("x-request-id");
-    if (req.method !== "POST" || Object.keys(req.query ?? {}).length !== 0 ||
+    if (req.method !== "POST" || hasUnexpectedTerraceQuery(req) ||
         !requestId || !key.test(requestId) || !record(req.body) ||
         Object.keys(req.body).length !== 1 || req.body.requestId !== requestId) {
       res.status(400).json({ error: "FARM_AUTO_HUNT_PURCHASE_INVALID" }); return;

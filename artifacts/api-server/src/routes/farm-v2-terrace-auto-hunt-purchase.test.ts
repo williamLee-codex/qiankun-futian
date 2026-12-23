@@ -8,7 +8,7 @@ const yes = { FARM_V2_TERRACE_AUTO_HUNT_ENABLED: "1", FARM_V2_TERRACE_AUTO_HUNT_
 async function call(opts: { env?: Record<string,string>; ready?: boolean; actor?: string; app?: string; body?: object; header?: string; queryFields?: object; result?: unknown } = {}) {
   const query = vi.fn(async () => ({ rows: [{ result: opts.result ?? { status: "purchased", transactionId, privateBalance: 120 } }] }));
   const out: { code?: number; body?: unknown; cache?: string } = {};
-  const request = { method: "POST", header: () => opts.header ?? "buy-1", body: opts.body ?? { requestId: "buy-1" }, query: opts.queryFields };
+  const request = { method: "POST", header: () => opts.header ?? "buy-1", body: opts.body ?? { requestId: "buy-1" }, path: "/farm/v2/terrace/auto-hunt/purchase", query: opts.queryFields ?? {} };
   const response = {
     locals: { authenticatedUserId: opts.actor ?? actor, authenticatedAppId: opts.app ?? "qiankun-futian" },
     setHeader(_key: string,val: string) { out.cache=val; }, status(code: number) { out.code=code; return this; },

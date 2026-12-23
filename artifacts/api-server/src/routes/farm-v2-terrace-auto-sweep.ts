@@ -1,3 +1,4 @@
+import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
 
@@ -24,7 +25,7 @@ export function createFarmTerraceAutoSweep(run: () => Promise<unknown>, env: Env
       res.status(403).json({ error: "FARM_TERRACE_AUTO_SWEEP_FORBIDDEN" });
       return;
     }
-    if (req.method !== "GET" || Object.keys(req.query ?? {}).length || (req.body != null)) {
+    if (req.method !== "GET" || hasUnexpectedTerraceQuery(req) || (req.body != null && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length !== 0))) {
       res.status(400).json({ error: "FARM_TERRACE_AUTO_SWEEP_INVALID_REQUEST" });
       return;
     }
