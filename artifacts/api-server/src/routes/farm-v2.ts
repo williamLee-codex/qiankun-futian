@@ -1,4 +1,5 @@
 import { createNativeGonggongPanel,GONGGONG_PANEL_PATH } from "./farm-v2-terrace-native-gonggong-panel";
+import { createFarmTerraceAutoStatus, createFarmTerraceAutoToggle, parseNativeAutoToggleIntent, TERRACE_AUTO_CONTROL_PATH, TERRACE_AUTO_STATUS_SQL, TERRACE_AUTO_TOGGLE_SQL } from "./farm-v2-terrace-auto-control";
 import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
@@ -18,7 +19,7 @@ import { runFarmV2QuickAction } from "../lib/farm-v2-quick-action";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "../../../qiankun-farm/src/game/v2/farmV2QuickActionPlan";
 import { decodePendingSeedPurchases } from "../lib/farm-v2-seed-recovery";
 import { localCoinsEnabled } from "../lib/farm-v2-local-coins";
-import { readFarmV2Capabilities, guardFarmTerraceOrdinaryCreate, farmTerraceGonggongEnabled } from "../lib/farm-v2-capabilities";
+import { readFarmV2Capabilities, guardFarmTerraceOrdinaryCreate, farmTerraceGonggongEnabled, farmTerraceAutoControlEnabled } from "../lib/farm-v2-capabilities";
 import { hasUnexpectedTerraceQuery } from "./farm-v2-terrace-query";
 import { isTerraceTeamNameTransportSafe } from "./farm-v2-terrace-team-name";
 import { readFarmCoinBalances, readFarmTransferStatus, settleFarmTransfer, transferFarmCoins } from "../lib/farm-v2-bank-http";
@@ -341,6 +342,32 @@ const autoHuntPurchaseHandler = createFarmTerraceAutoHuntPurchase({
 const authorizedAutoHuntPurchase = authorizedRoute(autoHuntPurchaseHandler);
 router.post(TERRACE_AUTO_HUNT_PURCHASE_PATH, (req, res, next) =>
   autoHuntPurchaseReady() ? authorizedAutoHuntPurchase(req, res, next) : autoHuntPurchaseHandler(req, res, next));
+const autoControlDeps = {
+  controlReady: () => farmTerraceAutoControlEnabled(process.env),
+  enableReady: () => process.env.FARM_V2_TERRACE_NATIVE_AUTO_RELEASED==="1" &&
+    process.env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED==="1" && process.env.FARM_V2_TERRACE_AUTO_SWEEP_ENABLED==="1",
+  purchaseReady: autoHuntPurchaseReady,
+  read: async (actor:string,team:string,week:string) => {
+    const {rows}=await pool.query(TERRACE_AUTO_STATUS_SQL,[actor,team,week]);
+    return rows.length===1?rows[0].result:null;
+  },
+  toggle: async (actor:string,id:string,team:string,week:string,seatedAt:string,enable:boolean,revision:number) => {
+    const attempt=farmAuthorityContext.getStore();
+    if(!attempt||attempt.userId!==actor||attempt.participants!==undefined)return {status:"identity_required"};
+    // Existing authority function owns receipt replay before run and entitlement
+    // checks. Never pass a client-provided actor or permit ID.
+    const {rows}=await pool.query(TERRACE_AUTO_TOGGLE_SQL,[actor,attempt.operationId,id,team,week,seatedAt,enable,revision]);
+    return rows.length===1?rows[0].result:null;
+  },
+};
+router.get(TERRACE_AUTO_CONTROL_PATH,createFarmTerraceAutoStatus(autoControlDeps));
+const autoToggleHandler=createFarmTerraceAutoToggle(autoControlDeps);
+const authorizedAutoToggle=authorizedRoute(autoToggleHandler);
+router.post(TERRACE_AUTO_CONTROL_PATH,(req,res,next)=>{
+ const intent=parseNativeAutoToggleIntent(req);
+ return autoControlDeps.controlReady()&&intent&&(!intent.enabled||autoControlDeps.enableReady())
+   ?authorizedAutoToggle(req,res,next):autoToggleHandler(req,res,next);
+});
 const mountainWorkshopReady = canonicalMountainWorkshopReady(() => pool.connect());
 mountFarmV2MountainRead(router, async owner => {
   const { rows } = await pool.query(

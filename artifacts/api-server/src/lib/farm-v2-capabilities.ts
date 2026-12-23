@@ -16,7 +16,7 @@ export type FarmV2Capabilities = {
   merit: boolean;
   meritDonation: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean; chestLive: boolean; gonggongLive: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean; chestLive: boolean; gonggongLive: boolean; autoHuntLive: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -40,6 +40,12 @@ export function farmTerraceGonggongEnabled(env:Readonly<Record<string,string|und
  return enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) &&
  enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) &&
  enabled(env.FARM_V2_TERRACE_NATIVE_GONGGONG_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_GONGGONG_PANEL_RELEASED);
+}
+// Keep the control surface available after purchase/run gates are turned off,
+ // so an already-enabled seat can be disabled without purchasing again.
+export function farmTerraceAutoControlEnabled(env:Readonly<Record<string,string|undefined>>):boolean {
+ return enabled(env.FARM_V2_TERRACE_NATIVE_AUTO_CONTROL_RELEASED) &&
+ enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED);
 }
 export function readFarmV2Capabilities(
   env: Readonly<Record<string, string | undefined>>,
@@ -66,6 +72,7 @@ export function readFarmV2Capabilities(
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
       gonggongLive: typeof actor==="string" && ordinaryActor.test(actor) && farmTerraceGonggongEnabled(env),
+      autoHuntLive: typeof actor==="string" && ordinaryActor.test(actor) && farmTerraceAutoControlEnabled(env),
       chestLive: enabled(env.FARM_V2_TERRACE_CHEST_ENABLED) && (env.VERCEL_ENV === "production" || enabled(env.FARM_V2_TERRACE_CHEST_NATIVE_ONLY)) && /^[a-f0-9]{64}$/.test(env.FARM_V2_TERRACE_CHEST_NATIVE_SHA256 ?? ""),
       talismanLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_TALISMAN_ENABLED),
       eventLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED),
