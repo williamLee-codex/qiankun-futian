@@ -102,7 +102,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const stage13Open=Boolean(gonggongEnabled&&stoneScopeMatches&&stone?.open&&stone.layer===13&&snapshot?.layer===13);
   const scopeMatches=Boolean(panel&&snapshot?.teamId===panel.teamId&&snapshot.week===panel.week&&snapshot.layer===panel.layer&&
     (panel.layer<=12||(panel.layer===13&&stage13Open)));
-  const stage13Talisman=(id:TalismanCode)=>panel?.layer!==13||["T01","T02","T03"].includes(id);
+  const stage13Talisman=(id:TalismanCode)=>panel?.layer!==13||["T01","T02","T03","T11","T12"].includes(id);
   useEffect(()=>{
     let active=true;
     setStoneReady(false);setStonePending(null);
@@ -156,7 +156,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const interact = (ambient:TerraceAmbient) => run(async()=>{
     if(!eventEnabled || !eventJournalReady || !transport.event) return;
     if(eventPending && eventPending.ambient!==ambient) return;
-    if(!eventPending&&snapshot?.layer===13)return;
+    if(!eventPending&&snapshot?.layer===13&&!stage13Open)return;
     const intent=eventPending??(snapshot?.teamId ? {ambient,scope:{teamId:snapshot.teamId,week:snapshot.week,layer:snapshot.layer}} : null);
     if(!intent) return;
     setEventPending(intent);
@@ -384,12 +384,12 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <div className="terrace664__events">
         <h4>天道事件</h4>
         {eventEnabled && transport.event && <section aria-label="天道互動">
-          {snapshot?.layer===13&&!eventPending&&<p role="status">不周山天道互動尚未開放。</p>}
+          {snapshot?.layer===13&&!stage13Open&&!eventPending&&<p role="status">不周山天道互動尚未開放。</p>}
           {eventPending && <p role="status">有一筆天道互動尚未確認，請點選原環境重試。</p>}
           {eventResult && "remaining" in eventResult && <p role="status">上次互動後剩餘 {eventResult.remaining} 次</p>}
           <div className="terrace664__daily">
             {DAILY_ENVS.map(([ambient,art,label])=><button key={ambient} type="button"
-              disabled={busy||!eventJournalReady||(!snapshot?.teamId&&!eventPending)||(!eventPending&&snapshot?.layer===13)||Boolean(eventPending&&eventPending.ambient!==ambient)}
+              disabled={busy||!eventJournalReady||(!snapshot?.teamId&&!eventPending)||(!eventPending&&snapshot?.layer===13&&!stage13Open)||Boolean(eventPending&&eventPending.ambient!==ambient)}
               onClick={()=>void interact(ambient)}>
               <img src={`${assetBase}images/farm/terrace/events/${art}.png`} alt="" loading="lazy"/>
               <span>{label}</span>
