@@ -262,14 +262,27 @@ export function parseTerraceTalismanPanel(value:unknown):TerraceTalismanPanel {
   }
   return {...scope,bag,effects:effects(raw.effects)};
 }
-const TALISMAN_REFUSALS=["weekly_closed","wrong_layer","daily_limit","closed","no_eligible_fruit","layer_talisman_already_queued","weekly_limit","rock_required","no_obstacles","slot_not_strikeable","missing_item","insufficient_talisman"];
+const TALISMAN_REFUSALS=["weekly_closed","wrong_layer","daily_limit","closed","no_eligible_fruit","layer_talisman_already_queued","weekly_limit","rock_required","no_obstacles","slot_not_strikeable","missing_item","insufficient_talisman","mountain_not_eligible","membership_required","stale_week","invalid_input","identity_required","missing_talisman"];
 export function parseTerraceTalismanReceipt(value:unknown,intent:TerraceTalismanIntent) {
   const raw=object(value),status=text(raw.status);
   if(TALISMAN_REFUSALS.includes(status)) return {status};
   if(status!=="ok") throw new Error("TALISMAN_RECEIPT_UNCONFIRMED");
   if(intent.id==="T04" || intent.id==="T06") {
-    const damage=parseDamageOutcome(raw);
-    return {status,targets:damage.targets};
+    const targets=list(raw.targets).map(entry=>{
+      const row=object(entry);
+      const slot=count(row.slot),damage=count(row.damage),barrierLeft=count(row.barrier_left);
+      if(damage<1 || typeof row.cleared!=="boolean" || row.cleared!==(barrierLeft===0))
+        throw new Error("INVALID_TALISMAN_DAMAGE_RECEIPT");
+      return {slot,damage,barrierLeft,cleared:row.cleared};
+    });
+    if(targets.length<1 || targets.length>(intent.id==="T04"?1:3) ||
+       new Set(targets.map(row=>row.slot)).size!==targets.length ||
+       (intent.id==="T04"&&targets[0].slot!==intent.slot))
+      throw new Error("INVALID_TALISMAN_DAMAGE_RECEIPT");
+    if(raw.marks!==0)throw new Error("INVALID_TALISMAN_DAMAGE_RECEIPT");
+    if(raw.damage!==undefined&&count(raw.damage)!==targets.reduce((sum,row)=>sum+row.damage,0))
+      throw new Error("INVALID_TALISMAN_DAMAGE_RECEIPT");
+    return {status,targets};
   }
   if(["T07","T08","T09","T10"].includes(intent.id)) {
     if(raw.activation!=="queued" || raw.layer!==intent.scope.layer) throw new Error("INVALID_TALISMAN_QUEUE");

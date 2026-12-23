@@ -14,6 +14,8 @@ it("validates scope, inventory, queued fruit and malformed acknowledgements",()=
  expect(()=>parseTerraceTalismanPanel({status:"ok",...scope,bag:{T07:-1},effects:[]})).toThrow();
  expect(()=>parseTerraceTalismanReceipt({status:"ok"},{scope,id:"T07"})).toThrow();
  expect(parseTerraceTalismanReceipt({status:"ok",activation:"queued",layer:1},{scope,id:"T07"})).toEqual({status:"ok",activation:"queued"});
+ expect(parseTerraceTalismanReceipt({status:"ok",targets:[{slot:2,damage:400,barrier_left:0,cleared:true}],marks:0,damage:400},{scope,id:"T04",slot:2})).toMatchObject({status:"ok",targets:[{slot:2,damage:400}]});
+ expect(()=>parseTerraceTalismanReceipt({status:"ok",targets:[{slot:3,damage:400,barrier_left:0,cleared:true}],marks:0},{scope,id:"T04",slot:2})).toThrow();
 });
 it("retains original request across remount and refuses another talisman while unknown",async()=>{
  const store=new Map<string,string>(), ids:string[]=[];
