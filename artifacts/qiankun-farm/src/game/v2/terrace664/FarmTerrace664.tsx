@@ -30,7 +30,7 @@ export type FarmTerrace664Props = {
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; boardsEnabled?:boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; boardsEnabled?:boolean; breakMedalsEnabled?:boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -53,14 +53,14 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,boardsEnabled=false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,boardsEnabled=false,breakMedalsEnabled=false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [boardsError,setBoardsError]=useState(false);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
   const [tab, setTab] = useState<Tab>("map");
-  useEffect(()=>{if(manualOnly && !boardsEnabled)setTab("map");},[manualOnly,boardsEnabled]);
+  useEffect(()=>{if(manualOnly){if(!boardsEnabled&&tab==="boards")setTab("map");if(!breakMedalsEnabled&&tab==="quests"){setTab("map");setQuests(null);}}},[manualOnly,boardsEnabled,breakMedalsEnabled,tab]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [friendTeamId,setFriendTeamId]=useState("");
@@ -278,6 +278,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   });
 
   const openQuests = () => run(async () => {
+    if(manualOnly&&!breakMedalsEnabled)return; setQuests(null);
     setTab("quests");
     setQuests(parseQuests(await transport.quests()));
   });
@@ -301,10 +302,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
     </div>}
     {autoHuntApi&&snapshot?.teamId&&<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>}
-    {(!manualOnly||boardsEnabled) && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
+    {(!manualOnly||boardsEnabled||breakMedalsEnabled) && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
-      <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
-      {!manualOnly && <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>尋寶與勳章</button>}
+      {(!manualOnly||boardsEnabled)&&<button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>}
+      {(!manualOnly||breakMedalsEnabled) && <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>{manualOnly?"破障勳章":"尋寶與勳章"}</button>}
     </div>}
 
     {tab === "map" && <>
@@ -434,10 +435,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       </section>
     </div>}
 
-    {tab === "quests" && <div className="terrace664__quests">
-      <section><h4>天工尋寶</h4>
+    {tab === "quests" && (!manualOnly||breakMedalsEnabled) && <div className="terrace664__quests">
+      {!manualOnly&&<section><h4>天工尋寶</h4>
         <ul>{quests?.treasureHunt.map((line) => <li key={line.code}>{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
-      </section>
+      </section>}
       <section><h4>破障勳章</h4>
         <ul>{quests?.medals.map((line) => <li key={line.code}>{line.earned ? "已取得" : "未取得"}・{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
       </section>

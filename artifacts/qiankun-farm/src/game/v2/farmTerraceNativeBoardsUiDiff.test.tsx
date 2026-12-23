@@ -25,3 +25,15 @@ it('does not represent a failed authoritative read as empty boards',async()=>{
  await waitFor(()=>expect(screen.getAllByText('尚未確認').length).toBe(3));
  expect(screen.queryByText('本週尚無名次')).toBeNull();
 });
+
+it('reads native medals independently and revokes access with the capability',async()=>{
+ const quests=vi.fn().mockResolvedValue({treasure_hunt:[],medals:[{code:'B1',label:'Break medal',target:1,progress:1,claimed:false,earned:true}]});
+ const transport={read:vi.fn().mockRejectedValue(Error()),quests} as unknown as TerraceTransport;
+ const v=render(<FarmTerrace664 transport={transport} assetBase='/' manualOnly breakMedalsEnabled/>);
+ expect(screen.getAllByRole('tab')).toHaveLength(2);
+ fireEvent.click(screen.getAllByRole('tab')[1]);
+ expect(await screen.findByText(/Break medal/)).toBeTruthy();
+ expect(quests).toHaveBeenCalledTimes(1);
+ v.rerender(<FarmTerrace664 transport={transport} assetBase='/' manualOnly/>);
+ await waitFor(()=>expect(screen.queryByText(/Break medal/)).toBeNull());
+});
