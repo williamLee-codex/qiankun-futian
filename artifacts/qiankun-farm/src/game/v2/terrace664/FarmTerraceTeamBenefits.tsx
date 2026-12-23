@@ -16,7 +16,7 @@ export function FarmTerraceTeamBenefits({api,randomEnabled,deedEnabled,onCommitt
   lock.current=true;setBusy(true);setMessage('');
   try{
    const r=await api.commit(intent);setPending(null);
-   if(r.status==='joined'){setMessage(`已成功配隊・席位 ${r.seat}・隊伍 ${r.teamId}`);onCommitted?.();}
+   if(r.status==='joined'){setMessage(`已成功配隊・席位 ${r.seat}`);onCommitted?.();}
    else if(r.status==='ok')setMessage(r.enabled?'已開放隨機配隊':'已停止接受配隊');
    else if(r.status==='purchased'||r.status==='already_owned'){setMessage(r.status==='purchased'?'購買成功，仙緣名契已掛載本週隊伍':'已持有仙緣名契，本週掛載成功');onCommitted?.();}
    else setMessage(failure[r.status]??'交易未完成');
@@ -27,7 +27,7 @@ export function FarmTerraceTeamBenefits({api,randomEnabled,deedEnabled,onCommitt
  const block=busy||!ready||pending!==null;
  return <section aria-label="仙緣隊伍權益">
   {pending&&<div role="status"><p>上次交易尚未確認。不得重複扣款或重新配隊。</p><button type="button" disabled={busy||!ready||(pending.path===BENEFIT_DEED?!deedEnabled:!randomEnabled)} onClick={()=>void run(pending)}>恢復原交易</button></div>}
-  {randomEnabled&&<section aria-label="隨機配隊"><h4>隨機配隊</h4>{randomError?<p role="status">無法讀取權威配隊狀態。</p>:random?.status==='weekly_closed'?<p>本週梯田已關閉</p>:random?.status==='ok'?<><button type="button" disabled={block} onClick={()=>void run({path:BENEFIT_MATCH,body:{week:random.week}})}>隨機配隊</button>{random.captains.map(c=><p key={c.teamId}>隊伍 {c.teamId.slice(0,8)}・{c.enabled?'接受配隊':'不接受配隊'} <button type="button" disabled={block} onClick={()=>void run({path:BENEFIT_OPT,body:{week:random.week,teamId:c.teamId,seatedAt:c.seatedAt,enabled:!c.enabled,expectedRevision:c.revision}})}>{c.enabled?'停止接受配隊':'開放接受配隊'}</button></p>)}</>:<p>正在讀取配隊資格…</p>}</section>}
+  {randomEnabled&&<section aria-label="隨機配隊"><h4>隨機配隊</h4>{randomError?<p role="status">無法讀取權威配隊狀態。</p>:random?.status==='weekly_closed'?<p>本週梯田已關閉</p>:random?.status==='ok'?<><button type="button" disabled={block} onClick={()=>void run({path:BENEFIT_MATCH,body:{week:random.week}})}>隨機配隊</button>{random.captains.map((c,index)=><p key={c.teamId}>我的隊伍 {index+1}・{c.enabled?'接受配隊':'不接受配隊'} <button type="button" disabled={block} onClick={()=>void run({path:BENEFIT_OPT,body:{week:random.week,teamId:c.teamId,seatedAt:c.seatedAt,enabled:!c.enabled,expectedRevision:c.revision}})}>{c.enabled?'停止接受配隊':'開放接受配隊'}</button></p>)}</>:<p>正在讀取配隊資格…</p>}</section>}
   {deedEnabled&&<section aria-label="仙緣名契"><h4>仙緣名契</h4>{deedError?<p role="status">無法讀取權威名契資格。</p>:deed?.status==='ok'?<><p>隊名：{deed.displayName}</p><p>{deed.owned?'已永久持有':`有效前三名：${deed.eligibility.qualifyingWeeks}／3`}</p>{deed.assigned?<p>本週已掛載仙緣名契</p>:<button type="button" disabled={block||(!deed.eligibility.qualifies&&deed.eligibility.status!=='already_owned')} onClick={()=>void run({path:BENEFIT_DEED,body:{week:deed.week,teamId:deed.teamId,seatedAt:deed.seatedAt}})}>{deed.eligibility.status==='already_owned'?'掛載已持有名契':'購買永久名契（99 水晶）'}</button>}</>:deed?.status==='not_eligible'?<p>僅符合資格的現任隊長可以購買。</p>:deed?.status==='team_selection_required'?<p>目前需先確認隊伍選擇。</p>:deed?.status==='weekly_closed'?<p>本週梯田已關閉</p>:<p>正在讀取名契資格…</p>}</section>}
   {message&&<p role="status" aria-live="polite">{message}</p>}
  </section>;

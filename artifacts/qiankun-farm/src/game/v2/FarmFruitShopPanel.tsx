@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./farmTerracePanels.css";
+import {terraceProductArt} from "./tiangongCollectionArt";
 import {
   choicePlanterSku, validPlanterSelection, terraceErrorCode, terraceFruitErrorText, type FarmFruitShopTransport,
   type FruitShopPendingOrder, type FruitShopView,
@@ -12,8 +13,7 @@ function fruitCostText(cost: { zhu: number; bodhi: number; creation: number }) {
     .filter(([, amount]) => (amount as number) > 0).map(([label, amount]) => `${label} ${amount}`).join("、");
 }
 
-function useMobile() {
-  const query = "(max-width: 719px)";
+function useMobile(query = "(max-width: 719px)") {
   const [mobile, setMobile] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia(query).matches : false);
@@ -28,8 +28,9 @@ function useMobile() {
   return mobile;
 }
 
-export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; onClose?: () => void }) {
+export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; onClose?: () => void; embedded?: boolean }) {
   const mobile = useMobile();
+  const shortScreen=useMobile("(max-height: 760px)");
   const [view, setView] = useState<FruitShopView | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -56,6 +57,11 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
   }, [props.transport]);
 
   const rows = useMemo(() => view?.catalog ?? [], [view]);
+  const [page,setPage]=useState(0);
+  const pageSize=mobile?(shortScreen?2:4):6;
+  const pages=Math.max(1,Math.ceil(rows.length/pageSize));
+  const currentPage=Math.min(page,pages-1);
+  const visibleRows=rows.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   const order = async (sku: string, quantity: number, requestId?: string, selectedSpecies?: number[]) => {
     setBusy(sku); setError(""); setNotice("");
     try {
@@ -97,11 +103,11 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
   };
 
   return (
-    <section className="terrace-panel" data-layout={mobile ? "mobile" : "desktop"} aria-label="仙果寶閣">
-      <header className="terrace-panel__head">
+    <section className="terrace-panel terrace-panel--store" data-embedded={props.embedded?"yes":"no"} data-layout={mobile ? "mobile" : "desktop"} aria-label="仙果寶閣">
+      {!props.embedded&&<header className="terrace-panel__head">
         <h2>仙果寶閣</h2>
         {props.onClose && <button type="button" className="terrace-panel__close" onClick={props.onClose}>關閉</button>}
-      </header>
+      </header>}
       {view && (
         <dl className="terrace-panel__balance" aria-label="仙果餘額">
           <div><dt>朱果</dt><dd>{view.balance.zhuguo}</dd></div>
@@ -126,13 +132,15 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
       )}
       {!view && !error && <p className="terrace-panel__loading">載入中…</p>}
       <ul className="terrace-panel__list">
-        {rows.map(row => {
+        {visibleRows.map(row => {
           const quantity = quantities[row.sku] ?? 1;
           const choice = row.sku === choicePlanterSku;
           const selected = species.slice(0, quantity);
           const max = Math.max(1, Math.min(choice ? 2 : 99, row.remaining));
+          const art=terraceProductArt(row.sku,row.piece);
           return <li key={row.sku} className="terrace-panel__item" data-grade={row.grade}>
             <div className="terrace-panel__label">
+              {art&&<img className="terrace-panel__item-art" src={art} alt="" draggable={false} loading="lazy"/>}
               <strong>{row.label}</strong>
               <span className="terrace-panel__grade">{row.grade}</span>
             </div>
@@ -173,6 +181,7 @@ export function FarmFruitShopPanel(props: { transport: FarmFruitShopTransport; o
           </li>;
         })}
       </ul>
+      {pages>1&&<nav className="terrace-panel__pagination" aria-label="商品頁碼"><button type="button" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>上一頁</button><span>{currentPage+1}／{pages}</span><button type="button" disabled={currentPage>=pages-1} onClick={()=>setPage(currentPage+1)}>下一頁</button></nav>}
     </section>
   );
 }

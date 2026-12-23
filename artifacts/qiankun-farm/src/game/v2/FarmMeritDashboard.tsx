@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type CSSProperties} from "react";
-import {notifyCommittedMeritDonation,workshopReadFailure,type MeritCandidateTransport,type MeritWorkshopSnapshot} from "./farmV2MeritContract";
+import {MERIT_QUICK_DONATION_COINS,notifyCommittedMeritDonation,workshopReadFailure,type MeritCandidateTransport,type MeritWorkshopQuote,type MeritWorkshopSnapshot} from "./farmV2MeritContract";
 import {displayRankUnits,type RankBoardRead,type RankKind,type RankPanelTransport} from "./farmV2RankReadContract";
 import {previewForDisplaySeat,rankRewardPreviewDisplay,type RewardPreview} from "./farmV2RankRewardPreview";
 import {farmMeritDashboardArtLayout as layout} from "./farmMeritDashboardArtLayout";
@@ -26,11 +26,21 @@ const furnishingRows=[
  {id:"GD06",name:"七彩無極聖蓮",level:15},
 ].map(item=>({...item,art:furnishingAssets["./merit-furnishings/"+item.id+".webp"]}));
 const toMedal=(level:number)=>medals["./merit-medals/"+String(level).padStart(2,"0")+".webp"];
+// Display-only original authority: farm_v2_rank.merit_donation_units(numeric),
+// read from the formal database. Actual donation gain comes exclusively from quote.
+const donationTiers=[{from:0,to:1000,rate:10},{from:1000,to:5000,rate:5},{from:5000,to:10000,rate:4},{from:10000,to:50000,rate:2},{from:50000,to:null,rate:1}] as const;
+type DonationQuote=MeritWorkshopQuote&{currentMerit?:string};
+type MeritDisplaySnapshot=MeritWorkshopSnapshot&{medals?:number[];furnishings?:string[];realmRewardStatuses?:{level:number;status:"pending"|"claimed"}[]};
+const integer=(value:unknown):bigint|null=>typeof value==="string"&&/^\d{1,40}$/.test(value)?BigInt(value):null;
+const fmtDonation=(value:number|bigint|string|null)=>value===null?"—":displayRankUnits(String(value),1);
+const sumDonation=(before:unknown,increment:unknown)=>{
+ const a=integer(before),b=integer(increment);return a===null||b===null?null:a+b;
+};
 
 interface Props {
  transport?:Pick<MeritCandidateTransport,"state">&{
   pendingAmount?:()=>number|undefined;
-  quote?:(amount:number)=>Promise<{amount:number;eligible:boolean}>;
+  quote?:(amount:number)=>Promise<DonationQuote>;
   donate?:(amount:number)=>Promise<{status:"committed"}>;
  };
  embeddedInDialog?:boolean;
@@ -43,7 +53,7 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
  const [section,setSection]=useState<Section>("ranking");
  const [kind,setKind]=useState<RankKind>("week");
  const [page,setPage]=useState(0);
- const [data,setData]=useState<MeritWorkshopSnapshot|null>(null);
+ const [data,setData]=useState<MeritDisplaySnapshot|null>(null);
  const [rankResult,setRankResult]=useState<{kind:RankKind;data:RankBoardRead|null}|null>(null);
  const [selectedAward,setSelectedAward]=useState<{snapshot:RankBoardRead;place:number;award:RewardPreview}|null>(null);
  const [artError,setArtError]=useState(false);
@@ -68,7 +78,7 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
  const limited=[...new Set(realms.map(r=>r.limited_preview).filter((name):name is string=>Boolean(name)))];
  const count=section==="ranking"?(rank?.slots.length??0):section==="realm"?realms.length:
    section==="rewards"?realms.length+limited.length:section==="history"?data?.history.length??0:0;
- const pageSize=section==="ranking"?3:section==="rewards"?2:3;
+ const pageSize=section==="ranking"||section==="history"?4:section==="realm"?6:section==="rewards"?3:4;
  const pages=Math.max(1,Math.ceil(count/pageSize));
  const visiblePage=Math.min(page,pages-1);
  const start=visiblePage*pageSize;
@@ -112,21 +122,33 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
  }
 
  const [donation,setDonation]=useState<number|null>(null);
+ const [donationQuote,setDonationQuote]=useState<{quote:DonationQuote;snapshot:MeritWorkshopSnapshot}|null>(null);
  const [donationMessage,setDonationMessage]=useState("");
  const [donating,setDonating]=useState(false);
  const donatingNow=useRef(false);
  const pendingAmount=transport?.pendingAmount?.();
  const activeDonation=pendingAmount ?? donation;
+ const quoted=donationQuote?.quote.amount===activeDonation?donationQuote:null;
+ const monthCoins=integer(data?.monthCoins);
+ const currentTier=monthCoins===null?null:donationTiers.find(tier=>tier.to===null||monthCoins<BigInt(tier.to));
+ // Older quote contracts lack the authoritative pre-donation balances. Never
+ // mistake their `coins` (the requested amount) for the month's prior total.
+ const quotedMerit=quoted?(integer(quoted.quote.currentMerit)!==null?quoted.quote.currentMerit:quoted.snapshot.merit):null;
+ const quotedMonthCoins=quoted?(integer(quoted.quote.currentMerit)!==null?quoted.quote.coins:quoted.snapshot.monthCoins):null;
  async function handleDonation(amount:number,confirm:boolean) {
   if(!transport?.quote||!transport.donate||donatingNow.current)return;
   donatingNow.current=true;setDonating(true);setDonationMessage("");
   try{
    if(confirm){
     notifyCommittedMeritDonation(await transport.donate(amount),onDonationCommitted);
-    setDonation(null);setDonationMessage("捐獻完成。");
+    setDonation(null);setDonationQuote(null);setDonationMessage("捐獻完成。");
     void transport.state().then(setData,()=>undefined);
    } else {
+    // Fresh snapshot for the preview totals. Do not recalculate progressive gain.
+    const snapshot=await transport.state();
     const quote=await transport.quote(amount);
+    setData(snapshot);
+    setDonationQuote(quote.eligible?{quote,snapshot}:null);
     setDonation(quote.eligible?amount:null);
     if(!quote.eligible)setDonationMessage("目前無法捐獻這個金額。");
    }
@@ -134,9 +156,25 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
   finally{donatingNow.current=false;setDonating(false);}
  }
  const snapshotStatus=!transport?"功德紀錄尚未開放查詢。":loadError==="access"?"登入狀態已失效，請重新進入福田。":loadError?"目前無法讀取功德資料。":"讀取功德資料中。";
- const rewardRows=[...realms.map(r=>({
-  key:"reward-"+r.level,content:<>{r.name}：金幣 ×{r.coins}、蘊靈砂 ×{r.sand}、九霄玉髓 ×{r.jade}、水晶 ×{r.crystals}</>,
- })),...limited.map(name=>({key:"limited-"+name,content:<>{name}（功德專屬陳設）</>}))];
+ const ownedMedals=Array.isArray(data?.medals)?data.medals:null;
+ const ownedFurnishings=Array.isArray(data?.furnishings)?data.furnishings:null;
+ const totalMerit=integer(data?.merit);
+ const earnedRealm=(threshold:number)=>totalMerit!==null&&totalMerit>=BigInt(threshold);
+ const awardStatus=(level:number)=>{
+  const status=Array.isArray(data?.realmRewardStatuses)?data.realmRewardStatuses.find(row=>row.level===level)?.status:undefined;
+  // Historic directly credited rewards are owned and never reissued by the UI.
+  if(status==="claimed"||ownedMedals?.includes(level))return "已領取";
+  if(status==="pending")return "待領取（站內信）";
+  return ownedMedals===null?"尚未確認":earnedRealm(realms.find(r=>r.level===level)?.threshold??Number.MAX_SAFE_INTEGER)?"尚未入庫":"未達成";
+ };
+ const rewardItem=(label:string,count:number,filename?:string)=><span className="farm-merit-reward-item" key={label}>{filename&&<img src={`${import.meta.env.BASE_URL??"/"}images/farm/items/${filename}`} alt="" width="24" height="24"/>}{label} ×{fmtDonation(count)}</span>;
+ const rewardRows=[...realms.map(r=>({key:"reward-"+r.level,content:<><strong>{r.name}</strong><div className="farm-merit-reward-items">{rewardItem("金幣",r.coins,"reward-coins.webp")}{rewardItem("蘊靈砂",r.sand,"spirit-sand.webp")}{rewardItem("九霄玉髓",r.jade,"jade-marrow.webp")}{rewardItem("水晶",r.crystals)}</div><span>{awardStatus(r.level)}</span></>})),...limited.map(name=>{const item=furnishingRows.find(r=>r.name===name);return {key:"limited-"+name,content:<><strong>{name}</strong>{item?.art&&<img src={item.art} alt=""/>}<span>{item&&ownedFurnishings?.includes(item.id)?"已取得":ownedFurnishings===null?"尚未確認":"未取得"}</span></>};})];
+ // The active read returns the complete authoritative event amounts, but legacy
+ // history.total repeats the single donation. Reconstruct cumulative display
+ // only when all event amounts reconcile exactly to the authoritative total.
+ let running=0n;
+ const historyRows=(data?.history??[]).slice().sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt)||a.id.localeCompare(b.id)).map(row=>{const amount=integer(String(row.merit));if(amount!==null)running+=amount;return {...row,cumulative:running,valid:amount!==null&&Number.isFinite(Date.parse(row.occurredAt))};}).reverse();
+ const reconciledHistory=historyRows.every(row=>row.valid)&&integer(data?.merit)===running;
  return <section ref={layer} tabIndex={-1} role={embeddedInDialog?undefined:"dialog"} aria-modal={embeddedInDialog?undefined:true} aria-label={embeddedInDialog?undefined:"功德殿"} className="farm-merit-art-modal" onKeyDown={e=>{
   if(e.key==="Escape"&&furnishingPage!==null){e.preventDefault();e.stopPropagation();leaveFurnishings();return;}
   if(e.key==="Escape"&&awardView){e.preventDefault();e.stopPropagation();leaveAward();return;}
@@ -165,35 +203,45 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
       {(["week","season"] as const).map(period=><button key={period} type="button" aria-pressed={kind===period} onClick={()=>{setKind(period);setPage(0);setSelectedAward(null);}}>{period==="week"?"週榜":"季榜"}</button>)}
      </div>
      {!rankTransport?<span>功德榜尚未開放。</span>:rankResult?.kind!==kind?<span>讀取功德榜中。</span>:!rank?<span>目前無法讀取功德榜。</span>:!rank.period?<span>本期尚未開啟。</span>:
-      <table aria-label="功德榜"><thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">積分</th><th scope="col">獎勵</th></tr></thead><tbody>
+      <table className="farm-merit-rank-table" aria-label="功德榜"><colgroup><col style={{width:"11%"}}/><col style={{width:"25%"}}/><col style={{width:"25%"}}/><col style={{width:"22%"}}/><col style={{width:"17%"}}/></colgroup><thead><tr><th scope="col">名次</th><th scope="col">上榜門檻</th><th scope="col">玩家暱稱</th><th scope="col">積分</th><th scope="col">獎勵</th></tr></thead><tbody>
        {rank.slots.slice(start,start+pageSize).map(r=>{
         const award=previewForDisplaySeat(rank,r);
-        return <tr key={r.place}><th scope="row">{r.place}</th><td>{r.vacant?"懸缺":r.mine?"我的名次":"—"}</td><td>{fmtScore(r.score)}</td>
+        return <tr key={r.place}><th scope="row">{r.place}</th><td title={fmtScore(r.minimum)}>{fmtScore(r.minimum)}</td><td>{r.vacant?"懸缺":r.mine?"我的名次":"—"}</td><td>{fmtScore(r.score)}</td>
          <td>{award?<button data-merit-award={r.place} type="button" aria-label={`第 ${r.place} 名預期獎勵`} onClick={()=>setSelectedAward({snapshot:rank,place:r.place,award})}>查看</button>:"—"}</td></tr>;
        })}
       </tbody></table>}
     </>)}
-    {section==="donation"&&<div className="farm-merit-art-stack">
+    {section==="donation"&&<div className="farm-merit-art-stack farm-merit-donation">
       {transport?.donate&&transport.quote&&data ? <>
-       {activeDonation!=null ? <div className="farm-merit-art-inline">
-        <button type="button" disabled={donating} onClick={()=>void handleDonation(activeDonation,true)}>{pendingAmount!=null?"重試確認":"確認捐獻"} {activeDonation} 金幣</button>
-        {pendingAmount==null&&<button type="button" disabled={donating} onClick={()=>setDonation(null)}>取消</button>}
-       </div>:<div className="farm-merit-art-inline" aria-label="選擇捐獻金額">
-        {[100,500,1000,5000,10000].map(amount=><button key={amount} type="button" disabled={donating} onClick={()=>void handleDonation(amount,false)}>{amount} 金幣</button>)}
+       {activeDonation!=null ? <>
+        {quoted?<div className="farm-merit-donation-preview" aria-label="後端捐獻試算">
+         <span>扣除金幣：{fmtDonation(quoted.quote.amount)}</span><span>獲得功德：{fmtDonation(quoted.quote.gain)}</span>
+         <span>捐後累計功德：{fmtDonation(sumDonation(quotedMerit,quoted.quote.gain))}</span><span>捐後本月捐獻：{fmtDonation(sumDonation(quotedMonthCoins,String(quoted.quote.amount)))}</span>
+        </div>:<small>尚未確認的交易，請使用原金額確認結果。</small>}
+        {quoted&&integer(quoted.quote.currentMerit)===null&&<small>預計累計以最新讀取的正式資料及伺服器試算加總。</small>}
+        <div className="farm-merit-art-inline farm-merit-donation-confirm">
+         <button type="button" disabled={donating} onClick={()=>void handleDonation(activeDonation,true)}>{pendingAmount!=null?"重試確認":"確認捐獻"} {fmtDonation(activeDonation)} 金幣</button>
+         {pendingAmount==null&&<button type="button" disabled={donating} onClick={()=>{setDonation(null);setDonationQuote(null);}}>取消</button>}
+        </div>
+       </>:<div className="farm-merit-donation-choices" aria-label="選擇捐獻金額">
+        {MERIT_QUICK_DONATION_COINS.map(amount=><button key={amount} type="button" aria-label={`${fmtDonation(amount)} 金幣`} disabled={donating} onClick={()=>void handleDonation(amount,false)}><strong>{fmtDonation(amount)}</strong><span>金幣</span></button>)}
        </div>}
        {donationMessage&&<span role="status">{donationMessage}</span>}
       </>:<span>捐獻尚未開放，這裡不會扣除金幣。</span>}
-      {data&&<span>本月已捐獻 {displayRankUnits(data.monthCoins,1)} 金幣</span>}
+      {data&&<div className="farm-merit-donation-summary"><span>本月已捐獻 {fmtDonation(data.monthCoins)} 金幣</span><span>功德榜目前計分轉換率：{currentTier?`${currentTier.rate}%`:"—"}</span></div>}
+      <div className="farm-merit-donation-tiers" aria-label="原核定每月捐獻級距">
+       {donationTiers.map(tier=><div key={tier.from} aria-current={currentTier===tier?"true":undefined} className={currentTier===tier?"current":""}><span>{fmtDonation(tier.from)}{tier.to===null?" 以上":`–${fmtDonation(tier.to-1)}`}</span><strong>{tier.rate}%{currentTier===tier?"・目前":""}</strong></div>)}
+      </div>
     </div>}
-    {section==="realm"&&<ul>{realms.slice(start,start+pageSize).map(r=><li key={r.level}>{toMedal(r.level)&&<img width="24" height="24" src={toMedal(r.level)} alt={r.name+"勳章"}/>}<b>{r.name}</b>・{displayRankUnits(String(r.threshold),1)} 功德{r.level===data?.realm?"・目前境界":""}</li>)}</ul>}
+    {section==="realm"&&<ul className="farm-merit-realm-grid">{realms.slice(start,start+pageSize).map(r=><li key={r.level} className={r.level===data?.realm&&earnedRealm(r.threshold)?"current":""}>{toMedal(r.level)&&<img width="512" height="512" src={toMedal(r.level)} alt={r.name+"勳章"}/>}<strong>{r.name}</strong><span>{fmtDonation(r.threshold)} 功德</span><small>{!data?"尚未確認":earnedRealm(r.threshold)?r.level===data.realm?"目前境界":"已達成":"未達成"}</small></li>)}</ul>}
     {section==="rewards"&&(furnishingPage===null?<>
-     <ul>{rewardRows.slice(start,start+pageSize).map(r=><li key={r.key}>{r.content}</li>)}</ul>
-     <small>這是境界獎勵一覽，不代表已發放。</small>
+     <ul className="farm-merit-reward-grid">{rewardRows.slice(start,start+pageSize).map(r=><li key={r.key}>{r.content}</li>)}</ul>
+     <small>發放狀態依正式境界獎勵紀錄。</small>
      <button type="button" ref={furnishingLauncher} onClick={()=>setFurnishingPage(0)}>查看功德專屬陳設</button>
     </>:<div className="farm-merit-furnishing-gallery" aria-label="功德專屬陳設圖鑑" role="group">
      <div className="farm-merit-furnishing-grid">{furnishingRows.slice(furnishingPage*2,furnishingPage*2+2).map(item=><figure key={item.id}>
       <img src={item.art} alt={item.name} width="512" height="512" decoding="async"/>
-      <figcaption><b>{item.name}</b><small>第 {item.level} 階</small></figcaption>
+      <figcaption><b>{item.name}</b><small>第 {item.level} 階・{ownedFurnishings===null?"尚未確認":ownedFurnishings.includes(item.id)?"已取得":"未取得"}</small></figcaption>
      </figure>)}</div>
      <nav className="farm-merit-art-inline" aria-label="功德專屬陳設分頁">
       <button type="button" ref={furnishingReturn} onClick={leaveFurnishings}>返回功德獎勵</button>
@@ -202,8 +250,8 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
       <button type="button" aria-label="下一頁" disabled={furnishingPage>=2} onClick={()=>setFurnishingPage(furnishingPage+1)}>下頁</button>
      </nav>
     </div>)}
-    {section==="history"&&(data?.history.length?<ul>{data.history.slice(start,start+pageSize).map(r=><li key={r.id}>{Number.isFinite(Date.parse(r.occurredAt))?stamp.format(new Date(r.occurredAt))+"・":""}{r.species===null?"捐獻 "+displayRankUnits(String(r.coins),1)+" 金幣":"種植 "+(plants[r.species-1]??"靈植")}・+{displayRankUnits(String(r.merit),1)} 功德，累計 {displayRankUnits(r.total,1)}</li>)}</ul>:data?<span>尚無功德紀錄。</span>:null)}
-    {section==="rules"&&<ul><li>捐獻開放後，僅使用伺服器試算；須確認後才扣款。</li><li>功德累計達核定門檻即進入對應境界。</li><li>功德榜與天道殿共用同一份排行，不重複結算或發獎。</li></ul>}
+    {section==="history"&&(data?.history.length?<table className="farm-merit-history-table" aria-label="功德明細"><thead><tr>{["日期","來源","捐獻金幣","所得功德","累計功德"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{historyRows.slice(start,start+pageSize).map(r=><tr key={r.id}><td>{Number.isFinite(Date.parse(r.occurredAt))?stamp.format(new Date(r.occurredAt)):"—"}</td><td>{r.species===null?"捐獻":"種植 "+(plants[r.species-1]??"靈植")}</td><td>{fmtDonation(r.coins)}</td><td>+{fmtDonation(r.merit)}</td><td>{reconciledHistory?fmtDonation(r.cumulative):"—"}</td></tr>)}</tbody></table>:data?<span>尚無功德紀錄。</span>:null)}
+    {section==="rules"&&<div className="farm-merit-rules"><p><strong>功德捐獻</strong>　永久功德與捐獻金幣等額累計。須確認伺服器試算後才扣款。</p><p><strong>境界獎勵</strong>　功德累計達核定門檻即進入對應境界，對應獎勵由正式交易發放。</p><p><strong>功德榜</strong>　與天道榜冊共用排名，不重複結算或發獎。每月捐獻計分按核定級距遞減；永久功德不因換月而減少。</p></div>}
     {section==="history"&&!data&&<span>{snapshotStatus}</span>}
     {pages>1&&!awardView&&furnishingPage===null&&<nav className="farm-merit-art-inline" aria-label="功德殿分頁">
      <button type="button" disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)}>上頁</button>

@@ -51,6 +51,7 @@ export function FarmTeamNameApplicationInterior({api,createApi,onCreated}:{
     <h3>隊名申請</h3>
     <p>申請與審核不扣金幣。核准後才能建立隊伍。</p>
     <div role="status">{message||(application?.status==="pending"?"審核中":application?.status==="approved"?"已核准":application?.status==="rejected"?"未通過":application?.status==="none"?"尚未申請":"查詢中")}{application?.name?"："+application.name:""}</div>
+    {application?.status==="pending"&&<p>隊名由其他具權限的管理員審核；審核與發佈均完成後才會顯示核准。申請不會扣款。</p>}
     <button type="button" disabled={busy} onClick={()=>void refresh()}>重新查詢審核狀態</button>
     {(application?.status==="none"||application?.status==="rejected")&&
       <form onSubmit={event=>void submit(event)}>

@@ -75,3 +75,59 @@
 @media (max-width: 719px) {
   .terrace-hub__tabs button { flex: 1 1 0; min-height: 44px; padding: 0 10px; }
 }
+
+/* The approved TG-10/TG-11 paintings remain visible behind the independent surfaces. */
+.tiangong-scene .terrace-panel {
+  min-height:0; max-height:100%; width:min(100%,1050px); margin-inline:auto;
+  box-sizing:border-box; background:linear-gradient(160deg,rgba(23,29,42,.83),rgba(12,16,24,.89));
+  overscroll-behavior:contain;
+}
+.terrace-panel--store .terrace-panel__list {grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}
+.terrace-panel--store .terrace-panel__item {grid-template-columns:minmax(0,1fr); gap:4px; padding:8px; min-width:0;}
+.terrace-panel--store .terrace-panel__label {display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:7px;}
+.terrace-panel--store .terrace-panel__label strong {line-height:1.25; overflow-wrap:anywhere;}
+.terrace-panel--store .terrace-panel__grade {grid-column:-2 / -1;}
+.terrace-panel__item-art {width:clamp(36px,8vmin,70px);height:clamp(36px,8vmin,70px);object-fit:contain;grid-row:span 2;}
+.terrace-panel--store .terrace-panel__stock {text-align:left;}
+.terrace-panel--store .terrace-panel__actions {gap:4px;align-items:stretch;}
+.terrace-panel--store .terrace-panel__actions button {flex:1;min-height:44px;padding-inline:8px;font-size:.85rem;}
+.terrace-panel--store .terrace-panel__actions input {width:3rem;min-height:44px;}
+.terrace-panel__pagination {display:flex;justify-content:center;align-items:center;gap:12px;flex-shrink:0;}
+.terrace-panel__pagination button {min-height:44px;padding-inline:14px;border:1px solid #ad9358;border-radius:8px;background:#264236;color:#ffebba;}
+.terrace-panel__pagination button:disabled {opacity:.45;cursor:not-allowed;}
+.terrace-panel--collection .terrace-panel__slots {grid-template-columns:repeat(3,minmax(0,1fr));}
+.terrace-panel__display-art {position:relative; width:100%;height:clamp(60px,16vmin,150px);}
+.terrace-panel__platform,.terrace-panel__display-piece {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+.terrace-panel__display-piece {width:80%;height:88%;left:10%;top:-16%;}
+.terrace-panel--collection .terrace-panel__slot {min-width:0; padding:6px; text-align:center;}
+.terrace-panel--collection .terrace-panel__item {grid-template-columns:minmax(0,1fr) minmax(0,2fr);}
+.terrace-panel--collection .terrace-panel__label {flex-direction:row;align-items:center;gap:8px;}
+@media(max-width:767px) {
+  .terrace-panel--store .terrace-panel__list {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .terrace-panel--store .terrace-panel__item {padding:6px;}
+  .terrace-panel--store .terrace-panel__item-art {width:35px;height:35px;}
+  .terrace-panel--store .terrace-panel__label {font-size:.85rem;}
+  .terrace-panel--store .terrace-panel__actions button {flex:1 1 100%;font-size:.75rem;}
+  .terrace-panel--collection .terrace-panel__slot strong {font-size:.8rem;overflow-wrap:anywhere;}
+  .terrace-panel--collection .terrace-panel__item {grid-template-columns:1fr;}
+  .terrace-panel--collection .terrace-panel__actions button {flex:1 1 0;min-width:0;padding:5px;font-size:.75rem;}
+}
+.terrace-panel[data-embedded="yes"] {padding:6px;gap:6px;}
+.terrace-panel--store[data-embedded="yes"] .terrace-panel__balance {padding:6px 8px;}
+.terrace-panel__owned-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;list-style:none;margin:0;}
+.terrace-panel__owned-grid li {min-width:0;}
+.terrace-panel__owned-choice {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:44px;padding:5px!important;}
+.terrace-panel__owned-choice span {font-size:.77rem;line-height:1.2;overflow-wrap:anywhere;}
+.terrace-panel__owned-choice[aria-pressed="true"] {border-color:#f6d28d!important;box-shadow:inset 0 0 0 2px #f6d28d;}
+.terrace-panel__place-actions {justify-content:stretch;}
+.terrace-panel__place-actions button {flex:1;min-width:0;}
+@media(max-width:767px) {
+  .terrace-panel--store .terrace-panel__actions input {width:2.75rem;min-height:38px;}
+  .terrace-panel--store .terrace-panel__price,.terrace-panel--store .terrace-panel__stock {font-size:.72rem;}
+  .terrace-panel--store .terrace-panel__actions button {flex:1 1 0; min-width:0;min-height:40px; padding:4px;}
+  .terrace-panel--store .terrace-panel__item {gap:4px;}
+  .terrace-panel--collection h3 {margin:3px 0;font-size:1rem;}
+  .terrace-panel--collection .terrace-panel__display-art {height:68px;}
+  .terrace-panel--collection .terrace-panel__owned-choice .terrace-panel__item-art {width:43px;height:43px;}
+  .terrace-panel--collection .terrace-panel__owned-choice span {font-size:.7rem;}
+}

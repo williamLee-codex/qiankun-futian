@@ -129,7 +129,7 @@ function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase,sh
    aria-label={label} aria-pressed={options.selected} disabled={options.disabled} onClick={action}>{options.content}</button>;
  }
  const score=(n:string|null)=>displayRankUnits(n,rank?.scale??1);
- const labels=isPeak?["名次","玩家暱稱","達成時間","封號","獎勵","限定陳設"]:["名次","玩家暱稱","積分","獎勵"];
+ const labels=isPeak?["名次","玩家暱稱","達成時間","封號","獎勵","限定陳設"]:["名次","上榜門檻","玩家暱稱","積分","獎勵"];
  const columns=layout.columns.map(c=>`${c}fr`).join(" ");
  const tint=isPeak?peakTint[track]:rankTint[board];
  const rows=isPeak?(peak?.entries??[]).slice(viewPage*size,(viewPage+1)*size).map(r=>{
@@ -146,7 +146,8 @@ function RankPanel({transport,onClose,initialBoard,embeddedInDialog,assetBase,sh
    aria-label={r.mine?undefined:`第 ${r.place} 名預期獎勵`} onClick={()=>{
     setPeriodicAward({snapshot:rank,place:r.place,award,mine:r.mine});setInfo("reward");
    }}>查看獎勵</button>:"—";
-  return {id:r.place,cells:[r.place,r.vacant?"懸缺":r.mine?"我的名次":"—",score(r.score),cell]};
+  // The selected period returns one minimum per slot, including unfilled slots.
+  return {id:r.place,cells:[r.place,score(r.minimum),r.vacant?"懸缺":r.mine?"我的名次":"—",score(r.score),cell]};
  });
  const peakCatalogue=isPeak?[1,2,4].flatMap(place=>{
   const item=describePeakRank(track,String(place))?.decoration;

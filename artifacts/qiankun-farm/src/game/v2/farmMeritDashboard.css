@@ -20,6 +20,52 @@
 .farm-merit-art-content button[aria-pressed="true"]{background:#78410a}
 .farm-merit-art-content table{width:100%;table-layout:fixed}
 .farm-merit-art-content :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.farm-merit-art-content .farm-merit-rank-table{border-spacing:0;font-variant-numeric:tabular-nums}
+.farm-merit-art-phone .farm-merit-rank-table{font-size:clamp(9px,2.75cqw,16px)}
+.farm-merit-rank-table :is(th,td){padding-inline:1px}
+.farm-merit-donation{width:100%;min-width:0;gap:.3em;flex:1;align-content:space-evenly}
+.farm-merit-donation-choices,.farm-merit-donation-tiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25em}
+.farm-merit-donation-choices button{display:grid;justify-items:center;line-height:1.18;padding:.2em .1em;min-width:0;min-height:2.5em}
+.farm-merit-donation-choices button strong{font-size:clamp(15px,2.4cqw,24px);font-variant-numeric:tabular-nums}
+.farm-merit-donation-choices button span{font-size:clamp(12px,1.8cqw,18px)}
+.farm-merit-donation-summary{display:flex;flex-wrap:wrap;justify-content:center;gap:.15em 1em;font-size:clamp(12px,1.9cqw,20px);font-weight:650;line-height:1.12}
+.farm-merit-donation-tiers{font-size:clamp(10px,1.25cqw,17px);line-height:1.12}
+.farm-merit-donation-tiers>div{display:grid;min-width:0;border:1px solid #dba95666;border-radius:4px;padding:.15em .1em}
+.farm-merit-donation-tiers>div.current{background:#78410a;border-color:#ffe4a0}
+.farm-merit-donation-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1em .3em;font-variant-numeric:tabular-nums;line-height:1.15}
+.farm-merit-donation-confirm button{min-height:2em;font-size:clamp(13px,1.8cqw,21px)}
+.farm-merit-art-phone .farm-merit-donation{gap:.2em}
+.farm-merit-art-phone .farm-merit-donation-choices button strong{font-size:clamp(10px,3.3cqw,19px)}
+.farm-merit-art-phone .farm-merit-donation-choices button span{font-size:clamp(9px,2.8cqw,14px)}
+.farm-merit-art-phone .farm-merit-donation-summary{font-size:clamp(10px,3.25cqw,17px)}
+.farm-merit-art-phone .farm-merit-donation-tiers{font-size:clamp(8px,2.4cqw,13px);gap:.12em}
+.farm-merit-art-phone .farm-merit-donation-preview{font-size:clamp(10px,3cqw,15px)}
+.farm-merit-art-phone .farm-merit-donation-confirm button{font-size:clamp(10px,3.2cqw,15px)}
+.farm-merit-art-content .farm-merit-realm-grid{width:100%;min-height:0;flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.2em}
+.farm-merit-realm-grid li{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(3,min-content);align-content:center;align-items:center;gap:0 .4em;text-align:left;border:1px solid #dba95655;border-radius:5px;line-height:1.08;padding:.1em .2em}
+.farm-merit-art-content .farm-merit-realm-grid li img{grid-row:1/4;width:clamp(36px,5.5cqw,72px);height:auto;aspect-ratio:1;margin:0;object-fit:contain}
+.farm-merit-realm-grid strong{font-size:clamp(12px,1.9cqw,24px)}
+.farm-merit-realm-grid li.current{border-color:#ffe8a0;background:#78410a}
+.farm-merit-art-content .farm-merit-reward-grid{width:100%;display:grid;gap:.2em;flex:1;align-content:space-evenly;min-height:0}
+.farm-merit-reward-grid>li{display:grid;grid-template-columns:23% 1fr 15%;align-items:center;gap:.25em;border-bottom:1px solid #dba95655;font-size:clamp(10px,1.5cqw,20px);line-height:1.15;text-align:left}
+.farm-merit-reward-grid>li>strong{font-size:clamp(11px,1.7cqw,24px)}
+.farm-merit-reward-items{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.15em;align-items:center}
+.farm-merit-reward-item{display:flex;align-items:center;gap:.15em;justify-content:center;white-space:nowrap}
+.farm-merit-art-content .farm-merit-reward-item img{margin:0;width:1.2em;height:1.2em;object-fit:contain}
+.farm-merit-art-content .farm-merit-history-table{border-spacing:0;font-variant-numeric:tabular-nums;font-size:clamp(12px,1.5cqw,20px);line-height:1.25;flex:1}
+.farm-merit-history-table th,.farm-merit-history-table td{padding:.15em;border-bottom:1px solid #dba95666;text-align:center}
+.farm-merit-rules{width:100%;display:grid;gap:.3em;text-align:left;line-height:1.35;font-size:clamp(11px,1.5cqw,20px);flex:1;align-content:space-evenly}
+.farm-merit-rules p{margin:0}
+.farm-merit-rules strong{font-size:clamp(13px,1.8cqw,24px)}
+.farm-merit-art-phone .farm-merit-realm-grid li{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) repeat(3,min-content);justify-items:center;text-align:center;gap:0;padding:0 .1em;font-size:clamp(9px,2.6cqw,13px)}
+.farm-merit-art-phone .farm-merit-realm-grid li img{grid-row:auto;width:auto;height:100%;min-height:0;max-width:100%}
+.farm-merit-art-phone .farm-merit-realm-grid strong{font-size:clamp(10px,3cqw,16px)}
+.farm-merit-art-phone .farm-merit-reward-grid>li{grid-template-columns:23% 1fr 18%;font-size:clamp(8px,2.5cqw,12px)}
+.farm-merit-art-phone .farm-merit-reward-grid>li>strong{font-size:clamp(9px,2.75cqw,14px)}
+.farm-merit-art-phone .farm-merit-reward-items{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.farm-merit-art-phone .farm-merit-history-table{font-size:clamp(8px,2.45cqw,13px)}
+.farm-merit-art-phone .farm-merit-rules{font-size:clamp(10px,3cqw,15px);line-height:1.18}
+.farm-merit-art-phone .farm-merit-rules strong{font-size:clamp(11px,3.2cqw,17px)}
 .farm-merit-art-content :is(ul,li){list-style:none;margin:0;padding:0}
 .farm-merit-art-content li img{display:inline;vertical-align:middle;width:1.3em;height:1.3em;object-fit:contain;margin-right:.3em}
 .farm-merit-art-content small{font-size:.9em}

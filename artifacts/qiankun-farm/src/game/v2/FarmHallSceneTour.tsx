@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Dialog, DialogContent, DialogTitle} from "@/components/ui/dialog";
 import {expansionEntryNames, type FarmExpansionEntry} from "./farmV2ExpansionEntries";
+import {TiangongSceneBackdrop} from "./TiangongSceneBackdrop";
 import "./farmHallSceneTour.css";
 
 const names = {heaven:"rank",merit:"merit",mountain:"mountain"} as const;
@@ -12,7 +13,7 @@ type CommerceDoor=keyof typeof commerceLabels;
 export type FarmTerraceCommerceInteriors=Partial<Record<CommerceDoor,(back:()=>void)=>ReactNode>>;
 export type FarmHallInteriors=Partial<Record<FarmExpansionEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
 
-function HallInterior({label,back,children}:{label:string;back:()=>void;children:ReactNode}) {
+function HallInterior({label,back,children,hall}:{label:string;back:()=>void;children:ReactNode;hall?:FarmExpansionEntry}) {
   const room=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=room.current;
@@ -21,7 +22,7 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
     else dialog.setAttribute("open","");
     return()=>{if(dialog.open&&typeof dialog.close==="function")dialog.close();};
   },[]);
-  return <dialog className="farm-v2-hall-interior" aria-label={label} ref={room}
+  return <dialog className="farm-v2-hall-interior" data-hall={hall} aria-label={label} ref={room}
     onCancel={event=>{if(event.target===event.currentTarget){event.preventDefault();back();}}}>
     {children}
   </dialog>;
@@ -55,7 +56,7 @@ export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceDoor
   }, [backRef, inside, interior, label]);
   if(inside&&interior&&label) {
     const back=()=>{opening.current=false;returning.current=true;setInside(false);};
-    return <HallInterior label={label} back={backToExterior}>{interior(backToExterior)}</HallInterior>;
+    return <HallInterior label={label} back={backToExterior} hall={visitId}>{selectedCommerce ? <TiangongSceneBackdrop scene={selectedCommerce==="fruitShop"?"TG-10":"TG-11"}>{interior(backToExterior)}</TiangongSceneBackdrop> : interior(backToExterior)}</HallInterior>;
   }
   return <Dialog open onOpenChange={open=>{if(!open)onReturn();}}>
     <DialogContent aria-describedby={description} className="farm-v2-hall-tour [&>button.absolute]:hidden" data-hall={visitId}
@@ -91,6 +92,7 @@ export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceDoor
         <strong>{commerce?.fruitShop||commerce?.treasureDisplay?"仙緣梯田組隊與開荒尚未開放。":"仙緣梯田尚未開放。"}</strong>
         <p>開放後，可與仙友組隊開荒、引水灌溉並收穫仙果。</p>
       </div>}
+      {visitId==="terrace"&&<TiangongSceneBackdrop scene="TG-01" className="farm-v2-hall-tour-scene"/>}
       {stem&&<picture>
         <source media="(max-width:767px)" width={941} height={1672} srcSet={stem+"-mobile.webp"}/>
         <img width={1672} height={941} src={stem+"-desktop.webp"} alt={title+"場景"} decoding="async" draggable={false}/>

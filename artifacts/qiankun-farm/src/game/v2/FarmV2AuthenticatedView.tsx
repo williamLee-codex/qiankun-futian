@@ -958,7 +958,32 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{fruitShop:fruitShopEnabled&&firstPurchaseApi?back=><FarmFruitShopPanel transport={firstPurchaseApi.terraceFruitShopTransport} onClose={back}/>:undefined,treasureDisplay:treasureDisplayEnabled&&firstPurchaseApi?back=><FarmTreasureDisplayPanel transport={firstPurchaseApi.terraceTreasureTransport} onClose={back}/>:undefined}} terraceDoorLabel="隊名申請與建隊" mountainDataConnected={!!readMountainState} interiors={{...hallInteriors, ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState} planting={firstPurchaseApi?.mountainPlant} onCommitted={()=>void refresh(undefined,true)}/></Suspense>} : {}), ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{(terraceRandomMatchEnabled||terraceNameDeedEnabled)&&<FarmTerraceTeamBenefits api={firstPurchaseApi.terraceTeamBenefits} randomEnabled={terraceRandomMatchEnabled} deedEnabled={terraceNameDeedEnabled} onCommitted={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 boardsEnabled={terraceBoardsEnabled} breakMedalsEnabled={terraceBreakMedalsEnabled} gonggongEnabled={terraceGonggongEnabled} talismanEnabled={terraceTalismanEnabled} autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined} onAutoPurchase={()=>void refresh(undefined,true)} eventEnabled={terraceEventEnabled} joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit}
+        terraceDoorLabel="進入仙緣梯田"
+        mountainDataConnected={!!readMountainState}
+        interiors={{...hallInteriors,
+          ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState} planting={firstPurchaseApi?.mountainPlant} onCommitted={()=>void refresh(undefined,true)}/></Suspense>} : {}),
+          ...((teamNameApplication || manualGridEnabled || terraceRandomMatchEnabled || terraceNameDeedEnabled || terraceChestEnabled || fruitShopEnabled || treasureDisplayEnabled) && firstPurchaseApi ? {terrace: back =>
+            <FarmTerrace664 key={manualGridVersion} manualOnly mapEnabled={manualGridEnabled}
+              transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}
+              onReturn={back} eventEnabled={terraceEventEnabled} boardsEnabled={terraceBoardsEnabled}
+              breakMedalsEnabled={terraceBreakMedalsEnabled} gonggongEnabled={terraceGonggongEnabled}
+              talismanEnabled={terraceTalismanEnabled} joinEnabled={teamJoinEnabled}
+              autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined}
+              onAutoPurchase={()=>void refresh(undefined,true)}
+              teamApplication={teamNameApplication ? <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication}
+                createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined}
+                onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/> : undefined}
+              randomMatchPanel={terraceRandomMatchEnabled ? <FarmTerraceTeamBenefits api={firstPurchaseApi.terraceTeamBenefits}
+                randomEnabled deedEnabled={false} onCommitted={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/> : undefined}
+              nameDeedPanel={terraceNameDeedEnabled ? <FarmTerraceTeamBenefits api={firstPurchaseApi.terraceTeamBenefits}
+                randomEnabled={false} deedEnabled onCommitted={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/> : undefined}
+              chestPanel={terraceChestEnabled ? <FarmTerraceChestBag transport={firstPurchaseApi.terraceChestTransport}
+                assetBase={import.meta.env.BASE_URL} artwork onCommitted={()=>void refresh(undefined,true)}/> : undefined}
+              fruitShop={fruitShopEnabled ? map=><FarmFruitShopPanel embedded transport={firstPurchaseApi.terraceFruitShopTransport} onClose={map}/> : undefined}
+              treasureDisplay={treasureDisplayEnabled ? map=><FarmTreasureDisplayPanel embedded transport={firstPurchaseApi.terraceTreasureTransport} onClose={map}/> : undefined}/>
+          } : {}),
+          ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();

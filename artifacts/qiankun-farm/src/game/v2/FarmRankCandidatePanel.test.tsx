@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FarmRankCandidatePanel } from "./FarmRankCandidatePanel";
+import { FarmMeritDashboard } from "./FarmMeritDashboard";
 import type { RankPanelTransport } from "./farmV2RankReadContract";
 
 Object.defineProperty(window,"matchMedia",{writable:true,value:()=>({matches:false,addEventListener(){},removeEventListener(){}})});
@@ -21,6 +22,58 @@ const reads=()=>{
  return {board,peak};
 };
 describe("dark private periodic and permanent panels",()=>{
+ it("displays each authoritative minimum, including vacant ranks, across boards, periods and pages",async()=>{
+  const api=reads();
+  const fixture=api.board.getMockImplementation()!;
+  api.board.mockImplementation(async(kind,board,cycle)=>{
+   const base=await fixture(kind,board,cycle);
+   const scale=board==="total"?1440000:1;
+   const minimum=cycle?3000:kind==="season"?5000:board==="harvest"?2000:1000;
+   return {...base,scale,slots:Array.from({length:11},(_,i)=>({place:i+1,minimum:String((minimum-i)*scale),score:null,vacant:true,mine:false}))};
+  });
+  render(<FarmRankCandidatePanel enabled transport={api}/>);
+  expect((await screen.findAllByRole("columnheader")).map(x=>x.textContent)).toEqual(["名次","上榜門檻","玩家暱稱","積分","獎勵"]);
+  const row=async(n:number,value:string)=>{
+   const cells=within((await screen.findByRole("cell",{name:String(n)})).closest<HTMLElement>('[role="row"]')!).getAllByRole("cell");
+   expect(cells.map(x=>x.textContent)).toEqual([String(n),value,"懸缺","—","—"]);
+  };
+  await row(1,"1,000");
+  await row(2,"999");
+  fireEvent.click(screen.getByRole("button",{name:"下一頁"}));
+  await row(11,"990");
+  fireEvent.click(screen.getByRole("button",{name:"福田收成榜"}));
+  await row(1,"2,000");
+  fireEvent.click(screen.getByRole("button",{name:"季榜"}));
+  await row(1,"5,000");
+  fireEvent.click(screen.getByRole("button",{name:"歷史榜"}));
+  expect(screen.queryByRole("cell",{name:"5,000"})).toBeNull();
+  fireEvent.change(screen.getByLabelText("結算期間"),{target:{value:"prior"}});
+  await row(1,"3,000");
+ });
+
+ it("shares the same authority with the merit dashboard on mobile and preserves its page controls",async()=>{
+  const api=reads();
+  const fixture=api.board.getMockImplementation()!;
+  api.board.mockImplementation(async(kind,board,cycle)=>{
+   const base=await fixture(kind,board,cycle);
+   const minimum=kind==="week"?9000:25000;
+   return {...base,slots:Array.from({length:5},(_,i)=>({place:i+1,minimum:String(minimum-i*1000),score:null,vacant:true,mine:false}))};
+  });
+  vi.stubGlobal("matchMedia",()=>({matches:true,addEventListener(){},removeEventListener(){}}));
+  try {
+   render(<FarmMeritDashboard rankTransport={api} onClose={()=>{}}/>);
+   expect((await screen.findAllByRole("columnheader")).map(x=>x.textContent)).toEqual(["名次","上榜門檻","玩家暱稱","積分","獎勵"]);
+   expect(screen.getByRole("cell",{name:"9,000"})).toBeTruthy();
+   expect(screen.getByRole("cell",{name:"8,000"})).toBeTruthy();
+   fireEvent.click(screen.getByRole("button",{name:"下頁"}));
+   expect(screen.getByRole("cell",{name:"5,000"})).toBeTruthy();
+   fireEvent.click(screen.getByRole("button",{name:"季榜"}));
+   expect(await screen.findByRole("cell",{name:"25,000"})).toBeTruthy();
+   expect(api.board).toHaveBeenLastCalledWith("season","merit",null);
+   expect(screen.queryByRole("cell",{name:"5,000"})).toBeNull();
+  } finally {vi.unstubAllGlobals();}
+ });
+
  it("does not load data when disabled, renders vacancies and personal hints only when enabled",async()=>{
   const api=reads();
   const view=render(<FarmRankCandidatePanel transport={api}/>);
@@ -190,4 +243,52 @@ it("shows public catalogue with no transport and no fictitious data",()=>{
   fireEvent.click(screen.getByRole("button",{name:"返回榜單"}));
  }
  expect(view.queryByText("我的積分", {exact:false})).toBeNull();
+});
+
+it("shows the original monthly tiers and the server quote without writing until confirmation",async()=>{
+ const state=vi.fn(async()=>({merit:"100",permanentAura:"0",displayAura:0,totalAura:"0",realm:1,month:"2026-12-01",monthCoins:"900",carry:0,mountains:[],realms:[],history:[]}));
+ const quote=vi.fn(async(amount:number)=>({amount,eligible:true,wallet:2000,remaining:1500,gain:"500",month:"2026-12-01",coins:"500",carry:0}));
+ const donate=vi.fn(async()=>({status:"committed" as const}));
+ render(<FarmMeritDashboard transport={{state,quote,donate}} onClose={()=>{}}/>);
+ fireEvent.click(screen.getByRole("button",{name:"功德捐獻"}));
+ expect(await screen.findByText(/本月已捐獻 900 金幣/)).toBeTruthy();
+ expect(screen.getByText(/功德榜目前計分轉換率：10%/)).toBeTruthy();
+ expect(screen.getAllByText(/50,000/).length).toBeGreaterThan(0);
+ fireEvent.click(screen.getByRole("button",{name:"500 金幣"}));
+ expect(await screen.findByText(/獲得功德：500/)).toBeTruthy();
+ expect(screen.getByText(/扣除金幣：500/)).toBeTruthy();
+ expect(screen.getByText(/捐後累計功德：600/)).toBeTruthy();
+ expect(screen.getByText(/捐後本月捐獻：1,400/)).toBeTruthy();
+ expect(quote).toHaveBeenCalledTimes(1);
+ expect(donate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"取消"}));
+ expect(screen.queryByText(/獲得功德：500/)).toBeNull();
+ expect(donate).not.toHaveBeenCalled();
+});
+
+it("shows authoritative permanent reward ownership and cumulative history before pagination",async()=>{
+ const state=vi.fn(async()=>({merit:"600",permanentAura:"500",displayAura:2,totalAura:"600",realm:2,month:"2026-12-01",monthCoins:"600",carry:0,mountains:[],realms:[],medals:[1,2],furnishings:[],history:[
+  {id:"second",occurredAt:"2026-12-24T01:00:00Z",species:null,coins:500,merit:500,permanentAura:500,total:"500"},
+  {id:"first",occurredAt:"2026-12-24T00:00:00Z",species:null,coins:100,merit:100,permanentAura:100,total:"100"}
+ ]}));
+ render(<FarmMeritDashboard transport={{state}} onClose={()=>{}}/>);
+ fireEvent.click(screen.getByRole("button",{name:"功德明細"}));
+ const history=await screen.findByRole("table",{name:"功德明細"});
+ const rows=within(history).getAllByRole("row");
+ expect(within(rows[1]).getAllByRole("cell").map(x=>x.textContent).slice(2)).toEqual(["500","+500","600"]);
+ expect(within(rows[2]).getAllByRole("cell").map(x=>x.textContent).slice(2)).toEqual(["100","+100","100"]);
+ fireEvent.click(screen.getByRole("button",{name:"功德境界"}));
+ expect(screen.getByText("已達成")).toBeTruthy();
+ expect(screen.getByText("目前境界")).toBeTruthy();
+ fireEvent.click(screen.getByRole("button",{name:"功德獎勵"}));
+ expect(screen.getAllByText("已領取")).toHaveLength(2);
+ expect(screen.getByText("未達成")).toBeTruthy();
+});
+
+it("reports a pending realm reward only when the authority explicitly returns it",async()=>{
+ const state=vi.fn(async()=>({merit:"1000",permanentAura:"1000",displayAura:3,totalAura:"1000",realm:3,month:"2026-12-01",monthCoins:"1000",carry:0,mountains:[],realms:[],medals:[1,2],furnishings:[],realmRewardStatuses:[{level:3,status:"pending" as const}],history:[]}));
+ render(<FarmMeritDashboard transport={{state}} onClose={()=>{}}/>);
+ fireEvent.click(screen.getByRole("button",{name:"功德獎勵"}));
+ expect(await screen.findByText("待領取（站內信）")).toBeTruthy();
+ expect(screen.getAllByText("已領取")).toHaveLength(2);
 });

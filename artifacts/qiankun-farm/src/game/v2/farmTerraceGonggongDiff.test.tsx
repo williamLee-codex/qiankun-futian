@@ -45,6 +45,7 @@ it("keeps button hidden with capability closed and reads true phase from indepen
  await waitFor(()=>expect(transport.read).toHaveBeenCalled());
  expect(panel).not.toHaveBeenCalled();expect(screen.queryByRole("button",{name:"敲擊共工神石"})).toBeNull();
  view.rerender(<FarmTerrace664 transport={transport} manualOnly gonggongEnabled assetBase="/"/>);
+ fireEvent.click(screen.getByRole("tab",{name:"共工神石"}));
  const button=await screen.findByRole("button",{name:"敲擊共工神石"}) as HTMLButtonElement;
  await waitFor(()=>expect(button.disabled).toBe(false));fireEvent.click(button);
  await waitFor(()=>expect(transport.gonggong).toHaveBeenCalledWith({scope,requestId:expect.any(String)}));

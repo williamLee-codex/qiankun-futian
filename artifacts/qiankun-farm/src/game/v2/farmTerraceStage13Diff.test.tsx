@@ -17,6 +17,7 @@ it("requires native Gonggong panel phase; five approved effects and direct event
  const transport={read:vi.fn(async()=>snap),talismanPanel:vi.fn(async()=>({status:"ok",...scope,bag,effects:[]})),pendingTalisman:vi.fn(async()=>null),gonggongPanel:vi.fn(async()=>({status:"ok",...scope,open:true,remaining:2})),pendingGonggong:vi.fn(async()=>null),event:vi.fn(async()=>({status:"none",remaining:1})),pendingEvent:vi.fn(async()=>null),gonggong:vi.fn(),strike:vi.fn(),activate:vi.fn(async()=>({status:"ok"})),useDamage:vi.fn(),boards:vi.fn(),quests:vi.fn()} as TerraceTransport;
  const view=render(<FarmTerrace664 transport={transport} manualOnly talismanEnabled eventEnabled assetBase="/"/>);
  await waitFor(()=>expect(transport.talismanPanel).toHaveBeenCalled());
+ fireEvent.click(screen.getByRole("tab",{name:"天工靈符"}));
  expect(screen.queryByRole("list",{name:"靈符背包"})).toBeNull();
  view.rerender(<FarmTerrace664 transport={transport} manualOnly talismanEnabled eventEnabled gonggongEnabled assetBase="/"/>);
  const list=await screen.findByRole("list",{name:"靈符背包"});
@@ -26,5 +27,6 @@ it("requires native Gonggong panel phase; five approved effects and direct event
  fireEvent.click(buttons[1]);
  await waitFor(()=>expect(transport.activate).toHaveBeenCalledWith({scope,id:"T02",requestId:expect.any(String)}));
  expect(transport.event).not.toHaveBeenCalled();
- const daily=screen.getByRole("button",{name:"飲用靈泉"});fireEvent.click(daily);await waitFor(()=>expect(transport.event).toHaveBeenCalledWith({ambient:"ambient-01",scope,requestId:expect.any(String)}));
+ fireEvent.click(screen.getByRole("tab",{name:"天道事件"}));
+ const daily=screen.getByRole("button",{name:"飲用靈泉"}) as HTMLButtonElement;await waitFor(()=>expect(daily.disabled).toBe(false));fireEvent.click(daily);await waitFor(()=>expect(transport.event).toHaveBeenCalledWith({ambient:"ambient-01",scope,requestId:expect.any(String)}));
 });

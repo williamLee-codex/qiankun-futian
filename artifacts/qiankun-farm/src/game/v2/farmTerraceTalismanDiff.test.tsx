@@ -45,6 +45,7 @@ it("only shows usable authoritative bag with matching scope and capability",asyn
  const view=render(<FarmTerrace664 transport={transport} manualOnly assetBase="/"/>);
  await waitFor(()=>expect(screen.getAllByRole("gridcell")).toHaveLength(16));expect(panel).not.toHaveBeenCalled();
  view.rerender(<FarmTerrace664 transport={transport} manualOnly talismanEnabled assetBase="/"/>);
+ fireEvent.click(screen.getByRole("tab",{name:"天工靈符"}));
  await screen.findByRole("list",{name:"靈符背包"});
  // Use the rule ID instead of hard-coding localized name if the official name differs.
  const bag=screen.getByRole("list",{name:"靈符背包"});const buttons=bag.querySelectorAll("button");

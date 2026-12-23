@@ -22,7 +22,7 @@ const mobile = {
 // coordinates use proportional display sizes, not the original PNG pixel sizes.
 export const rankArt: Record<"desktop"|"mobile", Record<"board"|"peak",ArtLayout>> = {
  desktop:{
-  board:{...desktop,table:[65,232,723,181],headings:[65,232,723,23],rows:[65,255,723,158],columns:[88,196,120,319],status:[65,255,723,160],
+  board:{...desktop,table:[65,232,723,181],headings:[65,232,723,23],rows:[65,255,723,158],columns:[72,165,172,148,166],status:[65,255,723,160],
    boards:bind(boards,[[60,109,142,54],[209,109,137,54],[351,109,136,54],[492,109,135,54],
     [60,165,142,53],[209,165,137,53],[351,165,136,53],[492,165,135,53],[631,103,163,115]]),peaks:{}},
   peak:{...desktop,table:[65,216,721,194],headings:[65,216,721,24],rows:[65,240,721,170],columns:[73,177,129,108,114,120],status:[65,240,721,172],boards:{},
@@ -31,7 +31,7 @@ export const rankArt: Record<"desktop"|"mobile", Record<"board"|"peak",ArtLayout
  },
  mobile:{
   board:{...mobile,tabs:[[58,77,143,65],[209,77,139,65],[356,77,140,65],[503,77,140,65]],
-   table:[55,436,592,447],headings:[55,436,592,40],rows:[55,476,592,407],columns:[76,176,123,217],status:[55,476,592,409],
+   table:[55,436,592,447],headings:[55,436,592,40],rows:[55,476,592,407],columns:[55,152,140,120,125],status:[55,476,592,409],
    boards:bind(boards,[[50,148,147,87],[203,148,144,87],[354,148,146,87],[507,148,145,87],
     [50,238,147,85],[203,238,144,85],[354,238,146,85],[507,238,145,85],[46,332,610,87]]),peaks:{}},
   peak:{...mobile,tabs:[[57,76,142,64],[208,76,137,64],[354,76,142,64],[503,76,143,64]],

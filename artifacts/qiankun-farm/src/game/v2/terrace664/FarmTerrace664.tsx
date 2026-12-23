@@ -1,6 +1,9 @@
 import { FarmTerraceAutoHunt } from "./FarmTerraceAutoHunt";
 import type { AutoHuntApi } from "./terraceAutoHunt";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { TiangongSceneBackdrop } from "../TiangongSceneBackdrop";
+import type { TiangongSceneCode } from "../tiangongScenes";
+import { TiangongRulesPanel } from "./TiangongRulesPanel";
 import "./farmTerrace664.css";
 import {
   BOARD_THRESHOLDS,
@@ -31,9 +34,46 @@ export type FarmTerrace664Props = {
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
   preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; boardsEnabled?:boolean; breakMedalsEnabled?:boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
+  /** Layout-only slots: the surrounding authenticated view retains its existing authority/transport. */
+  mapEnabled?: boolean;
+  teamApplication?: ReactNode;
+  teamBenefits?: ReactNode;
+  randomMatchPanel?: ReactNode;
+  nameDeedPanel?: ReactNode;
+  chestPanel?: ReactNode;
+  fruitShop?: ReactNode | ((backToMap:()=>void)=>ReactNode);
+  treasureDisplay?: ReactNode | ((backToMap:()=>void)=>ReactNode);
+  onReturn?: ()=>void;
+  initialTab?: Tab;
 };
 
-type Tab = "map" | "boards" | "quests";
+type Tab = "map" | "join" | "team" | "match" | "nameDeed" | "events" | "talismans" | "hunt" | "chest" | "boards" | "fruit" | "collection" | "medals" | "rules" | "auto" | "gonggong";
+
+const SCENES: Readonly<Record<Tab,{label:string;scene:TiangongSceneCode}>> = {
+  map:{label:"仙緣梯田",scene:"TG-02"},
+  join:{label:"隊名申請與建隊",scene:"TG-03"},
+  match:{label:"隨機配隊",scene:"TG-03"},
+  nameDeed:{label:"仙緣名契",scene:"TG-04"},
+  team:{label:"隊伍管理",scene:"TG-04"},
+  events:{label:"天道事件",scene:"TG-05"},
+  talismans:{label:"天工靈符",scene:"TG-06"},
+  hunt:{label:"天工尋寶",scene:"TG-07"},
+  chest:{label:"天工寶箱",scene:"TG-08"},
+  boards:{label:"三榜",scene:"TG-09"},
+  fruit:{label:"仙果寶閣",scene:"TG-10"},
+  collection:{label:"仙緣珍藏",scene:"TG-11"},
+  medals:{label:"破障勳章",scene:"TG-12"},
+  rules:{label:"規則說明",scene:"TG-13"},
+  auto:{label:"自動開荒",scene:"TG-04"},
+  gonggong:{label:"共工神石",scene:"TG-02"},
+};
+
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const SEAT_LABELS:Record<string,string>={ captain:"隊長",deputy:"副隊長",overseer:"監工",supervisor:"監工",member:"隊員",general:"隊員" };
+const MEDAL_ASSET_BY_LABEL:Record<string,string>={"無極":"medal-limitless.png","撼岳":"medal-move-mountain.png","破障":"medal-open-mountain.png"};
+function medalAsset(label:string): string|undefined {
+  return Object.entries(MEDAL_ASSET_BY_LABEL).find(([name])=>label.includes(name))?.[1];
+}
 
 // Existing six daily art assets, approved labels. Manual interaction chooses
 // the environment; only the server draws event occurrence, tier and reward.
@@ -53,14 +93,48 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,boardsEnabled=false,breakMedalsEnabled=false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,boardsEnabled=false,breakMedalsEnabled=false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase, mapEnabled=true, teamApplication, teamBenefits, randomMatchPanel, nameDeedPanel, chestPanel, fruitShop, treasureDisplay, onReturn, initialTab }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
   const [boardsError,setBoardsError]=useState(false);
   const [quests, setQuests] = useState<TerraceQuests | null>(null);
-  const [tab, setTab] = useState<Tab>("map");
-  useEffect(()=>{if(manualOnly){if(!boardsEnabled&&tab==="boards")setTab("map");if(!breakMedalsEnabled&&tab==="quests"){setTab("map");setQuests(null);}}},[manualOnly,boardsEnabled,breakMedalsEnabled,tab]);
+  const [tab, setTab] = useState<Tab>(initialTab ?? (mapEnabled ? "map" : "join"));
+  const available: Tab[] = [
+    ...(mapEnabled?["map" as const]:[]),
+    ...(teamApplication||joinEnabled?["join" as const]:[]),
+    ...(randomMatchPanel||teamBenefits?["match" as const]:[]),
+    ...(nameDeedPanel?["nameDeed" as const]:[]),
+    ...(mapEnabled?["team" as const]:[]),
+    ...(mapEnabled&&eventEnabled?["events" as const]:[]),
+    ...(mapEnabled&&(!manualOnly||talismanEnabled)?["talismans" as const]:[]),
+    ...(mapEnabled&&autoHuntApi?["auto" as const]:[]),
+    ...(mapEnabled&&(!manualOnly||gonggongEnabled)?["gonggong" as const]:[]),
+    ...((mapEnabled&&(!manualOnly||breakMedalsEnabled))?["hunt" as const]:[]),
+    ...(chestPanel?["chest" as const]:[]),
+    ...(mapEnabled&&(!manualOnly||boardsEnabled)?["boards" as const]:[]),
+    ...(fruitShop?["fruit" as const]:[]),
+    ...(treasureDisplay?["collection" as const]:[]),
+    ...(mapEnabled&&(!manualOnly||breakMedalsEnabled)?["medals" as const]:[]),
+    "rules",
+  ];
+  const homeTab:Tab=mapEnabled?"map":(["join","match","nameDeed","fruit","collection","chest","rules"] as const).find(entry=>available.includes(entry))??"rules";
+  const activeTab=available.includes(tab)?tab:homeTab;
+  useEffect(()=>{if(activeTab!==tab)setTab(activeTab);},[activeTab,tab]);
+  const backToMap=()=>setTab(homeTab);
+  // The team-name request keeps an in-flight request ID in component state.
+  // Mount only on first entry, then keep that state alive across scene navigation.
+  const [joinVisited,setJoinVisited]=useState(activeTab==="join");
+  useEffect(()=>{if(activeTab==="join")setJoinVisited(true);},[activeTab]);
+  const [showTeamCode,setShowTeamCode]=useState(false);
+  const [copyNotice,setCopyNotice]=useState("");
+  useEffect(()=>{setShowTeamCode(false);setCopyNotice("");},[snapshot?.teamId]);
+  const copyTeamCode=async()=>{
+    const code=snapshot?.teamId;
+    if(!code)return;
+    try {await navigator.clipboard.writeText(code);setCopyNotice("隊伍代碼已複製");}
+    catch {setShowTeamCode(true);setCopyNotice("請長按或選取代碼複製");}
+  };
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [friendTeamId,setFriendTeamId]=useState("");
@@ -72,13 +146,13 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     setEventJournalReady(false);
     setEventPending(null);
     setEventResult(null);
-    if(eventEnabled && transport.event && transport.pendingEvent) {
+    if(mapEnabled && eventEnabled && transport.event && transport.pendingEvent) {
       void transport.pendingEvent().then(intent=>{
         if(active){setEventPending(intent);setEventJournalReady(true);}
       }).catch(()=>{if(active)setMessage("暫時無法恢復天道互動紀錄，請重新進入梯田。");});
     }
     return ()=>{active=false;};
-  },[eventEnabled,transport]);
+  },[eventEnabled,transport,mapEnabled]);
   const validTeamId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(friendTeamId.trim());
   const [panel,setPanel]=useState<TerraceTalismanPanel|null>(null);
   const [talismanPending,setTalismanPending]=useState<TerraceTalismanIntent|null>(null);
@@ -87,16 +161,16 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
 
   const loadPanel=useCallback(async()=>{
     setPanel(null);setPanelFailed(false);
-    if(!talismanEnabled||!transport.talismanPanel)return;
+    if(!mapEnabled||!talismanEnabled||!transport.talismanPanel)return;
     try {setPanel(parseTerraceTalismanPanel(await transport.talismanPanel()));}
     catch {setPanelFailed(true);}
-  },[talismanEnabled,transport]);
+  },[talismanEnabled,transport,mapEnabled]);
   useEffect(()=>{
     let live=true;
     setPanel(null);setTalismanReady(false);setTalismanPending(null);
-    if(talismanEnabled&&transport.pendingTalisman)void transport.pendingTalisman().then(intent=>{if(live){setTalismanPending(intent);setTalismanReady(true);}}).catch(()=>{if(live)setPanelFailed(true);});
+    if(mapEnabled&&talismanEnabled&&transport.pendingTalisman)void transport.pendingTalisman().then(intent=>{if(live){setTalismanPending(intent);setTalismanReady(true);}}).catch(()=>{if(live)setPanelFailed(true);});
     return()=>{live=false;};
-  },[talismanEnabled,transport]);
+  },[talismanEnabled,transport,mapEnabled]);
   useEffect(()=>{if(snapshot?.teamId&&snapshot.layer<=13)void loadPanel();else setPanel(null);},[snapshot,loadPanel]);
   const [stone,setStone]=useState<TerraceGonggongPanel|null>(null);
   const [stonePending,setStonePending]=useState<TerraceMutationScope|null>(null);
@@ -110,19 +184,19 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   useEffect(()=>{
     let active=true;
     setStoneReady(false);setStonePending(null);
-    if(gonggongEnabled&&transport.pendingGonggong)void transport.pendingGonggong().then(scope=>{
+    if(mapEnabled&&gonggongEnabled&&transport.pendingGonggong)void transport.pendingGonggong().then(scope=>{
       if(active){setStonePending(scope);setStoneReady(true);}
     }).catch(()=>{if(active)setStoneReadFailed(true);});
     return()=>{active=false;};
-  },[gonggongEnabled,transport]);
+  },[gonggongEnabled,transport,mapEnabled]);
   useEffect(()=>{
     let active=true;
     setStone(null);setStoneReadFailed(false);
-    if(gonggongEnabled&&snapshot?.teamId&&transport.gonggongPanel)void transport.gonggongPanel().then(result=>{
+    if(mapEnabled&&gonggongEnabled&&snapshot?.teamId&&transport.gonggongPanel)void transport.gonggongPanel().then(result=>{
       if(active)setStone(parseGonggongPanel(result));
     }).catch(()=>{if(active)setStoneReadFailed(true);});
     return()=>{active=false;};
-  },[gonggongEnabled,snapshot,transport]);
+  },[gonggongEnabled,snapshot,transport,mapEnabled]);
   const [armed, setArmed] = useState<"T04" | null>(null);
   useEffect(()=>{setArmed(null);},[snapshot?.teamId,snapshot?.week,snapshot?.layer,talismanEnabled]);
   const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&typeof window.matchMedia==="function"&&!window.matchMedia("(min-width: 768px)").matches);
@@ -130,13 +204,14 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
   const locked = useRef(false);
 
   const read = useCallback(async () => {
+    if(!mapEnabled){setSnapshot(null);return;}
     try {
       setSnapshot(parseTerraceSnapshot(await transport.read()));
     } catch {
       setSnapshot(null);
       setMessage("暫時無法讀取梯田，請重試。");
     }
-  }, [transport]);
+  }, [transport,mapEnabled]);
 
   useEffect(() => {
     void read();
@@ -277,48 +352,53 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     try{setBoards(parseBoards(await transport.boards()));}catch{setBoardsError(true);}
   });
 
-  const openQuests = () => run(async () => {
+  const openQuests = (target:"hunt"|"medals") => run(async () => {
     if(manualOnly&&!breakMedalsEnabled)return; setQuests(null);
-    setTab("quests");
+    setTab(target);
     setQuests(parseQuests(await transport.quests()));
   });
 
+  const chooseTab=(target:Tab)=>{
+    if(!available.includes(target))return;
+    if(target==="boards"){void openBoards();return;}
+    if(target==="hunt"||target==="medals"){void openQuests(target);return;}
+    setTab(target);
+  };
+  const armRock=()=>{
+    if(armed==="T04"){setArmed(null);return;}
+    setArmed("T04");setTab("map");
+  };
   const barrier = snapshot && geometry ? remainingBarrier(geometry) : 0;
   const progress = snapshot?.layers.length===12 ? Math.round((1 - snapshot.layers.reduce((sum,entry)=>sum+entry.remaining,0) / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
-  return <section className="terrace664" aria-label="天工仙境 664 格">
+  const currentScene=SCENES[activeTab];
+  const quotaText=snapshot?`今日敲擊：印記 ${snapshot.quota.stampRemaining}・協力 ${snapshot.quota.assistRemaining}・合計 ${snapshot.quota.remaining}`:"尚無可核對的每日額度";
+  return <section className="terrace664" data-scene={currentScene.scene} data-tab={activeTab} data-layout={mobile?"mobile":"desktop"} aria-label="天工仙境 664 格">
     <header className="terrace664__head">
-      <h3>天工仙境・仙緣梯田</h3>
-      <p role="status" className="terrace664__state">
-        {snapshot ? `${snapshot.layer} / 12 層・本層靈障 ${barrier}・已破 ${snapshot.clearedLayers} 層` : "讀取中"}
-        {preview && <span className="terrace664__preview">隔離預覽</span>}
-      </p>
-      <progress max={100} value={snapshot ? Math.max(0, Math.min(100, progress)) : 0} aria-label="靈障進度" />
+      <div className="terrace664__head-line">
+        <h3>天工仙境・{currentScene.label}</h3>
+        {activeTab!==homeTab&&<button className="terrace664__back" type="button" onClick={backToMap}>{mapEnabled?"返回梯田":`返回${SCENES[homeTab].label}`}</button>}
+        {onReturn&&<button className="terrace664__back" type="button" onClick={onReturn}>返回入口</button>}
+      </div>
+      {mapEnabled&&<div className="terrace664__head-stats">
+        <p role="status" className="terrace664__state">
+          {snapshot?`${snapshot.layer} / 12 層・本層靈障 ${barrier}・已破 ${snapshot.clearedLayers} 層`:"讀取中"}
+          {preview&&<span className="terrace664__preview">隔離預覽</span>}
+        </p>
+        <p className="terrace664__quota">{quotaText}</p>
+        <progress max={100} value={snapshot?Math.max(0,Math.min(100,progress)):0} aria-label="靈障進度"/>
+      </div>}
+      {message&&<p role="status" className="terrace664__message">{message}</p>}
     </header>
-
-    {manualOnly && joinEnabled && <div className="terrace664__actions">
-      {snapshot?.teamId && <p>本隊代碼：<code>{snapshot.teamId}</code></p>}
-      <label>好友隊伍代碼 <input value={friendTeamId} maxLength={36} onChange={e=>setFriendTeamId(e.target.value)} autoComplete="off" disabled={busy}/></label>
-      <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
-    </div>}
-    {autoHuntApi&&snapshot?.teamId&&<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>}
-    {(!manualOnly||boardsEnabled||breakMedalsEnabled) && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
-      <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
-      {(!manualOnly||boardsEnabled)&&<button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>}
-      {(!manualOnly||breakMedalsEnabled) && <button type="button" role="tab" aria-selected={tab === "quests"} onClick={openQuests}>{manualOnly?"破障勳章":"尋寶與勳章"}</button>}
-    </div>}
-
-    {tab === "map" && <>
-      <ol className="terrace664__layers" aria-label="十二層進度">
-        {layers.map((layer) => <li key={layer.layer}
-          data-state={snapshot && layer.layer < snapshot.layer ? "done" : snapshot && layer.layer === snapshot.layer ? "current" : "todo"}>
-          {layer.layer}
-        </li>)}
-      </ol>
-
-      <img className="terrace664__art" src={`${assetBase}images/farm/mountain-terrace/${mobile ? "mobile-v2" : "desktop-v2"}.webp`} alt="仙緣梯田母圖" draggable={false} />
-
-      <div className="terrace664__grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(1.6rem, 1fr))` }} role="grid" aria-label={`第 ${snapshot?.layer ?? 1} 層`}>
+    <TiangongSceneBackdrop scene={currentScene.scene} className="terrace664__scene">
+      {activeTab==="map"&&mapEnabled&&<div className="terrace664__map">
+        <ol className="terrace664__layers" aria-label="十二層進度">
+          {layers.map(layer=><li key={layer.layer} data-state={snapshot&&layer.layer<snapshot.layer?"done":snapshot&&layer.layer===snapshot.layer?"current":"todo"} aria-current={snapshot?.layer===layer.layer?"step":undefined}>{layer.layer}</li>)}
+        </ol>
+        {armed==="T04"&&<p role="status" className="terrace664__armed">請選擇可敲擊的岩石格 <button type="button" onClick={()=>setArmed(null)}>取消破岩符</button></p>}
+        <div className="terrace664__map-visual">
+          {snapshot?.layer===13?<div className="terrace664__map-notice">十二層已破障完成{gonggongEnabled&&<button type="button" onClick={()=>chooseTab("gonggong")}>前往共工神石</button>}</div>:!snapshot||(!snapshot.teamId&&manualOnly)?<div className="terrace664__map-notice">{snapshot?"尚未加入隊伍":"等待伺服器梯田資料"}</div>:null}
+      <div className="terrace664__grid" style={{"--terrace-cols":columns,"--terrace-rows":geometry ? (mobile?mobileTranspose(geometry).rows:geometry.rows) : 1} as CSSProperties} role="grid" aria-label={`第 ${snapshot?.layer ?? 1} 層`}>
         {order.map((slot) => {
           const cell = geometry?.slots[slot];
           if (!cell) return null;
@@ -328,42 +408,58 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
             data-material={cell.material}
             data-cleared={cell.cleared ? "yes" : "no"}
             aria-label={`${MATERIAL_LABELS[cell.material]} ${cell.barrier} 靈障`}
-            aria-disabled={!open || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
-            disabled={!open || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
+            aria-disabled={!open || (manualOnly&&!snapshot?.teamId) || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
+            disabled={!open || (manualOnly&&!snapshot?.teamId) || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
             onClick={() => void strike(slot)}>{cell.cleared ? "空" : cell.barrier}</button>;
         })}
       </div>
-
-      {!manualOnly && <div className="terrace664__actions">
-        {preview&&<button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>}
-        <button type="button" onClick={() => setArmed(armed === "T04" ? null : "T04")} disabled={busy || !snapshot} aria-pressed={armed === "T04"}>破岩符</button>
-        <button type="button" onClick={() => void quake()} disabled={busy || !snapshot}>震山符</button>
-        {!gonggongEnabled && <button type="button" onClick={() => void gonggong()} disabled={busy || !snapshot?.buzhouOpen}>共工神石</button>}
+        </div>
       </div>}
-
+      <div className="terrace664__detail" hidden={activeTab==="map"}>
+        {available.includes("join")&&(joinVisited||activeTab==="join")&&<section hidden={activeTab!=="join"} aria-label="隊名申請與建隊" className="terrace664__panel">
+          {teamApplication}
+          {joinEnabled&&<div className="terrace664__actions terrace664__join">
+            <label>好友隊伍代碼 <input value={friendTeamId} maxLength={36} onChange={e=>setFriendTeamId(e.target.value)} autoComplete="off" disabled={busy}/></label>
+            <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
+          </div>}
+        </section>}
+        {activeTab==="match"&&(randomMatchPanel??teamBenefits)}
+        {activeTab==="nameDeed"&&nameDeedPanel}
+        {activeTab==="team"&&<section className="terrace664__team" aria-label="隊伍管理">
+          {snapshot?.teamId&&<div className="terrace664__actions">
+            <button type="button" onClick={()=>void copyTeamCode()}>複製本隊代碼</button>
+            {showTeamCode&&<label>本隊代碼（可手動複製）<input value={snapshot.teamId} readOnly onFocus={e=>e.currentTarget.select()}/></label>}
+            {copyNotice&&<p role="status">{copyNotice}</p>}
+          </div>}
+          <p>{snapshot?`已入席 ${snapshot.seats.length} 人`:"尚未確認隊伍資料"}</p>
+          <ul>{snapshot?.seats.map(seat=><li key={seat.seat}><span>{seat.seat}. {SEAT_LABELS[seat.role]??seat.role}</span><span>{UUID.test(seat.occupant)?(seat.active?"已入席":"未在席"):seat.occupant}</span><span>戰力 {seat.power??"—"}{seat.active?"":"・未在席"}</span></li>)}</ul>
+        </section>}
+        {activeTab==="auto"&&autoHuntApi&&<>{snapshot?.teamId?<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>:<p>請先加入本週隊伍。</p>}</>}
+        {activeTab==="gonggong"&&<>
       {gonggongEnabled&&transport.gonggongPanel&&<section className="terrace664__actions" aria-label="共工神石">
-        <h4>共工神石</h4>
         {stonePending?<button type="button" disabled={busy||!stoneReady} onClick={()=>void commitStone()}>確認共工神石未結清交易</button>:
-          <>{stoneScopeMatches?<p role="status">{stone?.open?`今日神石剩餘 ${stone.remaining} 次`:"尚未開放共工神石"}</p>:<p role="status">{stoneReadFailed?"暫時無法取得共工神石狀態":"共工神石狀態尚未載入"}</p>}
+          <>{stoneScopeMatches?<p role="status">{stone?.open?`今日神石剩餘 ${stone.remaining} 次`:"破障全部十二層後開放共工神石"}</p>:<p role="status">{stoneReadFailed?"暫時無法取得共工神石狀態":"共工神石狀態尚未載入"}</p>}
           <button type="button" disabled={busy||!stoneReady||!stoneScopeMatches||!stone?.open||stone.remaining===0} onClick={()=>void commitStone()}>敲擊共工神石</button></>}
       </section>}
-      <p className="terrace664__quota">
-        {snapshot ? `今日敲擊：印記 ${snapshot.quota.stampRemaining}・協力 ${snapshot.quota.assistRemaining}・合計 ${snapshot.quota.remaining}` : ""}
-      </p>
-      <p role="status" className="terrace664__message">{message}</p>
-
+          {!manualOnly&&!gonggongEnabled&&<button type="button" onClick={()=>void gonggong()} disabled={busy||!snapshot?.buzhouOpen}>敲擊共工神石</button>}
+        </>}
+        {activeTab==="talismans"&&<>
+          {!manualOnly&&!talismanEnabled&&<div className="terrace664__actions">
+            {preview&&<button type="button" onClick={()=>void auto()} disabled={busy||!snapshot}>自動開荒</button>}
+            <button type="button" onClick={armRock} disabled={busy||!snapshot} aria-pressed={armed==="T04"}>破岩符</button>
+            <button type="button" onClick={()=>void quake()} disabled={busy||!snapshot}>震山符</button>
+          </div>}
       {talismanEnabled && transport.talismanPanel && <div className="terrace664__talents">
-        <h4>天工靈符</h4>
         {talismanPending&&<button type="button" disabled={busy||!talismanReady} onClick={()=>void run(()=>submitTalisman(talismanPending))}>確認尚未結清的靈符交易</button>}
         {!scopeMatches ? <p role="status">{panelFailed?"暫時無法取得權威靈符背包":"靈符背包尚未載入"}</p>:<>
           <ul aria-label="已啟用效果">{panel?.effects.map((effect,i)=><li key={`${effect.id}-${i}`}>{effect.name} · 餘 {effect.remaining}</li>)}</ul>
           <ul aria-label="靈符背包">{TALISMANS.map(entry=>{
             const count=panel?.bag[entry.code]??0;
             return <li key={entry.code}>
-              <span>{entry.name} · {entry.effect} · {count}</span>
+              <img className="terrace664__item-art" src={`${assetBase}images/farm/terrace/talismans/${entry.code}.png`} alt="" draggable={false}/><span>{entry.name} · {entry.effect} · {count}</span>
               <button type="button" disabled={busy||!talismanReady||Boolean(talismanPending)||!count||!stage13Talisman(entry.code)||((entry.code==="T11"||entry.code==="T12")&&!eventEnabled)}
                 aria-pressed={entry.code==="T04"?armed==="T04":undefined}
-                onClick={()=>entry.code==="T04"?setArmed(armed==="T04"?null:"T04"):void talismanUse(entry.code,entry.code==="T06"?null:undefined)}>使用{entry.name}</button>
+                onClick={()=>entry.code==="T04"?armRock():void talismanUse(entry.code,entry.code==="T06"?null:undefined)}>使用{entry.name}</button>
             </li>;
           })}</ul>
           {armed==="T04"&&<p role="status">請選擇可敲擊的岩石格</p>}
@@ -383,15 +479,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
         </ul>
       </div>}
 
-      <div className="terrace664__team">
-        <h4>隊伍</h4>
-        <ul>
-          {snapshot?.seats.map((seat) => <li key={seat.seat}>{seat.seat}. {seat.role}・{seat.occupant}・戰力 {seat.power ?? "\u2014"}{seat.active ? "" : "・未在席"}</li>)}
-        </ul>
-      </div>
-
+        </>}
+        {activeTab==="events"&&<>
       <div className="terrace664__events">
-        <h4>天道事件</h4>
         {eventEnabled && transport.event && <section aria-label="天道互動">
           {snapshot?.layer===13&&!stage13Open&&!eventPending&&<p role="status">不周山天道互動尚未開放。</p>}
           {eventPending && <p role="status">有一筆天道互動尚未確認，請點選原環境重試。</p>}
@@ -411,10 +501,9 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
         </section>}
         {snapshot?.basicOnly ? (eventEnabled && !eventResult ? <p>尚無本次互動回執；歷史事件未載入。</p> : null) : <ul>{snapshot?.events.length ? snapshot.events.slice().reverse().map((event, index) => <li key={`${event.at}-${index}`}>第 {event.tier} 階・{event.label}</li>) : <li>尚無事件</li>}</ul>}
       </div>
-    </>}
-
-    {tab === "boards" && (!manualOnly||boardsEnabled) && <div className="terrace664__boards">
-      <p role="status">{boardsError ? "暫時無法確認三榜，請重試。" : !boards ? "正在讀取三榜……" : "本週即時榜分，尚非結算發獎結果"}</p>
+        </>}
+    {activeTab === "boards" && (!manualOnly||boardsEnabled) && <div className="terrace664__boards">
+      <p role="status">{boardsError ? "暫時無法確認三榜，請重試。" : !boards ? "正在讀取三榜……" : "本週即時榜分，尚非結算發獎結果"}</p>{boardsError&&<button type="button" onClick={()=>void openBoards()} disabled={busy}>重新讀取三榜</button>}
       {(["harmony", "craft", "breach"] as const).map((board) => <section key={board}>
         <h4>{board === "harmony" ? "同心榜" : board === "craft" ? "天工榜" : "破障榜"}</h4>
         <ol>{boards?.[board].length ? boards[board].map((row,index) => <li key={`${board}-${row.rank}-${row.team}-${index}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>{boards ? "本週尚無名次" : "尚未確認"}</li>}</ol>
@@ -434,14 +523,21 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
         </table>
       </section>
     </div>}
-
-    {tab === "quests" && (!manualOnly||breakMedalsEnabled) && <div className="terrace664__quests">
-      {!manualOnly&&<section><h4>天工尋寶</h4>
-        <ul>{quests?.treasureHunt.map((line) => <li key={line.code}>{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
-      </section>}
-      <section><h4>破障勳章</h4>
-        <ul>{quests?.medals.map((line) => <li key={line.code}>{line.earned ? "已取得" : "未取得"}・{line.label}：{line.progress} / {line.target}</li>) ?? <li>讀取中</li>}</ul>
-      </section>
-    </div>}
+        {activeTab==="hunt"&&(!manualOnly||breakMedalsEnabled)&&<section className="terrace664__quests" aria-label="天工尋寶">
+          <p>{quests?"本週尋寶紀錄":"正在讀取尋寶紀錄……"}</p>
+          <ul>{quests?.treasureHunt.length?quests.treasureHunt.map(line=><li key={line.code}>{line.label}：{line.progress} / {line.target}</li>):<li>{quests?"尚無可確認的尋寶紀錄":"讀取中"}</li>}</ul>
+        </section>}
+        {activeTab==="chest"&&chestPanel}
+        {activeTab==="fruit"&&(typeof fruitShop==="function"?fruitShop(backToMap):fruitShop)}
+        {activeTab==="collection"&&(typeof treasureDisplay==="function"?treasureDisplay(backToMap):treasureDisplay)}
+        {activeTab==="medals"&&(!manualOnly||breakMedalsEnabled)&&<section className="terrace664__quests" aria-label="破障勳章">
+          <ul>{quests?.medals.map(line=><li key={line.code}>{medalAsset(line.label)&&<img className="terrace664__item-art" src={`${assetBase}images/farm/terrace/medals/${medalAsset(line.label)}`} alt="" draggable={false}/>}<span>{line.earned?"已取得":"未取得"}・{line.label}：{line.progress} / {line.target}</span></li>)??<li>讀取中</li>}</ul>
+        </section>}
+        {activeTab==="rules"&&<TiangongRulesPanel/>}
+      </div>
+    </TiangongSceneBackdrop>
+    <div className="terrace664__tabs" role="tablist" aria-label="天工仙境場景">
+      {available.map(entry=><button key={entry} type="button" role="tab" aria-selected={activeTab===entry} data-scene={SCENES[entry].scene} onClick={()=>chooseTab(entry)} disabled={busy&&(entry==="boards"||entry==="hunt"||entry==="medals")}>{entry==="map"?"梯田地圖":SCENES[entry].label}</button>)}
+    </div>
   </section>;
 }

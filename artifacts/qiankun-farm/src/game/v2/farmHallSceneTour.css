@@ -48,8 +48,35 @@
   }
 }
 
+/* The original TG-01 artwork fills the independent Farm iframe scene. */
 [role="dialog"].farm-v2-hall-tour[data-hall="terrace"] {
-  width:min(380px,calc(100vw - 16px));
+  inset:0; translate:none; width:100%; height:100vh; height:100dvh;
+  max-width:none; max-height:none; min-height:0;
+  grid-template-rows:minmax(0,1fr); background:#1a2e28;
+  border-radius:0; isolation:isolate;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-scene {grid-area:1 / 1;}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading {
+  position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;
+  justify-content:space-between; align-items:center; background:none; pointer-events:none;
+  padding:clamp(8px,3vmin,24px) clamp(10px,4vmin,36px);
+  padding-bottom:max(clamp(12px,6vmin,54px),env(safe-area-inset-bottom));
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading h2 {
+  color:#fff4c9; text-shadow:0 2px 4px #16392e,0 0 8px #071c17;
+  font-size:clamp(1.45rem,1rem + 2vmin,2.5rem); font-weight:700; letter-spacing:.16em;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {
+  pointer-events:auto; justify-content:center; gap:10px;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions button {
+  min-height:44px; min-width:100px; padding:8px 16px; border:1px solid #d6ba77;
+  border-radius:8px; background:linear-gradient(#234b39,#14382e); color:#ffebba;
+  box-shadow:0 2px 8px #12372c55; text-shadow:0 1px 2px #10291e;
+}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-mountain-guide {
+  grid-area:1 / 1; align-self:end; justify-self:center; z-index:1;
+  max-width:min(90%,44rem); margin-bottom:5rem; background:#1b3027e6;
 }
 
 .farm-v2-hall-tour-actions {
@@ -69,6 +96,12 @@
 .farm-v2-hall-interior::backdrop { background:rgba(2,12,20,.9); }
 .farm-v2-hall-loading { padding:16px; background:#18221c; border:1px solid #bb8a40; }
 
-/* The three independent terrace doors plus return remain reachable on narrow screens. */
-.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading {flex-wrap:wrap; padding-block:8px;}
-.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {flex-wrap:wrap; justify-content:flex-start;}
+/* Entrance controls wrap while the scene stays fixed. */
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading {flex-wrap:nowrap;}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {flex-wrap:wrap; justify-content:center;}
+
+/* Only the terrace game leaves the centered generic dialog layout. */
+.farm-v2-hall-interior[data-hall="terrace"][open] {place-items:stretch; padding:0; min-height:0; background:#152c27; overscroll-behavior:contain;}
+.farm-v2-hall-interior[data-hall="terrace"] > .tiangong-scene,.farm-v2-hall-interior[data-hall="terrace"] > .terrace664 {width:100%; height:100%; min-height:0; max-height:100%;}
+
+.farm-v2-hall-interior[data-hall="terrace"]::backdrop {overflow:hidden; overscroll-behavior:contain;}

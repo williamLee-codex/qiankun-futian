@@ -30,8 +30,8 @@ it('reads native medals independently and revokes access with the capability',as
  const quests=vi.fn().mockResolvedValue({treasure_hunt:[],medals:[{code:'B1',label:'Break medal',target:1,progress:1,claimed:false,earned:true}]});
  const transport={read:vi.fn().mockRejectedValue(Error()),quests} as unknown as TerraceTransport;
  const v=render(<FarmTerrace664 transport={transport} assetBase='/' manualOnly breakMedalsEnabled/>);
- expect(screen.getAllByRole('tab')).toHaveLength(2);
- fireEvent.click(screen.getAllByRole('tab')[1]);
+ expect(screen.queryByRole('tab',{name:'三榜'})).toBeNull();
+ fireEvent.click(screen.getByRole('tab',{name:'破障勳章'}));
  expect(await screen.findByText(/Break medal/)).toBeTruthy();
  expect(quests).toHaveBeenCalledTimes(1);
  v.rerender(<FarmTerrace664 transport={transport} assetBase='/' manualOnly/>);

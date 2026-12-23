@@ -124,3 +124,18 @@ it("opens only the injected ordinary creation surface from the terrace hall",()=
   expect(screen.getByText("普通建隊表單")).toBeTruthy();
   expect(screen.queryByRole("button",{name:/加入|自動|開荒/})).toBeNull();
 });
+it.each([false,true])("restores the approved TG-01 art before opening the full game scene (desktop=%s)", desktop=>{
+  match(desktop);
+  const source=document.createElement("button");
+  const leave=vi.fn();
+  render(<FarmHallSceneTour visit={{entry:"terrace",source}} onReturn={leave}
+    terraceDoorLabel="進入仙緣梯田" interiors={{terrace:back=><button onClick={back}>返回入口</button>}}/>);
+  const entry=screen.getByRole("dialog",{name:"天工仙境"});
+  const original=entry.querySelector('img[src*="TG-01-"]');
+  expect(original?.getAttribute("src")).toContain(desktop?"TG-01-D_":"TG-01-M_");
+  fireEvent.click(screen.getByRole("button",{name:"進入仙緣梯田"}));
+  expect(document.querySelector('dialog[data-hall="terrace"]')).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"返回入口"}));
+  expect(screen.getByRole("dialog",{name:"天工仙境"}).querySelector('img[src*="TG-01-"]')).toBeTruthy();
+  expect(leave).not.toHaveBeenCalled();
+});

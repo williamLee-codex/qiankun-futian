@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./farmTerracePanels.css";
+import {collectionArt,collectionPlatform} from "./tiangongCollectionArt";
 import {
   terraceTreasureErrorCode, terraceTreasureErrorText,
   type FarmTreasureTransport, type TreasurePendingEdit, type TreasureSnapshot,
@@ -14,7 +15,8 @@ function pieceLabel(piece: string) {
   return pieceLabels.get(piece) ?? `珍藏 ${piece}`;
 }
 
-export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTransport; onClose?: () => void }) {
+export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTransport; onClose?: () => void; embedded?: boolean }) {
+  const [selectedPiece,setSelectedPiece]=useState<string|null>(null);
   const [snapshot, setSnapshot] = useState<TreasureSnapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -33,7 +35,8 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
       },
       cause => { if (live) setError(terraceTreasureErrorText(terraceTreasureErrorCode(cause))); },
     );
-    return () => { live = false; };
+    const activePiece=selectedPiece&&snapshot?.owned.includes(selectedPiece)?selectedPiece:null;
+  return () => { live = false; };
   }, [props.transport]);
 
   const edit = async (slot: number, piece: string | null, requestId?: string) => {
@@ -54,12 +57,13 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
     }
   };
 
+  const activePiece=selectedPiece&&snapshot?.owned.includes(selectedPiece)?selectedPiece:null;
   return (
-    <section className="terrace-panel" aria-label="仙緣珍藏">
-      <header className="terrace-panel__head">
+    <section className="terrace-panel terrace-panel--collection" data-embedded={props.embedded?"yes":"no"} aria-label="仙緣珍藏">
+      {!props.embedded&&<header className="terrace-panel__head">
         <h2>仙緣珍藏</h2>
         {props.onClose && <button type="button" className="terrace-panel__close" onClick={props.onClose}>關閉</button>}
-      </header>
+      </header>}
       {error && <p className="terrace-panel__error" role="alert">{error}</p>}
       {notice && <p className="terrace-panel__notice" role="status">{notice}</p>}
       {unconfirmed && !pending && (
@@ -82,6 +86,7 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
             {snapshot.slots.map((piece, index) => (
               <li key={index} className="terrace-panel__slot">
                 <span>第 {index + 1} 位</span>
+                <div className="terrace-panel__display-art"><img className="terrace-panel__platform" src={collectionPlatform()} alt="" draggable={false}/>{collectionArt(piece)&&<img className="terrace-panel__display-piece" src={collectionArt(piece)} alt="" draggable={false}/>}</div>
                 <strong>{piece === null ? "空" : pieceLabel(piece)}</strong>
                 {piece !== null && (
                   <button type="button" disabled={busy || pending !== null} onClick={() => void edit(index + 1, null)}>
@@ -93,21 +98,19 @@ export function FarmTreasureDisplayPanel(props: { transport: FarmTreasureTranspo
           </ol>
           <h3>已收藏</h3>
           {snapshot.owned.length === 0 && <p className="terrace-panel__empty">尚未收藏任何陳設物</p>}
-          <ul className="terrace-panel__list">
-            {snapshot.owned.map(piece => (
-              <li key={piece} className="terrace-panel__item">
-                <div className="terrace-panel__label"><strong>{pieceLabel(piece)}</strong></div>
-                <div className="terrace-panel__actions">
-                  {snapshot.slots.map((current, index) => (
-                    <button key={index} type="button" disabled={busy || pending !== null || current === piece}
-                      onClick={() => void edit(index + 1, piece)}>
-                      {pieceLabel(piece)} 放入第 {index + 1} 位
-                    </button>
-                  ))}
-                </div>
-              </li>
-            ))}
+          <ul className="terrace-panel__owned-grid" aria-label="選擇收藏陳設">
+            {snapshot.owned.map(piece => <li key={piece}>
+              <button type="button" className="terrace-panel__owned-choice" aria-pressed={activePiece===piece}
+                disabled={busy||pending!==null||unconfirmed} onClick={()=>setSelectedPiece(piece)}>
+                {collectionArt(piece)&&<img className="terrace-panel__item-art" src={collectionArt(piece)} alt="" draggable={false} loading="lazy"/>}
+                <span>{pieceLabel(piece)}</span>
+              </button>
+            </li>)}
           </ul>
+          {activePiece&&<div className="terrace-panel__actions terrace-panel__place-actions" aria-label="放入展示位">
+            {snapshot.slots.map((current,index)=><button key={index} type="button" disabled={busy||pending!==null||unconfirmed||current===activePiece}
+              aria-label={`${pieceLabel(activePiece)} 放入第 ${index+1} 位`} onClick={()=>void edit(index+1,activePiece)}>放入第 {index+1} 位</button>)}
+          </div>}
         </>
       )}
     </section>

@@ -32,3 +32,16 @@ it("exposes resubmission after rejection without any coin action",async()=>{
   expect(screen.getByRole("button",{name:"送出隊名申請"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:/88/})).toBeNull();
 });
+it("selects the original visual badge while preserving the numeric creation contract",async()=>{
+  const applicant={read:vi.fn().mockResolvedValue({status:"approved",name:"核准隊伍"}),submit:vi.fn()};
+  const create={pending:vi.fn().mockResolvedValue(null),create:vi.fn().mockResolvedValue({ok:true,message:"已建立"})};
+  render(<FarmTeamNameApplicationInterior api={applicant} createApi={create} onCreated={()=>{}}/>);
+  const badge=await screen.findByRole("combobox",{name:"徽章"});
+  expect(screen.getAllByRole("option")).toHaveLength(24);
+  fireEvent.change(badge,{target:{value:"24"}});
+  expect(screen.getByRole("img",{name:"隊徽預覽"}).getAttribute("src")).toContain("道法/乾坤.png");
+  const submit=screen.getByRole("button",{name:"建立隊伍（88 金幣）"}) as HTMLButtonElement;
+  await waitFor(()=>expect(submit.disabled).toBe(false));
+  fireEvent.click(submit);
+  await waitFor(()=>expect(create.create).toHaveBeenCalledWith("核准隊伍",24));
+});

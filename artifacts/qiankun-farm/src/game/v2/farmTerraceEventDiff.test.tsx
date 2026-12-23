@@ -59,6 +59,7 @@ describe("Terrace manual event differential",()=>{
    await waitFor(()=>expect(screen.getAllByRole("gridcell")).toHaveLength(16));
    expect(screen.queryByRole("button",{name:"飲用靈泉"})).toBeNull();
    view.rerender(<FarmTerrace664 transport={transport} assetBase="/farm-v2/" manualOnly eventEnabled/>);
+   fireEvent.click(screen.getByRole("tab",{name:"天道事件"}));
    await waitFor(()=>expect((screen.getByRole("button",{name:"飲用靈泉"}) as HTMLButtonElement).disabled).toBe(false));
    expect(screen.queryByRole("button",{name:"共工神石"})).toBeNull();
    expect(screen.queryByRole("button",{name:"自動開荒"})).toBeNull();
