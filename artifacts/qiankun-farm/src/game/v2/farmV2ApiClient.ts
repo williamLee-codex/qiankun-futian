@@ -1,3 +1,5 @@
+import {validChestCommand,validChestReceipt,type FarmTerraceChestCommand} from "./farmTerraceChestTransport";
+const CHEST_PATH="farm/v2/terrace/chests";
 import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
 import { terrace664Transport, terrace664TerminalReceipt, TERRACE_664_EVENT_PATH } from "./terrace664/farmTerrace664Transport.ts";
 import { parseTerraceEventIntent, parseTerraceEventOutcome } from "./terrace664/terrace664Transport.ts";
@@ -324,6 +326,13 @@ export function createFarmV2Api(input: {
     });
     return sessionPromise;
   }
+  async function pendingChest():Promise<FarmTerraceChestCommand|null>{
+    if(normalizedApiBase.origin!==browserOrigin) throw Error("FARM_CHEST_SAME_ORIGIN_REQUIRED");
+    await session();
+    const entries=[...pendingRequests.entries()].flatMap(([key,id])=>{const [path,body]=JSON.parse(key);return path===CHEST_PATH?[{...body,id}]:[];});
+    if(entries.length>1 || (entries.length===1 && !validChestCommand(entries[0]))) throw Error("FARM_CHEST_PENDING_CONFLICT");
+    return entries[0]??null;
+  }
   async function request<T>(
     path: string,
     method: "GET" | "POST",
@@ -341,10 +350,16 @@ export function createFarmV2Api(input: {
     const terraceTap = method==="POST" && path==="farm/v2/terrace/grid/tap";
     const terraceJoin = method==="POST" && path==="farm/v2/terrace/team/join";
     const terraceEvent = method==="POST" && path===TERRACE_664_EVENT_PATH;
+    const chest = method==="POST" && path===CHEST_PATH;
     const terraceBody = (terraceTap || terraceEvent) && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody]);
+    if(chest){
+      const c=body as FarmTerraceChestCommand;
+      if(!validChestCommand({...c,id:originalRequestId}))throw Error("FARM_CHEST_INPUT");
+      for(const key of pendingRequests.keys()){if(JSON.parse(key)[0]===CHEST_PATH && key!==operation)throw Error("FARM_CHEST_PENDING");}
+    }
     if (terraceEvent) {
       parseTerraceEventIntent(terraceBody);
       // A different environment must not create a second interaction while
@@ -366,7 +381,7 @@ export function createFarmV2Api(input: {
     const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
       ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = voucherGrade && requestId
-      ? { requestId } : donation && requestId ? { ...donation, requestId } : (terraceTap || terraceEvent) && requestId ? {...(terraceBody as object),requestId} : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : (terraceTap || terraceEvent) && requestId ? {...(terraceBody as object),requestId} : chest && requestId ? {...(body as object),id:requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -431,6 +446,7 @@ export function createFarmV2Api(input: {
             throw new Error("FARM_PLANTER_RECEIPT_INVALID");
           }
         }
+        if(chest && !validChestReceipt(result,(body as FarmTerraceChestCommand).mode))throw Error("INVALID_CHEST_RECEIPT");
         if ((terraceTap || terraceJoin) && !terrace664TerminalReceipt(result)) return result;
         pendingRequests.delete(operation);
         savePendingRequests();
@@ -501,10 +517,15 @@ export function createFarmV2Api(input: {
     });
   return {
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    terraceChestTransport: {
+      pending:pendingChest,
+      read:async()=>{if(normalizedApiBase.origin!==browserOrigin)throw Error("FARM_CHEST_SAME_ORIGIN_REQUIRED");return request<unknown>(CHEST_PATH,"GET");},
+      open:async(c:FarmTerraceChestCommand)=>{if(!validChestCommand(c))throw Error("FARM_CHEST_INPUT");const prior=await pendingChest();if(prior && (prior.id!==c.id || prior.tier!==c.tier || prior.mode!==c.mode))throw Error("FARM_CHEST_PENDING");return request<unknown>(CHEST_PATH,"POST",{tier:c.tier,mode:c.mode},false,c.id);},
+    },
     terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join",TERRACE_664_EVENT_PATH].includes(path) ? undefined : requestId), () => crypto.randomUUID(), undefined, pendingTerraceEvent),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean;chestLive?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, chestLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.chestLive===true, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
     },
 
     terraceTeamNameApplication: {

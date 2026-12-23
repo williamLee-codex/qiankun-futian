@@ -1,0 +1,11 @@
+.farm-chest-tab-slot { position:absolute; }
+.farm-terrace-chest-bag { box-sizing:border-box; display:grid; align-content:start; gap:.3em; padding:.3em; color:#fff0c4; border:1px solid #a88b51; border-radius:.6em; background:#21142af2; font:600 clamp(11px,2.6cqw,17px)/1.25 "Noto Sans TC","Microsoft JhengHei",sans-serif; }
+.farm-terrace-chest-tiers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25em; text-align:center; }
+.farm-terrace-chest-tiers > div { display:flex; flex-direction:column; min-width:0; align-items:stretch; gap:.2em; }
+.farm-terrace-chest-tiers img { width:100%; height:clamp(24px,12cqw,95px); object-fit:contain; }
+.farm-terrace-chest-bag p { margin:0; overflow-wrap:anywhere; }
+.farm-terrace-chest-bag button { min-height:31px; padding:.15em; color:inherit; background:#533653; border:1px solid #ad8a52; border-radius:.3em; cursor:pointer; }
+.farm-terrace-chest-bag button:disabled { opacity:.56; cursor:default; }
+.farm-terrace-chest-bag button:focus-visible { outline:2px solid #ffe395; outline-offset:1px; }
+.farm-terrace-chest-bag ul { margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.2em .55em; list-style:none; }
+.farm-terrace-chest-status:empty { display:none; }

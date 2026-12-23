@@ -9,6 +9,7 @@ import { isPlanterUpgradeItem, planterUpgradeRules, type PlanterUpgradeItem } fr
 import { FarmSignInDayBadge } from "./FarmSignInRewardPreview";
 import { FarmerArtPanel, CultivationArtPanel } from "./FarmFourApprovedPanels";
 import { FARM_V2_QUICK_ACTION_GATES, type FarmV2QuickAction } from "./farmV2QuickActionPlan";
+import { FarmTerraceChestBag } from "./FarmTerraceChestBag";
 import { FarmInventoryPanel } from "./FarmInventoryPanel";
 import { FarmLinlangGallery } from "./FarmLinlangGallery";
 import { caveDecorAcquisition, caveDecorArtwork, caveDecorChoices, caveDecorLabel, caveDecorSlotName } from "./caveDecorPlacement";
@@ -148,6 +149,7 @@ export function FarmV2AuthenticatedView(props: {
   const [manualGridEnabled,setManualGridEnabled]=useState(false);
   const [teamJoinEnabled,setTeamJoinEnabled]=useState(false);
   const [terraceEventEnabled,setTerraceEventEnabled]=useState(false);
+  const [terraceChestEnabled,setTerraceChestEnabled]=useState(false);
   const [manualGridVersion,setManualGridVersion]=useState(0);
   const [ordinaryTeamCreate, setOrdinaryTeamCreate] = useState(false);
   useEffect(() => {
@@ -158,9 +160,10 @@ export function FarmV2AuthenticatedView(props: {
     setManualGridEnabled(false);
     setTeamJoinEnabled(false);
     setTerraceEventEnabled(false);
+    setTerraceChestEnabled(false);
     setTeamNameApplication(false);
     if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTeamNameApplication(flags.teamNameApplication === true); }
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTerraceChestEnabled(flags.chestLive === true); setTeamNameApplication(flags.teamNameApplication === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi, canReadHall]);
@@ -953,6 +956,7 @@ export function FarmV2AuthenticatedView(props: {
         readBonusSources={readFieldBonusSources} onReturnFocus={() => bonusTarget.current?.focus({preventScroll:true})} />}
       {panelOpen && panelTab === "福田倉庫" && <FarmInventoryPanel kind="warehouse" {...warehouseSlots(data.warehouse, import.meta.env.BASE_URL)} onClose={() => setPanelOpen(false)} />}
       {panelOpen && panelTab === "乾坤寶囊" && <FarmInventoryPanel kind="treasure-bag" {...treasureBagSlots(data.warehouse, import.meta.env.BASE_URL, charmInventory)}
+        chestTab={terraceChestEnabled && firstPurchaseApi && <FarmTerraceChestBag transport={firstPurchaseApi.terraceChestTransport} assetBase={import.meta.env.BASE_URL} artwork onCommitted={()=>void refresh(undefined,true)}/>}
         onClose={() => setPanelOpen(false)}
         canUse={item => item.id==="random_yellow_pot" ? typeof redeemRandomYellowPot === "function"
           : item.id==="random_earth_pot" ? typeof redeemRandomEarthPot === "function"
