@@ -53,3 +53,10 @@ it("preserves classic and break worker receipts when craft is unavailable",async
  .mockRejectedValueOnce(Error('unavailable'))};
  expect(await runFarmV2RankMailSweep(reader,'Bearer local-test-secret',{...flags,FARM_V2_TERRACE_BREAK_RANK_MAIL_V1_ENABLED:'1',FARM_V2_TERRACE_CRAFT_RANK_MAIL_V1_ENABLED:'1'})).toEqual({status:200,body:{status:'ready',queued:1,terraceBreakMail:{status:'ready',accepted:2},terraceCraftMail:{status:'unavailable'}}});
 });
+it("dispatches Harmony only through existing cron and preserves other workers",async()=>{
+ const h={FARM_V2_TERRACE_HARMONY_RANK_MAIL_V1_ENABLED:'1',CRON_SECRET:'local-test-secret'};
+ const reader={execute:vi.fn(async(_statement:import('drizzle-orm').SQL)=>({rows:[{result:{status:'paused'}}]}))};
+ expect((await runFarmV2RankMailSweep(reader,'Bearer wrong',h)).status).toBe(403);expect(reader.execute).not.toHaveBeenCalled();
+ expect(await runFarmV2RankMailSweep(reader,'Bearer local-test-secret',h)).toEqual({status:200,body:{terraceHarmonyMail:{status:'paused'}}});
+ expect(new PgDialect().sqlToQuery(reader.execute.mock.calls[0][0]).sql).toBe('select public.farm_v2_harmony_rank_mail_maintenance_v1() as result');
+});
