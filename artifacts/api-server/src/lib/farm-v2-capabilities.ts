@@ -16,7 +16,7 @@ export type FarmV2Capabilities = {
   merit: boolean;
   meritDonation: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean; chestLive: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -60,6 +60,7 @@ export function readFarmV2Capabilities(
       fruitShop: enabled(env.FARM_V2_TERRACE_FRUIT_SHOP_ENABLED),
       treasureDisplay: enabled(env.FARM_V2_TERRACE_TREASURE_DISPLAY_ENABLED),
       grid664: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED),
+      chestLive: enabled(env.FARM_V2_TERRACE_CHEST_ENABLED) && (env.VERCEL_ENV === "production" || enabled(env.FARM_V2_TERRACE_CHEST_NATIVE_ONLY)) && /^[a-f0-9]{64}$/.test(env.FARM_V2_TERRACE_CHEST_NATIVE_SHA256 ?? ""),
       talismanLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_TALISMAN_ENABLED),
       eventLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED),
       manualGrid: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_MANUAL_PRIMARY_ENABLED),

@@ -10,7 +10,7 @@ describe("Farm V2 server capability authority", () => {
       merit: false,
       meritDonation: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false, talismanLive: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false, talismanLive: false, chestLive: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -64,4 +64,11 @@ it("advertises explicit daily Terrace events only when all independent gates are
   const flags=Object.fromEntries(keys.map(key=>[key,"1"]));
   expect(readFarmV2Capabilities(flags).terrace.eventLive).toBe(true);
   expect(readFarmV2Capabilities(flags).terrace.manualGrid).toBe(false);
+});
+
+it("keeps native chest closed unless explicitly enabled and pinned",()=>{
+  const env={FARM_V2_TERRACE_CHEST_ENABLED:"1",FARM_V2_TERRACE_CHEST_NATIVE_ONLY:"1",FARM_V2_TERRACE_CHEST_NATIVE_SHA256:"a".repeat(64)};
+  expect(readFarmV2Capabilities(env).terrace.chestLive).toBe(true);
+  for(const key of Object.keys(env)) expect(readFarmV2Capabilities({...env,[key]:""}).terrace.chestLive).toBe(false);
+  expect(readFarmV2Capabilities({...env,FARM_V2_TERRACE_CHEST_NATIVE_SHA256:"unverified"}).terrace.chestLive).toBe(false);
 });
