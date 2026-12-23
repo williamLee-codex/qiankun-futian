@@ -1,3 +1,5 @@
+import { FarmTerraceAutoHunt } from "./FarmTerraceAutoHunt";
+import type { AutoHuntApi } from "./terraceAutoHunt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./farmTerrace664.css";
 import {
@@ -28,7 +30,7 @@ export type FarmTerrace664Props = {
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -51,7 +53,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false,gonggongEnabled=false }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
@@ -293,6 +295,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       <label>好友隊伍代碼 <input value={friendTeamId} maxLength={36} onChange={e=>setFriendTeamId(e.target.value)} autoComplete="off" disabled={busy}/></label>
       <button type="button" disabled={!validTeamId||busy||!transport.join} onClick={()=>void joinFriend()}>加入好友隊伍</button>
     </div>}
+    {autoHuntApi&&snapshot?.teamId&&<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>}
     {!manualOnly && <div className="terrace664__tabs" role="tablist" aria-label="天工仙境分頁">
       <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>地圖</button>
       <button type="button" role="tab" aria-selected={tab === "boards"} onClick={openBoards}>三榜</button>
@@ -326,7 +329,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       </div>
 
       {!manualOnly && <div className="terrace664__actions">
-        <button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>
+        {preview&&<button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>}
         <button type="button" onClick={() => setArmed(armed === "T04" ? null : "T04")} disabled={busy || !snapshot} aria-pressed={armed === "T04"}>破岩符</button>
         <button type="button" onClick={() => void quake()} disabled={busy || !snapshot}>震山符</button>
         {!gonggongEnabled && <button type="button" onClick={() => void gonggong()} disabled={busy || !snapshot?.buzhouOpen}>共工神石</button>}
