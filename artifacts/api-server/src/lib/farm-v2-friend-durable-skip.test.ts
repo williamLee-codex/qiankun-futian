@@ -45,3 +45,21 @@ it("even a known business rejection or missing Begin response after registration
  await expect(bound.mutateHeldChild(a,async()=>roster)).rejects.toThrow("RECOVERY_REQUIRED");
  expect(opened).toBe(true);expect(ports.runAssetTransaction).not.toHaveBeenCalled();expect(ports.settleHeldChild).not.toHaveBeenCalled();
 });
+it("committed no-assets receipt stays pending while Core End is missing, then becomes skipped only after exact pair settles",async()=>{
+ const first=plan.targets[0];let registered:any=null,coreSettled=false,committed=false;
+ const derive=(_:string,__:string,target:string)=>plan.targets.find(t=>t.targetId===target)!.requestId;
+ const ports:any={verifyRuntime:async()=>true,verifyCoreLaunch:async()=>({actorId,appId:"qiankun-futian"}),deriveChildId:derive,
+   readPair:async(p:any)=>registered?.targetId===p.targetId&&committed?{...registered,state:"COMMITTED",durableFinalized:true,coreSettled,receipt:{oneClick:true,successful:false,landIds:[]}}:null,
+   registerHeldChild:vi.fn(async(p:any)=>{registered={...p,operationId:id(91),targetOperationId:id(92),created:true};return registered}),
+   beginRosterHeldChild:async()=>({}),verifyAndPersistHeldGrant:async(p:any)=>({...p,persisted:true,expiresAt:Date.now()+60000}),
+   runAssetTransaction:async()=>{committed=true;},settleHeldChild:async()=>null,recordCommittedEnd:async()=>false};
+ const child=await bindProductionFriendBatchChild({actorId,requestId,kind,launchToken:"fvs1."+"a".repeat(43)},ports);
+ const lookupReceipt=(a:any)=>child.readChildReceipt(a);
+ const borrow=(a:any)=>a.targetId===first.targetId?child.mutateHeldChild(a,async()=>roster):Promise.reject(Error("stop next fixture target"));
+ const opts={actorId,requestId,savedPlan:plan,now:()=>now,borrow,lookupReceipt};
+ expect(await runBorrowAllPlan(opts)).toMatchObject({status:"pending",successful:0,skipped:0,pending:50});
+ expect(ports.registerHeldChild).toHaveBeenCalledTimes(1);
+ coreSettled=true;
+ expect(await runBorrowAllPlan(opts)).toMatchObject({status:"pending",successful:0,skipped:1,pending:49});
+ expect(ports.registerHeldChild).toHaveBeenCalledTimes(1);
+});
