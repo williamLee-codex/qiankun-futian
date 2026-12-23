@@ -4,6 +4,7 @@ import { verifiedTerraceEventIdentity } from "./farm-v2-terrace-event-identity";
 import { computeCaveLingyun } from "../lib/farm-v2-cave-lingyun";
 import { createFarmTerraceAutoSweep, TERRACE_AUTO_SWEEP_SQL } from "./farm-v2-terrace-auto-sweep";
 import { createFarmTerraceAutoHuntPurchase, TERRACE_AUTO_HUNT_PURCHASE_PATH } from "./farm-v2-terrace-auto-hunt-purchase";
+import { createNameDeedHandler, nameDeedReady, NAME_DEED_STATUS_PATH, NAME_DEED_PURCHASE_PATH } from "./farm-v2-terrace-name-deed";
 import { canonicalMountainWorkshop, canonicalMountainWorkshopReady } from "../lib/farm-v2-mountain-canonical-workshop";
 import { mountFarmV2MountainRead } from "./farm-v2-mountain-read";
 import { projectFarmHarvestCarryOverview } from "../../../qiankun-farm/src/game/v2/farmHarvestCarry";
@@ -326,6 +327,11 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+const nameDeedDeps = {ready:()=>nameDeedReady(process.env), query:(sql:string,args:string[])=>pool.query(sql,args), authority:()=>farmAuthorityContext.getStore()};
+const nameDeedPurchase = createNameDeedHandler(nameDeedDeps,"purchase");
+const nameDeedAuthorizedPurchase = authorizedRoute(nameDeedPurchase);
+router.get(NAME_DEED_STATUS_PATH,createNameDeedHandler(nameDeedDeps,"read"));
+router.post(NAME_DEED_PURCHASE_PATH,(req,res,next)=>nameDeedDeps.ready()?nameDeedAuthorizedPurchase(req,res,next):nameDeedPurchase(req,res,next));
 const autoHuntPurchaseReady = () => process.env.FARM_V2_TERRACE_AUTO_HUNT_ENABLED === "1" &&
   process.env.FARM_V2_TERRACE_AUTO_HUNT_PURCHASE_ENABLED === "1" &&
   process.env.FARM_V2_TERRACE_NATIVE_AUTO_RELEASED === "1";
