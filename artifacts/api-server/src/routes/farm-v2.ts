@@ -1,3 +1,4 @@
+import { createContinuationHandler, continuationReady, CONTINUATION_PATH } from "./farm-v2-terrace-continuation";
 import { createNativeGonggongPanel,GONGGONG_PANEL_PATH } from "./farm-v2-terrace-native-gonggong-panel";
 import { createFarmTerraceAutoStatus, createFarmTerraceAutoToggle, parseNativeAutoToggleIntent, TERRACE_AUTO_CONTROL_PATH, TERRACE_AUTO_STATUS_SQL, TERRACE_AUTO_TOGGLE_SQL } from "./farm-v2-terrace-auto-control";
 import { createNativeRandomHandler, nativeRandomReady, RANDOM_STATUS_PATH, RANDOM_MATCH_PATH } from "./farm-v2-terrace-native-random";
@@ -330,6 +331,10 @@ router.use("/farm/v2/bonuses", (_req, res, next) => {
 });
 router.use("/farm/v2/rankings", gateFarmV2RankRead());
 router.use("/farm/v2", requireFarmV2LaunchIdentity);
+const continuationDeps={ready:()=>continuationReady(process.env), query:(sql:string,args:unknown[])=>pool.query(sql,args), authority:()=>farmAuthorityContext.getStore()};
+const continuationChoice=createContinuationHandler(continuationDeps,"choice"), continuationAuthorized=authorizedRoute(continuationChoice);
+router.get(CONTINUATION_PATH,createContinuationHandler(continuationDeps,"read"));
+router.post(CONTINUATION_PATH,(req,res,next)=>continuationDeps.ready()?continuationAuthorized(req,res,next):continuationChoice(req,res,next));
 const nativeRandomDeps={ready:()=>nativeRandomReady(process.env),query:(sql:string,args:unknown[])=>pool.query(sql,args),authority:()=>farmAuthorityContext.getStore()};
 router.get(RANDOM_STATUS_PATH,createNativeRandomHandler(nativeRandomDeps,'read'));
 for(const [path,mode] of [[RANDOM_STATUS_PATH,'opt-in'],[RANDOM_MATCH_PATH,'match']] as const){
