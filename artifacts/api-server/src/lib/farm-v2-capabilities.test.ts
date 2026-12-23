@@ -10,7 +10,7 @@ describe("Farm V2 server capability authority", () => {
       merit: false,
       meritDonation: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false, talismanLive: false, chestLive: false, gonggongLive: false, autoHuntLive: false, randomMatchLive: false, nameDeedLive: false, boardsLive: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false, talismanLive: false, chestLive: false, gonggongLive: false, autoHuntLive: false, randomMatchLive: false, nameDeedLive: false, boardsLive: false, breakMedalsLive: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
@@ -71,4 +71,12 @@ it("keeps native chest closed unless explicitly enabled and pinned",()=>{
   expect(readFarmV2Capabilities(env).terrace.chestLive).toBe(true);
   for(const key of Object.keys(env)) expect(readFarmV2Capabilities({...env,[key]:""}).terrace.chestLive).toBe(false);
   expect(readFarmV2Capabilities({...env,FARM_V2_TERRACE_CHEST_NATIVE_SHA256:"unverified"}).terrace.chestLive).toBe(false);
+});
+it('never exposes medal capability through deployment configuration alone',()=>{
+ const actor='51000000-0000-4000-8000-000000000088';
+ const env={FARM_V2_TERRACE_GRID_664_ENABLED:'1',FARM_V2_TERRACE_BREAK_MEDALS_READ_V1:'1',FARM_V2_TERRACE_BREAK_MEDALS_SHA256:'a'.repeat(64)};
+ expect(readFarmV2Capabilities(env,actor).terrace.breakMedalsLive).toBe(false);
+ expect(readFarmV2Capabilities(env,actor,true).terrace.breakMedalsLive).toBe(true);
+ expect(readFarmV2Capabilities(env,undefined,true).terrace.breakMedalsLive).toBe(false);
+ expect(readFarmV2Capabilities({...env,FARM_V2_TERRACE_GRID_664_ENABLED:'0'},actor,true).terrace.breakMedalsLive).toBe(false);
 });

@@ -38,7 +38,7 @@ import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
 import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { db, pool } from "@workspace/db";
-import { mountFarmTerraceGridQuests, terraceBreakMedalSource } from "./farm-v2-terrace-grid-quests";
+import { mountFarmTerraceGridQuests, terraceBreakMedalSource, terraceBreakMedalsAvailable } from "./farm-v2-terrace-grid-quests";
 import { createNativeTerraceBoardsRead } from "./farm-v2-native-terrace-boards";
 import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
@@ -521,7 +521,8 @@ mountFarmV2Merit(router, {
 registerFarmV2RankReadRoutes(router, createFarmV2RankProductionRead(
   () => pool.connect(), async (query, values) => (await pool.query(query, [...values])).rows[0]?.result,
 ));
-mountFarmTerraceGridQuests(router, terraceBreakMedalSource((sql,values)=>pool.query(sql,values)));
+const readTerraceBreakMedals=terraceBreakMedalSource((sql,values)=>pool.query(sql,values));
+mountFarmTerraceGridQuests(router, readTerraceBreakMedals);
 router.get("/farm/v2/terrace/grid/boards", createNativeTerraceBoardsRead(
   ()=>process.env.FARM_V2_TERRACE_NATIVE_BOARDS_ENABLED==="1",()=>process.env.FARM_V2_TERRACE_NATIVE_BOARDS_SHA256,
   (sql,values)=>pool.query(sql,values)));
@@ -638,9 +639,11 @@ router.post("/farm/v2/terrace/team/create",(req,res,next)=>{
   } catch { /* Recover under the same durable ID; no wallet or SQL details in errors. */ }
   res.status(503).json({error:"FARM_TERRACE_TEAM_CREATE_UNCONFIRMED"});
 }));
-router.get("/farm/v2/capabilities", (_req, res) => {
+router.get("/farm/v2/capabilities", async (_req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
-  res.json(readFarmV2Capabilities(process.env, res.locals.authenticatedAppId==="qiankun-futian" ? res.locals.authenticatedUserId : undefined));
+  const actor=res.locals.authenticatedAppId==="qiankun-futian" ? res.locals.authenticatedUserId : undefined;
+  const medalReady=await terraceBreakMedalsAvailable(process.env,actor,readTerraceBreakMedals);
+  res.json(readFarmV2Capabilities(process.env,actor,medalReady));
 });
 router.get("/farm/v2/bonuses", async (_req, res) => {
   try {

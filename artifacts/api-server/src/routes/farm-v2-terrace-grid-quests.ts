@@ -44,6 +44,16 @@ export function terraceBreakMedalSource(query:Query,env:()=>NodeJS.ProcessEnv=()
  };
 }
 
+/** Capability may advertise only when this caller's actual medal source attests. */
+export async function terraceBreakMedalsAvailable(
+  env: Readonly<Record<string,string|undefined>>, actor: unknown, source: QuestsProvider,
+): Promise<boolean> {
+  if (typeof actor !== "string" || actor !== actor.toLowerCase() || !farmUuid.test(actor) ||
+      env.FARM_V2_TERRACE_GRID_664_ENABLED !== "1" || env.FARM_V2_TERRACE_BREAK_MEDALS_READ_V1 !== "1" ||
+      !/^[a-f0-9]{64}$/.test(env.FARM_V2_TERRACE_BREAK_MEDALS_SHA256 ?? "")) return false;
+  try { return eligibleWins(await source(actor),actor) !== undefined; }
+  catch { return false; }
+}
 function eligibleWins(value: unknown, actor: string): number | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return;
   const source = value as Partial<SettledRankSource>;
