@@ -115,6 +115,10 @@ export async function runBorrowAllPlan(input:{
       // previously settled receipt survives changed eligibility; malformed or
       // unconfirmed receipts can never cause a second native economic action.
       const prior=input.lookupReceipt?await input.lookupReceipt(action):null;
+      if(prior===null){
+        if(trustedDay(now())!==dayStart)return readSettledPrefix();
+        if(input.hasBudget&&!input.hasBudget())return result("pending");
+      }
       const state=outcome(prior===null?await borrow(action):prior);
       if(state==="successful")successful++;
       else if(state==="skipped")skipped++;
