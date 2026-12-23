@@ -75,3 +75,113 @@
 @media (forced-colors:active) {
   .farm-signin-mark { border-color:CanvasText; background:Canvas; color:CanvasText; }
 }
+
+/* The snapshot is authoritative; do not expose the obsolete baked-in rewards
+   from the old illustration. Restore its gold/cream calendar treatment using
+   the approved title and reward artwork, and constrain actual modal rows. */
+.farm-v2-signin-dialog.farm-v2-signin-live {
+  width: min(960px, calc(100dvw - 16px)) !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  max-block-size: calc(100dvh - 16px);
+  grid-template-rows: minmax(0, auto) auto;
+}
+.farm-signin-v21-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: calc(100dvh - 18px);
+  border: 2px solid #dab069;
+  box-shadow: inset 0 0 0 2px #70436f, 0 8px 24px #16092188;
+  background: linear-gradient(135deg,#4d2769,#271637 58%,#3c2555);
+}
+.farm-signin-v21-panel > header,
+.farm-signin-v21-panel > footer {
+  padding: 5px 9px;
+  gap: 6px;
+  background: linear-gradient(110deg,#56336b,#29163e);
+}
+.farm-signin-v21-panel > header h2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font: 800 clamp(15px,2.4vw,24px)/1.2 "Noto Sans TC", sans-serif;
+  color: #ffe4a0;
+  text-shadow: 0 1px 2px #25102f;
+}
+.farm-signin-title-art { width: 40px; height: 40px; object-fit: contain; }
+.farm-signin-v21-panel .attendance-badge { gap: 0; }
+.farm-signin-v21-panel .attendance-badge[data-tier="none"] .attendance-badge__stars,
+.farm-signin-v21-panel .attendance-badge[data-tier="none"] .attendance-badge__art { display: none; }
+.farm-signin-v21-panel .attendance-badge__count { white-space: normal; text-align: center; }
+.farm-signin-v21-panel .farm-signin-reward-preview {
+  min-block-size: 0;
+  padding: 6px 9px;
+  align-content: start;
+  gap: 5px;
+  background: transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.farm-signin-v21-panel .farm-signin-reward-preview header {
+  gap: 4px 10px;
+  font-size: clamp(11px,1.6vw,14px);
+}
+.farm-signin-v21-panel .farm-signin-reward-preview ol,
+.farm-signin-v21-panel .farm-signin-reward-preview ul { gap: 3px; }
+.farm-signin-v21-panel .farm-signin-reward-preview li {
+  border-radius: 5px;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  color: #392045;
+  border-color: #e0af70;
+  background: linear-gradient(#ffe8c9,#ffcf95);
+  padding: 1px 2px;
+  line-height: 1.12;
+  font-weight: 750;
+}
+.farm-signin-v21-panel .farm-signin-reward-preview__daily {
+  grid-auto-rows: clamp(37px,calc((100dvh - 225px) / 5),69px);
+}
+.farm-signin-v21-panel .farm-signin-reward-preview__daily > li > span:first-child {
+  width: 100%;
+  text-align: center;
+  background: #6a3a76;
+  color: #fff2d9;
+  border-radius: 3px;
+}
+.farm-signin-v21-panel .farm-signin-reward-preview li img,
+.farm-signin-v21-panel .farm-signin-reward-preview li > span > svg {
+  width: clamp(15px, 3.3dvh, 28px);
+  height: clamp(15px, 3.3dvh, 28px);
+  object-fit: contain;
+}
+.farm-signin-v21-panel .farm-signin-reward-preview aside h3 {
+  color: #ffe1a0;
+  margin: 0 0 4px;
+}
+.farm-signin-v21-panel .farm-signin-reward-preview aside li { grid-template-rows: auto auto; }
+.farm-signin-v21-panel .farm-signin-pot-grade { margin-right: 2px; font-size: .85em; }
+.farm-signin-v21-panel button {
+  min-block-size: 44px;
+  color: #fff1cc;
+  background: linear-gradient(#80518b,#4e2c60);
+  border-color: #e5bc75;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.farm-signin-v21-panel button:disabled { opacity: .55; }
+@media (max-width:600px) {
+  .farm-signin-v21-panel > header h2 { font-size: 15px; }
+  .farm-signin-title-art { width: 29px; height: 29px; }
+  .farm-signin-v21-panel .farm-signin-reward-preview__daily {
+    grid-auto-rows: clamp(36px,calc((100dvh - 300px) / 5),64px);
+  }
+  .farm-signin-v21-panel .farm-signin-reward-preview { padding: 5px 7px; }
+  .farm-signin-v21-panel .farm-signin-reward-preview li img,
+  .farm-signin-v21-panel .farm-signin-reward-preview li > span > svg {
+    width: clamp(14px,3.1dvh,23px);
+    height: clamp(14px,3.1dvh,23px);
+  }
+  .farm-signin-v21-panel > footer button { flex: 1 1 0; padding-inline: 4px; font-size: 12px; }
+  .farm-signin-v21-panel .farm-signin-reward-preview header { font-size: 11px; }
+}

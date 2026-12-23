@@ -46,7 +46,7 @@ export function FarmSignInRewardPreview({ data, rewardLabel, rewardIcon }: Props
           <li key={day} aria-label={`第 ${day} 天，${rewardLabel(item, grade)} ×${quantity}`}>
             <span>{day}</span>
             <span aria-hidden="true">{rewardIcon(item, grade)}</span>
-            <span>×{quantity}</span>
+            <span>{item === "random_pot" && grade && <small className="farm-signin-pot-grade">{rewardLabel(item, grade).replace("隨機", "").replace("盆栽", "")}</small>}×{quantity}</span>
             {(madeUp.has(day) || signed.has(day)) && <FarmSignInDayBadge makeup={madeUp.has(day)} />}
           </li>
         ))}

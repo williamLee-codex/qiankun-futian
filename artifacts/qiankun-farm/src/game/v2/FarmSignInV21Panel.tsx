@@ -21,7 +21,7 @@ const itemImages: Record<string, string> = {
   farm_protection_1h: "farm-protection-1h.webp",
   yellow_upgrade: "yellow-upgrade.webp",
   mystic_upgrade: "mystic-upgrade.webp",
-  random_pot: "random-yellow-pot.webp",
+
 };
 /** 沿用御策羅盤主站 CrystalIcon 的同一造型與顏色（free 水晶 #38bdf8）。 */
 function CrystalGlyph({ size = 20 }: { size?: number }) {
@@ -48,8 +48,8 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
   return (
     <div className="farm-signin-v21-panel">
       <header>
-        <h2>30 日簽到</h2>
-        <AttendanceBadge cumulative={perfectBadgeCount(progress)} size={64} />
+        <h2><img className="farm-signin-title-art" alt="" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/30-day-signin-icon.png`} />30 日簽到</h2>
+        <AttendanceBadge cumulative={perfectBadgeCount(progress)} size={40} />
         <button type="button" onClick={onClose}>關閉</button>
       </header>
       <FarmSignInRewardPreview
@@ -61,11 +61,11 @@ export function FarmSignInV21Panel({ snapshot, busy, onToday, onMakeup, onPerfec
           perfectCycleNumber: progress.perfectCycleNumber ?? undefined,
         }}
         rewardLabel={(item, grade) => grade ? `隨機${grades[grade]}級盆栽` : labels[item] ?? item}
-        rewardIcon={(item) => {
+        rewardIcon={(item, grade) => {
           if (item === "perfect_attendance_badge") {
             return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/badges/${attendanceBadge(perfectBadgeCount(progress))?.image ?? "badge_green.webp"}`} />;
           }
-          const image = itemImages[item];
+          const image = item === "random_pot" ? (grade === "yellow" ? "random-yellow-pot.webp" : grade === "earth" ? "random-earth-pot.png" : undefined) : itemImages[item];
           if (image) {
             return <img alt="" loading="lazy" src={`${import.meta.env.BASE_URL ?? "/"}images/farm/items/${image}`} />;
           }

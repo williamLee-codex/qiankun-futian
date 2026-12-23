@@ -48,3 +48,18 @@ describe("簽到獎勵圖示", () => {
     expect((getByRole("button", { name: "簽到" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+it("restores approved title art and distinguishes actual random-pot grades", () => {
+  const { container, getByLabelText } = render(
+    <FarmSignInV21Panel snapshot={{ ...snapshot, progress: { ...snapshot.progress!,
+      rewardSnapshot: { version: "2.1", daily: [
+        { day: 15, item: "random_pot", grade: "yellow", quantity: 1 },
+        { day: 20, item: "random_pot", grade: "mystic", quantity: 1 },
+        { day: 30, item: "random_pot", grade: "earth", quantity: 1 },
+      ] } } }} busy={false} onToday={() => {}} onMakeup={() => {}} onPerfect={() => {}} onClose={() => {}} />,
+  );
+  expect(container.querySelector(".farm-signin-title-art")?.getAttribute("src")).toMatch(/30-day-signin-icon\.png$/);
+  expect(getByLabelText("第 15 天，隨機黃級盆栽 ×1").querySelector("img")?.getAttribute("src")).toMatch(/random-yellow-pot\.webp$/);
+  expect(getByLabelText("第 30 天，隨機地級盆栽 ×1").querySelector("img")?.getAttribute("src")).toMatch(/random-earth-pot\.png$/);
+  expect(getByLabelText("第 20 天，隨機玄級盆栽 ×1").textContent).toContain("玄級");
+});

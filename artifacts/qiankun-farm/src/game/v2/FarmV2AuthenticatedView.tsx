@@ -771,7 +771,7 @@ export function FarmV2AuthenticatedView(props: {
     >
       {friendActionPanel}
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
-        <DialogContent className="farm-v2-signin-dialog [&>button.absolute]:hidden" style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
+        <DialogContent className={`farm-v2-signin-dialog [&>button.absolute]:hidden ${signInData?.progress?.rewardSnapshot && signInData.progress.perfect ? "farm-v2-signin-live" : ""}`} style={{ background: "transparent", color: "#f8f1df", border: "none", padding: 0, gap: 0, top: "50%", fontFamily: '"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif', width: "min(1536px, calc(100vw - 16px), calc((100dvh - 64px) * 1.5))", maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100dvh - 16px)", overflow: "hidden", lineHeight: 1.6 }}>
           <DialogTitle className="sr-only">30 日簽到</DialogTitle>
           {signInData?.progress?.rewardSnapshot && signInData.progress.perfect ? (
             <FarmSignInV21Panel snapshot={signInData} busy={signInBusy}
