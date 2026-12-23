@@ -48,11 +48,18 @@ function canonical(body:unknown, id:unknown, operation:Operation, actorId:string
   return undefined;
 }
 
-function verifiedReply(value:unknown, operation:Operation) {
+function verifiedReply(value:unknown, operation:Operation, command:Command) {
   if(!obj(value) || typeof value.status!=="string") return;
   if(value.status==="unconfirmed") return {status:"unconfirmed"};
   if(operation==="talisman") {
-    return only(value,["status"]) && ["ok","weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ? value : undefined;
+    const fruit=["T07","T08","T09","T10"].includes((command.parameters as {id:string}).id);
+    if(value.status==="ok"&&fruit)
+      return only(value,["status","activation","layer"]) && value.activation==="queued" && value.layer===command.layer ? value : undefined;
+    if(!only(value,["status"]))return;
+    if(["weekly_closed","wrong_layer","daily_limit","closed"].includes(value.status) ||
+      (fruit&&["no_eligible_fruit","layer_talisman_already_queued","weekly_limit"].includes(value.status)) ||
+      (!fruit&&value.status==="ok"))return value;
+    return undefined;
   }
   const fields=operation==="tap" ? ["status","slot","kind","damage","barrier_left","cleared","marks","quota","event"]
     : operation==="damage" ? ["status","targets","marks"] : ["status","damage","marks"];
@@ -88,7 +95,7 @@ export function createFarmTerraceGridWrite(operation:Operation,enabled:()=>boole
     const command=canonical(req.body,req.header("x-request-id"),operation,actor.toLowerCase());
     if(hasUnexpectedTerraceQuery(req) || !command){res.status(400).json({error:"FARM_TERRACE_INVALID_WRITE"});return;}
     try {
-      const receipt=verifiedReply(await run(command,res.locals.launchToken),operation);
+      const receipt=verifiedReply(await run(command,res.locals.launchToken),operation,command);
       if(receipt){res.json(receipt);return;}
     } catch { /* Authority missing or result uncertain; no caller data in errors. */ }
     res.status(503).json({error:"FARM_TERRACE_WRITE_UNAVAILABLE"});

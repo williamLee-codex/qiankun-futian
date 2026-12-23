@@ -10,7 +10,7 @@ describe("Farm V2 server capability authority", () => {
       merit: false,
       meritDonation: false,
       rankRead: false,
-      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false },
+      terrace: { fruitShop: false, treasureDisplay: false, grid664: false, teamCreate: false, teamJoin: false, manualGrid: false, eventLive: false, talismanLive: false },
       harvest: { manual0051: false, quick0051: false },
     });
   });
