@@ -103,6 +103,21 @@ export async function runBorrowAllPlan(input:{
     }
     return result(successful+skipped===targets.length?"complete":incomplete);
   }
+  // Older journals may have persisted a false business skip before the child
+  // was settled. Do not start a later child based on that unproven prefix.
+  if(input.lookupReceipt&&skipped>0){
+    const saved={successful,skipped};
+    successful=0;skipped=0;
+    for(const target of targets.slice(0,saved.successful+saved.skipped)){
+      if(input.hasBudget&&!input.hasBudget())return result("pending");
+      try{
+        const state=outcome(await input.lookupReceipt(childAction(target)));
+        if(!state)return result("pending");
+        if(state==="successful")successful++;else skipped++;
+      }catch{return result("pending");}
+    }
+    if(successful!==saved.successful||skipped!==saved.skipped)return result("pending");
+  }
   if(input.receiptOnly===true)return readSettledPrefix("pending");
   if(trustedDay(now())!==dayStart)return readSettledPrefix();
   for(const target of targets.slice(successful+skipped)){
@@ -127,7 +142,8 @@ export async function runBorrowAllPlan(input:{
       const code=error instanceof Error?error.message:undefined;
       if(code==="BORROW_ALL_FARM_DAY_ROLLED")return readSettledPrefix();
       if(error instanceof FriendBatchLocked)return {...result("pending"),blocked:"FRIEND_BATCH_LOCKED",effectiveFriendCount:error.effectiveFriendCount,required:error.required};
-      if(code&&safelySkipped.has(code))skipped++;
+      // Durable callers must receive an exact settled child receipt. A business error after registration can leave both permits OPEN.
+      if(!input.lookupReceipt&&code&&safelySkipped.has(code))skipped++;
       else return result("pending");
     }
     try{

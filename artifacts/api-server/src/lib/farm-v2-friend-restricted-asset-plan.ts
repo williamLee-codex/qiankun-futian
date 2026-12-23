@@ -29,7 +29,7 @@ export function planRestrictedFriendAssets(p:{snapshot:unknown;claim:Readonly<Ca
     roster.find(x=>x.id===claim.targetId)?.farmerEligible!==(targetQualification>=999))return closed();
  const active=isFarmerActiveOnAnyLand({...s.target.farmer,entitled:targetQualification>=999,
    enabledByLand:s.target.farmer.enabledByLand??{1:true,2:true,3:true,4:true,5:true,6:true}});
- if(active)throw new Error("TARGET_FARMER_ACTIVE");
+
  const dailyLimit=oneClickDailyLimit(roster,new Map(Object.entries(s.farmers)));
  const actorWarehouse=s.actor.warehouse, ownerWarehouse=s.target.warehouse;
  const dates=(x:string|null)=>x===null?null:new Date(x);
@@ -39,5 +39,16 @@ export function planRestrictedFriendAssets(p:{snapshot:unknown;claim:Readonly<Ca
   actorPetState:s.actor.pets,targetPetState:s.target.pets,dailyLimit,targetFarmerActive:active,actorWarehouse,ownerWarehouse,
   ownerFirstFarmEnteredAt:dates(s.target.entered),interactionState:workshopState(actorWarehouse).friendInteractions??createFriendInteractionState(now),
   revisedSpiritRules:p.revisedSpiritRules,random:()=>randomInt(0,0x100000000)/0x100000000};
- return createFriendAssetPatch(calculateFriendAssets(input),input);
+ // These business rejections follow the authoritative locked snapshot and
+ // roster check above. Persist an empty native patch rather than throwing
+ // after Core Begin. The SQL commits the exact unsuccessful receipt, without
+ // altering land, inventory or counters; it still needs independent Core End.
+ if(active)return {lands:[],interaction:input.interactionState};
+ try{return createFriendAssetPatch(calculateFriendAssets(input),input);}
+ catch(error){
+   if(error instanceof Error&&[
+     ...(claim.kind==="BORROW"?["BORROW_DAILY_LIMIT","BORROW_FRIEND_COOLDOWN"]:["ASSIST_DAILY_LIMIT","ASSIST_FRIEND_COOLDOWN"])
+   ].includes(error.message))return {lands:[],interaction:input.interactionState};
+   throw error;
+ }
 }

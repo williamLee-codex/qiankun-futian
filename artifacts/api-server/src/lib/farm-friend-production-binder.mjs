@@ -87,17 +87,23 @@ export async function bindProductionFriendBatchChild(input, ports) {
       if (farmDay(Date.now()) !== base.dayStart) throw new Error("BORROW_ALL_FARM_DAY_ROLLED");
       if (typeof loadRoster !== "function") throw closed();
       // Only the creator of the durable pair may issue a new Core BEGIN.
-      const registered = await ports.registerHeldChild(base);
-      const pair = requirePair(registered,base);
-      if (registered.created !== true) throw pending();
-      const raw = await ports.beginRosterHeldChild(pair,launchToken);
-      const held = await ports.verifyAndPersistHeldGrant(pair,raw);
-      if (!exact(held,pair) || held.persisted !== true || !Number.isSafeInteger(held.expiresAt) ||
-          held.expiresAt <= Date.now()) throw pending();
-      await ports.runAssetTransaction(pair,loadRoster);
-      const saved = await readCommitted(base);
-      if (!saved) throw pending();
-      return saved;
+      try {
+        const registered = await ports.registerHeldChild(base);
+        const pair = requirePair(registered,base);
+        if (registered.created !== true) throw pending();
+        const raw = await ports.beginRosterHeldChild(pair,launchToken);
+        const held = await ports.verifyAndPersistHeldGrant(pair,raw);
+        if (!exact(held,pair) || held.persisted !== true || !Number.isSafeInteger(held.expiresAt) ||
+            held.expiresAt <= Date.now()) throw pending();
+        await ports.runAssetTransaction(pair,loadRoster);
+        const saved = await readCommitted(base);
+        if (!saved) throw pending();
+        return saved;
+      } catch {
+        // Registration may be durable even on a missing or rejected response.
+        // Never expose a business skip or guess a no-escrow disposition here.
+        throw pending();
+      }
     },
   });
 }
