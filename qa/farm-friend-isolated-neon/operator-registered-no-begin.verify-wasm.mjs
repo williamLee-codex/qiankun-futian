@@ -58,6 +58,15 @@ try{
  assert.equal(await one(core,"select count(*)::int out from public.farm_v2_paid_operations where id in($1,$2) and action='canceled' and qualification=0 and state='SETTLED'",[p.operationId,p.targetOperationId]),2);
  assert.equal(await one(core,"select count(*)::int out from farm_core_friend_fence_release.no_begin_dispositions"),1);
  await assert.rejects(core.exec("delete from farm_core_friend_fence_release.no_begin_dispositions"),/IMMUTABLE/);
+ const already=makePair(50);await seed(already);
+ await core.query("select public.farm_v2_end_friend_operation($1,$2,$3,$4)",[actor,target,already.operationId,already.targetOperationId]);
+ assert.deepEqual(await recover(already),{settled:true,outcome:"NO_WRITE",receipt:null});
+ assert.equal(await one(core,"select count(*)::int out from farm_core_friend_fence_release.no_begin_dispositions where operation=$1 and target_operation=$2",[already.operationId,already.targetOperationId]),1);
+ // Reusing the same operation IDs with a different parent/child identity is
+ // not an idempotent replay, even when both exact paid tombstones exist.
+ const forged={...already,parentId:id(99),requestId:"farm-assist-all:"+day+":"+id(991)};
+ const forgedFence={...forged,outcome:"FENCED_NO_WRITE_NO_HOLD"};
+ assert.equal(await one(core,"select farm_core_friend_fence_release.tombstone_registered_no_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) out",[...params(forged),JSON.stringify(forgedFence)]),null);
  const partial=makePair(20);await seed(partial);
  await core.query("select public.farm_v2_end_paid_operation($1,$2)",[actor,partial.operationId]);
  await assert.rejects(recover(partial),/AWAITING_BOTH_ENDS/);
