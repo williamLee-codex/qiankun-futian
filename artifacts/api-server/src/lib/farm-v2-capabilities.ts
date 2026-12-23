@@ -16,7 +16,7 @@ export type FarmV2Capabilities = {
   merit: boolean;
   meritDonation: boolean;
   rankRead: boolean;
-  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean; chestLive: boolean; gonggongLive: boolean; autoHuntLive: boolean; randomMatchLive: boolean; nameDeedLive: boolean };
+  terrace: { fruitShop: boolean; treasureDisplay: boolean; teamCreate: boolean; teamJoin: boolean; grid664: boolean; manualGrid: boolean; eventLive: boolean; talismanLive: boolean; chestLive: boolean; gonggongLive: boolean; autoHuntLive: boolean; randomMatchLive: boolean; nameDeedLive: boolean; boardsLive: boolean };
   harvest: { manual0051: boolean; quick0051: boolean };
 };
 
@@ -75,6 +75,7 @@ export function readFarmV2Capabilities(
       autoHuntLive: typeof actor==="string" && ordinaryActor.test(actor) && farmTerraceAutoControlEnabled(env),
       randomMatchLive: typeof actor === "string" && ordinaryActor.test(actor) && enabled(env.FARM_V2_TERRACE_RANDOM_MATCH_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_RANDOM_COLOCATED_RELEASED),
       nameDeedLive: typeof actor === "string" && ordinaryActor.test(actor) && enabled(env.FARM_V2_TERRACE_NAME_DEED_ENABLED) && enabled(env.FARM_V2_TERRACE_NAME_DEED_NATIVE_RELEASED),
+      boardsLive: enabled(env.FARM_V2_TERRACE_NATIVE_BOARDS_ENABLED) && /^[a-f0-9]{64}$/.test(env.FARM_V2_TERRACE_NATIVE_BOARDS_SHA256 ?? ""),
       chestLive: enabled(env.FARM_V2_TERRACE_CHEST_ENABLED) && (env.VERCEL_ENV === "production" || enabled(env.FARM_V2_TERRACE_CHEST_NATIVE_ONLY)) && /^[a-f0-9]{64}$/.test(env.FARM_V2_TERRACE_CHEST_NATIVE_SHA256 ?? ""),
       talismanLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_WRITES_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_TALISMAN_ENABLED),
       eventLive: enabled(env.FARM_V2_TERRACE_GRID_664_ENABLED) && enabled(env.FARM_V2_TERRACE_GRID_READ_V1_ENABLED) && enabled(env.FARM_V2_TERRACE_NATIVE_EVENT_ENABLED),
