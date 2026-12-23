@@ -68,3 +68,7 @@
 .farm-v2-hall-interior[open] { display:grid; place-items:center; }
 .farm-v2-hall-interior::backdrop { background:rgba(2,12,20,.9); }
 .farm-v2-hall-loading { padding:16px; background:#18221c; border:1px solid #bb8a40; }
+
+/* The three independent terrace doors plus return remain reachable on narrow screens. */
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-heading {flex-wrap:wrap; padding-block:8px;}
+.farm-v2-hall-tour[data-hall="terrace"] .farm-v2-hall-tour-actions {flex-wrap:wrap; justify-content:flex-start;}

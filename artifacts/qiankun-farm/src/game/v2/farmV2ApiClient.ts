@@ -1,3 +1,6 @@
+import { choicePlanterSku, fruitShopTransport, validPlanterSelection } from "./farmTerraceFruitShopTransport.ts";
+import { assertTerraceShopReceipt } from "./farmTerraceShopReceipt.ts";
+import { treasureTransport } from "./farmTerraceTreasureTransport.ts";
 import { AUTO_PURCHASE, AUTO_TOGGLE, parseAutoState, parseAutoToggle, parseAutoReceipt, type AutoIntent, type AutoScope, type AutoToggle } from "./terrace664/terraceAutoHunt";
 import { BENEFIT_DEED_READ, BENEFIT_OPT, isBenefitPath, parseBenefitIntent, parseBenefitReceipt, parseDeedStatus, parseRandomStatus, type BenefitReceipt, type BenefitIntent } from "./terrace664/terraceTeamBenefits";
 import {validChestCommand,validChestReceipt,type FarmTerraceChestCommand} from "./farmTerraceChestTransport";
@@ -117,6 +120,14 @@ export function synthesisMaterialShortages(error: unknown): SynthesisMaterialSho
   return shortages;
 }
 
+const terraceShopRefusal=(code:string)=>
+  /^FARM_FRUIT_(INPUT|SKU_UNKNOWN|QUANTITY|STOCK_EXHAUSTED|BALANCE_INSUFFICIENT|AMOUNT_OVERFLOW|LEDGER_DRIFT|PIECE_OWNED|PIECE_QUANTITY|WAREHOUSE_LIMIT|SPECIES_SELECTION)$/.test(code) ||
+  /^FARM_TREASURE_(INPUT|SLOT_INVALID|PIECE_UNKNOWN|NOT_OWNED|PIECE_IN_USE|LOCKED|UNCHANGED)$/.test(code);
+/** Only an authoritative, known refusal leaves nothing to reconcile. */
+export function terraceWriteUnconfirmed(error: unknown): boolean {
+  return !(error instanceof FarmV2ApiError && error.status<500 && terraceShopRefusal(error.code));
+}
+
 export function createFarmV2Api(input: {
   baseUrl: string;
   launchToken: string;
@@ -158,6 +169,8 @@ export function createFarmV2Api(input: {
   const pendingRequests = new Map<string, string>();
   let journalKey: string | null = null;
   let pendingOwner: string | null = null;
+  let mountainPlantGeneration=0;
+  let mountainWorkshopOpen=false;
   let transferInFlight = false;
   function savePendingRequests() {
     if (!journalKey) return;
@@ -354,6 +367,7 @@ export function createFarmV2Api(input: {
     const terraceEvent = method==="POST" && path===TERRACE_664_EVENT_PATH;
     const autoMutation=method==="POST" && [AUTO_PURCHASE,AUTO_TOGGLE].includes(path);
     const chest = method==="POST" && path===CHEST_PATH;
+    const terraceShop=method==="POST" && (path==="farm/v2/terrace/fruit-shop" || path==="farm/v2/terrace/treasure-display");
     const terraceTalisman = method==="POST" && (path==="farm/v2/terrace/grid/talisman" || path==="farm/v2/terrace/grid/talisman/damage");
     const terraceGonggong=method==="POST" && path==="farm/v2/terrace/grid/gonggong";
     const teamBenefit=method==="POST" && isBenefitPath(path);
@@ -362,6 +376,9 @@ export function createFarmV2Api(input: {
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody]);
+    if(terraceShop){
+      for(const key of pendingRequests.keys()) if(JSON.parse(key)[0]===path&&key!==operation) throw Error("FARM_TERRACE_SHOP_PENDING");
+    }
     if(teamBenefit){
       if(normalizedApiBase.origin!==browserOrigin)throw Error("TEAM_BENEFIT_SAME_ORIGIN_REQUIRED");
       for(const key of pendingRequests.keys())if(isBenefitPath(JSON.parse(key)[0])&&key!==operation)throw Error("TEAM_BENEFIT_PENDING");
@@ -469,11 +486,17 @@ export function createFarmV2Api(input: {
           }
         }
         const result = await decode<T>(response);
+        if (method==="POST" && requestId && (path==="farm/v2/terrace/fruit-shop" || path==="farm/v2/terrace/treasure-display")) assertTerraceShopReceipt(path,requestBody,requestId,result);
         if(benefitIntent)parseBenefitReceipt(result,benefitIntent,requestId!);
         if(terraceGonggong)parseNativeGonggongReceipt(result);
         if(talismanIntent) parseTerraceTalismanReceipt(result,talismanIntent);
         if(autoMutation)parseAutoReceipt(result,path,requestId!,path===AUTO_TOGGLE?parseAutoToggle(body):undefined);
         if (terraceEvent) parseTerraceEventOutcome(result);
+        if(method==="POST"&&path==="farm/v2/workshop"&&(body as {kind?:string}|undefined)?.kind==="plantMountain"){
+          const receipt=result as {status?:unknown;kind?:unknown;requestId?:unknown;species?:unknown}|null;
+          if(receipt?.status!=="committed"||receipt.kind!=="plantMountain"||receipt.requestId!==requestId||
+             receipt.species!==(body as {species?:unknown}).species)throw Error("MOUNTAIN_PLANT_UNCONFIRMED");
+        }
         if (donation) {
           const receipt = result as {status?:string;requestId?:string;coins?:number;merit?:number} | null;
           if (receipt?.status !== "committed" || receipt.requestId !== requestId ||
@@ -520,6 +543,7 @@ export function createFarmV2Api(input: {
             [502, 503, 504].includes(error.status));
         if (
           !autoMutation && !terraceTalisman && !terraceGonggong && !teamBenefit && error instanceof FarmV2ApiError &&
+          (!terraceShop || terraceShopRefusal(error.code)) &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
@@ -535,6 +559,7 @@ export function createFarmV2Api(input: {
             (path === "farm/v2/workshop" && (body as { kind?: unknown } | undefined)?.kind === "synthesize" &&
               synthesisMaterialShortages(error) !== null) ||
             error.code === "MISSION_ALREADY_CLAIMED" ||
+            terraceShopRefusal(error.code) ||
             error.code.startsWith("CORE_COIN_LAND_"))
         ) {
           pendingRequests.delete(operation);
@@ -579,11 +604,27 @@ export function createFarmV2Api(input: {
     return entries[0]??null;
   }
 
+  function pendingMountainJournal():{species:number;requestId:string}[]{
+    return [...pendingRequests.entries()].flatMap(([key,requestId])=>{
+      const [path,body]=JSON.parse(key) as [string,{kind?:unknown;species?:unknown}|null];
+      return path==="farm/v2/workshop"&&body?.kind==="plantMountain"&&typeof body.species==="number"&&Number.isInteger(body.species)&&body.species>=1&&body.species<=6
+        ? [{species:body.species,requestId}]:[];
+    });
+  }
   const pendingMeritAmount = () => [...pendingRequests.keys()].flatMap(key => {
         const [path, body] = JSON.parse(key) as [string, {kind?:string;amount?:number}|null];
         return path === "farm/v2/merit" && body?.kind === "donateMerit" &&
           Number.isSafeInteger(body.amount) && body.amount! > 0 ? [body.amount!] : [];
       })[0];
+  /** Unconfirmed writes for one path, with the request id the server will dedupe on. */
+  const pendingJournal = <T extends object>(path: string) =>
+    [...pendingRequests.entries()].flatMap(([key, id]) => {
+      try {
+        const [savedPath, body] = JSON.parse(key) as [unknown, T | null];
+        return savedPath === path && body && typeof body === "object" ? [[body, id] as const] : [];
+      } catch { return []; }
+    });
+
   const pendingTransfers = () =>
     [...pendingRequests.keys()].flatMap((key) => {
       const [path, body] = JSON.parse(key) as [
@@ -620,15 +661,55 @@ export function createFarmV2Api(input: {
       commit:async(intent:BenefitIntent)=>{const command=parseBenefitIntent(intent.path,intent.body);return request<BenefitReceipt>(command.path,"POST",command.body);},
     },
     rankTransport: rankTransport((path, method) => request<unknown>(path, method)),
+    readMountainState: async () => {
+      const generation=++mountainPlantGeneration;
+      mountainWorkshopOpen=false;
+      const state=await request<{plantEnabled?:unknown;plantMode?:unknown}|null>("farm/v2/mountain/state","GET");
+      if(generation===mountainPlantGeneration)
+        mountainWorkshopOpen=state?.plantEnabled===true&&state.plantMode==="workshop";
+      return state;
+    },
+    mountainPlant: {
+      pending: () => mountainWorkshopOpen ? pendingMountainJournal() : [],
+      commit: (species:number,requestId:string) => {
+        if(!mountainWorkshopOpen)throw Error("MOUNTAIN_PLANT_CLOSED");
+        if(!Number.isInteger(species)||species<1||species>6)throw Error("MOUNTAIN_INPUT");
+        const pending=pendingMountainJournal();
+        if(pending.length>0&&(pending.length!==1||pending[0]!.species!==species||pending[0]!.requestId!==requestId))
+          throw Error("MOUNTAIN_PRIOR_AUTHORITY_UNCONFIRMED");
+        if([...pendingRequests.keys()].some(k=>JSON.parse(k)[0]==="farm/v2/mountain/plant"))
+          throw Error("MOUNTAIN_PRIOR_AUTHORITY_UNCONFIRMED");
+        return request<unknown>("farm/v2/workshop","POST",{kind:"plantMountain",species},false,requestId);
+      },
+    },
     terraceChestTransport: {
       pending:pendingChest,
       read:async()=>{if(normalizedApiBase.origin!==browserOrigin)throw Error("FARM_CHEST_SAME_ORIGIN_REQUIRED");return request<unknown>(CHEST_PATH,"GET");},
       open:async(c:FarmTerraceChestCommand)=>{if(!validChestCommand(c))throw Error("FARM_CHEST_INPUT");const prior=await pendingChest();if(prior && (prior.id!==c.id || prior.tier!==c.tier || prior.mode!==c.mode))throw Error("FARM_CHEST_PENDING");return request<unknown>(CHEST_PATH,"POST",{tier:c.tier,mode:c.mode},false,c.id);},
     },
     terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join",TERRACE_664_EVENT_PATH,"farm/v2/terrace/grid/talisman","farm/v2/terrace/grid/talisman/damage","farm/v2/terrace/grid/gonggong"].includes(path) ? undefined : requestId), () => crypto.randomUUID(), undefined, pendingTerraceEvent,pendingTerraceTalisman,pendingTerraceGonggong),
+    terraceFruitShopTransport: fruitShopTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ sku?: unknown; quantity?: unknown; selectedSpecies?: unknown }>("farm/v2/terrace/fruit-shop")
+        .flatMap(([body, requestId]) => {
+          if (typeof body?.sku !== "string" || typeof body.quantity !== "number") return [];
+          const intent = { sku: body.sku, quantity: body.quantity, requestId };
+          if (body.sku !== choicePlanterSku) return body.selectedSpecies === undefined ? [intent] : [];
+          return validPlanterSelection(body.selectedSpecies, body.quantity)
+            ? [{ ...intent, selectedSpecies: body.selectedSpecies }] : [];
+        }),
+    ),
+    terraceTreasureTransport: treasureTransport(
+      (path, method, body, id) => request<unknown>(path, method, body, false, id),
+      () => crypto.randomUUID(),
+      () => pendingJournal<{ slot?: unknown; piece?: unknown }>("farm/v2/terrace/treasure-display").flatMap(([body, requestId]) =>
+        typeof body?.slot === "number" && (body.piece === null || typeof body.piece === "string")
+          ? [{ slot: body.slot, piece: body.piece as string | null, requestId }] : []),
+    ),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean;chestLive?:boolean;autoHuntLive?:boolean;boardsLive?:boolean;breakMedalsLive?:boolean;randomMatchLive?:boolean;nameDeedLive?:boolean;talismanLive?:boolean;gonggongLive?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, breakMedalsLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.breakMedalsLive===true, boardsLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.boardsLive===true, randomMatchLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.randomMatchLive===true, nameDeedLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.nameDeedLive===true, gonggongLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.gonggongLive===true, talismanLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.talismanLive===true, autoHuntLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.autoHuntLive===true, chestLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.chestLive===true, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{fruitShop?:boolean;treasureDisplay?:boolean;teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean;chestLive?:boolean;autoHuntLive?:boolean;boardsLive?:boolean;breakMedalsLive?:boolean;randomMatchLive?:boolean;nameDeedLive?:boolean;talismanLive?:boolean;gonggongLive?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, fruitShop:normalizedApiBase.origin===browserOrigin&&flags.terrace?.fruitShop===true, treasureDisplay:normalizedApiBase.origin===browserOrigin&&flags.terrace?.treasureDisplay===true, breakMedalsLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.breakMedalsLive===true, boardsLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.boardsLive===true, randomMatchLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.randomMatchLive===true, nameDeedLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.nameDeedLive===true, gonggongLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.gonggongLive===true, talismanLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.talismanLive===true, autoHuntLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.autoHuntLive===true, chestLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.chestLive===true, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
     },
 
     terraceTeamNameApplication: {

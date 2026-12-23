@@ -177,7 +177,7 @@ describe("Farm V2 API contract", () => {
       code: "LAND_NOT_ACCESSIBLE",
     } satisfies Partial<FarmV2ApiError>);
   });
-  it("bootstraps once and retries an interrupted mutation with the identical request ID", async () => {
+  it("bootstraps once and retains the same request ID for explicit retry of an interrupted mutation", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, json: async () => session })
@@ -188,6 +188,8 @@ describe("Farm V2 API contract", () => {
       baseUrl: "https://example.test/api",
       launchToken: "token",
     });
+    await expect(api.purchaseSeeds(1, 2)).rejects.toThrow("connection reset");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     await api.purchaseSeeds(1, 2);
     await api.readState();
     expect(fetchMock.mock.calls[0][0]).toBe(
@@ -314,7 +316,6 @@ it("friend lost response keeps the original target/body/key for explicit recover
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce({ ok: true, json: async () => session })
-    .mockRejectedValueOnce(new TypeError("lost"))
     .mockRejectedValueOnce(new TypeError("lost"));
   vi.stubGlobal("fetch", fetchMock);
   const api = createFarmV2Api({
@@ -322,6 +323,7 @@ it("friend lost response keeps the original target/body/key for explicit recover
     launchToken: "token",
   });
   await expect(api.friendAction("target", "ASSIST", 2)).rejects.toThrow("lost");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(api.pendingFriends()).toEqual([
     { targetId: "target", kind: "ASSIST", landId: 2 },
   ]);
@@ -379,4 +381,29 @@ it("retains the request ID after an invalid acknowledgement rather than risk a s
   await expect(api.upgradePlanterPot(itemId,potId)).rejects.toThrow("FARM_PLANTER_RECEIPT_INVALID");
   expect((await api.upgradePlanterPot(itemId,potId)).toGrade).toBe("天");
   expect(fetchMock.mock.calls[1][1].headers["x-request-id"]).toBe(fetchMock.mock.calls[2][1].headers["x-request-id"]);
+});
+
+it("allows only attested canonical Mountain planting and retains unconfirmed receipt ID", async () => {
+ const id="12345678-1234-4234-8234-123456789abc";
+ const fetchMock=vi.fn()
+  .mockResolvedValueOnce(Response.json(session))
+  .mockResolvedValueOnce(Response.json({plantEnabled:true,plantMode:"prototype"}))
+  .mockResolvedValueOnce(Response.json({plantEnabled:true,plantMode:"workshop"}))
+  .mockResolvedValueOnce(Response.json({status:"committed",kind:"plantMountain",species:2,requestId:"wrong"}))
+  .mockResolvedValueOnce(Response.json({status:"committed",kind:"plantMountain",species:2,requestId:id}));
+ vi.stubGlobal("fetch",fetchMock);
+ const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+ expect(()=>api.mountainPlant.commit(2,id)).toThrow("MOUNTAIN_PLANT_CLOSED");
+ await api.readMountainState();
+ expect(()=>api.mountainPlant.commit(2,id)).toThrow("MOUNTAIN_PLANT_CLOSED");
+ await api.readMountainState();
+ await expect(api.mountainPlant.commit(2,id)).rejects.toThrow("MOUNTAIN_PLANT_UNCONFIRMED");
+ expect(api.mountainPlant.pending()).toEqual([{species:2,requestId:id}]);
+ await expect(api.mountainPlant.commit(2,id)).resolves.toMatchObject({requestId:id});
+ expect(api.mountainPlant.pending()).toEqual([]);
+ for(const [url,request] of fetchMock.mock.calls.slice(3)){
+  expect(url).toBe("https://example.test/api/farm/v2/workshop");
+  expect(JSON.parse(request.body)).toEqual({kind:"plantMountain",species:2});
+  expect(new Headers(request.headers).get("x-request-id")).toBe(id);
+ }
 });

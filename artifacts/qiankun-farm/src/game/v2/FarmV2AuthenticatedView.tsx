@@ -19,6 +19,8 @@ import { treasureBagSlots, type FarmCharmInventory } from "./treasureBagInventor
 import type { FarmTalisman } from "./talismanEffects";
 import { farmDoubleHarvestEligibleLandIds } from "./farmDoubleHarvestTarget";
 import { warehouseSlots } from "./warehousePanelInventory";
+import { FarmFruitShopPanel } from "./FarmFruitShopPanel";
+import { FarmTreasureDisplayPanel } from "./FarmTreasureDisplayPanel";
 import { FarmFieldBonusBoard } from "./FarmFieldBonusBoard";
 import { FarmHallSceneTour, type FarmHallInteriors, type FarmHallVisit } from "./FarmHallSceneTour";
 import { FarmCoinWallet, type FarmWalletDirection } from "./FarmCoinWallet";
@@ -143,6 +145,8 @@ export function FarmV2AuthenticatedView(props: {
     friendAction,
     pendingFriends,
   } = useFarmV2Scene(props.apiBaseUrl, props.launchToken);
+  const [fruitShopEnabled,setFruitShopEnabled]=useState(false);
+  const [treasureDisplayEnabled,setTreasureDisplayEnabled]=useState(false);
   const [meritEnabled, setMeritEnabled] = useState(false);
   const [rankReadEnabled, setRankReadEnabled] = useState(false);
   const canReadHall = data !== null;
@@ -162,6 +166,7 @@ export function FarmV2AuthenticatedView(props: {
   const [ordinaryTeamCreate, setOrdinaryTeamCreate] = useState(false);
   useEffect(() => {
     let active = true;
+    setFruitShopEnabled(false);setTreasureDisplayEnabled(false);
     setMeritEnabled(false);
     setRankReadEnabled(false);
     setOrdinaryTeamCreate(false);
@@ -171,11 +176,12 @@ export function FarmV2AuthenticatedView(props: {
     setTerraceChestEnabled(false);setTerraceBoardsEnabled(false);setTerraceBreakMedalsEnabled(false);setTerraceAutoHuntEnabled(false);setTerraceRandomMatchEnabled(false);setTerraceNameDeedEnabled(false);
     setTeamNameApplication(false);
     if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTerraceTalismanEnabled(flags.talismanLive === true);setTerraceGonggongEnabled(flags.gonggongLive===true); setTerraceChestEnabled(flags.chestLive === true);setTerraceBoardsEnabled(flags.boardsLive === true);setTerraceBreakMedalsEnabled(flags.breakMedalsLive === true);setTerraceAutoHuntEnabled(flags.autoHuntLive === true);setTerraceRandomMatchEnabled(flags.randomMatchLive===true);setTerraceNameDeedEnabled(flags.nameDeedLive===true); setTeamNameApplication(flags.teamNameApplication === true); }
+      if (active) { setFruitShopEnabled(flags.fruitShop===true);setTreasureDisplayEnabled(flags.treasureDisplay===true);setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTerraceTalismanEnabled(flags.talismanLive === true);setTerraceGonggongEnabled(flags.gonggongLive===true); setTerraceChestEnabled(flags.chestLive === true);setTerraceBoardsEnabled(flags.boardsLive === true);setTerraceBreakMedalsEnabled(flags.breakMedalsLive === true);setTerraceAutoHuntEnabled(flags.autoHuntLive === true);setTerraceRandomMatchEnabled(flags.randomMatchLive===true);setTerraceNameDeedEnabled(flags.nameDeedLive===true); setTeamNameApplication(flags.teamNameApplication === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi, canReadHall]);
   const meritTransport = meritEnabled ? firstPurchaseApi?.meritTransport : undefined;
+  const readMountainState=firstPurchaseApi?.readMountainState;
   const chaosAccess = Boolean(data?.plots.find(plot => plot.id === 5)?.unlocked);
   const ordinaryChaosDelivery = data?.ordinaryChaosDelivery ?? "legacy";
   const chaosPending = ordinaryChaosDelivery === "legacy" && data?.chaos && chaosAccess
@@ -951,7 +957,7 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{(terraceRandomMatchEnabled||terraceNameDeedEnabled)&&<FarmTerraceTeamBenefits api={firstPurchaseApi.terraceTeamBenefits} randomEnabled={terraceRandomMatchEnabled} deedEnabled={terraceNameDeedEnabled} onCommitted={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 boardsEnabled={terraceBoardsEnabled} breakMedalsEnabled={terraceBreakMedalsEnabled} gonggongEnabled={terraceGonggongEnabled} talismanEnabled={terraceTalismanEnabled} autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined} onAutoPurchase={()=>void refresh(undefined,true)} eventEnabled={terraceEventEnabled} joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} commerce={{fruitShop:fruitShopEnabled&&firstPurchaseApi?back=><FarmFruitShopPanel transport={firstPurchaseApi.terraceFruitShopTransport} onClose={back}/>:undefined,treasureDisplay:treasureDisplayEnabled&&firstPurchaseApi?back=><FarmTreasureDisplayPanel transport={firstPurchaseApi.terraceTreasureTransport} onClose={back}/>:undefined}} terraceDoorLabel="隊名申請與建隊" mountainDataConnected={!!readMountainState} interiors={{...hallInteriors, ...(readMountainState ? {mountain: back=><Suspense fallback={hallLoading(back)}><MountainInterior onClose={back} readState={readMountainState} planting={firstPurchaseApi?.mountainPlant} onCommitted={()=>void refresh(undefined,true)}/></Suspense>} : {}), ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{(terraceRandomMatchEnabled||terraceNameDeedEnabled)&&<FarmTerraceTeamBenefits api={firstPurchaseApi.terraceTeamBenefits} randomEnabled={terraceRandomMatchEnabled} deedEnabled={terraceNameDeedEnabled} onCommitted={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 boardsEnabled={terraceBoardsEnabled} breakMedalsEnabled={terraceBreakMedalsEnabled} gonggongEnabled={terraceGonggongEnabled} talismanEnabled={terraceTalismanEnabled} autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined} onAutoPurchase={()=>void refresh(undefined,true)} eventEnabled={terraceEventEnabled} joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();

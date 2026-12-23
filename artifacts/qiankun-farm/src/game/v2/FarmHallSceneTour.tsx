@@ -7,6 +7,9 @@ const names = {heaven:"rank",merit:"merit",mountain:"mountain"} as const;
 export type FarmHallVisit = {entry:FarmExpansionEntry; source:HTMLButtonElement};
 type InteriorEntry=Exclude<FarmExpansionEntry,"terrace">;
 const doors:Record<InteriorEntry,string>={heaven:"天道榜冊",merit:"功德殿功能",mountain:"靈山六峰"};
+const commerceLabels={fruitShop:"仙果寶閣",treasureDisplay:"仙緣珍藏"} as const;
+type CommerceDoor=keyof typeof commerceLabels;
+export type FarmTerraceCommerceInteriors=Partial<Record<CommerceDoor,(back:()=>void)=>ReactNode>>;
 export type FarmHallInteriors=Partial<Record<FarmExpansionEntry,(onReturnToExterior:()=>void)=>ReactNode>>;
 
 function HallInterior({label,back,children}:{label:string;back:()=>void;children:ReactNode}) {
@@ -24,20 +27,25 @@ function HallInterior({label,back,children}:{label:string;back:()=>void;children
   </dialog>;
 }
 
-export function FarmHallSceneTour({visit,onReturn,interiors,terraceDoorLabel="建立隊伍",backRef}:{
-  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;terraceDoorLabel?:string;backRef?:{current:(()=>void | false)|null};
+export function FarmHallSceneTour({visit,onReturn,interiors,commerce,terraceDoorLabel="建立隊伍",mountainDataConnected=false,backRef}:{
+  visit:FarmHallVisit;onReturn:()=>void;interiors?:FarmHallInteriors;commerce?:FarmTerraceCommerceInteriors;terraceDoorLabel?:string;mountainDataConnected?:boolean;backRef?:{current:(()=>void | false)|null};
 }) {
   const [inside,setInside]=useState(false);
+  const [commerceDoor,setCommerceDoor]=useState<CommerceDoor|null>(null);
+  const commerceButtons=useRef<Partial<Record<CommerceDoor,HTMLButtonElement|null>>>({});
   const opening=useRef(false);
   const returning=useRef(false);
   const door=useRef<HTMLButtonElement>(null);
   const visitId=visit.entry;
   const mountain=visitId==="mountain";
-  const label=visitId!=="terrace"?doors[visitId]:(interiors?.terrace ? terraceDoorLabel : undefined);
-  const interior=interiors?.[visitId];
+  const primaryInterior=interiors?.[visitId];
+  const primaryLabel=visitId!=="terrace"?doors[visitId]:(primaryInterior ? terraceDoorLabel : undefined);
+  const selectedCommerce=visitId==="terrace" ? commerceDoor : null;
+  const label=selectedCommerce?commerceLabels[selectedCommerce]:primaryLabel;
+  const interior=selectedCommerce?commerce?.[selectedCommerce]:primaryInterior;
   const title=mountain?"靈山":expansionEntryNames[visitId];
   const stem=visitId==="terrace"?null:(import.meta.env.BASE_URL??"/")+"images/farm/halls/"+names[visitId];
-  const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"&&!interior?"farm-v2-terrace-entry-status":undefined;
+  const description=mountain?"farm-v2-mountain-guide":visitId==="terrace"&&!primaryInterior?"farm-v2-terrace-entry-status":undefined;
   const backToExterior = () => { opening.current=false; returning.current=true; setInside(false); };
   useEffect(() => {
     if (!backRef || !inside || !interior || !label) return;
@@ -52,10 +60,11 @@ export function FarmHallSceneTour({visit,onReturn,interiors,terraceDoorLabel="�
   return <Dialog open onOpenChange={open=>{if(!open)onReturn();}}>
     <DialogContent aria-describedby={description} className="farm-v2-hall-tour [&>button.absolute]:hidden" data-hall={visitId}
       onOpenAutoFocus={event=>{
-        if(returning.current&&door.current){
+        const trigger=selectedCommerce?commerceButtons.current[selectedCommerce]:door.current;
+        if(returning.current&&trigger){
           event.preventDefault();
           returning.current=false;
-          door.current.focus({preventScroll:true});
+          trigger.focus({preventScroll:true});
         }
       }}
       onCloseAutoFocus={event=>{
@@ -65,17 +74,21 @@ export function FarmHallSceneTour({visit,onReturn,interiors,terraceDoorLabel="�
       <div className="farm-v2-hall-tour-heading">
         <DialogTitle>{title}</DialogTitle>
         <div className="farm-v2-hall-tour-actions">
-          {interior&&<button type="button" aria-haspopup="dialog" ref={door}
-            onClick={()=>{opening.current=true;setInside(true);}}>{label}</button>}
+          {primaryInterior&&<button type="button" aria-haspopup="dialog" ref={door}
+            onClick={()=>{setCommerceDoor(null);opening.current=true;setInside(true);}}>{primaryLabel}</button>}
+          {visitId==="terrace"&&(Object.keys(commerceLabels) as CommerceDoor[]).map(key=>
+            commerce?.[key]&&<button type="button" aria-haspopup="dialog" key={key}
+              ref={node=>{commerceButtons.current[key]=node;}}
+              onClick={()=>{setCommerceDoor(key);opening.current=true;setInside(true);}}>{commerceLabels[key]}</button>)}
           <button type="button" onClick={onReturn}>返回福田</button>
         </div>
       </div>
       {mountain&&<div className="farm-v2-mountain-guide" id="farm-v2-mountain-guide">
-        <strong>目前可參觀靈山，種植尚未開放。</strong>
-        <p>開放後，同品種至少持有兩盆神級盆栽才可種植；種下後永久留在靈山，不能取回。</p>
+        <strong>{mountainDataConnected?"進入靈山六峰查看即時種植資格。":"目前可參觀靈山，種植尚未開放。"}</strong>
+        <p>{mountainDataConnected?"":"開放後，"}同品種至少持有兩盆神級盆栽才可種植；種下後永久留在靈山，不能取回。</p>
       </div>}
-      {visitId==="terrace"&&!interior&&<div className="farm-v2-mountain-guide" id="farm-v2-terrace-entry-status">
-        <strong>仙緣梯田尚未開放。</strong>
+      {visitId==="terrace"&&!primaryInterior&&<div className="farm-v2-mountain-guide" id="farm-v2-terrace-entry-status">
+        <strong>{commerce?.fruitShop||commerce?.treasureDisplay?"仙緣梯田組隊與開荒尚未開放。":"仙緣梯田尚未開放。"}</strong>
         <p>開放後，可與仙友組隊開荒、引水灌溉並收穫仙果。</p>
       </div>}
       {stem&&<picture>
