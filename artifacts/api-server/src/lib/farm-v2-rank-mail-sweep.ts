@@ -9,7 +9,8 @@ type Reader={execute(statement:SQL):Promise<{rows:Record<string,unknown>[]} >};
 export async function runFarmV2RankMailSweep(db:Reader,authorization?:string,env:Record<string,string|undefined>=process.env){
   const classic=env.FARM_V2_RANK_MAIL_ENABLED==="1";
   const terrace=env.FARM_V2_TERRACE_BREAK_RANK_MAIL_V1_ENABLED==="1";
-  if(!classic&&!terrace)return {status:404,body:{error:"FARM_V2_RANK_MAIL_DISABLED"}};
+  const craft=env.FARM_V2_TERRACE_CRAFT_RANK_MAIL_V1_ENABLED==="1";
+  if(!classic&&!terrace&&!craft)return {status:404,body:{error:"FARM_V2_RANK_MAIL_DISABLED"}};
   const secret=env.CRON_SECRET;
   const provided=Buffer.from(authorization?.match(/^Bearer ([^\s]{1,256})$/i)?.[1]??"");
   const expected=Buffer.from(secret??"");
@@ -17,14 +18,21 @@ export async function runFarmV2RankMailSweep(db:Reader,authorization?:string,env
     return {status:403,body:{error:"FARM_V2_RANK_MAIL_FORBIDDEN"}};
   const result=classic?(await db.execute(sql`select public.farm_v2_rank_mail_maintenance() as result`)).rows[0]?.result:undefined;
   if(classic&&(!result||typeof result!=="object"))throw new Error("FARM_V2_RANK_MAIL_UNAVAILABLE");
-  if(!terrace)return {status:200,body:result};
-  let terraceBreakMail:unknown;
-  try{
+  if(!terrace&&!craft)return {status:200,body:result};
+  let terraceBreakMail:unknown,terraceCraftMail:unknown;
+  if(terrace){try{
     terraceBreakMail=(await db.execute(sql`select public.farm_v2_break_rank_mail_maintenance_v1() as result`)).rows[0]?.result;
     if(!terraceBreakMail||typeof terraceBreakMail!=="object")throw Error("FARM_V2_TERRACE_RANK_MAIL_UNAVAILABLE");
   }catch{
-    if(!classic)return {status:503,body:{error:"FARM_V2_TERRACE_RANK_MAIL_UNAVAILABLE"}};
+    if(!classic&&!craft)return {status:503,body:{error:"FARM_V2_TERRACE_RANK_MAIL_UNAVAILABLE"}};
     terraceBreakMail={status:"unavailable"};
-  }
-  return {status:200,body:{...(result as object ?? {}),terraceBreakMail}};
+  }}
+  if(craft){try{
+    terraceCraftMail=(await db.execute(sql`select public.farm_v2_craft_rank_mail_maintenance_v1() as result`)).rows[0]?.result;
+    if(!terraceCraftMail||typeof terraceCraftMail!=="object")throw Error("FARM_V2_TERRACE_CRAFT_MAIL_UNAVAILABLE");
+  }catch{
+    if(!classic&&!terrace)return {status:503,body:{error:"FARM_V2_TERRACE_CRAFT_MAIL_UNAVAILABLE"}};
+    terraceCraftMail={status:"unavailable"};
+  }}
+  return {status:200,body:{...(result as object ?? {}),...(terrace?{terraceBreakMail}:{}),...(craft?{terraceCraftMail}:{})}};
 }
