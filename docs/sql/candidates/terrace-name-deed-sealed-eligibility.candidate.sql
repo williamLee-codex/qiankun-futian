@@ -29,7 +29,7 @@ BEGIN
  SELECT count(*)::int INTO n FROM farm_v2_terrace.name_deed_finalized_harmony_evidence_v1 e
  JOIN farm_v2_terrace.harmony_week_frozen_v1 f ON (f.week,f.sha256,f.finalized_at)=(e.week,e.settlement_sha,e.finalized_at)
  JOIN farm_v2_terrace.harmony_time_weeks_v1 w ON w.week=e.week
- JOIN farm_v2_terrace.board_source_epochs_v1 src ON src.week=e.week AND src.canonical_source_version='native-terrace-counters-v1'
+ JOIN farm_v2_terrace.board_source_epochs_v1 src ON src.week=e.week AND src.canonical_source_version='native-terrace-seat-marks-v1'
  WHERE (e.team_id,e.name_key,e.board)=(p_team,p_name_key,'harmony') AND e.week<p_week
   AND e.place BETWEEN 1 AND 3 AND f.cutoff=((f.week+7+time '05:00') AT TIME ZONE 'Asia/Taipei')
   AND f.finalized_at>=f.cutoff AND f.finalized_at<=p_at
