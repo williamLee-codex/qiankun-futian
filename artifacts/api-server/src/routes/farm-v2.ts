@@ -37,6 +37,7 @@ import { runFarmV2AuthorizedJson } from "../lib/farm-v2-authorized-json";
 import { measureFarmV2Stage, timeFarmV2Function } from "../lib/farm-v2-stage-timing";
 import { completeFarmV2Mutation } from "../lib/farm-v2-mutation-snapshot";
 import { db, pool } from "@workspace/db";
+import { mountFarmTerraceGridQuests, terraceBreakMedalSource } from "./farm-v2-terrace-grid-quests";
 import { createNativeTerraceBoardsRead } from "./farm-v2-native-terrace-boards";
 import { mountFarmTerraceChest } from "./farm-v2-terrace-chest";
 import { mountFarmTerraceFruitShop } from "./farm-v2-terrace-fruit-shop";
@@ -515,6 +516,7 @@ mountFarmV2Merit(router, {
 registerFarmV2RankReadRoutes(router, createFarmV2RankProductionRead(
   () => pool.connect(), async (query, values) => (await pool.query(query, [...values])).rows[0]?.result,
 ));
+mountFarmTerraceGridQuests(router, terraceBreakMedalSource((sql,values)=>pool.query(sql,values)));
 router.get("/farm/v2/terrace/grid/boards", createNativeTerraceBoardsRead(
   ()=>process.env.FARM_V2_TERRACE_NATIVE_BOARDS_ENABLED==="1",()=>process.env.FARM_V2_TERRACE_NATIVE_BOARDS_SHA256,
   (sql,values)=>pool.query(sql,values)));
