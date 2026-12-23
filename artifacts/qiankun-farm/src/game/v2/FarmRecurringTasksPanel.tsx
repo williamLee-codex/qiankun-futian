@@ -33,13 +33,14 @@ export function FarmTaskRewardArt({ item }: { item: FarmTaskRewardItem }) {
     alt="" width={30} height={30} draggable={false} />;
 }
 
-export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh, onReward, board }: {
+export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh, onReward, onInvalidate, board }: {
   board?:boolean;
   snapshot: FarmRecurringTaskSnapshot | null;
   claim: FarmRecurringTaskClaim;
   onSnapshot: (snapshot: FarmRecurringTaskSnapshot) => void;
   onRefresh: () => void;
   onReward?: () => Promise<unknown>;
+  onInvalidate?: () => void;
 }) {
   const [claiming, setClaiming] = useState(false);
   const running = useRef(false);
@@ -55,7 +56,7 @@ export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh
     try {
       const result = await claim("weekly", task, snapshot.weeklyKey);
       if (Array.isArray(result.weekly) && result.weekly.length) onSnapshot(result);
-      else onRefresh();
+      else {onInvalidate?.();onRefresh();}
       if (result.status === "claimed") {
         setNotice("獎勵已領取。");
         void onReward?.().catch(() => {});
@@ -65,6 +66,7 @@ export function FarmRecurringTasksPanel({ snapshot, claim, onSnapshot, onRefresh
       else if (result.status === "inventory_overflow") setNotice("獎勵未入庫，請先確認庫存容量。");
       else setNotice("目前無法領取這份獎勵。");
     } catch {
+      onInvalidate?.();
       setNotice("目前無法確認領取結果，請重新讀取任務。");
     } finally {
       running.current = false;

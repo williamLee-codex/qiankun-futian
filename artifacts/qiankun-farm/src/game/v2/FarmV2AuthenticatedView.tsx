@@ -37,6 +37,8 @@ import { FarmRecurringTasksPanel } from "./FarmRecurringTasksPanel";
 import { FarmRewardTasksDialog } from "./FarmRewardTasksDialog";
 import type { DailyActivitySnapshot } from "./dailyActivityTypes";
 import type { FarmRecurringTaskSnapshot } from "./recurringTaskTypes";
+import { farmTaskPeriods,hasDailyTaskReward,hasWeeklyTaskReward,validDailyTaskSnapshot,validWeeklyTaskSnapshot } from "./farmTaskRewardStatus";
+import { useTaskSnapshotRead } from "./useTaskSnapshotRead";
 import { FarmBackgroundImageWarmup } from "./FarmBackgroundImageWarmup";
 import { FarmSceneInteractionLayer } from "./FarmSceneInteractionLayer";
 import { workshopState } from "./workshopRuntime";
@@ -272,52 +274,47 @@ export function FarmV2AuthenticatedView(props: {
   const [panelTab, setPanelTab] = useState("盆栽");
   const dailyActivityTarget = useRef<HTMLButtonElement>(null);
   const [activityNotice, setActivityNotice] = useState("");
-  const [taskSnapshot, setTaskSnapshot] = useState<FarmRecurringTaskSnapshot | null>(null);
-  const taskReadSequence = useRef(0);
-  const refreshTasks = useCallback(async () => {
-    const sequence = ++taskReadSequence.current;
-    try {
-      const snapshot = await readRecurringTasks();
-      if (sequence === taskReadSequence.current) setTaskSnapshot(snapshot);
-    } catch { /* Preserve the previous badge if a refresh fails. */ }
-  }, [readRecurringTasks]);
+  const {snapshot:taskSnapshot,publish:publishTaskSnapshot,invalidate:invalidateTasks,refresh:readTaskAuthority}=useTaskSnapshotRead<FarmRecurringTaskSnapshot>(readRecurringTasks,validWeeklyTaskSnapshot);
+  const {snapshot:dailySnapshot,publish:publishDailyBadge,invalidate:invalidateDaily,refresh:readDailyAuthority,revision:dailyRevision,publishIfCurrent:publishInspection}=useTaskSnapshotRead<DailyActivitySnapshot>(readDailyActivity,validDailyTaskSnapshot);
+  const refreshTasks = useCallback(async () => {try{await readTaskAuthority();}catch{/* Unknown never lights. */}},[readTaskAuthority]);
+  const refreshDailyBadge = useCallback(async () => {try{await readDailyAuthority();}catch{/* Unknown never lights. */}},[readDailyAuthority]);
   const canReadRecurring = typeof readRecurringTasks === "function";
   const weeklyOpen = taskSnapshot?.weeklyClaimOpen ?? (taskSnapshot?.weeklyLegacy === false);
-  const [dailyBadge, setDailyBadge] = useState(false);
-  const dailyReadSequence = useRef(0);
-  const publishDailyBadge = useCallback((snapshot: DailyActivitySnapshot) => {
-    ++dailyReadSequence.current;
-    setDailyBadge(snapshot.milestones.some(reward => reward.eligible && !reward.claimed));
-  }, []);
-  const refreshDailyBadge = useCallback(async () => {
-    if (typeof readDailyActivity !== "function") return;
-    const sequence = ++dailyReadSequence.current;
-    try {
-      const snapshot = await readDailyActivity();
-      if (sequence === dailyReadSequence.current && snapshot.status === "ready") publishDailyBadge(snapshot);
-    } catch { /* Preserve the last verified badge. */ }
-  }, [publishDailyBadge, readDailyActivity]);
+  const periods=useRef(farmTaskPeriods());
+  const previousTaskData=useRef<typeof data>(null);
+  const syncRewardTasks=useCallback(()=>{
+    const current=farmTaskPeriods();
+    if(current.day!==periods.current.day)invalidateDaily();
+    if(current.week!==periods.current.week)invalidateTasks();
+    periods.current=current;
+    if(document.visibilityState!=="visible")return;
+    if(canReadRecurring)void refreshTasks();
+    if(typeof readDailyActivity==="function")void refreshDailyBadge();
+  },[invalidateDaily,invalidateTasks,canReadRecurring,refreshTasks,refreshDailyBadge,readDailyActivity]);
   useEffect(() => {
-    if (!data) return;
-    const sync = () => {
-      if (document.visibilityState !== "visible") return;
-      if (canReadRecurring) void refreshTasks();
-      void refreshDailyBadge();
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("focus", sync);
-    const timer = window.setInterval(sync, 120_000);
+    if(!data){previousTaskData.current=null;invalidateDaily();invalidateTasks();return;}
+    // All confirmed scene refreshes, including automatic farmer settlement,
+    // must observe a result newer than a previously started task read.
+    if(previousTaskData.current!==data){previousTaskData.current=data;invalidateDaily();invalidateTasks();}
+    syncRewardTasks();
+  },[data,invalidateDaily,invalidateTasks,syncRewardTasks]);
+  useEffect(() => {
+    if(!data)return;
+    let cutover:number;
+    const schedule=()=>{cutover=window.setTimeout(()=>{syncRewardTasks();schedule();},Math.max(1,farmTaskPeriods().nextCutover-Date.now()+25));};
+    schedule();
+    document.addEventListener("visibilitychange", syncRewardTasks);
+    window.addEventListener("focus", syncRewardTasks);
+    const timer = window.setInterval(syncRewardTasks, 120_000);
     return () => {
+      window.clearTimeout(cutover);
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", syncRewardTasks);
+      window.removeEventListener("focus", syncRewardTasks);
     };
-  }, [data, refreshTasks, refreshDailyBadge, canReadRecurring]);
-  const publishTaskSnapshot = (snapshot: FarmRecurringTaskSnapshot) => {
-    ++taskReadSequence.current;
-    setTaskSnapshot(snapshot);
-  };
+  }, [!!data,syncRewardTasks]);
+  const dailyBadge=hasDailyTaskReward(dailySnapshot);
+  const weeklyBadge=hasWeeklyTaskReward(taskSnapshot);
   const [focusedPetId, setFocusedPetId] = useState<string | null>(null);
   function openPanel(tab: string, petId: string | null = null, upgradeItem?: PlanterUpgradeItem) {
     setUpgradeEntry(upgradeItem);
@@ -328,7 +325,11 @@ export function FarmV2AuthenticatedView(props: {
     setPanelOpen(true);
     const inspection = tab === "福田倉庫" ? "warehouse" : tab === "靈寵" ? "pet" : null;
     if (inspection && inspectDailyActivity) {
-      void inspectDailyActivity(inspection).then(result => { if (result.status === "ready") publishDailyBadge(result); setActivityNotice(result.status === "ready" ? "" : "尚未符合這項活躍任務條件"); }, () => setActivityNotice("每日活躍紀錄未更新，請重新開啟視窗重試"));
+      const revision=dailyRevision();
+      void inspectDailyActivity(inspection).then(result => {
+        if(result.status === "ready"&&!publishInspection(result,revision)){invalidateDaily(false);void refreshDailyBadge();}
+        setActivityNotice(result.status === "ready" ? "" : "尚未符合這項活躍任務條件");
+      }, () => setActivityNotice("每日活躍紀錄未更新，請重新開啟視窗重試"));
     }
   }
   const [panelOpen, setPanelOpen] = useState(false);
@@ -952,7 +953,7 @@ export function FarmV2AuthenticatedView(props: {
           aria-label="福田任務" title="福田任務" disabled={busy||loading} onClick={()=>openPanel("福田任務")}>
           <img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/reward-tasks-icon.webp`} alt="" draggable={false} />
           <span className="farm-tool-caption farm-task-launcher-caption" aria-hidden="true">福田任務</span>
-          {(dailyBadge || (weeklyOpen && taskSnapshot?.hasUnclaimed)) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
+          {(dailyBadge || weeklyBadge) && <span className="farm-recurring-dot" role="img" aria-label="有任務獎勵可領取" />}
         </button>
       </div>
       </FarmHudLayer>
@@ -1100,9 +1101,9 @@ export function FarmV2AuthenticatedView(props: {
       </Dialog>
       <FarmRewardTasksDialog open={panelOpen && panelTab === "福田任務"} onOpenChange={setPanelOpen} onFriends={() => openPanel("好友")}
         onCloseAutoFocus={event => { event.preventDefault(); dailyActivityTarget.current?.focus({preventScroll:true}); }}>
-        <FarmDailyActivityPanel board read={readDailyActivity} claim={claimDailyActivity} onReward={refresh} onSnapshot={publishDailyBadge} />
+        <FarmDailyActivityPanel board controlledSnapshot={dailySnapshot} read={readDailyAuthority} claim={claimDailyActivity} onReward={refresh} onSnapshot={publishDailyBadge} onInvalidate={invalidateDaily} />
         <FarmRecurringTasksPanel board snapshot={taskSnapshot} claim={claimRecurringTask} onSnapshot={publishTaskSnapshot}
-          onRefresh={() => void refreshTasks()} onReward={refresh} />
+          onRefresh={() => void refreshTasks()} onInvalidate={invalidateTasks} onReward={refresh} />
       </FarmRewardTasksDialog>
       {panelOpen&&panelTab==="好友"&&firstPurchaseApi&&<Suspense fallback={<p role="status">開啟仙緣閣中…</p>}>
         <FriendsReleasedEntry viewerMetrics={friendsRosterViewerMetrics(data.warehouse,data.fieldBonusSources,Date.now())} load={firstPurchaseApi.readFriends} loadStatus={firstPurchaseApi.readFriendsStatus} visit={firstPurchaseApi.visitCave} batch={firstPurchaseApi.releasedFriendBatch} refreshAssets={()=>refresh(undefined,true)}
