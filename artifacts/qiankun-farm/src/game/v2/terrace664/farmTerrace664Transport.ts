@@ -38,6 +38,7 @@ export function terrace664Transport(
   pendingTeamCreate?: () => TerracePendingTeamCreate | undefined,
   pendingEvent?: () => Promise<TerraceEventIntent|null>,
   pendingTalisman?: () => Promise<TerraceTalismanIntent|null>,
+  pendingGonggong?: () => Promise<Scope|null>,
 ): TerraceTransport {
   // One client instance is bound to its authenticated Farm session. Keep an
   // ambiguous command separate from every other team/week/layer/target.
@@ -86,6 +87,8 @@ export function terrace664Transport(
     pendingEvent,
     talismanPanel:()=>request(`${TERRACE_664_BASE}/talisman`,"GET"),
     pendingTalisman,
+    gonggongPanel:()=>request(`${TERRACE_664_BASE}/gonggong`,"GET"),
+    pendingGonggong,
     join: ({ requestId, scope, teamId }) => {
       const id=(teamId??scope?.teamId)?.toLowerCase();
       if(!id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return Promise.reject(new Error("FARM_TERRACE_SCOPE_REQUIRED"));

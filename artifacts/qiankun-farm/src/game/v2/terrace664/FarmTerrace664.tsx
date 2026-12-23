@@ -19,17 +19,18 @@ import type {
   TerraceEventIntent,
   TerraceEventOutcome,
   TerraceSnapshot,
+  TerraceGonggongPanel,TerraceMutationScope,
   TerraceTalismanPanel, TerraceTalismanIntent,
   TerraceTransport,
 } from "./terrace664Transport";
-import { parseTerraceTalismanPanel,parseTerraceTalismanReceipt,parseTerraceEventOutcome, parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
+import { parseGonggongPanel,parseNativeGonggongReceipt,parseTerraceTalismanPanel,parseTerraceTalismanReceipt,parseTerraceEventOutcome, parseBoards, parseDamageOutcome, parseGonggongOutcome, parseQuests, parseStrikeOutcome, parseTerraceSnapshot } from "./terrace664Transport";
 
 export type FarmTerrace664Props = {
   transport: TerraceTransport;
   /** 桌機母圖；手機沿用同一批格位轉置。 */
   assetBase: string;
   /** Isolated preview badge; production never sets this. */
-  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
+  preview?: boolean; manualOnly?: boolean; joinEnabled?: boolean; eventEnabled?: boolean; talismanEnabled?:boolean; gonggongEnabled?:boolean; autoHuntApi?: AutoHuntApi; onAutoPurchase?:()=>void;
 };
 
 type Tab = "map" | "boards" | "quests";
@@ -52,7 +53,7 @@ const STATUS_TEXT: Record<string, string> = {
   unconfirmed: "暫時無法確認結果，請重試。",
 };
 
-export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
+export function FarmTerrace664({ transport, assetBase, preview = false, manualOnly: configuredManualOnly = false, joinEnabled = false, eventEnabled = false,talismanEnabled=false,gonggongEnabled=false, autoHuntApi,onAutoPurchase }: FarmTerrace664Props) {
   const [snapshot, setSnapshot] = useState<TerraceSnapshot | null>(null);
   const manualOnly = configuredManualOnly || snapshot?.basicOnly === true;
   const [boards, setBoards] = useState<TerraceBoardsSnapshot | null>(null);
@@ -95,6 +96,27 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     return()=>{live=false;};
   },[talismanEnabled,transport]);
   useEffect(()=>{if(snapshot?.teamId&&snapshot.layer<=12)void loadPanel();else setPanel(null);},[snapshot,loadPanel]);
+  const [stone,setStone]=useState<TerraceGonggongPanel|null>(null);
+  const [stonePending,setStonePending]=useState<TerraceMutationScope|null>(null);
+  const [stoneReady,setStoneReady]=useState(false);
+  const [stoneReadFailed,setStoneReadFailed]=useState(false);
+  const stoneScopeMatches=Boolean(stone&&snapshot?.teamId===stone.teamId&&snapshot.week===stone.week);
+  useEffect(()=>{
+    let active=true;
+    setStoneReady(false);setStonePending(null);
+    if(gonggongEnabled&&transport.pendingGonggong)void transport.pendingGonggong().then(scope=>{
+      if(active){setStonePending(scope);setStoneReady(true);}
+    }).catch(()=>{if(active)setStoneReadFailed(true);});
+    return()=>{active=false;};
+  },[gonggongEnabled,transport]);
+  useEffect(()=>{
+    let active=true;
+    setStone(null);setStoneReadFailed(false);
+    if(gonggongEnabled&&snapshot?.teamId&&transport.gonggongPanel)void transport.gonggongPanel().then(result=>{
+      if(active)setStone(parseGonggongPanel(result));
+    }).catch(()=>{if(active)setStoneReadFailed(true);});
+    return()=>{active=false;};
+  },[gonggongEnabled,snapshot,transport]);
   const [armed, setArmed] = useState<"T04" | null>(null);
   useEffect(()=>{setArmed(null);},[snapshot?.teamId,snapshot?.week,snapshot?.layer,talismanEnabled]);
   const [mobile,setMobile]=useState(()=>typeof window!=="undefined"&&typeof window.matchMedia==="function"&&!window.matchMedia("(min-width: 768px)").matches);
@@ -212,6 +234,16 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     await read();
   });
 
+  const commitStone=()=>run(async()=>{
+    if(!gonggongEnabled||!stoneReady)return;
+    const scope=stonePending??(stoneScopeMatches&&stone?.open&&stone.remaining>0?{teamId:stone.teamId,week:stone.week,layer:13}:null);
+    if(!scope)return;
+    setStonePending(scope);
+    const result=parseNativeGonggongReceipt(await transport.gonggong({requestId:crypto.randomUUID(),scope}));
+    setStonePending(null);setStone(null);
+    setMessage(result.status==="ok"?`共工神石：破障 ${result.damage}、印記 +${result.marks}`:STATUS_TEXT[result.status]??"共工神石暫不可敲擊");
+    await read();
+  });
   const gonggong = () => run(async () => {
     const outcome = parseGonggongOutcome(await transport.gonggong({ requestId: crypto.randomUUID() }));
     setMessage(outcome.status === "ok" ? `共工神石：破障 ${outcome.damage}，印記 +${outcome.marks}` : STATUS_TEXT[outcome.status] ?? "共工神石未開啟");
@@ -295,9 +327,15 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
         {preview&&<button type="button" onClick={() => void auto()} disabled={busy || !snapshot}>自動開荒</button>}
         <button type="button" onClick={() => setArmed(armed === "T04" ? null : "T04")} disabled={busy || !snapshot} aria-pressed={armed === "T04"}>破岩符</button>
         <button type="button" onClick={() => void quake()} disabled={busy || !snapshot}>震山符</button>
-        <button type="button" onClick={() => void gonggong()} disabled={busy || !snapshot?.buzhouOpen}>共工神石</button>
+        {!gonggongEnabled && <button type="button" onClick={() => void gonggong()} disabled={busy || !snapshot?.buzhouOpen}>共工神石</button>}
       </div>}
 
+      {gonggongEnabled&&transport.gonggongPanel&&<section className="terrace664__actions" aria-label="共工神石">
+        <h4>共工神石</h4>
+        {stonePending?<button type="button" disabled={busy||!stoneReady} onClick={()=>void commitStone()}>確認共工神石未結清交易</button>:
+          <>{stoneScopeMatches?<p role="status">{stone?.open?`今日神石剩餘 ${stone.remaining} 次`:"尚未開放共工神石"}</p>:<p role="status">{stoneReadFailed?"暫時無法取得共工神石狀態":"共工神石狀態尚未載入"}</p>}
+          <button type="button" disabled={busy||!stoneReady||!stoneScopeMatches||!stone?.open||stone.remaining===0} onClick={()=>void commitStone()}>敲擊共工神石</button></>}
+      </section>}
       <p className="terrace664__quota">
         {snapshot ? `今日敲擊：印記 ${snapshot.quota.stampRemaining}・協力 ${snapshot.quota.assistRemaining}・合計 ${snapshot.quota.remaining}` : ""}
       </p>

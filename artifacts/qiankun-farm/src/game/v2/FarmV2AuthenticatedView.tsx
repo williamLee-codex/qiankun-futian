@@ -148,6 +148,7 @@ export function FarmV2AuthenticatedView(props: {
   const [teamNameApplication,setTeamNameApplication]=useState(false);
   const [manualGridEnabled,setManualGridEnabled]=useState(false);
   const [teamJoinEnabled,setTeamJoinEnabled]=useState(false);
+  const [terraceGonggongEnabled,setTerraceGonggongEnabled]=useState(false);
   const [terraceTalismanEnabled,setTerraceTalismanEnabled]=useState(false);
   const [terraceEventEnabled,setTerraceEventEnabled]=useState(false);
   const [terraceChestEnabled,setTerraceChestEnabled]=useState(false);
@@ -161,12 +162,12 @@ export function FarmV2AuthenticatedView(props: {
     setOrdinaryTeamCreate(false);
     setManualGridEnabled(false);
     setTeamJoinEnabled(false);
-    setTerraceEventEnabled(false);setTerraceTalismanEnabled(false);
+    setTerraceEventEnabled(false);setTerraceTalismanEnabled(false);setTerraceGonggongEnabled(false);
     setTerraceChestEnabled(false);
     setTerraceAutoHuntEnabled(false);
     setTeamNameApplication(false);
     if (firstPurchaseApi && canReadHall) void firstPurchaseApi.readHallCapabilities().then(flags => {
-      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTerraceTalismanEnabled(flags.talismanLive === true); setTerraceChestEnabled(flags.chestLive === true); setTerraceAutoHuntEnabled(flags.autoHuntLive === true); setTeamNameApplication(flags.teamNameApplication === true); }
+      if (active) { setMeritEnabled(flags.merit === true); setRankReadEnabled(flags.rankRead === true); setOrdinaryTeamCreate(flags.teamCreate === true); setManualGridEnabled(flags.manualGrid === true); setTeamJoinEnabled(flags.teamJoin === true); setTerraceEventEnabled(flags.eventLive === true); setTerraceTalismanEnabled(flags.talismanLive === true);setTerraceGonggongEnabled(flags.gonggongLive===true); setTerraceChestEnabled(flags.chestLive === true); setTerraceAutoHuntEnabled(flags.autoHuntLive === true); setTeamNameApplication(flags.teamNameApplication === true); }
     }, () => undefined);
     return () => { active = false; };
   }, [firstPurchaseApi, canReadHall]);
@@ -946,7 +947,7 @@ export function FarmV2AuthenticatedView(props: {
       </FarmHudLayer>
       </div>
       {friendRetries}
-      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 talismanEnabled={terraceTalismanEnabled} autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined} onAutoPurchase={()=>void refresh(undefined,true)} eventEnabled={terraceEventEnabled} joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
+      {hallVisit && <FarmHallSceneTour key={hallVisit.entry} visit={hallVisit} terraceDoorLabel="隊名申請與建隊" interiors={{...hallInteriors, ...((teamNameApplication || manualGridEnabled) && firstPurchaseApi ? {terrace: () => <>{teamNameApplication && <FarmTeamNameApplicationInterior api={firstPurchaseApi.terraceTeamNameApplication} createApi={ordinaryTeamCreate?firstPurchaseApi.terraceTeamCreate:undefined} onCreated={()=>{setManualGridVersion(v=>v+1);void refresh(undefined,true);}}/>}{manualGridEnabled && <FarmTerrace664 gonggongEnabled={terraceGonggongEnabled} talismanEnabled={terraceTalismanEnabled} autoHuntApi={terraceAutoHuntEnabled?firstPurchaseApi.terraceAutoHunt:undefined} onAutoPurchase={()=>void refresh(undefined,true)} eventEnabled={terraceEventEnabled} joinEnabled={teamJoinEnabled} key={manualGridVersion} manualOnly transport={firstPurchaseApi.terraceManualGrid} assetBase={import.meta.env.BASE_URL}/>}</>} : {}), ...(meritTransport ? {merit: (back: () => void) => <Suspense fallback={hallLoading(back)}><MeritInterior embeddedInDialog onClose={back} transport={meritTransport} {...(liveRank ? {rankTransport:liveRank} : {})} onDonationCommitted={()=>{
         // The verified receipt has settled. Reload canonical Farm assets (including the HUD wallet read)
         // and reuse the shell's same-origin wallet refresh message; never repeat the donation.
         void refresh();

@@ -148,7 +148,10 @@ export type TerracePendingTeamCreate = { requestId: string; name: string; badge:
 export type TerraceTalismanIntent = { scope: TerraceMutationScope; id: TalismanCode; slot?: number | null };
 export type TerraceTalismanPanel = TerraceMutationScope & { bag: Partial<Record<TalismanCode,number>>; effects: TerraceEffect[] };
 
+export type TerraceGonggongPanel=TerraceMutationScope & {open:boolean;remaining:number};
 export type TerraceTransport = {
+  gonggongPanel?():Promise<unknown>;
+  pendingGonggong?():Promise<TerraceMutationScope|null>;
   talismanPanel?():Promise<unknown>;
   pendingTalisman?():Promise<TerraceTalismanIntent|null>;
   read(): Promise<unknown>;
@@ -412,6 +415,29 @@ export function parseDamageOutcome(value: unknown): TerraceDamageOutcome {
     }),
     marks: count(source.marks),
   };
+}
+
+export function parseGonggongScope(value:unknown):TerraceMutationScope {
+ const raw=object(value);
+ const scope=parseTerraceEventIntent({ambient:"ambient-01",scope:raw}).scope;
+ if(scope.layer!==13)throw Error("INVALID_GONGGONG_SCOPE");
+ return scope;
+}
+export function parseGonggongPanel(value:unknown):TerraceGonggongPanel{
+ const raw=object(value);
+ if(raw.status!=="ok"||typeof raw.open!=="boolean")throw Error("GONGGONG_PANEL_UNAVAILABLE");
+ const scope=parseGonggongScope({teamId:raw.teamId,week:raw.week,layer:raw.layer});
+ const remaining=count(raw.remaining);
+ if(remaining>3)throw Error("INVALID_GONGGONG_QUOTA");
+ return {...scope,open:raw.open,remaining};
+}
+export function parseNativeGonggongReceipt(value:unknown):TerraceGonggongOutcome{
+ const raw=object(value);
+ const outcome=parseGonggongOutcome(raw);
+ if(outcome.status==="unconfirmed" ||
+    (outcome.status==="ok"&&(outcome.damage<30||outcome.damage>314||outcome.marks<1||outcome.marks>5)))
+    throw Error("GONGGONG_RECEIPT_UNCONFIRMED");
+ return outcome;
 }
 
 export function parseGonggongOutcome(value: unknown): TerraceGonggongOutcome {

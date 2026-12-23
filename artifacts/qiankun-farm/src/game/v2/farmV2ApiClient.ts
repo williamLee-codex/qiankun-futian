@@ -3,8 +3,8 @@ import {validChestCommand,validChestReceipt,type FarmTerraceChestCommand} from "
 const CHEST_PATH="farm/v2/terrace/chests";
 import { journalReleasedFriendBatch, makeReleasedFriendBatchTransport } from "./farmReleasedFriendBatchTransport";
 import { terrace664Transport, terrace664TerminalReceipt, TERRACE_664_EVENT_PATH } from "./terrace664/farmTerrace664Transport.ts";
-import { parseTerraceEventIntent, parseTerraceEventOutcome, parseTerraceTalismanIntent, parseTerraceTalismanReceipt } from "./terrace664/terrace664Transport.ts";
-import type { TerraceEventIntent, TerraceTalismanIntent } from "./terrace664/terrace664Transport.ts";
+import { parseGonggongScope,parseNativeGonggongReceipt,parseTerraceEventIntent, parseTerraceEventOutcome, parseTerraceTalismanIntent, parseTerraceTalismanReceipt } from "./terrace664/terrace664Transport.ts";
+import type { TerraceEventIntent, TerraceTalismanIntent,TerraceMutationScope } from "./terrace664/terrace664Transport.ts";
 import { recoverFarmConnection } from "./farmConnectionRecovery.ts";
 import {interpretCreateResult,isTeamCreateDefiniteConflict} from "./terrace664/teamCreateOutcome.ts";
 import {reviewBadge,reviewTeamName} from "./terrace664/teamNameReview.ts";
@@ -354,10 +354,17 @@ export function createFarmV2Api(input: {
     const autoMutation=method==="POST" && [AUTO_PURCHASE,AUTO_TOGGLE].includes(path);
     const chest = method==="POST" && path===CHEST_PATH;
     const terraceTalisman = method==="POST" && (path==="farm/v2/terrace/grid/talisman" || path==="farm/v2/terrace/grid/talisman/damage");
-    const terraceBody = (terraceTap || terraceEvent || terraceTalisman) && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
+    const terraceGonggong=method==="POST" && path==="farm/v2/terrace/grid/gonggong";
+    const terraceBody = (terraceTap || terraceEvent || terraceTalisman || terraceGonggong) && body && typeof body==="object" && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([key])=>key!=="requestId")) : body;
     const operation = upgradeBody?.itemId==="mystic_upgrade"
       ? JSON.stringify(["farm/v2/consumables/mystic-pot",{potId:upgradeBody.potId}])
       : JSON.stringify([path.replace(/\?snapshot=1$/, ""), terraceBody]);
+    if(terraceGonggong){
+      const command=terraceBody as {scope:unknown};
+      if(!command||Object.keys(command).length!==1)throw Error("INVALID_GONGGONG_COMMAND");
+      parseGonggongScope(command.scope);
+      for(const key of pendingRequests.keys())if(JSON.parse(key)[0]===path&&key!==operation)throw Error("FARM_GONGGONG_PENDING");
+    }
     const talismanIntent=terraceTalisman?parseTerraceTalismanIntent(terraceBody):null;
     if(talismanIntent) {
       for(const pendingKey of pendingRequests.keys()){
@@ -398,7 +405,7 @@ export function createFarmV2Api(input: {
     const donation = path === "farm/v2/merit" && (body as { kind?: string } | undefined)?.kind === "donateMerit"
       ? body as { kind: "donateMerit"; amount: number } : undefined;
     const requestBody = autoMutation && requestId ? {...(body as object),requestId} : voucherGrade && requestId
-      ? { requestId } : donation && requestId ? { ...donation, requestId } : (terraceTap || terraceEvent || terraceTalisman) && requestId ? {...(terraceBody as object),requestId} : chest && requestId ? {...(body as object),id:requestId} : body;
+      ? { requestId } : donation && requestId ? { ...donation, requestId } : (terraceTap || terraceEvent || terraceTalisman || terraceGonggong) && requestId ? {...(terraceBody as object),requestId} : chest && requestId ? {...(body as object),id:requestId} : body;
     if (requestId) pendingRequests.set(operation, requestId);
     savePendingRequests();
     for (let attempt = 0; ; attempt++) {
@@ -442,7 +449,16 @@ export function createFarmV2Api(input: {
             pendingRequests.delete(operation);savePendingRequests();return result as T;
           }
         }
+        if(terraceGonggong && response.status===409){
+          const refusal=await response.clone().json().catch(()=>null);
+          if(refusal?.status==="closed"||refusal?.status==="daily_limit"){
+            const result={status:refusal.status};
+            parseNativeGonggongReceipt(result);
+            pendingRequests.delete(operation);savePendingRequests();return result as T;
+          }
+        }
         const result = await decode<T>(response);
+        if(terraceGonggong)parseNativeGonggongReceipt(result);
         if(talismanIntent) parseTerraceTalismanReceipt(result,talismanIntent);
         if(autoMutation)parseAutoReceipt(result,path,requestId!,path===AUTO_TOGGLE?parseAutoToggle(body):undefined);
         if (terraceEvent) parseTerraceEventOutcome(result);
@@ -491,7 +507,7 @@ export function createFarmV2Api(input: {
           (error instanceof FarmV2ApiError &&
             [502, 503, 504].includes(error.status));
         if (
-          !autoMutation && !terraceTalisman && error instanceof FarmV2ApiError &&
+          !autoMutation && !terraceTalisman && !terraceGonggong && error instanceof FarmV2ApiError &&
           error.status < 500 &&
           ![401, 403].includes(error.status) &&
           // A 409 may describe an unresolved primary or compensation, rather
@@ -519,6 +535,15 @@ export function createFarmV2Api(input: {
     }
   }
 
+  async function pendingTerraceGonggong():Promise<TerraceMutationScope|null>{
+    await session();
+    const entries=[...pendingRequests.keys()].flatMap(key=>{
+      const [path,body]=JSON.parse(key) as [string,{scope:unknown}];
+      return path==="farm/v2/terrace/grid/gonggong"?[parseGonggongScope(body.scope)]:[];
+    });
+    if(entries.length>1)throw Error("FARM_GONGGONG_PENDING_CONFLICT");
+    return entries[0]??null;
+  }
   async function pendingTerraceTalisman():Promise<TerraceTalismanIntent|null>{
     await session();
     const entries=[...pendingRequests.keys()].flatMap(key=>{
@@ -578,10 +603,10 @@ export function createFarmV2Api(input: {
       read:async()=>{if(normalizedApiBase.origin!==browserOrigin)throw Error("FARM_CHEST_SAME_ORIGIN_REQUIRED");return request<unknown>(CHEST_PATH,"GET");},
       open:async(c:FarmTerraceChestCommand)=>{if(!validChestCommand(c))throw Error("FARM_CHEST_INPUT");const prior=await pendingChest();if(prior && (prior.id!==c.id || prior.tier!==c.tier || prior.mode!==c.mode))throw Error("FARM_CHEST_PENDING");return request<unknown>(CHEST_PATH,"POST",{tier:c.tier,mode:c.mode},false,c.id);},
     },
-    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join",TERRACE_664_EVENT_PATH,"farm/v2/terrace/grid/talisman","farm/v2/terrace/grid/talisman/damage"].includes(path) ? undefined : requestId), () => crypto.randomUUID(), undefined, pendingTerraceEvent,pendingTerraceTalisman),
+    terraceManualGrid: terrace664Transport((path,method,body,requestId) => request<unknown>(path,method,body,false,["farm/v2/terrace/grid/tap","farm/v2/terrace/team/join",TERRACE_664_EVENT_PATH,"farm/v2/terrace/grid/talisman","farm/v2/terrace/grid/talisman/damage","farm/v2/terrace/grid/gonggong"].includes(path) ? undefined : requestId), () => crypto.randomUUID(), undefined, pendingTerraceEvent,pendingTerraceTalisman,pendingTerraceGonggong),
     readHallCapabilities: async () => {
-      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean;chestLive?:boolean;autoHuntLive?:boolean;talismanLive?:boolean}}>("farm/v2/capabilities","GET");
-      return {...flags, talismanLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.talismanLive===true, autoHuntLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.autoHuntLive===true, chestLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.chestLive===true, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
+      const flags=await request<{merit?:boolean;rankRead?:boolean;terrace?:{teamCreate?:boolean;teamNameApplication?:boolean;manualGrid?:boolean;teamJoin?:boolean;eventLive?:boolean;chestLive?:boolean;autoHuntLive?:boolean;talismanLive?:boolean;gonggongLive?:boolean}}>("farm/v2/capabilities","GET");
+      return {...flags, gonggongLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.gonggongLive===true, talismanLive:normalizedApiBase.origin===browserOrigin&&flags.terrace?.talismanLive===true, autoHuntLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.autoHuntLive===true, chestLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.chestLive===true, eventLive:normalizedApiBase.origin===browserOrigin && flags.terrace?.eventLive===true, manualGrid: normalizedApiBase.origin === browserOrigin && flags.terrace?.manualGrid === true, teamCreate: normalizedApiBase.origin === browserOrigin && flags.terrace?.teamCreate === true, teamNameApplication:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamNameApplication===true, teamJoin:normalizedApiBase.origin===browserOrigin&&flags.terrace?.teamJoin===true};
     },
 
     terraceTeamNameApplication: {
