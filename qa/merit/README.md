@@ -1,0 +1,9 @@
+# Canonical merit ledger repair (candidate only)
+
+The isolated PostgreSQL/PGlite test reuses the earlier audited mail fixture and migration in C:/Users/willi/farm-merit-production-narrow-20261220/qa plus the supplemental exact production definitions captured in canonical-ledger-qa-baseline.sql. It uses synthetic local actor UUIDs only, with real local bank, receipt, plant/workshop, and reward queue writes. Native freshness/identity tables are part of the fixture, not evidence of a real player sign-in. No production data mutation or re-award is included in the candidate.
+
+Expected test: 600 legacy donation and 1000 native mountain = 1600, three chronological entries, monthly 600, permanent aura 24; new donation 1400 reaches only realm4, exact replay, bank debit once; new native plant gives total 4000 and aura48 while native subtotal stays2000; injected queue insert failure fully rolls back debit/donation. Runtime-only public read/quote are exercised under farm_v2_runtime. Current production original three donation rows all match their bank debits; one native planted receipt; zero legacy mountain or native donation entries. Unknown overlapping historical sources fail closed.
+
+Run from the repository root: node qa/merit/canonical-ledger-isolated-test.cjs. The narrow bundle patch must be run only against a copy of the attested current Farm API bundle with the three expected markers: python qa/merit/patch-formal-api.py PATH_TO_COPIED_INDEX_MJS; then node --check the same file. No ranking functions or maintenance are changed here.
+
+Rollback restores the captured exact previous functions and removes only the newly added public read/quote wrappers once the prior API is restored. It leaves the private helper intact because ranking may have an independent dependency. Historical receipts and rewards stay unchanged. Production migration/activation requires approval and final real-player verification.

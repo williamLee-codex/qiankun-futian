@@ -26,9 +26,6 @@ const furnishingRows=[
  {id:"GD06",name:"七彩無極聖蓮",level:15},
 ].map(item=>({...item,art:furnishingAssets["./merit-furnishings/"+item.id+".webp"]}));
 const toMedal=(level:number)=>medals["./merit-medals/"+String(level).padStart(2,"0")+".webp"];
-// Display-only original authority: farm_v2_rank.merit_donation_units(numeric),
-// read from the formal database. Actual donation gain comes exclusively from quote.
-const donationTiers=[{from:0,to:1000,rate:10},{from:1000,to:5000,rate:5},{from:5000,to:10000,rate:4},{from:10000,to:50000,rate:2},{from:50000,to:null,rate:1}] as const;
 type DonationQuote=MeritWorkshopQuote&{currentMerit?:string};
 type MeritDisplaySnapshot=MeritWorkshopSnapshot&{medals?:number[];furnishings?:string[];realmRewardStatuses?:{level:number;status:"pending"|"claimed"}[]};
 const integer=(value:unknown):bigint|null=>typeof value==="string"&&/^\d{1,40}$/.test(value)?BigInt(value):null;
@@ -129,8 +126,6 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
  const pendingAmount=transport?.pendingAmount?.();
  const activeDonation=pendingAmount ?? donation;
  const quoted=donationQuote?.quote.amount===activeDonation?donationQuote:null;
- const monthCoins=integer(data?.monthCoins);
- const currentTier=monthCoins===null?null:donationTiers.find(tier=>tier.to===null||monthCoins<BigInt(tier.to));
  // Older quote contracts lack the authoritative pre-donation balances. Never
  // mistake their `coins` (the requested amount) for the month's prior total.
  const quotedMerit=quoted?(integer(quoted.quote.currentMerit)!==null?quoted.quote.currentMerit:quoted.snapshot.merit):null;
@@ -142,6 +137,8 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
    if(confirm){
     notifyCommittedMeritDonation(await transport.donate(amount),onDonationCommitted);
     setDonation(null);setDonationQuote(null);setDonationMessage("捐獻完成。");
+    // Returning to the ranking tab reloads the authority; do not briefly render its pre-donation result.
+    setRankResult(null);setSelectedAward(null);
     void transport.state().then(setData,()=>undefined);
    } else {
     // Fresh snapshot for the preview totals. Do not recalculate progressive gain.
@@ -169,12 +166,12 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
  };
  const rewardItem=(label:string,count:number,filename?:string)=><span className="farm-merit-reward-item" key={label}>{filename&&<img src={`${import.meta.env.BASE_URL??"/"}images/farm/items/${filename}`} alt="" width="24" height="24"/>}{label} ×{fmtDonation(count)}</span>;
  const rewardRows=[...realms.map(r=>({key:"reward-"+r.level,content:<><strong>{r.name}</strong><div className="farm-merit-reward-items">{rewardItem("金幣",r.coins,"reward-coins.webp")}{rewardItem("蘊靈砂",r.sand,"spirit-sand.webp")}{rewardItem("九霄玉髓",r.jade,"jade-marrow.webp")}{rewardItem("水晶",r.crystals)}</div><span>{awardStatus(r.level)}</span></>})),...limited.map(name=>{const item=furnishingRows.find(r=>r.name===name);return {key:"limited-"+name,content:<><strong>{name}</strong>{item?.art&&<img src={item.art} alt=""/>}<span>{item&&ownedFurnishings?.includes(item.id)?"已取得":ownedFurnishings===null?"尚未確認":"未取得"}</span></>};})];
- // The active read returns the complete authoritative event amounts, but legacy
- // history.total repeats the single donation. Reconstruct cumulative display
- // only when all event amounts reconcile exactly to the authoritative total.
+ // Prefer the authoritative cumulative receipt projection. Older snapshots may
+ // repeat single-event amounts, so only use a reconciled complete ledger fallback.
  let running=0n;
  const historyRows=(data?.history??[]).slice().sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt)||a.id.localeCompare(b.id)).map(row=>{const amount=integer(String(row.merit));if(amount!==null)running+=amount;return {...row,cumulative:running,valid:amount!==null&&Number.isFinite(Date.parse(row.occurredAt))};}).reverse();
  const reconciledHistory=historyRows.every(row=>row.valid)&&integer(data?.merit)===running;
+ const canonicalHistory=reconciledHistory&&historyRows.every(row=>integer(row.total)===row.cumulative);
  return <section ref={layer} tabIndex={-1} role={embeddedInDialog?undefined:"dialog"} aria-modal={embeddedInDialog?undefined:true} aria-label={embeddedInDialog?undefined:"功德殿"} className="farm-merit-art-modal" onKeyDown={e=>{
   if(e.key==="Escape"&&furnishingPage!==null){e.preventDefault();e.stopPropagation();leaveFurnishings();return;}
   if(e.key==="Escape"&&awardView){e.preventDefault();e.stopPropagation();leaveAward();return;}
@@ -228,10 +225,8 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
        </div>}
        {donationMessage&&<span role="status">{donationMessage}</span>}
       </>:<span>捐獻尚未開放，這裡不會扣除金幣。</span>}
-      {data&&<div className="farm-merit-donation-summary"><span>本月已捐獻 {fmtDonation(data.monthCoins)} 金幣</span><span>功德榜目前計分轉換率：{currentTier?`${currentTier.rate}%`:"—"}</span></div>}
-      <div className="farm-merit-donation-tiers" aria-label="原核定每月捐獻級距">
-       {donationTiers.map(tier=><div key={tier.from} aria-current={currentTier===tier?"true":undefined} className={currentTier===tier?"current":""}><span>{fmtDonation(tier.from)}{tier.to===null?" 以上":`–${fmtDonation(tier.to-1)}`}</span><strong>{tier.rate}%{currentTier===tier?"・目前":""}</strong></div>)}
-      </div>
+      {data&&<div className="farm-merit-donation-summary"><span>本月已捐獻 {fmtDonation(data.monthCoins)} 金幣</span><span>正式入帳：1 金幣＝1 功德</span></div>}
+      <div className="farm-merit-donation-tiers" aria-label="正式功德計分規則"><div><span>捐獻與靈山種植</span><strong>永久累計</strong></div><div><span>週榜與季榜</span><strong>當期新增功德</strong></div></div>
     </div>}
     {section==="realm"&&<ul className="farm-merit-realm-grid">{realms.slice(start,start+pageSize).map(r=><li key={r.level} className={r.level===data?.realm&&earnedRealm(r.threshold)?"current":""}>{toMedal(r.level)&&<img width="512" height="512" src={toMedal(r.level)} alt={r.name+"勳章"}/>}<strong>{r.name}</strong><span>{fmtDonation(r.threshold)} 功德</span><small>{!data?"尚未確認":earnedRealm(r.threshold)?r.level===data.realm?"目前境界":"已達成":"未達成"}</small></li>)}</ul>}
     {section==="rewards"&&(furnishingPage===null?<>
@@ -250,8 +245,8 @@ export function FarmMeritDashboard({transport,rankTransport,onClose,onDonationCo
       <button type="button" aria-label="下一頁" disabled={furnishingPage>=2} onClick={()=>setFurnishingPage(furnishingPage+1)}>下頁</button>
      </nav>
     </div>)}
-    {section==="history"&&(data?.history.length?<table className="farm-merit-history-table" aria-label="功德明細"><thead><tr>{["日期","來源","捐獻金幣","所得功德","累計功德"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{historyRows.slice(start,start+pageSize).map(r=><tr key={r.id}><td>{Number.isFinite(Date.parse(r.occurredAt))?stamp.format(new Date(r.occurredAt)):"—"}</td><td>{r.species===null?"捐獻":"種植 "+(plants[r.species-1]??"靈植")}</td><td>{fmtDonation(r.coins)}</td><td>+{fmtDonation(r.merit)}</td><td>{reconciledHistory?fmtDonation(r.cumulative):"—"}</td></tr>)}</tbody></table>:data?<span>尚無功德紀錄。</span>:null)}
-    {section==="rules"&&<div className="farm-merit-rules"><p><strong>功德捐獻</strong>　永久功德與捐獻金幣等額累計。須確認伺服器試算後才扣款。</p><p><strong>境界獎勵</strong>　功德累計達核定門檻即進入對應境界，對應獎勵由正式交易發放。</p><p><strong>功德榜</strong>　與天道榜冊共用排名，不重複結算或發獎。每月捐獻計分按核定級距遞減；永久功德不因換月而減少。</p></div>}
+    {section==="history"&&(data?.history.length?<table className="farm-merit-history-table" aria-label="功德明細"><thead><tr>{["日期","來源","捐獻金幣","所得功德","累計功德"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{historyRows.slice(start,start+pageSize).map(r=><tr key={r.id}><td>{Number.isFinite(Date.parse(r.occurredAt))?stamp.format(new Date(r.occurredAt)):"—"}</td><td>{r.species===null?"捐獻":"種植 "+(plants[r.species-1]??"靈植")}</td><td>{fmtDonation(r.coins)}</td><td>+{fmtDonation(r.merit)}</td><td>{reconciledHistory?fmtDonation(canonicalHistory?r.total:r.cumulative):"—"}</td></tr>)}</tbody></table>:data?<span>尚無功德紀錄。</span>:null)}
+    {section==="rules"&&<div className="farm-merit-rules"><p><strong>功德捐獻</strong>　捐獻金幣等額增加永久功德，靈山種植亦增加永久功德。須確認伺服器試算後才扣款。</p><p><strong>境界獎勵</strong>　功德累計達核定門檻即進入對應境界，對應獎勵由正式交易發放。</p><p><strong>功德榜</strong>　與天道榜冊共用排名，不重複結算或發獎。週榜、季榜以當期新增的功德排序，捐獻與靈山種植都計入；永久功德不因榜期或月份切換而減少。</p></div>}
     {section==="history"&&!data&&<span>{snapshotStatus}</span>}
     {pages>1&&!awardView&&furnishingPage===null&&<nav className="farm-merit-art-inline" aria-label="功德殿分頁">
      <button type="button" disabled={visiblePage===0} onClick={()=>setPage(visiblePage-1)}>上頁</button>

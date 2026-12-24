@@ -1,0 +1,21 @@
+const fs=require('node:fs'),path=require('node:path'),{PGlite}=require(process.env.FARM_PGLITE_MODULE||'@electric-sql/pglite');
+const sql=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
+(async()=>{const db=new PGlite();try{
+ await db.exec(sql('bridge-fixture.sql'));await db.exec(sql('maintenance-fixture.sql'));
+ await db.exec("CREATE TABLE farm_v2_rank.boards(board text PRIMARY KEY); INSERT INTO farm_v2_rank.boards VALUES('merit'),('aura'); CREATE TABLE farm_v2_rank.test_eligibility(member_id uuid,kind text,board text); CREATE TABLE farm_v2_rank.results(period_id bigint,board text,place integer,min_units bigint,member_id uuid,score_units numeric,reached_at timestamptz);");
+ const base=fs.readFileSync(path.resolve(__dirname,'../../../deploy/farm-v2-api/migrations/merit-canonical-receipts-v1-up.sql'),'utf8');const helper=base.match(/CREATE OR REPLACE FUNCTION farm_v2_rank\.canonical_merit_receipts[\s\S]*?END \$function\$;/)[0];
+ await db.exec(helper);await db.exec(sql('leaderboard-before.sql'));await db.exec(sql('read-before.sql'));await db.exec(sql('maintenance-before.sql'));
+ await db.exec("UPDATE farm_v2_rank.merit_control SET rank_enabled=false");
+ await db.exec(sql('bridge-receipts.sql'));
+ await db.exec(fs.readFileSync(path.resolve(__dirname,'../../../deploy/farm-v2-api/migrations/merit-rank-canonical-v1.candidate.sql'),'utf8'));
+ const paused=await db.query("SELECT rank_enabled FROM farm_v2_rank.merit_control");if(paused.rows[0].rank_enabled!==false)throw Error('migration opened gate');
+ await db.exec("UPDATE farm_v2_rank.merit_control SET rank_enabled=true");
+ await db.query('SELECT public.farm_v2_rank_mail_maintenance()');await db.exec(sql('bridge-test.sql'));
+ const board=(await db.query("SELECT array_agg(min_units ORDER BY place) AS minima FROM farm_v2_rank.leaderboard(1,'merit')")).rows[0].minima;
+ if(JSON.stringify(board.map(Number))!==JSON.stringify([1500,1400,1300,1250,1200,1150,1100,1000,950,900]))throw Error('final thresholds');
+ await db.exec("UPDATE farm_v2_rank.merit_control SET rank_enabled=false");
+ await db.exec(fs.readFileSync(path.resolve(__dirname,'../../../deploy/farm-v2-api/migrations/merit-rank-canonical-v1.rollback.sql'),'utf8'));await db.exec(sql('bridge-test.sql'));
+ const old=(await db.query("SELECT min_units FROM farm_v2_rank.leaderboard(1,'merit') WHERE place=1")).rows[0].min_units;
+ if(Number(old)!==500)throw Error('rollback did not restore prior rule');
+ console.log('PASS integrated candidate, gates closed, projection, maintenance, rollback preserves 4 score records/8 period links');
+ }finally{await db.close()}})().catch(e=>{console.error(e.message);process.exit(1)});

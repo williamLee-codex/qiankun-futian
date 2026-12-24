@@ -1,0 +1,4 @@
+const {PGlite}=require(process.env.FARM_PGLITE_MODULE||'@electric-sql/pglite');
+const fs=require('node:fs'),path=require('node:path');
+const sql=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
+(async()=>{const db=new PGlite();try{await db.exec(sql('bridge-fixture.sql'));if(process.argv[2]==='green'){const base=fs.readFileSync(path.resolve(__dirname,'../../../deploy/farm-v2-api/migrations/merit-canonical-receipts-v1-up.sql'),'utf8');const helper=base.match(/CREATE OR REPLACE FUNCTION farm_v2_rank\.canonical_merit_receipts[\s\S]*?END \$function\$;/)[0];await db.exec(helper);await db.exec(sql('bridge-candidate.sql'));}await db.exec(sql('bridge-receipts.sql'));await db.exec(sql('bridge-test.sql'));if(process.argv[2]==='green')await db.exec(sql('bridge-green-extra.sql'));console.log('PASS canonical projection and idempotency');}finally{await db.close()}})().catch(e=>{console.error(e.message); process.exit(1)});

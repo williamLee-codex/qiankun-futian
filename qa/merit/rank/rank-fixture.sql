@@ -1,0 +1,16 @@
+CREATE SCHEMA farm_v2_rank;
+CREATE TABLE farm_v2_rank.periods(id bigint PRIMARY KEY,kind text,cycle_key text,starts_at timestamptz,ends_at timestamptz,finalized_at timestamptz);
+CREATE TABLE farm_v2_rank.boards(board text PRIMARY KEY);
+CREATE TABLE farm_v2_rank.rules(kind text,board text,threshold integer,weight integer,PRIMARY KEY(kind,board));
+CREATE TABLE farm_v2_rank.participants(member_id uuid PRIMARY KEY,is_test boolean);
+CREATE TABLE farm_v2_rank.test_eligibility(member_id uuid,kind text,board text);
+CREATE TABLE farm_v2_rank.score_events(id bigint PRIMARY KEY,board text,member_id uuid,points bigint,occurred_at timestamptz);
+CREATE TABLE farm_v2_rank.period_events(period_id bigint,event_id bigint);
+CREATE TABLE farm_v2_rank.results(period_id bigint,board text,place integer,min_units bigint,member_id uuid,score_units numeric,reached_at timestamptz);
+INSERT INTO farm_v2_rank.boards VALUES ('merit'),('aura'),('social'),('total');
+INSERT INTO farm_v2_rank.periods VALUES (1,'week','2026-W52','2026-12-20 21:00+00','2026-12-27 21:00+00',NULL),(2,'season','2026-Q4','2026-10-01 00:00+00','2027-01-01 00:00+00',NULL),(3,'week','historic','2026-12-01 00:00+00','2026-12-08 00:00+00','2026-12-09 00:00+00');
+INSERT INTO farm_v2_rank.rules VALUES ('week','merit',500,15),('season','merit',4000,10),('week','aura',24,5),('season','aura',192,5),('week','social',2000,25),('season','social',16000,25),('week','total',100,0),('season','total',100,0);
+INSERT INTO farm_v2_rank.participants VALUES ('00000000-0000-0000-0000-000000000001',false),('00000000-0000-0000-0000-000000000002',false),('00000000-0000-0000-0000-000000000003',false),('00000000-0000-0000-0000-000000000004',true),('00000000-0000-0000-0000-000000000005',false);
+INSERT INTO farm_v2_rank.score_events VALUES (1,'merit','00000000-0000-0000-0000-000000000001',100,'2026-12-23 20:46:48+00'),(2,'merit','00000000-0000-0000-0000-000000000001',500,'2026-12-23 20:48:26+00'),(3,'merit','00000000-0000-0000-0000-000000000001',1000,'2026-12-24 10:41:43+00'),(4,'merit','00000000-0000-0000-0000-000000000002',1600,'2026-12-24 11:00:00+00'),(5,'merit','00000000-0000-0000-0000-000000000003',1250,'2026-12-24 12:00:00+00'),(6,'merit','00000000-0000-0000-0000-000000000004',50000,'2026-12-24 12:00:00+00'),(7,'merit','00000000-0000-0000-0000-000000000005',920,'2026-12-24 12:00:00+00');
+INSERT INTO farm_v2_rank.period_events SELECT p.id,e.id FROM farm_v2_rank.periods p CROSS JOIN farm_v2_rank.score_events e WHERE p.id IN(1,2);
+INSERT INTO farm_v2_rank.results VALUES (3,'merit',1,500,'00000000-0000-0000-0000-000000000001',600,'2026-12-03 00:00+00');

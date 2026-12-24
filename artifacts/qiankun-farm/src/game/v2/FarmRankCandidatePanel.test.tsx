@@ -245,15 +245,15 @@ it("shows public catalogue with no transport and no fictitious data",()=>{
  expect(view.queryByText("我的積分", {exact:false})).toBeNull();
 });
 
-it("shows the original monthly tiers and the server quote without writing until confirmation",async()=>{
+it("shows the active donation contract and server quote without writing until confirmation",async()=>{
  const state=vi.fn(async()=>({merit:"100",permanentAura:"0",displayAura:0,totalAura:"0",realm:1,month:"2026-12-01",monthCoins:"900",carry:0,mountains:[],realms:[],history:[]}));
  const quote=vi.fn(async(amount:number)=>({amount,eligible:true,wallet:2000,remaining:1500,gain:"500",month:"2026-12-01",coins:"500",carry:0}));
  const donate=vi.fn(async()=>({status:"committed" as const}));
  render(<FarmMeritDashboard transport={{state,quote,donate}} onClose={()=>{}}/>);
  fireEvent.click(screen.getByRole("button",{name:"功德捐獻"}));
  expect(await screen.findByText(/本月已捐獻 900 金幣/)).toBeTruthy();
- expect(screen.getByText(/功德榜目前計分轉換率：10%/)).toBeTruthy();
- expect(screen.getAllByText(/50,000/).length).toBeGreaterThan(0);
+ expect(screen.getByText(/正式入帳：1 金幣＝1 功德/)).toBeTruthy();
+ expect(screen.getByText("當期新增功德")).toBeTruthy();
  fireEvent.click(screen.getByRole("button",{name:"500 金幣"}));
  expect(await screen.findByText(/獲得功德：500/)).toBeTruthy();
  expect(screen.getByText(/扣除金幣：500/)).toBeTruthy();
@@ -291,4 +291,36 @@ it("reports a pending realm reward only when the authority explicitly returns it
  fireEvent.click(screen.getByRole("button",{name:"功德獎勵"}));
  expect(await screen.findByText("待領取（站內信）")).toBeTruthy();
  expect(screen.getAllByText("已領取")).toHaveLength(2);
+});
+
+it("uses canonical mixed receipts once in merit state, history and quote and refreshes the existing board after donation",async()=>{
+ const api=reads();
+ const mixed={merit:"1600",permanentAura:"24",displayAura:24,totalAura:"48",realm:3,month:"2026-12-01",monthCoins:"600",carry:0,mountains:[],realms:[],medals:[1,2,3],furnishings:[],history:[
+  {id:"mountain:1",occurredAt:"2026-12-24T02:00:00Z",species:4,coins:0,merit:1000,permanentAura:24,total:"1600"},
+  {id:"donation:2",occurredAt:"2026-12-24T01:00:00Z",species:null,coins:500,merit:500,permanentAura:0,total:"600"},
+  {id:"donation:1",occurredAt:"2026-12-24T00:00:00Z",species:null,coins:100,merit:100,permanentAura:0,total:"100"}
+ ]};
+ const state=vi.fn(async()=>mixed);
+ const quote=vi.fn(async(amount:number)=>({amount,eligible:true,wallet:2000,remaining:1900,gain:"100",month:"2026-12-01",coins:"600",currentMerit:"1600",carry:0}));
+ const donate=vi.fn(async()=>({status:"committed" as const}));
+ render(<FarmMeritDashboard transport={{state,quote,donate}} rankTransport={api} onClose={()=>{}}/>);
+ await waitFor(()=>expect(api.board).toHaveBeenCalledTimes(1));
+ fireEvent.click(screen.getByRole("button",{name:"功德明細"}));
+ const history=await screen.findByRole("table",{name:"功德明細"});
+ const rows=within(history).getAllByRole("row");
+ expect(rows).toHaveLength(4);
+ expect(within(rows[1]).getAllByRole("cell").map(x=>x.textContent).slice(1)).toEqual(["種植 天樞蔓","0","+1,000","1,600"]);
+ expect(within(rows[2]).getAllByRole("cell").map(x=>x.textContent).slice(2)).toEqual(["500","+500","600"]);
+ expect(within(rows[3]).getAllByRole("cell").map(x=>x.textContent).slice(2)).toEqual(["100","+100","100"]);
+ fireEvent.click(screen.getByRole("button",{name:"功德捐獻"}));
+ fireEvent.click(await screen.findByRole("button",{name:"100 金幣"}));
+ expect(await screen.findByText(/捐後累計功德：1,700/)).toBeTruthy();
+ expect(screen.getByText(/捐後本月捐獻：700/)).toBeTruthy();
+ expect(donate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"確認捐獻 100 金幣"}));
+ await waitFor(()=>expect(donate).toHaveBeenCalledOnce());
+ await screen.findByText("捐獻完成。");
+ fireEvent.click(screen.getByRole("button",{name:"功德榜"}));
+ await waitFor(()=>expect(api.board).toHaveBeenCalledTimes(2));
+ expect(api.board).toHaveBeenLastCalledWith("week","merit",null);
 });
