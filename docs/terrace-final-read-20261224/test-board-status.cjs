@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {PGlite}=require('C:/Users/willi/farm-boards-pglite-36035a3/node_modules/@electric-sql/pglite');
+const esbuild=require('C:/Users/willi/farm-cultivation-package-c8f/node_modules/esbuild');
+const read=n=>fs.readFileSync(path.join(__dirname,n),'utf8');
+const actor='00000000-0000-4000-a000-000000000001';
+(async()=>{
+ const db=new PGlite();try {
+  await db.exec(`create schema farm_v2_terrace; create role farm_v2_runtime; create table public.active_actor(id uuid primary key); insert into public.active_actor values('${actor}'); create function public.farm_v2_identity_active(uuid) returns bool language sql stable as $$select exists(select from public.active_actor where id=$1)$$; create table farm_v2_terrace.board_source_epochs_v1(week date primary key,canonical_source_version text); insert into farm_v2_terrace.board_source_epochs_v1 values('2026-12-28','native-terrace-seat-marks-v1'); create function farm_v2_terrace.live_clock_v1(timestamptz) returns table(week date,day date) language sql stable as $$select date '2026-12-21',date '2026-12-24'$$; grant usage on schema farm_v2_terrace to farm_v2_runtime;`);
+  await db.exec(read('boards-before.sql').replace('read_grid_boards_native_only_v1','read_grid_boards_before_test'));
+  await db.exec(read('boards-candidate.sql'));await db.exec(read('boards-companion-unchanged.sql'));
+  const pair=(await db.query("select pg_get_functiondef('farm_v2_terrace.read_grid_boards_native_only_v1(uuid)'::regprocedure)||chr(10)||pg_get_functiondef('farm_v2_terrace.read_grid_boards_v1(uuid)'::regprocedure) definition")).rows[0].definition;
+  console.log('Candidate board definition pin (verify again against target before activation):',require('node:crypto').createHash('sha256').update(pair).digest('hex'));
+  await db.exec(`revoke all on function farm_v2_terrace.read_grid_boards_native_only_v1(uuid) from public; grant execute on function farm_v2_terrace.read_grid_boards_native_only_v1(uuid) to farm_v2_runtime; grant execute on function farm_v2_terrace.read_grid_boards_before_test(uuid) to farm_v2_runtime; grant delete on farm_v2_terrace.board_source_epochs_v1 to farm_v2_runtime; set session authorization farm_v2_runtime;`);
+  const get=async(id)=> (await db.query('select farm_v2_terrace.read_grid_boards_native_only_v1($1) v',[id])).rows[0].v;
+  assert.equal((await db.query('select farm_v2_terrace.read_grid_boards_before_test($1) v',[actor])).rows[0].v,null);
+  const pending=await get(actor); assert.deepEqual(pending,{status:'awaiting_epoch',week:'2026-12-21',available_from:'2026-12-28'});
+  assert.equal(await get('00000000-0000-4000-a000-000000000002'),null);
+  await db.exec('delete from farm_v2_terrace.board_source_epochs_v1');assert.equal(await get(actor),null);
+  console.log('SQL: original W52 NULL; candidate reports genuine next epoch; inactive actor denied; no epoch remains failure.');
+  const js=esbuild.transformSync(read('terrace664Transport.ts'),{loader:'ts',format:'cjs'}).code;
+  const mod={exports:{}};new Function('module','exports','require',js)(mod,mod.exports,require);
+  const {parseBoards}=mod.exports;
+  assert.deepEqual(parseBoards(pending).awaitingEpoch,{week:'2026-12-21',availableFrom:'2026-12-28'});
+  assert.throws(()=>parseBoards({status:'awaiting_epoch',week:'2026-12-21',available_from:'2026-12-20'}));
+  assert.throws(()=>parseBoards({status:'awaiting_epoch',week:'2026-12-21',available_from:'2026-02-31'}));
+  assert.throws(()=>parseBoards({error:'unavailable'}));
+  assert.equal(parseBoards({harmony:[{rank:1,player:'青禾',team:'青禾',value:100}],craft:[],breach:[]}).harmony.length,1);
+  const route=read('board-route-candidate.mjs').replace('import { createHash as createHash4 } from "node:crypto";','');
+  const accept=new Function(route+';return safeNativeBoardEpochReply;')();
+  assert(accept(pending));assert(!accept({...pending,available_from:'2026-12-21'}));assert(!accept({...pending,extra:1}));
+  esbuild.transformSync(read('FarmTerrace664.tsx'),{loader:'tsx',format:'esm'});
+  const grid=read('grid-route-candidate.mjs');const names=new Function(grid+';return safeTerraceDisplayName;')();
+  assert(names('青禾'));assert(names(null));assert(!names('name@example.com'));assert(!names(actor));assert(!names('bad\nname'));
+  const basic={status:'ok',snapshot_kind:'native_basic',teamId:actor,team_name:'青禾驗收隊',week:'2026-12-21',layer:1,cleared_layers:0,buzhou_open:false,slots:[],layers:[],quota:{stamp_remaining:0,assist_remaining:0,remaining:0},marks:0,breaks:0,harmony:0,seats:[{seat:1,role:'captain',active:true,display_name:'青禾'},{seat:2,role:'member',active:true,display_name:'bad@example.com'}]};
+  const parsed=mod.exports.parseTerraceSnapshot(basic);assert.equal(parsed.teamName,'青禾驗收隊');assert.equal(parsed.seats[0].occupant,'青禾');assert.equal(parsed.seats[1].occupant,'已入席');assert.equal(parsed.seats[0].power,null);
+  const powerValid=new Function(grid+';return safeTerracePowerPreview;')(); const verifiedPreview={min:83,max:110,qualification_as_of:'2026-12-24T12:00:00Z',fresh:true};
+  assert(powerValid(verifiedPreview));assert(!powerValid({...verifiedPreview,min:-1}));assert(!powerValid({...verifiedPreview,qualification:999}));assert(!powerValid({...verifiedPreview,qualification_as_of:'2026-02-31T12:00:00Z'}));
+  basic.seats[0].power_preview=verifiedPreview;basic.seats[1].power_preview={...verifiedPreview,max:999};
+  const powers=mod.exports.parseTerraceSnapshot(basic);assert.deepEqual(powers.seats[0].powerPreview,{min:83,max:110,qualificationAsOf:'2026-12-24T12:00:00Z',fresh:true});assert.equal(powers.seats[1].powerPreview,undefined);
+  console.log('Team names: validated display names reach client; UUID/email/control chars rejected; no fabricated power.');
+  console.log('Route + client: accepts only valid next-epoch status, rejects false/malformed results, preserves actual board rows; TSX compiles.');
+ }finally{await db.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

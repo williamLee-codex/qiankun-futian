@@ -8,6 +8,7 @@ export type TerraceSeat = {
   occupant: string;
   role: string;
   power: number | null;
+  powerPreview?: {min:number;max:number;qualificationAsOf:string;fresh:boolean};
   active: boolean;
 };
 
@@ -82,6 +83,7 @@ export function terraceEventTerminalReceipt(value:unknown):boolean {
 export type TerraceSnapshot = {
   basicOnly?: true;
   teamId?: string;
+  teamName?: string;
   week: string;
   layer: number;
   buzhouOpen: boolean;
@@ -125,6 +127,7 @@ export type TerraceGonggongOutcome = {
 };
 
 export type TerraceBoardsSnapshot = {
+  awaitingEpoch?: { week: string; availableFrom: string };
   harmony: readonly { rank: number; player: string; team: string; value: number }[];
   craft: readonly { rank: number; player: string; team: string; value: number }[];
   breach: readonly { rank: number; player: string; team: string; value: number }[];
@@ -297,12 +300,18 @@ export function parseTerraceTalismanReceipt(value:unknown,intent:TerraceTalisman
   return {status};
 }
 
+function terraceDisplayName(v:unknown):string|undefined {
+  return typeof v==="string"&&v.trim()===v&&v.length>=1&&v.length<=120&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)&&!/[\u0000-\u001f\u007f@]/.test(v)?v:undefined;
+}
 function seats(value: unknown, basicOnly = false): TerraceSeat[] {
   return list(value).map((entry) => {
     const seat = object(entry);
+    const preview=basicOnly && seat.power_preview && typeof seat.power_preview==="object" && !Array.isArray(seat.power_preview) ? object(seat.power_preview):null;
+    const powerPreview=preview&&Object.keys(preview).sort().join(",")==="fresh,max,min,qualification_as_of"&&typeof preview.min==="number"&&typeof preview.max==="number"&&Number.isSafeInteger(preview.min)&&Number.isSafeInteger(preview.max)&&preview.min>=30&&preview.max<=157&&preview.min<=preview.max&&typeof preview.fresh==="boolean"&&typeof preview.qualification_as_of==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(preview.qualification_as_of)&&Number.isFinite(Date.parse(preview.qualification_as_of))&&new Date(preview.qualification_as_of).toISOString().replace(".000Z","Z")===preview.qualification_as_of?{min:preview.min,max:preview.max,qualificationAsOf:preview.qualification_as_of,fresh:preview.fresh}:undefined;
     return {
+      ...(powerPreview ? {powerPreview}: {}),
       seat: count(seat.seat),
-      occupant: basicOnly ? "已入席" : text(seat.occupant),
+      occupant: basicOnly ? (terraceDisplayName(seat.display_name)??"已入席") : text(seat.occupant),
       role: text(seat.role),
       power: basicOnly ? null : count(seat.power),
       active: seat.active === true,
@@ -336,6 +345,7 @@ export function parseTerraceSnapshot(value: unknown): TerraceSnapshot {
   return {
     ...(basicOnly ? {basicOnly: true as const} : {}),
     ...(source.teamId===undefined ? {} : {teamId:text(source.teamId)}),
+    ...(basicOnly&&terraceDisplayName(source.team_name) ? {teamName:terraceDisplayName(source.team_name)} : {}),
     week: text(source.week),
     layer: count(source.layer),
     buzhouOpen: source.buzhou_open === true,
@@ -464,6 +474,13 @@ function boardRows(value: unknown): TerraceBoardsSnapshot["harmony"] {
 
 export function parseBoards(value: unknown): TerraceBoardsSnapshot {
   const source = object(value);
+  if(source.status === "awaiting_epoch") {
+    const week=source.week, availableFrom=source.available_from;
+    const valid=(d:unknown):d is string=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+    if(Object.keys(source).sort().join(",")!=="available_from,status,week"||!valid(week)||!valid(availableFrom)||availableFrom<=week)throw Error("TERRACE_BOARD_EPOCH_FORMAT");
+    return {awaitingEpoch:{week,availableFrom},harmony:[],craft:[],breach:[]};
+  }
+  if(source.status!==undefined||![source.harmony,source.craft,source.breach].every(Array.isArray))throw Error("TERRACE_BOARD_FORMAT");
   return {
     harmony: boardRows(source.harmony),
     craft: boardRows(source.craft),

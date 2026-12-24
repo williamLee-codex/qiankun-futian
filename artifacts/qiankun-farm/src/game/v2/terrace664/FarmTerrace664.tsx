@@ -431,8 +431,8 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
             {showTeamCode&&<label>本隊代碼（可手動複製）<input value={snapshot.teamId} readOnly onFocus={e=>e.currentTarget.select()}/></label>}
             {copyNotice&&<p role="status">{copyNotice}</p>}
           </div>}
-          <p>{snapshot?`已入席 ${snapshot.seats.length} 人`:"尚未確認隊伍資料"}</p>
-          <ul>{snapshot?.seats.map(seat=><li key={seat.seat}><span>{seat.seat}. {SEAT_LABELS[seat.role]??seat.role}</span><span>{UUID.test(seat.occupant)?(seat.active?"已入席":"未在席"):seat.occupant}</span><span>戰力 {seat.power??"—"}{seat.active?"":"・未在席"}</span></li>)}</ul>
+          {snapshot?.teamName&&<h3>{snapshot.teamName}</h3>}<p>{snapshot?`已入席 ${snapshot.seats.length} 人`:"尚未確認隊伍資料"}</p>
+          <ul>{snapshot?.seats.map(seat=><li key={seat.seat}><span>{seat.seat}. {SEAT_LABELS[seat.role]??seat.role}</span><span>{UUID.test(seat.occupant)?(seat.active?"已入席":"未在席"):seat.occupant}</span><span>{seat.powerPreview ? <>{seat.powerPreview.fresh?"戰力預估":"上次核定戰力預估"} {seat.powerPreview.min}–{seat.powerPreview.max}<small className="terrace664__power-as-of">資格同步 {new Date(seat.powerPreview.qualificationAsOf).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})}</small></> : seat.power===null ? "戰力待同步" : `戰力 ${seat.power}`}{seat.active?"":"・未在席"}</span></li>)}</ul>
         </section>}
         {activeTab==="auto"&&autoHuntApi&&<>{snapshot?.teamId?<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>:<p>請先加入本週隊伍。</p>}</>}
         {activeTab==="gonggong"&&<>
@@ -504,10 +504,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
       </div>
         </>}
     {activeTab === "boards" && (!manualOnly||boardsEnabled) && <div className="terrace664__boards">
-      <p role="status">{boardsError ? "暫時無法確認三榜，請重試。" : !boards ? "正在讀取三榜……" : "本週即時榜分，尚非結算發獎結果"}</p>{boardsError&&<button type="button" onClick={()=>void openBoards()} disabled={busy}>重新讀取三榜</button>}
+      <p role="status">{boardsError ? "暫時無法確認三榜，請重試。" : !boards ? "正在讀取三榜……" : boards.awaitingEpoch ? `本期榜分尚未啟榜，下期開放日期：${boards.awaitingEpoch.availableFrom}。不影響梯田正常遊玩。` : "本週即時榜分，尚非結算發獎結果"}</p>{boardsError&&<button type="button" onClick={()=>void openBoards()} disabled={busy}>重新讀取三榜</button>}
       {(["harmony", "craft", "breach"] as const).map((board) => <section key={board}>
         <h4>{board === "harmony" ? "同心榜" : board === "craft" ? "天工榜" : "破障榜"}</h4>
-        <ol>{boards?.[board].length ? boards[board].map((row,index) => <li key={`${board}-${row.rank}-${row.team}-${index}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>{boards ? "本週尚無名次" : "尚未確認"}</li>}</ol>
+        <ol>{boards?.[board].length ? boards[board].map((row,index) => <li key={`${board}-${row.rank}-${row.team}-${index}`}>{row.rank}. {row.player}・{row.team}・{row.value}</li>) : <li>{boards?.awaitingEpoch ? "尚未啟榜" : boards ? "本週尚無名次" : "尚未確認"}</li>}</ol>
       </section>)}
       <section>
         <h4>核定門檻（僅顯示）</h4>
