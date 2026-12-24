@@ -2031,24 +2031,38 @@ body:has(.farm-v2-hud-layer > .farm-v2-corner-tools) .farm-v2-interaction.deskto
 }
 .farm-v2-hud-layer > .farm-v2-corner-tools>button {min-inline-size:44px;min-height:44px!important;container-type:inline-size;}
 @media(max-width:600px){.farm-v2-hud-layer > .farm-v2-corner-tools{--farm-tool-width-base: 144px;--farm-tool-gap: 6px;}}
-/* Keep the original art files, masking only the baked title band so the six
-   captions share the same actual font and do not double-print the old words. */
-.farm-v2-corner-tools > button {--farm-tool-label-top: 62%;--farm-tool-label-bottom: 84%;}
-.farm-v2-corner-tools > .farm-v2-bag-launcher {--farm-tool-label-top:75%;--farm-tool-label-bottom:98%;}
-.farm-v2-corner-tools > .farm-v2-coin-launcher {--farm-tool-label-top:62%;--farm-tool-label-bottom:84%;}
-.farm-v2-corner-tools > .farm-v2-signin-launcher {--farm-tool-label-top:64%;--farm-tool-label-bottom:84%;}
-.farm-v2-corner-tools > .farm-v2-newcomer-launcher {--farm-tool-label-top:63%;--farm-tool-label-bottom:83%;}
-.farm-v2-corner-tools > .farm-v2-first-recharge-launcher {--farm-tool-label-top:64%;--farm-tool-label-bottom:85%;}
-.farm-v2-corner-tools > .farm-v2-daily-activity-launcher {--farm-tool-label-top:61%;--farm-tool-label-bottom:80%;}
-.farm-v2-corner-tools > button:has(.farm-tool-caption) > img {mask-image:linear-gradient(to bottom,#000 0 var(--farm-tool-label-top),transparent var(--farm-tool-label-top) var(--farm-tool-label-bottom),#000 var(--farm-tool-label-bottom));}
-.farm-tool-caption {
-  position:absolute;z-index:1;inset-inline:4%;inset-block-start:var(--farm-tool-label-top);
-  height:calc(var(--farm-tool-label-bottom) - var(--farm-tool-label-top));
+/* All six original images contain baked captions at different heights. Show
+   their illustration in one equal, centered art area and crop only the baked
+   lower title region in the display; the source assets stay unchanged. */
+.farm-v2-hud-layer > .farm-v2-corner-tools {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));
+}
+.farm-v2-corner-tools > button {
+  --farm-tool-art-cut:.62;
+  --farm-tool-art-width:100%;
+  --farm-tool-label-height:24%;
+  --farm-tool-art-center:38%;
+}
+.farm-v2-corner-tools > .farm-v2-bag-launcher {--farm-tool-art-cut:.75;}
+.farm-v2-corner-tools > .farm-v2-signin-launcher {--farm-tool-art-cut:.62;--farm-tool-art-width:89%;}
+.farm-v2-corner-tools > .farm-v2-newcomer-launcher {--farm-tool-art-cut:.63;--farm-tool-art-width:89%;}
+.farm-v2-corner-tools > .farm-v2-first-recharge-launcher {--farm-tool-art-cut:.62;--farm-tool-art-width:89%;}
+.farm-v2-corner-tools > .farm-v2-daily-activity-launcher {--farm-tool-art-cut:.64;}
+.farm-v2-corner-tools > button:has(.farm-tool-caption) > img {
+  position:absolute;top:var(--farm-tool-art-center);left:50%;
+  width:var(--farm-tool-art-width)!important;height:auto!important;aspect-ratio:auto!important;
+  object-fit:contain;
+  transform:translate(-50%,calc(-50% * var(--farm-tool-art-cut)));
+  clip-path:inset(0 0 calc((1 - var(--farm-tool-art-cut)) * 100%) 0);
+}
+.farm-v2-corner-tools > button > .farm-tool-caption {
+  position:absolute;z-index:1;inset-inline:1px;inset-block-start:auto;inset-block-end:1px;
+  height:var(--farm-tool-label-height);
   display:grid;place-items:center;box-sizing:border-box;white-space:nowrap;pointer-events:none;
   font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
-  font-size:clamp(8px,15.8cqw,11px);font-weight:800;line-height:1.1;
+  font-size:clamp(9px,.75vw,11px);font-weight:800;line-height:1.1;
   color:#ffe7aa;text-align:center;text-shadow:0 1px 2px #321c0a;
   border:1px solid #be9253;border-radius:4px;background:linear-gradient(#51311a,#26160f);
 }
-.farm-tool-caption.farm-task-launcher-caption {font-size:clamp(8px,15.5cqw,10px);}
 .farm-v2-daily-activity-launcher > .farm-recurring-dot {z-index:2;}
