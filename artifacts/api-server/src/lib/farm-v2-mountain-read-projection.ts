@@ -13,6 +13,8 @@ const positive = (v: unknown): v is number => typeof v === "number" && Number.is
 const timestamp = (v: unknown): v is number => positive(v) && v <= maxEpoch;
 const speciesId = (v: unknown): v is number => positive(v) && v <= 6;
 const id = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(v);
+const potId = (v: unknown): v is string => id(v) || (typeof v === "string" &&
+  /^redemption:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:farm\.pot\.[1-6]\.[1-6]:[1-9][0-9]{0,7}$/.test(v));
 const unavailable = () => ({ status: "unavailable" as const });
 
 /** The private snapshot marker is not authentication; no public caller may assert it.
@@ -32,7 +34,7 @@ export function projectMountainReadOnly(input: unknown) {
   const planted = Array<bigint>(6).fill(0n);
   for (const raw of workshop.pots) {
     const p = record(raw);
-    if (!p || !id(p.id) || inventory.has(p.id) || !speciesId(p.species) ||
+    if (!p || !potId(p.id) || inventory.has(p.id) || !speciesId(p.species) ||
         typeof p.grade !== "string" || !grades.has(p.grade) ||
         typeof p.displayed !== "boolean" || !timestamp(p.acquiredAt)) return unavailable();
     inventory.add(p.id);
@@ -51,7 +53,7 @@ export function projectMountainReadOnly(input: unknown) {
   const events: { id:string; at:number; species:number|null; coins:number; merit:number; permanentAura:number }[] = [];
   for (const raw of x.plantInstances) {
     const p = record(raw);
-    if (!p || !id(p.id) || historyIds.has(p.id) || !id(p.consumedPotId) ||
+    if (!p || !id(p.id) || historyIds.has(p.id) || !potId(p.consumedPotId) ||
         used.has(p.consumedPotId) || inventory.has(p.consumedPotId) ||
         !speciesId(p.species) || p.grade !== divine || !timestamp(p.plantedAt)) return unavailable();
     const k = p.species - 1;

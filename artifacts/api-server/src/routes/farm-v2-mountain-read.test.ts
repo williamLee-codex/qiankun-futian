@@ -50,3 +50,22 @@ it("advertises canonical Mountain workshop only after verified readiness", async
   expect((await harness(async () => ({ownerId:owner,snapshot,plantReady:false}))()).body)
     .not.toHaveProperty("plantEnabled");
 });
+
+it("reads redemption pots and their planting receipt without accepting malformed identifiers", async () => {
+  const displayed = {id:`redemption:${owner}:farm.pot.4.6:1`, grade:"\u795e", species:4, displayed:true, acquiredAt:1};
+  const spare = {...displayed, id:`redemption:${other}:farm.pot.4.6:1`, displayed:false};
+  const projection = (pots: unknown[], plantInstances: unknown[] = []) =>
+    harness(async () => ({ownerId:owner,plantReady:true,snapshot:{...snapshot,warehouseState:{workshop:{pots}},plantInstances}}))();
+  const result = await projection([displayed,spare]);
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({plantEnabled:true,mountains:expect.arrayContaining([
+    expect.objectContaining({species:4,held:2,available:1}),
+  ])});
+  const receipt = {id:"mountain_1", consumedPotId:spare.id, species:4, grade:"\u795e", plantedAt:2};
+  expect((await projection([displayed],[receipt])).body).toMatchObject({merit:"1000",permanentAura:"24"});
+  expect((await projection([displayed,spare],[receipt])).status).toBe(503);
+  for (const id of [spare.id + ":extra", spare.id.replace("farm.pot","farm.crop"), spare.id.replace(".4.6:",".4.9:")]) {
+    expect((await projection([displayed,{...spare,id}])).status).toBe(503);
+  }
+  expect((await projection([displayed],[{...receipt,id:spare.id}])).status).toBe(503);
+});
