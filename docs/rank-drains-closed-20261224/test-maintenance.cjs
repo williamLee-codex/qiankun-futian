@@ -1,0 +1,31 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{PGlite}=require(process.env.PGLITE_PATH || '@electric-sql/pglite');
+const base=fs.readFileSync(path.join(__dirname,'maintenance-before.sql'),'utf8'),candidate=fs.readFileSync(path.join(__dirname,'maintenance-after.sql'),'utf8');
+const init=`
+create schema farm_v2_rank;
+create table farm_v2_rank.reward_mail_control(send_enabled bool,claim_enabled bool,peak_send_enabled bool,peak_claim_enabled bool);
+insert into farm_v2_rank.reward_mail_control values(false,false,false,false);
+create table farm_v2_rank.rank_settlement_control(enabled bool); insert into farm_v2_rank.rank_settlement_control values(true);
+create table farm_v2_rank.earnings_import_control(enabled bool); insert into farm_v2_rank.earnings_import_control values(true);
+create table farm_v2_rank.merit_control(rank_enabled bool); insert into farm_v2_rank.merit_control values(true);
+create table farm_v2_rank.control(scoring_enabled bool,reward_enabled bool); insert into farm_v2_rank.control values(true,false);
+create table farm_v2_rank.engagement_control(social_enabled bool,practice_enabled bool,intake_enabled bool,go_live_at timestamptz); insert into farm_v2_rank.engagement_control values(false,false,false,null);
+create table farm_v2_rank.collection_control(intake_enabled bool,go_live_at timestamptz); insert into farm_v2_rank.collection_control values(false,null);
+create table farm_v2_rank.cultivation_control(intake_enabled bool,go_live_at timestamptz); insert into farm_v2_rank.cultivation_control values(false,null);
+create table farm_v2_rank.engagement_events(board text,disposition text);
+create table public.audit(i bigint generated always as identity,label text);
+create function farm_v2_rank.drain_earnings(int) returns table(result text) language sql as $$ insert into public.audit(label) values('earnings') returning 'imported'::text $$;
+create function farm_v2_rank.drain_legacy_merit_donations(int) returns setof text language sql as $$ insert into public.audit(label) values('legacy-merit') returning 'ok'::text $$;
+create function farm_v2_rank.drain_merit(int) returns setof text language sql as $$ insert into public.audit(label) values('merit') returning 'ok'::text $$;
+create function farm_v2_rank.drain_engagement(int) returns setof text language sql as $$ insert into public.audit(label) values('engagement') returning 'ok'::text $$;
+create function farm_v2_rank.drain_collection(int) returns setof text language sql as $$ insert into public.audit(label) values('collection') returning 'ok'::text $$;
+create function farm_v2_rank.drain_synthesis(int) returns setof text language sql as $$ insert into public.audit(label) values('synthesis') returning 'ok'::text $$;
+create function farm_v2_rank.drain_aura(int) returns setof text language sql as $$ insert into public.audit(label) values('aura') returning 'ok'::text $$;
+create function farm_v2_rank.run_rank_settlement_tick(timestamptz) returns table(outcome text) language sql as $$ insert into public.audit(label) values('settlement') returning 'pending_source'::text $$;`;
+async function run(db){await db.exec('truncate public.audit');const state=await db.query('select public.farm_v2_rank_mail_maintenance() as value');const {rows}=await db.query('select label from public.audit order by i');return {steps:rows.map(x=>x.label),value:state.rows[0].value}}
+(async()=>{const db=new PGlite();try{await db.exec(init); await db.exec(base);const oldClosed=await run(db);
+await db.exec("update farm_v2_rank.engagement_control set social_enabled=true,practice_enabled=true,intake_enabled=true,go_live_at=now(); update farm_v2_rank.collection_control set intake_enabled=true,go_live_at=now();update farm_v2_rank.cultivation_control set intake_enabled=true,go_live_at=now()");const oldOpen=await run(db);assert.deepEqual(oldOpen.steps,['earnings','legacy-merit','merit','settlement']);console.log('RED: existing maintenance skips four drains even with gates open');
+await db.exec(candidate);const green=await run(db);assert.deepEqual(green.steps,['earnings','legacy-merit','merit','engagement','collection','synthesis','aura','settlement']);assert.deepEqual(green.value,oldOpen.value);console.log('GREEN: new drains precede existing settlement, existing merit and response unchanged');
+await db.exec("update farm_v2_rank.engagement_control set social_enabled=false,practice_enabled=false,intake_enabled=false,go_live_at=null; update farm_v2_rank.collection_control set intake_enabled=false,go_live_at=null;update farm_v2_rank.cultivation_control set intake_enabled=false,go_live_at=null");assert.deepEqual(await run(db),oldClosed);console.log('GREEN: all gates closed, exact baseline behavior');
+await db.exec("update farm_v2_rank.engagement_control set social_enabled=true,practice_enabled=false,intake_enabled=true,go_live_at=now();insert into farm_v2_rank.engagement_events values('practice','pending')");assert.deepEqual((await run(db)).steps,oldClosed.steps);console.log('GREEN: disabled practice pending cannot be drained by social-only gate');
+await db.exec("delete from farm_v2_rank.engagement_events");assert.deepEqual((await run(db)).steps,['earnings','legacy-merit','merit','engagement','settlement']);console.log('GREEN: social-only drains independently; collection/cultivation remain closed'); console.log((await db.query("select md5(pg_get_functiondef('public.farm_v2_rank_mail_maintenance()'::regprocedure)) hash")).rows);
+}finally{await db.close()}})().catch(e=>{console.error(e.message);process.exit(1)});
