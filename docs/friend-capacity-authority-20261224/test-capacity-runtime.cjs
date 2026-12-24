@@ -1,0 +1,14 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const get=(start,end)=>{const a=s.indexOf(start),b=s.indexOf(end,a);assert(a>=0&&b>a);return s.slice(a,b)};
+const grades=get('var POT_GRADES =','var POT_GRADE_COSTS');
+const ability=get('var LOWER_FIELDS =','// ../qiankun-farm/src/game/v2/timeRuntime.ts');
+const bonus=get('var DISPLAY_BONUS =','// src/lib/farm-v2-cave-lingyun.ts');
+const workshop=get('function workshopState(w) {','function planWorkshopMutation(w,');
+const actual=new Function(grades+ability+bonus+workshop+';return workshopPublicState')();
+const gradesArr=['黃','玄','地','天','仙','神'];
+const p=(species,grade,displayed=true)=>({species,grade,displayed});
+[35,40,45,50,60,80].forEach((cap,i)=>assert.equal(actual({workshop:{pots:[p(1,'神'),p(3,gradesArr[i]),p(6,'神')]}}).friendCapacity,cap));
+assert.equal(actual({workshop:{pots:[p(3,'神',false),p(6,'神')]}}).friendCapacity,30);
+const all=actual({workshop:{pots:[1,2,3,4,5,6].map(n=>p(n,'神'))}});assert.equal(all.friendCapacity,80);assert.equal(all.lingyun,120);assert.equal(all.unlockedSlots,6);
+console.log('PASS actual entry-loaded serverless workshopState, ability, Lingyun and public state: six capacities; aura120; six slots unchanged');

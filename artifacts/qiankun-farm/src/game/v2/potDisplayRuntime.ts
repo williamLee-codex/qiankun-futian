@@ -1,5 +1,6 @@
 import type { FarmLandId } from './canonicalLandData';
 import type { PotGrade, PotItem } from './potRuntime';
+import { potAbilityForGrade } from './potAbilityMatrix';
 
 export const BASE_FRIEND_CAPACITY = 30;
 
@@ -50,8 +51,16 @@ export function totalDisplayedPotBonus(state: PotDisplayState): number {
   }, 0);
 }
 
+/** 2026-12-11 canonical: red ginseng only; display Lingyun is separate. */
+export function friendCapacityForDisplayedGinseng(grade?: PotGrade): number {
+  if (!grade) return BASE_FRIEND_CAPACITY;
+  const ability = potAbilityForGrade(3, grade);
+  if (ability.kind !== 'friends') throw new Error('FRIEND_CAPACITY_SOURCE_UNAVAILABLE');
+  return BASE_FRIEND_CAPACITY + ability.slots;
+}
+
 export function friendCapacityFromDisplay(state: PotDisplayState): number {
-  return BASE_FRIEND_CAPACITY + totalDisplayedPotBonus(state);
+  return friendCapacityForDisplayedGinseng(state.slots[3]?.grade);
 }
 
 export function lingyunFromDisplay(state: PotDisplayState): number {

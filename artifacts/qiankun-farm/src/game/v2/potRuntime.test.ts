@@ -48,12 +48,22 @@ describe('Farm V2 pot runtime', () => {
       .toEqual([3,6,9,15,24,36]);
   });
 
-  it('all six god-grade displayed pots produce friend capacity 150 and lingyun 120', () => {
+  it('only displayed red ginseng changes capacity at the confirmed six grades', () => {
+    const grades = ['黃','玄','地','天','仙','神'] as const;
+    expect(grades.map(grade => friendCapacityFromDisplay({slots: {
+      1: { speciesLandId: 1, grade: '神' },
+      3: { speciesLandId: 3, grade },
+      6: { speciesLandId: 6, grade: '神' },
+    }}))).toEqual([35,40,45,50,60,80]);
+    expect(friendCapacityFromDisplay({slots: {6:{speciesLandId:6,grade:'神'}}})).toBe(30);
+  });
+
+  it('all six god-grade displayed pots produce red ginseng capacity 80 and lingyun 120', () => {
     let state = { slots: {} };
     for (const landId of [1,2,3,4,5,6] as const) {
       state = displayPot(state, landId, { speciesLandId: landId, grade: '神' });
     }
-    expect(friendCapacityFromDisplay(state)).toBe(150);
+    expect(friendCapacityFromDisplay(state)).toBe(80);
     expect(lingyunFromDisplay(state)).toBe(120);
   });
 });

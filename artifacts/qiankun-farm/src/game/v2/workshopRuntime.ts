@@ -4,7 +4,7 @@ import {
   POT_FIRST_UNLOCK_REWARDS,
   type PotGrade,
 } from "./potRuntime";
-import { potDisplayBonus } from "./potDisplayRuntime";
+import { potDisplayBonus, friendCapacityForDisplayedGinseng } from "./potDisplayRuntime";
 import { RELEASED_DECOR } from "./decorCatalog";
 import type { FarmLandId } from "./canonicalLandData";
 import { getSynthesisMaterials } from "./canonicalEconomyData";
@@ -97,7 +97,7 @@ export function workshopPublicState(w: WorkshopWarehouse) {
   return {
     state,
     lingyun,
-    friendCapacity: 30 + lingyun,
+    friendCapacity: friendCapacityForDisplayedGinseng(state.pots.find(p => p.species === 3 && p.displayed)?.grade),
     unlockedSlots: Math.min(6, Math.floor(lingyun / 20) + 1),
   };
 }
