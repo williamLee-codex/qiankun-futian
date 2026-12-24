@@ -851,6 +851,10 @@ export function createFarmV2Api(input: {
     },()=>crypto.randomUUID()),
     readFriends: () =>
       request<{ friends: { id: string }[] }>("farm/v2/friends", "GET"),
+    readVisitInviteStatus: () =>
+      request<{status:string;enabled:boolean;invited:number;limit:number}>("farm/v2/friends/visit-invite","GET"),
+    inviteFriendsToVisit: () =>
+      request<{status:string;sent:number;invited:number;limit:number}>("farm/v2/friends/visit-invite","POST",{}),
     readFriendsStatus: (ids:readonly string[]) =>
       request<unknown>("farm/v2/friends/status?"+new URLSearchParams({ids:ids.join(",")}), "GET"),
     visitCave: (id: string, recordVisit = true) =>

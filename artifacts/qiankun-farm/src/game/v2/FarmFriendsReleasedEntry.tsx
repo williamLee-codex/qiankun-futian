@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {FarmFriendsRosterPanel} from "./FarmFriendsRosterPanel";
 import {FarmSceneInteractionLayer} from "./FarmSceneInteractionLayer";
@@ -13,10 +13,11 @@ import "./farmFriendsReleasedEntry.css";
 
 import type {RankPanelTransport} from "./farmV2RankReadContract";
 
-type Props={rankTransport?:RankPanelTransport;load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;viewerMetrics?:FriendsRosterViewerMetrics;refreshAssets?:()=>Promise<boolean>};
+type InviteStatus={status:string;enabled:boolean;invited:number;limit:number};
+type Props={inviteStatus?:()=>Promise<InviteStatus>;inviteAll?:()=>Promise<{status:string;sent:number;invited:number;limit:number}>;rankTransport?:RankPanelTransport;load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;viewerMetrics?:FriendsRosterViewerMetrics;refreshAssets?:()=>Promise<boolean>};
 type Visit={id:string;scene:FarmV2PublicCave};
 const preview="(min-width:768px)";
-export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,viewerMetrics,refreshAssets,rankTransport}:Props){
+export default function FarmFriendsReleasedEntry({load,loadStatus,inviteStatus,inviteAll,visit,onClose,batch,viewerMetrics,refreshAssets,rankTransport}:Props){
  const room=useRef<HTMLDialogElement>(null);
  const list=useRef<HTMLElement>(null);
  const mounted=useRef(false);
@@ -29,7 +30,10 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
  const [batchChecks,setBatchChecks]=useState<Partial<Record<ReleasedFriendBatchKind,{ready:boolean;saved:boolean}>>>({});
  const [cave,setCave]=useState<Visit|null>(null);
  const [loadingCave,setLoadingCave]=useState(false), [notice,setNotice]=useState("");
- const settled=roster?.g===generation, data=settled?roster.data:null;
+ const [inviteState,setInviteState]=useState<{g:number;value:InviteStatus}|null>(null);
+ const settled=roster?.g===generation, baseData=settled?roster.data:null;
+ const iv=inviteState?.g===generation?inviteState.value:null;
+ const data=useMemo(()=>baseData?{...baseData,invited:iv?.invited??null,invitationEnabled:Boolean(iv?.enabled&&iv.invited<iv.limit&&inviteAll&&baseData.friends.length)}:null,[baseData,iv,inviteAll]);
  const [status,setStatus]=useState<{key:string;value:ReleasedRosterStatus}|null>(null);
  const pageSize=mobile?3:8;
  const visible=data&&!cave?sliceFriendsPage(data.friends,{mode:mobile?"mobile":"desktop",page,query,pageSize}).rows.map(row=>row.id).join(","):"";
@@ -48,6 +52,16 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   );
   return()=>{live=false;};
  },[load,generation]);
+ useEffect(()=>{
+  if(!inviteStatus)return;
+  let live=true;
+  void inviteStatus().then(value=>{
+    if(!live)return;
+    if(value?.status!=="ready"||typeof value.enabled!=="boolean"||!Number.isSafeInteger(value.invited)||value.invited<0||!Number.isSafeInteger(value.limit)||value.limit<0){setInviteState(null);return;}
+    setInviteState({g:generation,value});
+  },()=>{if(live)setInviteState(null)});
+  return()=>{live=false;};
+ },[inviteStatus,generation]);
  useEffect(()=>{
   if(!loadStatus||!visible)return;
   const requested=visible.split(",");
@@ -110,6 +124,17 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   }catch{if(mounted.current)setNotice("目前無法確認結果，請稍後以原交易查核。");}
   finally{sending.current=false;if(mounted.current){setBatchBusy(false);refresh(n=>n+1);}}
  }
+ async function sendVisitInvites(){
+  if(!inviteAll||!data?.invitationEnabled||sending.current||visiting.current)return;
+  if(!window.confirm("確認向符合資格的仙友寄送本日來訪邀請？同一人每日僅一封。"))return;
+  sending.current=true;setBatchBusy(true);setNotice("");
+  try{
+    const result=await inviteAll();
+    if(result.status!=="complete"||!Number.isSafeInteger(result.sent)||result.sent<0)throw Error("INVITE_UNCONFIRMED");
+    if(mounted.current)setNotice("已確認寄送 "+result.sent+" 封仙緣來訪邀請。");
+  }catch{if(mounted.current)setNotice("邀請結果待確認，重新讀取今日紀錄後再試；不會重複寄送。");}
+  finally{sending.current=false;if(mounted.current){setBatchBusy(false);refresh(n=>n+1);}}
+ }
  function back(){
   if(sending.current)return;
   if(cave){returnTo.current=cave.id;setCave(null);return;}
@@ -127,7 +152,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
    </section>:<FarmFriendsRosterPanel rankTransport={rankTransport} panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"} pageSize={pageSize} releasedLayout
    verifiedStatusById={status?.key===statusKey?status.value:undefined} viewerMetrics={viewerMetrics}
    query={query} page={page} busy={!settled||loadingCave||batchBusy} batchChecks={data?batchChecks:undefined} onBatch={applyBatch} statsVerified={!!data} statusMessage={message}
-   onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}
+   onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onInvite={inviteAll?()=>void sendVisitInvites():undefined} onClose={back}
    onPage={setPage} onSearch={value=>{setPage(1);setQuery(value);}}
    onRefresh={()=>{setNotice("");refresh(n=>n+1);}}/>}
  </dialog>,document.body);

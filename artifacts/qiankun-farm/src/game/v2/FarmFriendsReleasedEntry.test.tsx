@@ -89,3 +89,25 @@ describe("仙緣閣三頁籤", () => {
     expect(within(screen.getByRole("list")).getByText("每日操作")).toBeTruthy();
   });
 });
+
+describe("一鍵邀請來訪",()=>{
+  it("權威開關關閉時保持停用，確認取消不寄信，同日重送依權威回執刷新",async()=>{
+    vi.stubGlobal("matchMedia",mediaQuery);
+    const load=vi.fn(async()=>({friends:[{id,displayName:"明月仙友"}]}));
+    const inviteStatus=vi.fn().mockResolvedValueOnce({status:"ready",enabled:false,invited:0,limit:1})
+      .mockResolvedValueOnce({status:"ready",enabled:true,invited:0,limit:1})
+      .mockResolvedValue({status:"ready",enabled:true,invited:1,limit:1});
+    const inviteAll=vi.fn(async()=>({status:"complete",sent:1,invited:1,limit:1}));
+    const confirm=vi.fn().mockReturnValueOnce(false).mockReturnValue(true);vi.stubGlobal("confirm",confirm);
+    render(<FarmFriendsReleasedEntry load={load} visit={visit} onClose={()=>{}} inviteStatus={inviteStatus} inviteAll={inviteAll}/>);
+    expect(await screen.findByText("明月仙友")).toBeTruthy();
+    const btn=screen.getByRole("button",{name:"一鍵邀請來訪"}) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button",{name:"重新讀取"}));
+    await waitFor(()=>expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);expect(inviteAll).not.toHaveBeenCalled();
+    fireEvent.click(btn);await waitFor(()=>expect(inviteAll).toHaveBeenCalledTimes(1));
+    await waitFor(()=>expect(btn.disabled).toBe(true));
+    expect(await screen.findByText(/已確認寄送 1 封/)).toBeTruthy();
+  });
+});

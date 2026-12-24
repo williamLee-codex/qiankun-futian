@@ -354,6 +354,22 @@ router.get(
     res.json(await readFarmV2Friends(String(res.locals.launchToken)));
   }),
 );
+router.get("/farm/v2/friends/visit-invite", authorizedRoute(async (_req,res) => {
+  res.setHeader("Cache-Control","private, no-store");
+  const {rows}=await pool.query("select public.farm_v2_visit_invite_status_v1($1::uuid) as result",[String(res.locals.authenticatedUserId)]);
+  const result=rows[0]?.result;
+  if(!result||result.status!=="ready"){res.status(503).json({status:"unavailable"});return;}
+  res.json(result);
+}));
+router.post("/farm/v2/friends/visit-invite", authorizedRoute(async (req,res) => {
+  res.setHeader("Cache-Control","private, no-store");
+  if(req.body!=null&&(typeof req.body!=="object"||Array.isArray(req.body)||Object.keys(req.body).length!==0)){res.status(400).json({status:"invalid"});return;}
+  const {rows}=await pool.query("select public.farm_v2_visit_invite_all_v1($1::uuid) as result",[String(res.locals.authenticatedUserId)]);
+  const result=rows[0]?.result;
+  if(result?.status==="closed"){res.status(409).json(result);return;}
+  if(result?.status!=="complete"){res.status(503).json({status:"unavailable"});return;}
+  res.json(result);
+}));
 router.get(
   "/farm/v2/friends/:targetId/cave",
   authorizedRoute(async (req, res) => {
