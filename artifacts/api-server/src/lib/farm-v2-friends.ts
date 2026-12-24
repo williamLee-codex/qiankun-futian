@@ -59,6 +59,7 @@ export function readFarmV2Friends(launchToken: string) {
 export async function visitFarmV2Cave(input: {
   launchToken: string;
   targetId: string;
+  recordRankVisit?: (farmerActive: boolean) => Promise<void>;
 }) {
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -89,7 +90,7 @@ export async function visitFarmV2Cave(input: {
     .where(eq(farmV2LandTable.userId, input.targetId))
     .orderBy(farmV2LandTable.landId);
   // Explicit public projection: no warehouse, wallet, inventory IDs or RPG stats.
-  return {
+  const view = {
     ownerId: input.targetId,
     readOnly: true,
     lands: rows.map((row) => ({
@@ -116,4 +117,13 @@ export async function visitFarmV2Cave(input: {
       state.formations?.find((f) => f.id === state.activeFormation)
         ?.expiresAt ?? null,
   };
+  // Only an authenticated explicit player visit supplies this server-only callback.
+  if (input.recordRankVisit) {
+    const raw = player.farmerState as { enabledByLand?: Record<number, unknown> } | null;
+    const enabled = raw?.enabledByLand;
+    const farmerActive = grant.targetPaidCrystals! >= 999 &&
+      (enabled == null || [1,2,3,4,5,6].some(land => enabled[land] === true));
+    await input.recordRankVisit(farmerActive);
+  }
+  return view;
 }

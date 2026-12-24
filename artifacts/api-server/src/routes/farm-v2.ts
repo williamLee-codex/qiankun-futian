@@ -358,9 +358,18 @@ router.get(
   "/farm/v2/friends/:targetId/cave",
   authorizedRoute(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    const visitId = req.query.taskVisit;
+    const explicitVisit = typeof visitId === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(visitId);
     const view = await visitFarmV2Cave({
         launchToken: String(res.locals.launchToken),
         targetId: String(req.params.targetId),
+        recordRankVisit: explicitVisit ? async (farmerActive) => {
+          try {
+            await pool.query("select public.farm_v2_note_rank_cave_visit($1,$2,$3)", [
+              String(res.locals.authenticatedUserId), String(req.params.targetId), farmerActive,
+            ]);
+          } catch { console.warn("FARM_RANK_CAVE_VISIT_RECORD_FAILED"); }
+        } : undefined,
       });
     const recurring = recurringTasksOpen(process.env.FARM_V2_TASKS_START_AT);
     let activityRecorded = false;
@@ -371,7 +380,6 @@ router.get(
       );
       activityRecorded = recorded.rows[0]?.result?.status === "ready";
     } catch { console.warn("FARM_ACTIVITY_VISIT_RECORD_FAILED"); }
-    const visitId = req.query.taskVisit;
     if (recurring && typeof visitId === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(visitId)) {
       try {
         await pool.query("select farm_v2_rewards.recurring_task_visit($1,$2,$3) as result",
