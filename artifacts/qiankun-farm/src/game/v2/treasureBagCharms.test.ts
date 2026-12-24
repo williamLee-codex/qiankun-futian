@@ -55,6 +55,7 @@ it("separates all approved upgrades from the random voucher and shows Earth only
   expect(result.items.find(item=>item.id==="mystic_upgrade")?.description).toContain("玄級盆栽升為同品種的地級");
   expect(result.items.find(item=>item.id==="earth_upgrade")?.description).toContain("地級盆栽升為同品種的天級");
   expect(result.items.find(item=>item.id==="earth_upgrade")?.detail?.source).toBeUndefined();
+  expect(result.items.find(item=>item.id==="earth_upgrade")?.icon).toBe("/images/farm/items/earth-upgrade.webp");
   expect(treasureBagSlots(warehouse,"/",{...stock,earth_upgrade:0}).items.some(item=>item.id==="earth_upgrade")).toBe(false);
 });
 
