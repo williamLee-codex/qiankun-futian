@@ -35,6 +35,25 @@ async function setup(repaired){
  const planted=await authority.run({userId:user,operationId:permit},()=>canonicalMountainWorkshop(modern.connect)(user,'native-plant-attest',{kind:'plantMountain',species:4}));assert.equal(planted.status,'committed');assert.equal(planted.meritGain,1000);assert.equal(planted.permanentAuraGain,24);
  const raw=(await modern.one(`select public.farm_v2_mountain_canonical_snapshot('${user}') r`)).r;const mountain=projectMountainReadOnly(raw.snapshot);assert.equal(mountain.status,'ok');assert.equal(mountain.merit,'1600');assert.equal(mountain.permanentAura,'24');assert.equal(mountain.history.length,3);assert.equal(mountain.history[0].total,'1600');
  const merit=(await modern.one(`select public.farm_v2_merit_canonical_state('${user}') r`)).r;assert.equal(merit.merit,'1600');assert.equal(merit.history.length,3);assert.equal(merit.monthCoins,'600');
+ // Mount the exact route implementation and dependency block loaded by api/index.mjs.
+ const mount=new Function(get('// src/routes/farm-v2-merit.ts','// src/lib/farm-v2-random-pot.ts')+';return mountFarmV2Merit')();
+ const mountStart='mountFarmV2Merit(router2, {';
+ const mountEnd='  enabled: () => process.env.FARM_V2_MERIT_ENABLED';
+ const realDeps=new Function('pool', 'return ({'+get(mountStart,mountEnd).slice(mountStart.length)+'})')({query:(q,args)=>modern.db.query(q,args)});
+ let handler;
+ mount({all:(path,h)=>{assert.equal(path,'/farm/v2/merit');handler=h}}, {...realDeps,enabled:()=>true,now:()=>Date.now()});
+ const request=async(method,body,authorized=true)=>{
+   let result;let code=200;let cache;
+   const res={locals:{authenticatedUserId:user,authenticatedAppId:authorized?'qiankun-futian':'other'},setHeader:(k,v)=>{if(k==='Cache-Control')cache=v},status(n){code=n;return this},json(x){result=x}};
+   await handler({method,body},res);assert.equal(cache,'private, no-store');return {code,result};
+ };
+ for(const [method,body] of [['GET',undefined],['POST',{kind:'meritState'}]]){
+   const actual=await request(method,body);assert.equal(actual.code,200);assert.equal(actual.result.merit,'1600');assert.equal(actual.result.history.length,3);assert.equal(actual.result.monthCoins,'600');
+ }
+ const quote=await request('POST',{kind:'quoteMeritDonation',amount:100});assert.equal(quote.code,200);assert.equal(quote.result.currentMerit,'1600');assert.equal(quote.result.gain,'100');
+ assert.equal((await request('GET',undefined,false)).code,403);
+ assert.equal((await request('POST',{kind:'quoteMeritDonation',amount:-1})).code,409);
+ console.log('PASS actual loaded serverless route GET/POST state 1600; quote 1600+100; wrong app and invalid amount rejected.');
  console.log('PASS actual bundled readiness+transaction with live-shaped PostgreSQL function definitions and runtime-only ACL: old pin rejected; exact new pin accepted; tampered definition refused before mutation; failed ACL refused. Real isolated native plant, raw Mountain projection and canonical Merit state BOTH 1600 (not 2200), three receipts.');
  await modern.db.close();
 })().catch(e=>{console.error(e.message,e.code,e.where,e.detail,e.query?.slice(0,500));process.exitCode=1;});
