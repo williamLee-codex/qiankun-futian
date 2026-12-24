@@ -45,5 +45,6 @@ one('''mountFarmV2Merit(router2, {
     return quote;
   },
   enabled: () => process.env.FARM_V2_MERIT_ENABLED === "1",''')
+one('var sourceHash = "0707298f6a54c88f2649478993a4c4e88e9114253a46fdd1626d92837edbca42";', 'var sourceHash = "b3973dd32e000d26edf4a0b88530ee2cebf190206d5edeff8767d937ad41ebad";')
 p.write_text(s, encoding='utf-8', newline='\n')
-print('Patched three exact canonical merit API markers; existing identity/feature guard and commit preserved.')
+print('Patched three exact canonical merit API markers and re-pinned the exact workshop definition; existing identity/feature guard and commit preserved.')
