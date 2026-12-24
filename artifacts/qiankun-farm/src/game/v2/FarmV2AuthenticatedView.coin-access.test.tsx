@@ -196,3 +196,23 @@ it("renders the server-confirmed same-land harvest remainder in the existing not
   expect(await screen.findByText("第 1 田入庫 19 株（上次餘額 0.96，留存 0.44 株）")).toBeTruthy();
   expect(mutate).toHaveBeenCalledExactlyOnceWith("harvest",1,undefined,expect.any(Function));
 });
+
+it("removes the duplicate HUD and opens the existing transfer dialog only from the verified parent", async () => {
+  const postMessage=vi.fn();
+  const parent={postMessage} as unknown as Window;
+  vi.spyOn(window,"parent","get").mockReturnValue(parent);
+  const readWallet=vi.fn().mockResolvedValue({coins:1061,centralCoins:4707,localCoinsEnabled:true});
+  const transferCoins=vi.fn();
+  showFarm(true,{readWallet,transferCoins,pendingTransfers:()=>[]});
+  expect(document.querySelector(".farm-v2-coin-hud")).toBeNull();
+  expect(postMessage).toHaveBeenCalledWith({type:"qiankun-farm-v2:wallet-ready"},window.location.origin);
+  const message=(origin:string,source:Window)=>{const e=new MessageEvent("message",{data:{type:"qiankun-farm-v2:open-coin-wallet"},origin});Object.defineProperty(e,"source",{value:source});return e;};
+  fireEvent(window,message("https://unrelated.test",parent));
+  fireEvent(window,message(window.location.origin,window));
+  expect(readWallet).not.toHaveBeenCalled();
+  fireEvent(window,message(window.location.origin,parent));
+  await waitFor(()=>expect(readWallet).toHaveBeenCalled());
+  expect(await screen.findByRole("dialog",{name:"福田金幣錢包"})).toBeTruthy();
+  expect(postMessage).toHaveBeenCalledWith({type:"qiankun-farm-v2:coin-wallet-opened"},window.location.origin);
+  expect(transferCoins).not.toHaveBeenCalled();
+});

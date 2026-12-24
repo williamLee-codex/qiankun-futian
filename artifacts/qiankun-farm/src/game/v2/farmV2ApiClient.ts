@@ -533,6 +533,12 @@ export function createFarmV2Api(input: {
         if ((terraceTap || terraceJoin) && !terrace664TerminalReceipt(result)) return result;
         pendingRequests.delete(operation);
         savePendingRequests();
+        // Invalidation only: the parent reads its existing authoritative wallet;
+        // never publish an amount or treat a request as proof of a credit.
+        // Transfer and merit donation already emit the same signal at their confirmed UI boundary.
+        if (method === "POST" && path !== "farm/v2/wallet/transfer" && path !== "farm/v2/merit" && typeof window !== "undefined" && window.parent !== window) {
+          try { window.parent.postMessage({type:"qiankun-farm-v2:wallet-updated"},window.location.origin); } catch { /* Never change a settled transaction outcome. */ }
+        }
         return result;
       } catch (error) {
         const retryable =

@@ -51,7 +51,6 @@ import { signInRewards } from "../../signInRewards";
 import { FarmSignInV21Panel } from "./FarmSignInV21Panel";
 import { isClaimableToday } from "./signInClaimableDay";
 import { useHeaderOffset } from "./useHeaderOffset";
-import { FarmCoinBalanceHud } from "./FarmCoinBalanceHud";
 import { FarmHudLayer } from "./FarmHudLayer";
 import { useFarmV2Scene } from "./useFarmV2Scene";
 import { CROP_DATA, type Plot } from "../types";
@@ -235,7 +234,6 @@ export function FarmV2AuthenticatedView(props: {
   const [newcomerNoticeOpen, setNewcomerNoticeOpen] = useState(false);
   const [firstRechargeNoticeOpen, setFirstRechargeNoticeOpen] = useState(false);
   const [signInData, setSignInData] = useState<Awaited<ReturnType<typeof readSignIn>> | null>(null);
-  const [signInWalletRevision, setSignInWalletRevision] = useState(0);
   const [signInBusy, setSignInBusy] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [visit, setVisit] = useState<{ key: number; scene: FarmV2PublicCave; startInCave: boolean } | null>(null);
@@ -256,6 +254,18 @@ export function FarmV2AuthenticatedView(props: {
     catch { return undefined; }
   })();
   const liveRank = rankReadEnabled ? firstPurchaseApi?.rankTransport : undefined;
+  const walletReady = embeddedFarm && data !== null;
+  useEffect(() => {
+    if (!walletReady) return;
+    const open = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== "qiankun-farm-v2:open-coin-wallet") return;
+      setWalletDirection(undefined); setWalletOpen(true);
+      window.parent.postMessage({type:"qiankun-farm-v2:coin-wallet-opened"},window.location.origin);
+    };
+    window.addEventListener("message",open);
+    window.parent.postMessage({type:"qiankun-farm-v2:wallet-ready"},window.location.origin);
+    return () => window.removeEventListener("message",open);
+  },[walletReady]);
   useEffect(() => {
     if (!embeddedFarm) return;
     const restore = (event: MessageEvent) => {
@@ -567,7 +577,7 @@ export function FarmV2AuthenticatedView(props: {
         setSignInData(await readSignIn());
         throw new Error(result.status);
       }
-      setSignInWalletRevision(value => value + 1);
+
       setSignInData(await readSignIn());
     } catch (error) {
       setSignInError(signInMessage(error));
@@ -942,7 +952,6 @@ export function FarmV2AuthenticatedView(props: {
         }}
       />
       <FarmHudLayer sceneRef={sceneToolsAnchor}>
-      <FarmCoinBalanceHud read={readWallet} refreshKey={[data, signInWalletRevision]} />
       <div className="farm-v2-corner-tools" aria-label="福田右上角工具" >
         <button type="button" className="farm-v2-coin-launcher" aria-label="金幣轉換：中央與福田金幣轉入回存" title="金幣轉換" disabled={busy||loading} onClick={()=>{setWalletDirection(undefined);setWalletOpen(true);}}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/coin-conversion-icon.webp`} alt="金幣轉換" /><span className="farm-tool-caption" aria-hidden="true">金幣轉換</span></button>
         <button type="button" className="farm-v2-bag-launcher" aria-label="開啟乾坤寶囊" title="乾坤寶囊" disabled={busy||loading} onClick={()=>openPanel("乾坤寶囊")}><img src={`${import.meta.env.BASE_URL ?? "/"}images/farm/qiankun-bag.webp`} alt="乾坤寶囊" /><span className="farm-tool-caption" aria-hidden="true">乾坤寶囊</span></button>

@@ -407,3 +407,16 @@ it("allows only attested canonical Mountain planting and retains unconfirmed rec
   expect(new Headers(request.headers).get("x-request-id")).toBe(id);
  }
 });
+
+it("publishes only a same-origin wallet invalidation after a settled mutation, never a balance", async () => {
+  const postMessage=vi.fn();
+  vi.stubGlobal("window",{parent:{postMessage},location:{origin:"https://example.test"}});
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(Response.json(session))
+    .mockResolvedValueOnce(Response.json({status:"claimed",coins:77}))
+    .mockResolvedValueOnce(Response.json({error:"DENIED"},{status:403})));
+  const api=createFarmV2Api({baseUrl:"https://example.test/api",launchToken:"token"});
+  expect(await api.claimSignInToday()).toEqual({status:"claimed",coins:77});
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({type:"qiankun-farm-v2:wallet-updated"},"https://example.test");
+  await expect(api.claimSignInPerfect()).rejects.toMatchObject({status:403});
+  expect(postMessage).toHaveBeenCalledTimes(1);
+});

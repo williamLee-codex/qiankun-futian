@@ -27,5 +27,6 @@ test('the donation handler verifies before notifying and uses existing canonical
  assert.match(dashboard,/notifyCommittedMeritDonation\(await transport\.donate\(amount\),onDonationCommitted\)/);
  assert.match(view,/onDonationCommitted=\{\(\)=>\{[\s\S]*?void refresh\(\);\s*if\(window\.parent!==window\)window\.parent\.postMessage\(\{type:"qiankun-farm-v2:wallet-updated"\},window\.location\.origin\);\s*\}\}/);
  assert.match(client,/receipt\?\.status !== "committed" \|\| receipt\.requestId !== requestId \|\|[\s\S]*?receipt\.coins !== donation\.amount \|\| receipt\.merit !== donation\.amount/);
- assert.match(view,/FarmCoinBalanceHud read=\{readWallet\} refreshKey=\{\[data, signInWalletRevision\]\}/);
+ assert.doesNotMatch(view,/<FarmCoinBalanceHud/);
+ assert.match(view,/qiankun-farm-v2:wallet-ready/);
 });
