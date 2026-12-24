@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 
 /** Describes the approved rules only; never calculates, enables or awards anything. */
 const topics = [
@@ -14,18 +14,58 @@ const topics = [
   ["七日活躍", "以台灣時間每日 05:00 換日。同日登入只記一次，不計仙緣積分；無法核對的日期不標為已登入。"],
 ] as const;
 
-export function FarmFriendsRosterRules() {
-  const [page,setPage]=useState(0);
-  const [title,body]=topics[page];
+
+function makePages(heights:readonly number[], available:number, gap:number, limit:number):number[][] {
+  const pages:number[][]=[];
+  let used=0;
+  for(let i=0;i<heights.length;i++){
+    let current=pages.at(-1);
+    if(!current||current.length===limit||(current.length>0&&used+gap+heights[i]>available+.5)){
+      current=[];pages.push(current);used=0;
+    }
+    used+=heights[i]+(current.length?gap:0);
+    current.push(i);
+  }
+  return pages;
+}
+
+export function FarmFriendsRosterRules({mode="desktop"}:{mode?:"desktop"|"mobile"}) {
+  const limit=mode==="desktop"?5:4;
+  const fallback=()=>makePages(topics.map(()=>1),mode==="desktop"?5:3,0,limit);
+  const [pages,setPages]=useState(fallback);
+  const [anchor,setAnchor]=useState(0);
+  const content=useRef<HTMLDivElement>(null), measure=useRef<HTMLOListElement>(null);
+  useLayoutEffect(()=>{
+    const area=content.current, list=measure.current;
+    if(!area||!list)return;
+    let active=true;
+    function recalculate(){
+      if(!active||!area||!list)return;
+      const heights=Array.from(list.children,item=>item.getBoundingClientRect().height);
+      const gap=parseFloat(getComputedStyle(list).rowGap)||0;
+      if(!area.clientHeight||heights.some(h=>h<=0)){setPages(fallback());return;}
+      const next=makePages(heights,area.clientHeight,gap,limit);
+      setPages(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
+    }
+    recalculate();
+    const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(recalculate);
+    observer?.observe(area);observer?.observe(list);
+    window.addEventListener("resize",recalculate);
+    void document.fonts?.ready.then(recalculate);
+    return ()=>{active=false;observer?.disconnect();window.removeEventListener("resize",recalculate);};
+  },[mode,limit]);
+  const page=Math.max(0,pages.findIndex(items=>items.includes(anchor)));
+  const current=pages[page]??[];
+  const rule=(index:number)=><li key={index}><h3>{topics[index][0]}</h3><p>{topics[index][1]}</p></li>;
   return <section className="farm-friends-rules-view" aria-label="仙緣規則">
-    <div aria-live="polite" className="farm-friends-rules-copy">
-      <h3>{title}</h3>
-      <p>{body}</p>
+    <div ref={content} className="farm-friends-rules-area">
+      <div aria-hidden="true" className="farm-friends-rules-measure"><ol ref={measure} className="farm-friends-rules-copy">{topics.map((_,i)=>rule(i))}</ol></div>
+      <ol aria-live="polite" className="farm-friends-rules-copy" start={(current[0]??0)+1}>{current.map(rule)}</ol>
     </div>
     <nav className="farm-friends-rules-pages" aria-label="仙緣規則頁碼">
-      <button type="button" disabled={page===0} onClick={()=>setPage(i=>Math.max(0,i-1))}>上一頁</button>
-      <output>{page+1}／{topics.length}</output>
-      <button type="button" disabled={page===topics.length-1} onClick={()=>setPage(i=>Math.min(topics.length-1,i+1))}>下一頁</button>
+      <button type="button" disabled={page===0} onClick={()=>setAnchor(pages[page-1][0])}>上一頁</button>
+      <output>{page+1}／{pages.length}</output>
+      <button type="button" disabled={page>=pages.length-1} onClick={()=>setAnchor(pages[page+1][0])}>下一頁</button>
     </nav>
   </section>;
 }

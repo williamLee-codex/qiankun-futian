@@ -3,6 +3,8 @@ import {attachReleasedStatus,type ReleasedRosterStatus} from "./farmReleasedRost
 import {useState,type Ref} from "react";
 import {friendActions, mutualVisitSummary, sliceFriendsPage, type FarmFriendsRosterRow, type FarmFriendsRosterData} from "./friendsRosterModel";
 import type { FriendsRosterViewerMetrics } from "./friendsRosterViewerMetrics";
+import {FarmFriendsSocialRanking} from "./FarmFriendsSocialRanking";
+import type {RankPanelTransport} from "./farmV2RankReadContract";
 import {FarmFriendsRosterRules} from "./FarmFriendsRosterRules";
 import "./farmFriendsRosterPanel.css";
 import rosterDesktop from "./roster-art/desktop.webp";
@@ -35,7 +37,7 @@ export interface RosterProps {
   onClose:()=>void;
   onInvite?:()=>void;
   /** Only wire this to the same released 仙緣活躍榜 used by 天道榜冊. */
-  onOpenSocialRanking?:()=>void;
+  rankTransport?:RankPanelTransport;
   batchChecks?:Partial<Record<ReleasedFriendBatchKind,{ready:boolean;saved:boolean}>>;
   onBatch?:(kind:ReleasedFriendBatchKind)=>void;
 }
@@ -58,7 +60,7 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
   const originalPage=sliceFriendsPage(data.friends,{mode,page:props.page,query:props.query,pageSize:props.pageSize});
   const page=props.verifiedStatusById?{...originalPage,rows:originalPage.rows.map(row=>attachReleasedStatus(row,props.verifiedStatusById))}:originalPage;
   const summary=mutualVisitSummary(props.verifiedStatusById?data.friends.map(row=>attachReleasedStatus(row,props.verifiedStatusById)):data.friends);
-  const [tab,setTab]=useState<"roster"|"rules">("roster");
+  const [tab,setTab]=useState<"roster"|"rank"|"rules">("roster");
   const [focusedDay,setFocusedDay]=useState<{id:string;date:string}|null>(null);
   const dayIndex=focusedDay ? data.farmDates.indexOf(focusedDay.date) : -1;
   const focusedRow=dayIndex>=0 ? data.friends.find(row=>row.id===focusedDay?.id) : undefined;
@@ -122,10 +124,10 @@ export function FarmFriendsRosterPanel(props:RosterProps) {
     <button type="button" className="farm-friends-close farm-friends-hit" aria-label="關閉仙緣閣" onClick={props.onClose}/>
     <nav className="farm-friends-switches" aria-label="仙緣閣分頁">
       <button className="farm-friends-hit" type="button" aria-current={tab==="roster"?"page":undefined} aria-label="仙友名冊" onClick={()=>setTab("roster")}/>
-      <button className="farm-friends-hit" type="button" disabled={!props.onOpenSocialRanking} aria-label="仙緣活躍榜" onClick={props.onOpenSocialRanking}/>
+      <button className="farm-friends-hit" type="button" aria-current={tab==="rank"?"page":undefined} aria-label="仙緣活躍榜" onClick={()=>setTab("rank")}/>
       <button className="farm-friends-hit" type="button" aria-current={tab==="rules"?"page":undefined} aria-label="仙緣規則" onClick={()=>setTab("rules")}/>
     </nav>
-    {tab==="rules"?<FarmFriendsRosterRules/>:<>
+    {tab==="rules"?<FarmFriendsRosterRules mode={mode}/>:tab==="rank"?<FarmFriendsSocialRanking mode={mode} transport={props.rankTransport}/>:<>
     <dl className="farm-friends-stats">{statLabels.map((label,i)=><div key={label}><dt className={props.releasedLayout?undefined:"sr-only"}>{label}</dt><dd>{showStat(stats[i])}</dd></div>)}</dl>
     <label className="farm-friend-search"><span className="sr-only">搜尋仙友</span><input value={props.query} placeholder="搜尋仙友" type="search" onChange={e=>props.onSearch(e.currentTarget.value)}/></label>
     <button className="farm-friends-invite farm-friends-hit" type="button" disabled={busy||!data.invitationEnabled||!props.onInvite} aria-label="一鍵邀請來訪" onClick={props.onInvite}/>

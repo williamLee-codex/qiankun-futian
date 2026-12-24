@@ -11,10 +11,12 @@ import type {FarmV2PublicCave} from "./publicCave";
 import {releasedFriendBatchThreshold,type ReleasedFriendBatchJournal,type ReleasedFriendBatchKind} from "./farmReleasedFriendBatchTransport";
 import "./farmFriendsReleasedEntry.css";
 
-type Props={load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;viewerMetrics?:FriendsRosterViewerMetrics;refreshAssets?:()=>Promise<boolean>};
+import type {RankPanelTransport} from "./farmV2RankReadContract";
+
+type Props={rankTransport?:RankPanelTransport;load:()=>Promise<unknown>;loadStatus?:(ids:readonly string[])=>Promise<unknown>;visit:(id:string,recordVisit?:boolean)=>Promise<FarmV2PublicCave>;onClose:()=>void;batch?:ReleasedFriendBatchJournal;viewerMetrics?:FriendsRosterViewerMetrics;refreshAssets?:()=>Promise<boolean>};
 type Visit={id:string;scene:FarmV2PublicCave};
 const preview="(min-width:768px)";
-export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,viewerMetrics,refreshAssets}:Props){
+export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,batch,viewerMetrics,refreshAssets,rankTransport}:Props){
  const room=useRef<HTMLDialogElement>(null);
  const list=useRef<HTMLElement>(null);
  const mounted=useRef(false);
@@ -122,7 +124,7 @@ export default function FarmFriendsReleasedEntry({load,loadStatus,visit,onClose,
   {cave?<section className="farm-friends-visited-scene" aria-label="好友洞府（唯讀）">
     <FarmSceneInteractionLayer plots={mapServerLands(cave.scene.lands)} state={cave.scene}
       ownerLabel="好友洞府" readOnly startInCave busy={false} onReturnHome={back} caveReturnLabel="返回仙緣閣"/>
-   </section>:<FarmFriendsRosterPanel panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"} pageSize={pageSize} releasedLayout
+   </section>:<FarmFriendsRosterPanel rankTransport={rankTransport} panelRef={list} data={data??emptyReleasedFriends} mode={mobile?"mobile":"desktop"} pageSize={pageSize} releasedLayout
    verifiedStatusById={status?.key===statusKey?status.value:undefined} viewerMetrics={viewerMetrics}
    query={query} page={page} busy={!settled||loadingCave||batchBusy} batchChecks={data?batchChecks:undefined} onBatch={applyBatch} statsVerified={!!data} statusMessage={message}
    onAction={(id,kind)=>{if(kind==="cave")void openCave(id);}} onClose={back}

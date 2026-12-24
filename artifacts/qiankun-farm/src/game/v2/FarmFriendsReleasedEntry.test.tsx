@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import FarmFriendsReleasedEntry from "./FarmFriendsReleasedEntry";
 import type { FarmV2PublicCave } from "./publicCave";
 
@@ -58,5 +58,34 @@ describe("仙緣閣名冊", () => {
     expect(await screen.findByText("仙友4")).toBeTruthy();
     await waitFor(()=>expect(loadStatus).toHaveBeenLastCalledWith(friends.slice(3,6).map(f=>f.id)));
     expect(screen.queryByText("仙友1")).toBeNull();
+  });
+});
+
+describe("仙緣閣三頁籤", () => {
+  it("活躍榜實際讀取既有排行交易，區分失敗與空榜，且可返回名冊", async () => {
+    vi.stubGlobal("matchMedia",mediaQuery);
+    const board=vi.fn().mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue({
+      kind:"week",board:"social",scale:1,period:{key:"2026-W52",startsAt:"2026-12-21",endsAt:"2026-12-28",settled:false},
+      history:[],slots:[{place:1,minimum:"100",score:null,vacant:true,mine:false}],
+      personal:{place:null,score:null,toMinimum:null,toPrevious:null,toFirst:null,remainingSeconds:null}
+    });
+    render(<FarmFriendsReleasedEntry load={async()=>({friends:[]})} visit={visit} onClose={()=>{}} rankTransport={{board,peak:vi.fn()}}/>);
+    fireEvent.click(screen.getByRole("button",{name:"仙緣活躍榜"}));
+    expect(await screen.findByText(/暫時無法讀取仙緣活躍榜/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"重讀活躍榜"}));
+    expect(await screen.findByText(/目前尚無上榜紀錄/)).toBeTruthy();
+    expect(board).toHaveBeenLastCalledWith("week","social",null);
+    expect(screen.getByText("100")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"仙友名冊"}));
+    expect(await screen.findByText("目前沒有雙向仙友。")).toBeTruthy();
+  });
+  it("桌機每頁顯示多條規則，翻頁後顯示其餘規則", async () => {
+    vi.stubGlobal("matchMedia",(query:string)=>({...mediaQuery(query),matches:true}));
+    render(<FarmFriendsReleasedEntry load={async()=>({friends:[]})} visit={visit} onClose={()=>{}}/>);
+    fireEvent.click(screen.getByRole("button",{name:"仙緣規則"}));
+    expect(screen.getAllByRole("listitem").length).toBe(5);
+    expect(within(screen.getByRole("list")).getByText("仙友容量")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"下一頁"}));
+    expect(within(screen.getByRole("list")).getByText("每日操作")).toBeTruthy();
   });
 });

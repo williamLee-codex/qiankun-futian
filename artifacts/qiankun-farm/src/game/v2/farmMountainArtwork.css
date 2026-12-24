@@ -141,3 +141,36 @@
   line-height: 1.05;
  }
 }
+.farm-mountain-summary,.farm-mountain-preview {
+ background: linear-gradient(120deg,#173b37,#102d30);
+ border: 1px solid #bda363;
+ border-radius: .4rem;
+ color: #fff2c6;
+}
+.farm-mountain-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.farm-mountain-summary > div { display:grid; grid-template-rows: repeat(3,minmax(0,1fr)); place-items:center; min-width:0; padding:.1rem; }
+.farm-mountain-summary > div + div { border-inline-start:1px solid #7f713c; }
+.farm-mountain-summary strong { font-size:clamp(11px,1.65cqw,24px); line-height:1; white-space:nowrap; }
+.farm-mountain-summary small { font-size:clamp(8px,1.12cqw,17px); color:#f2db9c; line-height:1; white-space:nowrap; }
+.farm-mountain-summary .farm-mountain-art-value { font-size:clamp(11px,calc(1.9cqw * var(--number-scale,1)),29px); }
+.farm-mountain-preview { display:flex; padding:.1rem .3rem; }
+.farm-mountain-preview table { table-layout:fixed; width:100%; border-collapse:collapse; font-size:clamp(10px,1.32cqw,20px); line-height:1.1;text-align:center; }
+.farm-mountain-preview :is(th,td) { padding:0 .09rem; white-space:nowrap; }
+.farm-mountain-preview tbody tr { border-top:1px solid rgb(218 193 122 / 45%); }
+.farm-mountain-preview .farm-mountain-art-value { font-size:clamp(10px,calc(1.49cqw * var(--number-scale,1)),23px); }
+.farm-mountain-plant-cluster { position:relative; width:100%; height:100%; }
+.farm-mountain-art-divine .farm-mountain-plant-cluster img { position:absolute; inline-size:28%; block-size:83%; object-fit:contain; transform:translate(-50%,-100%); }
+.farm-mountain-art-sheet { inline-size:min(calc(100vw - 1.5rem),42rem); padding:clamp(.8rem,3vw,1.4rem); line-height:1.55; font-size:clamp(15px,2.6vw,20px); }
+.farm-mountain-art-sheet h3 { font-size:1.35em; }
+.farm-mountain-art-sheet li { margin-block:.4rem; padding:.45rem .5rem; border-bottom:1px solid #7f713c; }
+.farm-mountain-art-sheet li time { display:block; font-size:.82em; color:#d7c79d; }
+.farm-mountain-art-sheet li strong { display:block; }
+.farm-mountain-art-sheet-actions { align-items:center; }
+@media (max-aspect-ratio: 1/1) {
+ .farm-mountain-summary strong { font-size:clamp(10px,2.5cqw,22px); }
+ .farm-mountain-summary small { font-size:clamp(8px,1.65cqw,15px); }
+ .farm-mountain-summary .farm-mountain-art-value { font-size:clamp(11px,calc(2.8cqw * var(--number-scale,1)),25px); }
+ .farm-mountain-preview table {font-size:clamp(9px,2.35cqw,19px);}
+ .farm-mountain-preview .farm-mountain-art-value {font-size:clamp(10px,calc(2.55cqw * var(--number-scale,1)),22px);}
+ .farm-mountain-art-divine .farm-mountain-plant-cluster img { inline-size:25%; block-size:95%; }
+}

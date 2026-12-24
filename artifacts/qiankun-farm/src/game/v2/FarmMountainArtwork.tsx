@@ -5,13 +5,15 @@ import mobile from "./mountain-art/mountain-mobile.webp?url";
 import "./farmMountainArtwork.css";
 
 const names=["曜金粟","月海曇","赤血參","天樞蔓","太微蓮","混沌晶華"];
-const labels=["累計種植","累計貢獻功德","永久靈韻"];
-const metrics=["total-planted","planting-merit","permanent-aura"];
-const tableRows=[["planted","該峰種植數量"],["merit","累計功德"],["aura","永久靈韻"]] as const;
+const labels=["累計種植","靈山功德","總功德","永久靈韻"];
+const purposes=["六峰累計株數","種植獲得功德","所有來源功德","種植永久加成"];
+const metrics=["total-planted","planting-merit","total-merit","permanent-aura"];
+const tableRows=[["planted","該峰株數"],["planting-merit","靈山功德"],["merit","總功德"],["aura","永久靈韻"]] as const;
+const clusterPositions=[[50,78],[31,80],[69,80],[13,84],[87,84],[41,56],[59,56]] as const;
 const fmt=new Intl.NumberFormat("zh-TW");
 const mountTimes=new Intl.DateTimeFormat("zh-TW",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Taipei"});
 const asCount=(s:string|undefined)=>s!==undefined&&/^(0|[1-9][0-9]*)$/.test(s)?BigInt(s):null;
-const countText=(n:bigint|null)=>n===null?"—":fmt.format(n);
+const countText=(n:bigint|null)=>n===null?"待確認":fmt.format(n);
 
 // Positioning on each approved original, in separate design canvases.
 type Box=readonly [x:number,y:number,width:number,height:number];
@@ -102,13 +104,15 @@ export function FarmMountainArtwork({readOnly=false,data,message,species,busy,pe
  const name=names[species-1];
  const canPlant=Boolean(peak?.displayed&&peak.available>0);
  const canAct=!readOnly&&(canPlant||pendingPlant);
- const before=[counts[species-1]??null,asCount(data?.merit),asCount(data?.permanentAura)];
- const deltas=[1n,BigInt(peak?.perPlantMerit??0),BigInt(peak?.perPlantAura??0)];
- const summary=[total,plantingMerit,before[2]??null];
+ const before=[counts[species-1]??null,plantingMerit,asCount(data?.merit),asCount(data?.permanentAura)];
+ const deltas=peak?[1n,BigInt(peak.perPlantMerit),BigInt(peak.perPlantMerit),BigInt(peak.perPlantAura)]:null;
+ const summary=[total,plantingMerit,before[2]??null,before[3]??null];
+ const selectedCount=counts[species-1]??null;
+ const clusterSize=selectedCount===null?0:[1n,2n,4n,8n,16n,32n,64n].filter(n=>n<=selectedCount).length;
  const records=data?.history.filter(x=>x.species!==null)??[];
  const sheet=confirming?"confirm":info;
  const closeSheet=()=>{if(confirming)onCancel();else setInfo(null);};
- return <section className="farm-mountain-art" aria-label="靈山候選" lang="zh-Hant">
+ return <section className="farm-mountain-art" aria-label="靈山" lang="zh-Hant">
   <h2 className="farm-mountain-art-sr">靈山</h2>
   <picture className="farm-mountain-art-bg">
     <source srcSet={mobile} media="(max-aspect-ratio: 1/1)"/>
@@ -116,8 +120,10 @@ export function FarmMountainArtwork({readOnly=false,data,message,species,busy,pe
   </picture>
   <button type="button" className="farm-mountain-art-spot farm-mountain-art-control" aria-label="關閉靈山"
     style={box([984,0,53,54],[556,0,57,60])} disabled={busy} onClick={onExit}/>
-  {summary.map((n,i)=><Value key={metrics[i]} value={n} testId={`mountain-${metrics[i]}`} label={labels[i]!}
-    style={box(well([256,550,837][i]!,123,104,20),well([151,330,507][i]!,145,92,25))}/>)}
+  <div className="farm-mountain-art-spot farm-mountain-summary" style={box([80,79,880,65],[44,101,524,64])}>
+   {summary.map((n,i)=><div key={metrics[i]}><strong>{labels[i]}</strong>
+    <Value value={n} testId={`mountain-${metrics[i]}`} label={labels[i]!}/><small>{purposes[i]}</small></div>)}
+  </div>
   <nav aria-label="六峰">
    {names.map((label,i)=>{
     const col=i%3,row=Math.floor(i/3);
@@ -137,19 +143,21 @@ export function FarmMountainArtwork({readOnly=false,data,message,species,busy,pe
     </button>;
    })}
   </nav>
-  {peak&&name&&<figure className="farm-mountain-art-spot farm-mountain-art-divine"
+  {name&&<figure className="farm-mountain-art-spot farm-mountain-art-divine"
     style={box([86,259,415,130],[56,358,501,102])}>
-    <img alt={`神級${name}`} src={`${import.meta.env.BASE_URL}images/plants/${species}-6.webp`} draggable={false}/>
-    <figcaption data-testid="mountain-divine-status">{peak.displayed?"洞府已展示":"洞府未展示"}</figcaption>
+    <div className="farm-mountain-plant-cluster" aria-hidden="true">
+     {clusterPositions.slice(0,clusterSize).map(([x,y],i)=><img key={i} alt="" src={`${import.meta.env.BASE_URL}images/mountain/plant-0${species}.webp`} draggable={false} style={{left:`${x}%`,top:`${y}%`}}/>)}
+    </div>
+    <figcaption data-testid="mountain-divine-status">{name}峰・{selectedCount===null?"待讀取":selectedCount===0n?"尚未種植":`已種植 ${countText(selectedCount)} 株`}</figcaption>
   </figure>}
-  <div className="farm-mountain-art-sr">種植效益預覽</div>
-  {tableRows.map(([key,label],i)=>{
-    const initial=before[i]??null;
-    const after=!readOnly&&canPlant&&!pendingPlant&&initial!==null?initial+deltas[i]!:null;
-    return ["before","after"].map((col,j)=><Value key={`${col}-${key}`} value={j===0?initial:after}
-      testId={`mountain-${col}-${key}`} label={`${label}・種植${j===0?"前":"後"}`}
-      style={box(well(j===0?755:902,321+29*i,j===0?97:103,24),well(j===0?311:488,548+29*i,j===0?120:145,26))}/>);
-  })}
+  <div className="farm-mountain-art-spot farm-mountain-preview" style={box([532,255,434,143],[48,480,516,142])}>
+   <table aria-label="種植效益預覽"><thead><tr><th>項目</th><th>目前數值</th><th>本次增加</th><th>種植後數值</th></tr></thead><tbody>
+    {tableRows.map(([key,label],i)=>{const initial=before[i]??null;const delta=deltas?.[i]??null;return <tr key={key}><th scope="row">{label}</th>
+     <td><Value value={initial} label={`${label}目前數值`} testId={`mountain-before-${key}`}/></td>
+     <td><Value value={delta} label={`${label}本次增加`} testId={`mountain-increase-${key}`}/></td>
+     <td><Value value={initial!==null&&delta!==null?initial+delta:null} label={`${label}種植後數值`} testId={`mountain-after-${key}`}/></td></tr>;})}
+   </tbody></table>
+  </div>
   <div className="farm-mountain-art-spot farm-mountain-art-condition" aria-live="polite"
    style={box([296,411,648,50],[67,667,478,39])}>
     {peak && !readOnly && <p>{name}：可種 {fmt.format(peak.available)} 盆</p>}
@@ -183,23 +191,23 @@ export function FarmMountainArtwork({readOnly=false,data,message,species,busy,pe
     </div>
    </> : sheet==="records" ? <>
     {!data ? <p>目前無法讀取種植紀錄。</p> : records.length===0 ? <p>尚無種植紀錄。</p> : <ul>
-     {records.slice(page*3,page*3+3).map(event=><li key={event.id}>
-      {names[event.species!-1]}・{mountTimes.format(new Date(event.occurredAt))}<br/>
+     {records.slice(page*4,page*4+4).map(event=><li key={event.id}>
+      <strong>{names[event.species!-1]} × 1 株</strong><time dateTime={event.occurredAt}>{mountTimes.format(new Date(event.occurredAt))}</time>
       功德 +{fmt.format(event.merit)}・永久靈韻 +{fmt.format(event.permanentAura)}
      </li>)}
     </ul>}
     <div className="farm-mountain-art-sheet-actions">
-     {records.length>3&&<>
-      <button type="button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>上頁</button>
-      <button type="button" disabled={page*3+3>=records.length} onClick={()=>setPage(p=>p+1)}>下頁</button>
+     {records.length>4&&<>
+      <span>{page+1} / {Math.ceil(records.length/4)}</span><button type="button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>上頁</button>
+      <button type="button" disabled={page*4+4>=records.length} onClick={()=>setPage(p=>p+1)}>下頁</button>
      </>}
      <button type="button" onClick={closeSheet}>關閉</button>
     </div>
    </> : <>
-    <p>每一峰顯示該品種實際累計；「—」代表未核對，不等於 0。</p>
+    <p>六座山峰各有對應的神級靈植。即使還沒有足夠盆栽，也能自由參觀各峰並查看種下一株的效益。</p>
     <p>同種神級盆栽要先在洞府展示 1 盆，才能另用 1 盆未展示的同種盆栽種植。</p>
     <p>每次種植一株，永久扎根、不可取回。不額外消耗金幣，無冷卻時間及累計種植上限。</p>
-    <p>累計貢獻功德僅計入靈山種植，不含捐獻。種植效益預覽則顯示角色累計功德與永久靈韻。</p>
+    <p>靈山功德只計入種植所得，總功德另包含捐獻等其他來源。永久靈韻為長期累積值，不計入洞府展示靈韻的120上限；洞府陳設位仍按展示盆栽靈韻解鎖。靈韻榜依原定計分規則計入合格的種植增加值。靈果收成尚未開放。</p>
     <div className="farm-mountain-art-sheet-actions">
      <button type="button" onClick={closeSheet}>關閉</button>
      {!readOnly&&onHelpEntry&&<button type="button" ref={meritEntryRef} onClick={onHelpEntry}>前往功德殿</button>}

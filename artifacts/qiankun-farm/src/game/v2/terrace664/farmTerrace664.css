@@ -104,6 +104,21 @@
   gap:0;
   overflow:hidden;
 }
+/* Keep the TG-02 overlay inside the painted rectangle, including when its
+   native aspect ratio letterboxes inside the embedded Farm viewport. */
+@supports (width: 1cqb) {
+  .terrace664[data-tab="map"] .terrace664__scene { container-type:size; }
+  .terrace664[data-tab="map"] .terrace664__scene :is(.tiangong-scene__art,.tiangong-scene__surface) {
+    place-self:center;
+    inline-size:min(100%,calc(100cqb * 16 / 9));
+    block-size:auto;
+    aspect-ratio:16 / 9;
+  }
+  .terrace664[data-tab="map"][data-layout="mobile"] .terrace664__scene :is(.tiangong-scene__art,.tiangong-scene__surface) {
+    inline-size:min(100%,calc(100cqb * 9 / 16));
+    aspect-ratio:9 / 16;
+  }
+}
 .terrace664__scene .tiangong-scene__surface > * { min-inline-size:0;min-block-size:0; }
 .terrace664__map {
   display:grid;
@@ -117,7 +132,7 @@
 .terrace664__layers {
   display:grid;
   grid-template-columns:repeat(12,minmax(0,1fr));
-  inline-size:min(100%, 300px);
+  inline-size:min(100%, 264px);
   justify-self:center;
   gap:2px;
   padding:0;
@@ -131,7 +146,7 @@
   border-radius:4px;
   background:rgba(28,39,31,.85);
   color:#f6dfac;
-  font-size:clamp(.6rem,1vw,.75rem);
+  font-size:clamp(.58rem,.85vw,.7rem);
   font-variant-numeric:tabular-nums;
 }
 .terrace664__layers li[data-state="done"] { color:#9bd2a0;background:#223b29; }
@@ -190,7 +205,7 @@
   padding:0;
   border:1px solid #bc9b69;
   border-radius:3px;
-  background:#624e2ce8;
+  background:#2c392b;
   font-family:inherit;
   color:#fff4da;
   font-size:clamp(.58rem,1.5vw,1.05rem);
@@ -204,7 +219,7 @@
   inset:0;
   width:100%;
   height:100%;
-  object-fit:cover;
+  object-fit:contain;
   pointer-events:none;
   z-index:0;
 }
@@ -224,11 +239,12 @@
   object-fit:contain;
   align-self:center;
 }
-.terrace664__cell[data-material="soil"] {background:#85623cdd;}
-.terrace664__cell[data-material="root"] {background:#553b21e8;border-color:#bf9c67;}
-.terrace664__cell[data-material="rock"] {background:#4b5255e8;border-color:#9aa7aa;}
-.terrace664__cell[data-cleared="yes"] {background:#294d37b3;color:#c4de96;border-color:#88a46f;}
-.terrace664__cell:disabled { opacity:.65;cursor:not-allowed; }
+.terrace664__cell[data-material="soil"] {border-color:#bc9b69;}
+.terrace664__cell[data-material="root"] {border-color:#bf9c67;}
+.terrace664__cell[data-material="rock"] {border-color:#9aa7aa;}
+.terrace664__cell[data-cleared="yes"] {background:transparent;color:#ecf6dc;border-color:#a4c18a99;}
+/* Availability is encoded by the border, never by washing out the original terrain. */
+.terrace664 .terrace664__cell:disabled { opacity:1;border-style:dashed;cursor:not-allowed; }
 .terrace664__cell:not(:disabled):hover { filter:brightness(1.22); }
 .terrace664__map-notice {
   z-index:2;
