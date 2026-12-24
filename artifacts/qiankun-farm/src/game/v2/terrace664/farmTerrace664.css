@@ -53,12 +53,6 @@
 }
 .terrace664__message { color:#ffd68d; overflow-wrap:anywhere; }
 .terrace664__preview { margin-left:.35rem; color:#f1c37a; }
-.terrace664 progress {
-  flex:1 1 8rem;
-  min-inline-size:0;
-  block-size:5px;
-  accent-color:#d8a350;
-}
 .terrace664__back,
 .terrace664__tabs button,
 .terrace664__actions button,
@@ -123,19 +117,21 @@
 .terrace664__layers {
   display:grid;
   grid-template-columns:repeat(12,minmax(0,1fr));
+  inline-size:min(100%, 300px);
+  justify-self:center;
   gap:2px;
   padding:0;
   margin:0;
   list-style:none;
 }
 .terrace664__layers li {
-  padding:3px 0;
+  padding:1px 0;
   text-align:center;
   border:1px solid #b59a65;
   border-radius:4px;
   background:rgba(28,39,31,.85);
   color:#f6dfac;
-  font-size:clamp(.66rem,1.5vw,.9rem);
+  font-size:clamp(.6rem,1vw,.75rem);
   font-variant-numeric:tabular-nums;
 }
 .terrace664__layers li[data-state="done"] { color:#9bd2a0;background:#223b29; }
@@ -159,12 +155,15 @@
    scaled from both dimensions of available map space, not the page height. */
 .terrace664__grid {
   --terrace-gap:2px;
+  --terrace-cell-max:64px;
+  container-type:inline-size;
   display:grid;
   grid-template-columns:repeat(var(--terrace-cols),minmax(0,1fr));
   grid-template-rows:repeat(var(--terrace-rows),minmax(0,1fr));
   gap:var(--terrace-gap);
-  inline-size:100%;
-  block-size:100%;
+  inline-size:min(100%, max(50%, calc(24px * var(--terrace-cols))));
+  block-size:auto;
+  aspect-ratio:var(--terrace-cols) / var(--terrace-rows);
   max-inline-size:100%;
   max-block-size:100%;
   min-inline-size:0;
@@ -172,13 +171,16 @@
 }
 @supports (width: 1cqb) {
   .terrace664__grid {
-    inline-size:min(100%, calc(100cqb * var(--terrace-cols) / var(--terrace-rows)));
+    inline-size:min(100%, calc(100cqb * var(--terrace-cols) / var(--terrace-rows)), max(min(50%, calc(50cqb * var(--terrace-cols) / var(--terrace-rows))), calc(24px * var(--terrace-cols))), calc(var(--terrace-cell-max) * var(--terrace-cols)));
     block-size:auto;
     aspect-ratio:var(--terrace-cols) / var(--terrace-rows);
   }
 }
 .terrace664__grid:empty { display:none; }
 .terrace664__cell {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
   display:grid;
   place-items:center;
   min-inline-size:0;
@@ -195,6 +197,32 @@
   font-variant-numeric:tabular-nums;
   font-weight:700;
   cursor:pointer;
+}
+/* Original approved terrain art, with authoritative server barrier overlaid. */
+.terrace664__terrain-art {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  pointer-events:none;
+  z-index:0;
+}
+.terrace664__barrier-value {
+  position:absolute; inset:0; display:grid; place-items:center; z-index:1; pointer-events:none; white-space:nowrap;
+  color:inherit;
+  text-shadow:0 1px 2px #000, 0 0 3px #000, 0 0 5px #000;
+  line-height:1;
+  padding:0;
+  font-size:clamp(8px, calc(42cqi / var(--terrace-cols)), 15px);
+}
+.terrace664__gonggong-art {
+  display:block;
+  inline-size:min(100%, 240px);
+  max-block-size: min(38vh, 240px);
+  aspect-ratio:1;
+  object-fit:contain;
+  align-self:center;
 }
 .terrace664__cell[data-material="soil"] {background:#85623cdd;}
 .terrace664__cell[data-material="root"] {background:#553b21e8;border-color:#bf9c67;}
@@ -320,11 +348,12 @@
   .terrace664__head {padding:3px 5px;gap:2px;}
   .terrace664__head h3 {font-size:clamp(.85rem,3.6vw,1.05rem);}
   .terrace664__head-stats {gap:2px 6px; font-size:.7rem;}
-  .terrace664__head-stats progress {flex-basis:100%;block-size:4px;}
+
   .terrace664__back {min-block-size:34px;font-size:.73rem;padding:3px 6px;}
   .terrace664__tabs {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:2px;}
   .terrace664__tabs button {min-block-size:44px;font-size:clamp(.64rem,2.8vw,.82rem);padding:2px;}
-  .terrace664__layers li {font-size:.64rem;padding:2px 0;}
+  .terrace664__layers li {font-size:.62rem;padding:1px 0;}
+  .terrace664__grid {--terrace-cell-max:48px;}
   .terrace664__cell {font-size:clamp(.53rem,2.15vw,.85rem);border-radius:2px;}
   .terrace664__scene .tiangong-scene__surface {padding:3px;}
   .terrace664__daily button img {inline-size:min(100%,78px);}

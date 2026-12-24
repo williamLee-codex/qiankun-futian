@@ -11,7 +11,6 @@ import {
   RANK_BANDS,
   TALISMANS,
   TERRACE_LAYERS,
-  TERRACE_TOTAL_BARRIER,
   type TalismanCode,
 } from "./terrace664Spec";
 import { layerColumns, mobileTranspose, remainingBarrier, strikeable } from "./terrace664Grid";
@@ -369,7 +368,6 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
     setArmed("T04");setTab("map");
   };
   const barrier = snapshot && geometry ? remainingBarrier(geometry) : 0;
-  const progress = snapshot?.layers.length===12 ? Math.round((1 - snapshot.layers.reduce((sum,entry)=>sum+entry.remaining,0) / (TERRACE_TOTAL_BARRIER || 1)) * 100) : 0;
 
   const currentScene=SCENES[activeTab];
   const quotaText=snapshot?`今日敲擊：印記 ${snapshot.quota.stampRemaining}・協力 ${snapshot.quota.assistRemaining}・合計 ${snapshot.quota.remaining}`:"尚無可核對的每日額度";
@@ -386,7 +384,6 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
           {preview&&<span className="terrace664__preview">隔離預覽</span>}
         </p>
         <p className="terrace664__quota">{quotaText}</p>
-        <progress max={100} value={snapshot?Math.max(0,Math.min(100,progress)):0} aria-label="靈障進度"/>
       </div>}
       {message&&<p role="status" className="terrace664__message">{message}</p>}
     </header>
@@ -410,7 +407,10 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
             aria-label={`${MATERIAL_LABELS[cell.material]} ${cell.barrier} 靈障`}
             aria-disabled={!open || (manualOnly&&!snapshot?.teamId) || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
             disabled={!open || (manualOnly&&!snapshot?.teamId) || busy || Boolean(talismanPending) || (armed==="T04"&&talismanEnabled&&cell.material!=="rock")}
-            onClick={() => void strike(slot)}>{cell.cleared ? "空" : cell.barrier}</button>;
+            onClick={() => void strike(slot)}>
+              {!cell.cleared && <img className="terrace664__terrain-art" src={`${assetBase}images/farm/terrace/terrain/${cell.material}.webp`} alt="" draggable={false}/>}
+              <span className="terrace664__barrier-value">{cell.cleared ? "空" : cell.barrier}</span>
+            </button>;
         })}
       </div>
         </div>
@@ -436,6 +436,7 @@ export function FarmTerrace664({ transport, assetBase, preview = false, manualOn
         </section>}
         {activeTab==="auto"&&autoHuntApi&&<>{snapshot?.teamId?<FarmTerraceAutoHunt key={snapshot.teamId+":"+snapshot.week} api={autoHuntApi} scope={{teamId:snapshot.teamId,week:snapshot.week}} onPurchase={onAutoPurchase}/>:<p>請先加入本週隊伍。</p>}</>}
         {activeTab==="gonggong"&&<>
+      {(stage13Open || (!manualOnly && !gonggongEnabled && snapshot?.buzhouOpen)) && <img className="terrace664__gonggong-art" src={`${assetBase}images/farm/terrace/terrain/gonggong.webp`} alt="共工神石" draggable={false}/>}
       {gonggongEnabled&&transport.gonggongPanel&&<section className="terrace664__actions" aria-label="共工神石">
         {stonePending?<button type="button" disabled={busy||!stoneReady} onClick={()=>void commitStone()}>確認共工神石未結清交易</button>:
           <>{stoneScopeMatches?<p role="status">{stone?.open?`今日神石剩餘 ${stone.remaining} 次`:"破障全部十二層後開放共工神石"}</p>:<p role="status">{stoneReadFailed?"暫時無法取得共工神石狀態":"共工神石狀態尚未載入"}</p>}
