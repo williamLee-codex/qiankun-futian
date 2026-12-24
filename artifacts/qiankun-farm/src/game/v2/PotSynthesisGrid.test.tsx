@@ -21,20 +21,25 @@ describe('42-slot synthesis interaction',()=>{
   const grid = within(screen.getByLabelText(gridName));
   const first = grid.getByRole('button', { name: '曜金粟 玄階盆栽，持有 2，展示中' });
   const sixth = grid.getByRole('button', { name: '混沌晶華 神階盆栽，持有 1，展示中' });
-  expect(within(first).getByText('展示中')).toBeTruthy();
-  expect(within(sixth).getByText('展示中')).toBeTruthy();
-  expect(grid.getAllByText('展示中')).toHaveLength(2);
+  expect(within(first).queryByText('展示中')).toBeNull();
+  expect(within(sixth).queryByText('展示中')).toBeNull();
+  expect(grid.queryAllByText('展示中')).toHaveLength(0);
+  expect(first.classList.contains('pot-grid-cell-displayed')).toBe(true);
+  expect(sixth.classList.contains('pot-grid-cell-displayed')).toBe(true);
+  expect(grid.getAllByRole('button', {name:/展示中$/})).toHaveLength(2);
   expect(grid.getByRole('button', { name: '曜金粟 黃階盆栽，持有 1' }).getAttribute('aria-pressed')).toBe('true');
   expect(first.getAttribute('aria-pressed')).toBe('false');
   expect(grid.getByRole('button', { name: '曜金粟 靈植，持有 3' })).toBeTruthy();
   fireEvent.click(grid.getByRole('button', { name: '混沌晶華 地階盆栽，持有 0' }));
-  expect(grid.getAllByText('展示中')).toHaveLength(2);
+  expect(grid.queryAllByText('展示中')).toHaveLength(0);
+  expect(grid.getAllByRole('button', {name:/展示中$/})).toHaveLength(2);
 
   const updated = { ...w, workshop: { ...w.workshop!, pots: w.workshop!.pots.map(p => ({
    ...p, displayed: p.id === 'selected-in-storage',
   })) } };
   view.rerender(<PotSynthesisGrid {...props} warehouse={updated} />);
-  expect(grid.getAllByText('展示中')).toHaveLength(1);
+  expect(grid.queryAllByText('展示中')).toHaveLength(0);
+  expect(grid.getAllByRole('button', {name:/展示中$/})).toHaveLength(1);
   expect(grid.getByRole('button', { name: '曜金粟 黃階盆栽，持有 1，展示中' })).toBeTruthy();
   expect(grid.getByRole('button', { name: '曜金粟 玄階盆栽，持有 2' })).toBeTruthy();
   expect(grid.getByRole('button', { name: '混沌晶華 神階盆栽，持有 1' })).toBeTruthy();

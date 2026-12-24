@@ -1,9 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FARM_V2_LANDS, type FarmLandId } from "./canonicalLandData";
 import { POT_GRADES, POT_GRADE_COSTS, POT_FIRST_UNLOCK_REWARDS, baseCropCountForYellow, sourcePotCountForUpgrade } from "./potRuntime";
 import { workshopState, planWorkshopMutation, type WorkshopCommand, type WorkshopWarehouse } from "./workshopRuntime";
 import "./potSynthesisGrid.css";
-import { POT_ARTWORK_BOUNDS } from "./potArtworkBounds";
 import type { FarmChaosCrystalCycle, SynthesisMaterialShortage } from "./farmV2ApiClient";
 import { potAbilityForGrade, type PotAbility } from "./potAbilityMatrix";
 import { planterUpgradeForGrade, planterUpgradeRules, type PlanterUpgradeItem } from "./planterUpgradeRules";
@@ -103,50 +102,6 @@ export function PotSynthesisGrid(props: {
   const delivery = crystal && (crystal.mailDelivery === "paused" ? "寄信暫停，已寄可領"
     : crystal.status === "recovery_required" || crystal.mailDelivery === "delayed" ? "寄信待重試，獎勵保留"
     : crystal.mailDelivery === "active" ? "累計展示 720 小時，站內信發放" : "寄信狀態未確認");
-  const recipeRef = useRef<HTMLElement>(null);
-  const overviewRef = useRef<HTMLDivElement>(null);
-  const summaryRef = useRef<HTMLDivElement>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  const [artHeight, setArtHeight] = useState<number>();
-  const [artX, artY, artW, artH] = POT_ARTWORK_BOUNDS[selected.species - 1][selected.level];
-  const artRatio = artW / artH;
-  useLayoutEffect(() => {
-    const recipe = recipeRef.current;
-    const overview = overviewRef.current;
-    const summary = summaryRef.current;
-    const details = detailsRef.current;
-    if (!recipe || !overview || !summary || !details || typeof ResizeObserver === "undefined") return;
-    const fit = () => {
-      const room = overview.clientWidth;
-      if (!room) return;
-      const css = getComputedStyle(recipe);
-      const px = (value: string) => Number.parseFloat(value) || 0;
-      const frameSpace = px(css.paddingBlockStart) + px(css.paddingBlockEnd) +
-        px(css.borderBlockStartWidth) + px(css.borderBlockEndWidth) + px(css.rowGap);
-      const minBriefWidth = Math.min(154, room * .53);
-      const availableArtHeight = (room - minBriefWidth - px(getComputedStyle(overview).columnGap)) / artRatio;
-      // The visible art is at least as tall as the text below plus the frame,
-      // instead of leaving an empty, equal-width half on the right.
-      const neededHeight = Math.max(summary.scrollHeight, details.scrollHeight + frameSpace + 10);
-      const height = Math.round(Math.min(neededHeight, availableArtHeight));
-      if (height > 0) setArtHeight(previous => previous === height ? previous : height);
-    };
-    const observer = new ResizeObserver(fit);
-    observer.observe(overview);
-    observer.observe(summary);
-    observer.observe(details);
-    fit();
-    return () => observer.disconnect();
-  }, [artRatio]);
-  const artStyle = {
-    "--pot-art-ratio": artRatio,
-    "--pot-art-ink-scale": artH / (artH - 4),
-    "--pot-visible-height": artHeight === undefined ? undefined : artHeight + "px",
-    "--pot-source-width": (256 / artW * 100) + "%",
-    "--pot-source-height": (384 / artH * 100) + "%",
-    "--pot-source-left": (-artX / artW * 100) + "%",
-    "--pot-source-top": (-artY / artH * 100) + "%",
-  } as CSSProperties;
   const materialCount = selected.level === 0 ? props.warehouse.crops[selected.species] : available;
   const discovered = state.potGallery[`${selected.species}:${grade}`] !== undefined;
   let recipeValid = selected.level > 0;
@@ -247,14 +202,14 @@ export function PotSynthesisGrid(props: {
           const active = selected.species === l.id && selected.level === level;
           return <button type="button" key={`${l.id}-${level}`} className={`pot-grid-cell${active ? " selected" : ""}${onDisplay ? " pot-grid-cell-displayed" : ""}`} style={{ borderColor: gradeColors[level] }} aria-pressed={active} aria-label={`${l.cropName} ${level === 0 ? "靈植" : g + "階盆栽"}，持有 ${count}${onDisplay ? "，展示中" : ""}`} disabled={stage === "working" || props.busy || placementPending || upgradeBusy || shortages.length > 0} onClick={() => select(s)}>
             <img src={imageFor(s)} alt="" width="128" height="192" loading="eager"/><small>{count}</small>
-            {onDisplay && <span className="pot-grid-display-badge" aria-hidden="true">展示中</span>}
+
           </button>;
         })]).flat()}
       </div></div>
       <div className="pot-recipe-column">
-        <aside ref={recipeRef} className="pot-recipe" aria-label="選中配方">
-          <div ref={overviewRef} className="pot-recipe-overview">
-            <div ref={summaryRef} className="pot-recipe-summary" role="group" aria-label="盆栽簡介">
+        <aside className="pot-recipe" aria-label="選中配方">
+          <div className="pot-recipe-overview">
+            <div className="pot-recipe-summary" role="group" aria-label="盆栽簡介">
               <h4>{land.cropName} <span aria-hidden="true">・</span> <span>{selected.level ? grade + "階盆栽" : "靈植"}</span></h4>
               <p>{selected.level === 0
                 ? `持有 ${props.warehouse.crops[selected.species]} 株靈植`
@@ -272,11 +227,11 @@ export function PotSynthesisGrid(props: {
                 <li className={coins !== null && coins >= cost ? "enough" : "missing"}><span>金幣</span><b>{coins ?? "確認中"} / {cost}</b></li>
               </ul>
             </div>
-            <div className="pot-recipe-art" role="group" style={artStyle} aria-label="所選盆栽原圖">
+            <div className="pot-recipe-art" role="group" aria-label="所選盆栽原圖">
               <img className="pot-result-image" src={imageFor(selected)} alt={`${land.cropName}${selected.level ? grade + "階盆栽" : "靈植"}`} width="128" height="192"/>
             </div>
           </div>
-          <div ref={detailsRef} className="pot-recipe-details" role="group" aria-label="詳細說明與合成">
+          <div className="pot-recipe-details" role="group" aria-label="詳細說明與合成">
             {selected.level === 0 ? <>
               <div className="pot-effects">
                 <strong>來源與用途</strong>
