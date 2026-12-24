@@ -1,0 +1,9 @@
+{
+  "base": "dpl_A2uC8XAvN5seY6nh4BoVALPvwWXm",
+  "unchangedOfficialFiles": 22,
+  "changedRuntime": ".vercel/output/functions/api/index.func/dist/serverless.mjs",
+  "sha256": "afbff169775fe1a4ac8c87db8557baec80bae05e1aa27c218a19e19f0b311e95",
+  "bytes": 2964040,
+  "boardCandidatePin": "fca85742b3727d341d721d584064671c05dbe77aa4b4afe84627e4265b0d3dfd",
+  "productionUntouched": true
+}
