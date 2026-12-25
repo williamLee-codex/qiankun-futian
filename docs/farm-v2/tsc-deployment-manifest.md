@@ -54,14 +54,18 @@ the main site may be deployed directly after the API.
 
 | Variable | Needed by | Notes |
 | --- | --- | --- |
-| `FARM_V2_RECOVERY_CRON_SECRET` | sweep endpoint | unset = endpoint returns 403 |
+| `CRON_SECRET` (≥16 chars) | every Vercel Cron entry | the bearer Vercel Cron sends; unset = each cron endpoint returns 403 |
+| `FARM_V2_RECOVERY_CRON_SECRET` | sweep endpoint, manual entry | unset = the manual recovery key is refused |
 | `FARM_V2_ADMIN_KEY` (≥16 chars) | operator health | unset = endpoint returns 403 |
 | `FARM_V2_COMPENSATION_CLAIM_TIMEOUT_SECONDS` | compensation | optional, default 120 |
 | `FARM_V2_COMPENSATION_MAX_ATTEMPTS` | compensation | optional, default 8 |
 
-Cron authentication: GitHub Actions sends `POST` with `x-farm-recovery-key`;
-Vercel Cron sends `GET` with `Authorization: Bearer $CRON_SECRET`. Both are
-served by the same handler and both are covered by the endpoint test.
+Cron authentication: Vercel Cron sends `GET` with `Authorization: Bearer
+$CRON_SECRET`; the manual entry sends `POST` with `x-farm-recovery-key` carrying
+`FARM_V2_RECOVERY_CRON_SECRET`. Both are served by the same handler, both are
+compared in constant time, and both are covered by
+`routes/farm-v2-recovery-sweep.test.ts`. A deployment reads `CRON_SECRET` from
+its own build, so set it before the deployment that introduces a cron, not after.
 
 ## 5. Post-deploy checks
 

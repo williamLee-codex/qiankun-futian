@@ -72,6 +72,10 @@ import { requireFarmV2LaunchIdentity } from "../middlewares/farm-v2-launch-auth"
 import { farmV2ErrorHandler } from "../middlewares/farm-v2-error-handler";
 import { runFarmV2RecoverySweep } from "../lib/farm-v2-recovery-queue";
 import {
+  farmRecoverySweepAuthorized,
+  farmRecoverySweepOffered,
+} from "../lib/farm-v2-recovery-sweep-auth";
+import {
   farmV2OperatorKeyMatches,
   readFarmV2TransactionHealth,
 } from "../lib/farm-v2-transaction-health";
@@ -156,15 +160,17 @@ async function mutationResponse<T extends object>(
     read: async () => withCurrentSpiritStatus(await ensureFarmV2PlayerInitialized({ userId })),
   });
 }
-// Scheduled recovery sweep. It runs without a player session because it repairs
-// requests that no session is waiting for, and it fails closed without a secret.
+// Scheduled recovery sweep. Vercel Cron calls it as GET with the CRON_SECRET
+// bearer, the manual operator entry calls it with x-farm-recovery-key. It runs
+// without a player session because it repairs requests that no session is
+// waiting for, and it fails closed when no secret is configured.
 const farmRecoverySweep: RequestHandler = async (req, res, next) => {
   try {
-    const secret = process.env.FARM_V2_RECOVERY_CRON_SECRET ?? "";
-    const offered =
-      req.header("x-farm-recovery-key") ??
-      (req.header("authorization") ?? "").replace(/^Bearer\s+/i, "");
-    if (!secret || offered !== secret) {
+    const offered = farmRecoverySweepOffered({
+      key: req.header("x-farm-recovery-key"),
+      authorization: req.header("authorization"),
+    });
+    if (!farmRecoverySweepAuthorized(offered)) {
       res.setHeader("Cache-Control", "no-store");
       res.status(403).json({ error: "RECOVERY_SWEEP_FORBIDDEN" });
       return;

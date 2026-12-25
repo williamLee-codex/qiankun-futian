@@ -40,6 +40,10 @@
   "crons": [
     {
       "path": "/api/farm/v2/recovery/sweep",
+      "schedule": "3,33 * * * *"
+    },
+    {
+      "path": "/api/farm/v2/recovery/sweep",
       "schedule": "0 3 * * *"
     },
     {

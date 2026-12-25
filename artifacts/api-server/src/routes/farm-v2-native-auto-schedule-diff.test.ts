@@ -11,19 +11,21 @@ async function call(env:Record<string,string|undefined>,auth?:string,query:objec
  await createFarmTerraceAutoSweep(run,env)(req as never,res as never,vi.fn());
  return {...out,run};
 }
-it("preserves three current schedules and adds only the approved Taipei schedule in both source configs",()=>{
- const old=[
+it("preserves the current schedules and adds only the approved Taipei and recovery schedules in both source configs",()=>{
+ const original=[
   {path:"/api/farm/v2/recovery/sweep",schedule:"0 3 * * *"},
   {path:"/api/farm/v2/rank-settlement/sweep",schedule:"0 21 * * *"},
   {path:"/api/farm/v2/chaos/mail/sweep",schedule:"*/5 * * * *"}
  ];
  const added=[
+  {path:"/api/farm/v2/recovery/sweep",schedule:"3,33 * * * *"},
   {path:"/api/farm/v2/terrace/auto-hunt/sweep",schedule:"0 0 * * 1"},
   {path:"/api/farm/v2/terrace/auto-hunt/sweep",schedule:"0 21 * * 1-6"}
  ];
  for(const file of ["../../../../vercel.json","../../../../deploy/farm-v2-api/vercel.json"]){
   const config=JSON.parse(readFileSync(new URL(file,import.meta.url),"utf8"));
-  expect(config.crons).toEqual([...old,...added]);
+  expect(config.crons).toEqual([added[0],...original,...added.slice(1)]);
+  expect(config.crons).toEqual(expect.arrayContaining(original));
   expect(config.git.deploymentEnabled).toBe(false);
  }
  const monday=new Date("2026-12-21T00:00:00Z"),weekdays=new Date("2026-12-21T21:00:00Z");
