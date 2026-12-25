@@ -86,8 +86,22 @@ plan already covers this entry.
    `qiankun-farm-v2-api` and is at least 16 characters. A deployment keeps the
    value it was built with, so set it first; editing it later changes nothing
    until the next deployment.
-2. Keep `FARM_V2_RECOVERY_CRON_SECRET` set; it still authorizes the manual entry.
-3. Deploy with the normal release path. Do not add a separate deployment for this
+2. Confirm it without printing the value. Every cron endpoint already reads
+   `CRON_SECRET`, so one status code answers the question:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     -H "Authorization: Bearer $CRON_SECRET" \
+     https://qiankun-farm-v2-api.vercel.app/api/farm/v2/chaos/mail/sweep
+   ```
+
+   `200` means the variable is set and matches the deployed build; `403` means it
+   is missing or different. This runs one chaos-mail sweep, which is idempotent
+   and runs every five minutes anyway. The recovery sweep answers the same
+   question only after the deployment that carries this change, because the old
+   build compares `FARM_V2_RECOVERY_CRON_SECRET` instead.
+3. Keep `FARM_V2_RECOVERY_CRON_SECRET` set; it still authorizes the manual entry.
+4. Deploy with the normal release path. Do not add a separate deployment for this
    change.
 
 ## 5. Acceptance
@@ -98,6 +112,11 @@ Run these against the production deployment that carries the change.
    confirm `/api/farm/v2/recovery/sweep` lists `3,33 * * * *` next to the daily
    `0 3 * * *`, then confirm an invocation appears at the next `:03` or `:33`.
    `View Logs` shows the response body of each run.
+
+   The tab must list **six** entries in total. A `fix/*` branch carries a
+   narrowed `vercel.json` with only the daily recovery entry, so a deployment cut
+   from one of those drops rank settlement, chaos mail and both terrace hunts.
+   If the tab shows fewer than six, stop and redeploy from the release line.
 2. **Authorization.** Without a credential the endpoint must answer
    `403 {"error":"RECOVERY_SWEEP_FORBIDDEN"}`:
 
