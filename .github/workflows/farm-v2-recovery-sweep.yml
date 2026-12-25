@@ -1,9 +1,13 @@
 name: Farm V2 recovery sweep
 # Scheduled background recovery. It only calls the deployed sweep endpoint; the
-# endpoint itself holds the retry policy, the lease and the idempotency.
+# endpoint itself holds the retry policy, the lease and the idempotency, so the
+# cadence decides how soon a queued request is picked up, never whether it is
+# credited twice. Each run is billed as a whole minute, so a 30 minute cadence
+# costs a third of the 10 minute one.
 on:
   schedule:
-    - cron: "3,13,23,33,43,53 * * * *"
+    # The +3 minute offset keeps the sweep clear of the on-the-hour crons.
+    - cron: "3,33 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read
