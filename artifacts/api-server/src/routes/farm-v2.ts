@@ -41,6 +41,7 @@ import { mountFarmFriendBatchCandidate } from "./farm-v2-friend-batch-candidate"
 import { createFriendBatchMountDeps } from "../lib/farm-v2-friend-batch-mount";
 import { readFriendBatchAdapters } from "../lib/farm-v2-friend-batch-adapters";
 import { gateFarmV2RankRead, registerFarmV2RankReadRoutes } from "../lib/farm-v2-rank-read";
+import { mountFarmV2Exploration } from "./farm-v2-exploration";
 import { mountFarmV2PlanterVouchers } from "./farm-v2-planter-vouchers";
 import { readFarmV2Consumables } from "./farm-v2-consumables-read";
 import { useFarmV2PlanterUpgrade, useFarmV2MysticPotUpgrade, validFarmMysticPotId, validFarmPlanterUpgradeItem } from "../lib/farm-v2-mystic-pot-upgrade";
@@ -1108,6 +1109,7 @@ router.post("/farm/v2/consumables/mystic-pot", authorizedRoute(async (req, res, 
   }
 }, true));
 
+mountFarmV2Exploration(router, (sql, params) => pool.query(sql, params));
 mountFarmV2PlanterVouchers(router, (sql, params) => pool.query(sql, params),
   () => process.env.FARM_V2_CHAOS_MAIL_V2 === "1");
 

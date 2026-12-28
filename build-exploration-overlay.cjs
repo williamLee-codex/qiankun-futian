@@ -1,0 +1,16 @@
+const fs=require('node:fs'),crypto=require('node:crypto'),mod=require('node:module'),path=require('node:path');
+const root=process.argv[2],source=process.argv[3];const before=fs.readFileSync(source,'utf8');
+const anchor="mountFarmV2PlanterVouchers(\n  router2,\n  (sql2, params) => pool.query(sql2, params),";
+const nl=before.includes('\r\n')?'\r\n':'\n',exact=anchor.replaceAll('\n',nl);
+if(before.split(exact).length!==2)throw Error('verified prior route mount anchor not unique');
+const at=before.indexOf(exact);
+if(!before.slice(0,at).includes('router2.use("/farm/v2", requireFarmV2LaunchIdentity);'))throw Error('guard not established');
+const ts=fs.readFileSync(path.join(root,'artifacts/api-server/src/routes/farm-v2-exploration.ts'),'utf8');
+const js=mod.stripTypeScriptTypes(ts,{mode:'strip'}).replace(/^import type[^\n]*\n/m,'').replace(/^\s*export function mountFarmV2Exploration/m,'function mountFarmV2Exploration');
+const insert='/* FARM EXPLORATION V1 isolated append */'+nl+'(() => {'+nl+js+nl+'mountFarmV2Exploration(router2, (sql2, params) => pool.query(sql2, params));'+nl+'})();'+nl;
+const result=before.slice(0,at)+insert+before.slice(at),dest=path.join(root,'exploration-serverless.local-candidate.mjs');
+fs.writeFileSync(dest,result);
+if(result.replace(insert,'')!==before)throw Error('non-insertion mutation');
+const sha=(s,algo)=>crypto.createHash(algo).update(s).digest('hex');
+const receipt={basePath:source,baseSha1:sha(before,'sha1'),baseSha256:sha(before,'sha256'),candidateSha256:sha(result,'sha256'),insertedBytes:Buffer.byteLength(insert),baseBytes:Buffer.byteLength(before),unchangedByRemovingInsertion:true,anchor:anchor};
+fs.writeFileSync(path.join(root,'exploration-serverless-overlay-receipt.json'),JSON.stringify(receipt,null,2));console.log(receipt);
