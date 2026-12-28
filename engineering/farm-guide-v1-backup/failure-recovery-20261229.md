@@ -1,0 +1,4 @@
+Local integrated candidate follow-up, 2026-12-29.
+Exact UI base d7af652c507f1929a1f898a9c8f72a34c4b92120; fix 241e7a9ecc11ebe74a7f9f31d6fca4a1d3e19a84. Apply this patch after the original candidate UI delta. API 3881a3893fb73cb63435592114bfe4266b459a1f unchanged.
+Patch SHA-256: 1bca8d934a8ee2702b9309c46055a7269a6badc87495d88a66ee66cc266871d4
+Actual client/HTTP/isolated PGlite SQL 12/12 checks pass, 10 focused tests pass, production source-only tsc and build pass. This was an isolated local session issuer, not full authenticated Core/Farm verification. No deployment. The original backup branch and tag are preserved.

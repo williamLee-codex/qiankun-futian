@@ -1,0 +1,147 @@
+diff --git a/artifacts/qiankun-farm/src/game/v2/FarmGuideDashboard.tsx b/artifacts/qiankun-farm/src/game/v2/FarmGuideDashboard.tsx
+index 9e9223aa..49936281 100644
+--- a/artifacts/qiankun-farm/src/game/v2/FarmGuideDashboard.tsx
++++ b/artifacts/qiankun-farm/src/game/v2/FarmGuideDashboard.tsx
+@@ -5,6 +5,7 @@ import {FARM_CODEX_CATEGORIES} from './farmCodexData';
+ import {ART,CHAPTERS,GUIDE_ENTRIES,chestState,GRADE_LABEL,REWARD_NAMES,type Grade,type Exploration} from './farmGuideModel';
+ import {FARM_V2_LANDS,type FarmLandId} from './canonicalLandData';
+ import {potAbilityForGrade} from './potAbilityMatrix';
++import {FarmV2ApiError} from './farmV2ApiClient';
+ import './farmGuideV1.css';
+ export const GUIDE_ARTICLES:Record<string,string>={
+   "ch1-guide-01": "field-intro",
+@@ -76,6 +77,6 @@ export function FarmGuideDashboard({state,onClose,onCollect,onClaim,onRefresh,in
+ export function FarmPotChoice({grade,balance,onClose,onChoose}:{grade:Grade,balance:number,onClose:()=>void,onChoose:(grade:Grade,species:number)=>Promise<void>}){
+  const [species,setSpecies]=useState<number|null>(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [done,setDone]=useState(false);const [uncertain,setUncertain]=useState(false);const lock=useRef(false);const label=GRADE_LABEL[grade];
+  function effect(id:FarmLandId){const a=potAbilityForGrade(id,label);if(a.kind==='friends')return `好友上限 +${a.slots}`;if(a.kind==='chaos')return `混沌種子 ${a.chaosSeeds}；地品兌換符 ${a.earthVouchers}`;return `${a.fields.join('、')}田${a.kind==='growth'?'生長速度':'產量'} +${a.percent}%`}
+- async function submit(){if(lock.current||done||species===null||balance<1)return;lock.current=true;setBusy(true);try{await onChoose(grade,species);setDone(true);setNotice('已確認發放盆栽。')}catch{setUncertain(true);setNotice('結果未確認，請重試本次相同選擇，避免重複兌換。')}finally{lock.current=false;setBusy(false)}}
++ async function submit(){if(lock.current||done||species===null||balance<1)return;lock.current=true;setBusy(true);try{await onChoose(grade,species);setDone(true);setNotice('已確認發放盆栽。')}catch(error){if(error instanceof FarmV2ApiError&&error.code==='FARM_EXPLORATION_MISSING_ITEM'){setUncertain(false);setNotice('自選符數量不足，請確認倉庫數量後再試。')}else{setUncertain(true);setNotice('結果未確認，請重試本次相同選擇，避免重複兌換。')}}finally{lock.current=false;setBusy(false)}}
+  return <Modal onClose={()=>{if(!busy)onClose()}} label={`${label}品盆栽自選符`}><h2>{label}品盆栽自選符</h2><p>持有 {balance} 張，選擇六種盆栽之一。可重複選擇同品種。</p><div className="farm-guide-pot-options">{FARM_V2_LANDS.filter(l=>l.id<=6).map(l=><button disabled={busy||done||uncertain} key={l.id} onClick={()=>setSpecies(l.id)} aria-pressed={species===l.id}><img alt="" src={`${import.meta.env.BASE_URL}images/plants/${l.id}-${grade==='yellow'?1:grade==='mystic'?2:3}.webp`}/><span>{l.cropName}</span><small>{effect(l.id)}</small></button>)}</div><p role="status">{notice}</p><button disabled={species===null||busy||done||balance<1} onClick={()=>void submit()}>確認消耗1張自選符</button><button disabled={busy} onClick={onClose}>{done?'完成':'取消'}</button></Modal>;
+ }
+diff --git a/artifacts/qiankun-farm/src/game/v2/FarmGuideMarkers.test.tsx b/artifacts/qiankun-farm/src/game/v2/FarmGuideMarkers.test.tsx
+index 248682ac..824186d3 100644
+--- a/artifacts/qiankun-farm/src/game/v2/FarmGuideMarkers.test.tsx
++++ b/artifacts/qiankun-farm/src/game/v2/FarmGuideMarkers.test.tsx
+@@ -2,6 +2,7 @@
+ import {render,screen,fireEvent,cleanup,act} from '@testing-library/react';
+ import {afterEach,describe,it,expect,vi} from 'vitest';
+ import {GuideMarkers,GUIDE_ARTICLES,FarmPotChoice} from './FarmGuideDashboard';
++import {FarmV2ApiError} from './farmV2ApiClient';
+ import {GUIDE_ENTRIES,GRADES,type Exploration} from './farmGuideModel';
+ import {FARM_CODEX_ART} from './farmCodexArt';
+ import {FARM_CODEX_ARTICLES} from './farmCodexData';
+@@ -31,4 +32,16 @@ describe('actual marker and choice components',()=>{
+      const confirm=[...dialog.querySelectorAll('button')].find(b=>b.textContent?.includes('確認消耗'))!;
+      await act(async()=>{fireEvent.click(confirm)});expect(choose).toHaveBeenCalledExactlyOnceWith(grade,species);v.unmount();
+    }}
+- },20000);});
++ },20000); it('confirmed empty stock does not mark choice outcome uncertain or trap another selection',async()=>{
++  if(!HTMLDialogElement.prototype.showModal)HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
++  if(!HTMLDialogElement.prototype.close)HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')};
++  const choose=vi.fn(async()=>{throw new FarmV2ApiError(409,'FARM_EXPLORATION_MISSING_ITEM')});
++  const v=render(<FarmPotChoice grade="yellow" balance={1} onClose={()=>{}} onChoose={choose}/>);
++  const dialog=document.querySelector('dialog')!;const options=dialog.querySelectorAll<HTMLButtonElement>('.farm-guide-pot-options button');
++  fireEvent.click(options[0]);const confirm=[...dialog.querySelectorAll('button')].find(b=>b.textContent?.includes('確認消耗'))!;
++  await act(async()=>{fireEvent.click(confirm)});
++  expect(screen.getByRole('status').textContent).toContain('自選符數量不足');
++  expect(options[1].disabled).toBe(false);
++  v.unmount();
++ });
++});
+diff --git a/artifacts/qiankun-farm/src/game/v2/FarmV2AuthenticatedView.tsx b/artifacts/qiankun-farm/src/game/v2/FarmV2AuthenticatedView.tsx
+index c1b09841..7ca65ef1 100644
+--- a/artifacts/qiankun-farm/src/game/v2/FarmV2AuthenticatedView.tsx
++++ b/artifacts/qiankun-farm/src/game/v2/FarmV2AuthenticatedView.tsx
+@@ -33,7 +33,7 @@ import { FarmNewbieBoost } from "./FarmNewbieBoost";
+ import { farmV2ErrorMessage } from "./farmV2ErrorMessage";
+ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+ import { FarmWorkshopPanel } from "./FarmWorkshopPanel";
+-import type { FarmSeedRecovery } from "./farmV2ApiClient";
++import { FarmV2ApiError, type FarmSeedRecovery } from "./farmV2ApiClient";
+ import { FarmDailyActivityPanel } from "./FarmDailyActivityPanel";
+ import { FarmRecurringTasksPanel } from "./FarmRecurringTasksPanel";
+ import { FarmRewardTasksDialog } from "./FarmRewardTasksDialog";
+@@ -171,7 +171,7 @@ export function FarmV2AuthenticatedView(props: {
+   };
+   const chooseGuidePot=async(grade:Grade,species:number)=>{
+     if(!guideApi||guideBusy.current)throw Error("EXPLORATION_UNAVAILABLE");guideBusy.current=true;
+-    try{const r=await guideApi.choose(grade,species) as {status?:string;reward?:{id?:string;species?:number;grade?:string}};if(!["redeemed","already_redeemed","ok"].includes(r.status??"")||!r.reward?.id||r.reward.species!==species||r.reward.grade!==grade&&r.reward.grade!==GRADE_LABEL[grade])throw Error("CHOICE_NOT_CONFIRMED");await refreshExploration().catch(()=>{});void refresh(undefined,true);}finally{guideBusy.current=false;}
++    try{const r=await guideApi.choose(grade,species) as {status?:string;reward?:{id?:string;species?:number;grade?:string}};if(!["redeemed","already_redeemed","ok"].includes(r.status??"")||!r.reward?.id||r.reward.species!==species||r.reward.grade!==grade&&r.reward.grade!==GRADE_LABEL[grade])throw Error("CHOICE_NOT_CONFIRMED");await refreshExploration().catch(()=>{});void refresh(undefined,true);}catch(error){if(error instanceof FarmV2ApiError&&error.code==="FARM_EXPLORATION_MISSING_ITEM")await refreshExploration().catch(()=>{});throw error;}finally{guideBusy.current=false;}
+   };
+   const guideMarkers=(ids:string[])=> <GuideMarkers ids={ids} state={exploration} onCollect={id=>void collectGuide(id).catch(()=>{})} />;
+   const [fruitShopEnabled,setFruitShopEnabled]=useState(false);
+diff --git a/artifacts/qiankun-farm/src/game/v2/farmGuideApi.test.ts b/artifacts/qiankun-farm/src/game/v2/farmGuideApi.test.ts
+index cf329ae6..44a3cd9c 100644
+--- a/artifacts/qiankun-farm/src/game/v2/farmGuideApi.test.ts
++++ b/artifacts/qiankun-farm/src/game/v2/farmGuideApi.test.ts
+@@ -15,4 +15,27 @@ describe('exploration client request boundary',()=>{
+  it('collect and claim include fixed ID, same request ID in header/body, no reward input',async()=>{
+   let n=0;vi.stubGlobal('crypto',{randomUUID:()=>`request-${++n}`});const f=vi.fn().mockResolvedValueOnce(Response.json(session)).mockResolvedValueOnce(Response.json({status:'collected'})).mockResolvedValueOnce(Response.json({status:'already_claimed'}));vi.stubGlobal('fetch',f);const api=createFarmV2Api({baseUrl:'https://example.test/api',launchToken:'token'}).exploration;await api.collect('ch1-guide-01');await api.claim('ch1-chest-01');expect(JSON.parse(f.mock.calls[1][1].body)).toEqual({guideId:'ch1-guide-01',requestId:'request-1'});expect(JSON.parse(f.mock.calls[2][1].body)).toEqual({chestId:'ch1-chest-01',requestId:'request-2'});expect(f.mock.calls[2][1].headers['x-request-id']).toBe('request-2');
+  });
++ it('clears only confirmed no-stock/no-ready refusals and permits a later different choice',async()=>{
++   let n=0;vi.stubGlobal('crypto',{randomUUID:()=>`guide-request-${++n}`});
++   const f=vi.fn().mockResolvedValueOnce(Response.json(session))
++    .mockResolvedValueOnce(Response.json({status:'missing_item'},{status:409}))
++    .mockResolvedValueOnce(Response.json({status:'not_ready'},{status:409}))
++    .mockResolvedValueOnce(Response.json({status:'redeemed',reward:{id:'pot-2',species:2,grade:'黃'}}));
++   vi.stubGlobal('fetch',f);const api=createFarmV2Api({baseUrl:'https://example.test/api',launchToken:'token'}).exploration;
++   await expect(api.choose('yellow',1)).rejects.toMatchObject({status:409,code:'FARM_EXPLORATION_MISSING_ITEM'});
++   await expect(api.claim('ch1-chest-01')).rejects.toMatchObject({status:409,code:'FARM_EXPLORATION_NOT_READY'});
++   await expect(api.choose('yellow',2)).resolves.toMatchObject({status:'redeemed'});
++   expect(JSON.parse(f.mock.calls[3][1].body)).toMatchObject({species:2,requestId:'guide-request-3'});
++ });
++ it('retains pending choice when 409 is unfamiliar or unresolved',async()=>{
++   let n=0;vi.stubGlobal('crypto',{randomUUID:()=>`guide-request-${++n}`});
++   const f=vi.fn().mockResolvedValueOnce(Response.json(session))
++    .mockResolvedValueOnce(Response.json({status:'recovery_required'},{status:409}))
++    .mockResolvedValueOnce(Response.json({status:'already_redeemed',reward:{id:'pot-1',species:1,grade:'黃'}}));
++   vi.stubGlobal('fetch',f);const api=createFarmV2Api({baseUrl:'https://example.test/api',launchToken:'token'}).exploration;
++   await expect(api.choose('yellow',1)).rejects.toThrow();
++   await expect(api.choose('yellow',2)).rejects.toThrow('FARM_CHOICE_PENDING');
++   await expect(api.choose('yellow',1)).resolves.toMatchObject({status:'already_redeemed'});
++   expect(f.mock.calls[2][1].headers['x-request-id']).toBe(f.mock.calls[1][1].headers['x-request-id']);
++ });
+ });
+diff --git a/artifacts/qiankun-farm/src/game/v2/farmV2ApiClient.ts b/artifacts/qiankun-farm/src/game/v2/farmV2ApiClient.ts
+index 635957db..7162ae70 100644
+--- a/artifacts/qiankun-farm/src/game/v2/farmV2ApiClient.ts
++++ b/artifacts/qiankun-farm/src/game/v2/farmV2ApiClient.ts
+@@ -492,6 +492,22 @@ export function createFarmV2Api(input: {
+             pendingRequests.delete(operation);savePendingRequests();return result as T;
+           }
+         }
++        // Exploration's authority returns these exact pre-mutation refusals.
++        // Other 409/503/malformed replies may be unresolved: retain the journal ID.
++        if (guideMutation && response.status === 409) {
++          const refusal = await response.clone().json().catch(() => null);
++          const exactStatus = refusal && typeof refusal === "object" && !Array.isArray(refusal)
++            && Object.keys(refusal).length === 1 ? refusal.status : undefined;
++          const code = choiceMutation && exactStatus === "missing_item"
++            ? "FARM_EXPLORATION_MISSING_ITEM"
++            : path === "farm/v2/exploration/claim" && exactStatus === "not_ready"
++              ? "FARM_EXPLORATION_NOT_READY" : undefined;
++          if (code) {
++            pendingRequests.delete(operation);
++            savePendingRequests();
++            throw new FarmV2ApiError(409, code);
++          }
++        }
+         const result = await decode<T>(response);
+         if (method==="POST" && requestId && (path==="farm/v2/terrace/fruit-shop" || path==="farm/v2/terrace/treasure-display")) assertTerraceShopReceipt(path,requestBody,requestId,result);
+         if(benefitIntent)parseBenefitReceipt(result,benefitIntent,requestId!);
+diff --git a/docs/farm-guide-integration-20261229.md b/docs/farm-guide-integration-20261229.md
+new file mode 100644
+index 00000000..2f77986d
+--- /dev/null
++++ b/docs/farm-guide-integration-20261229.md
+@@ -0,0 +1,10 @@
++# Farm Guide V1.0 integration follow-up — 2026-12-29
++## Verified local scope
++Original client candidate d7af652c507f1929a1f898a9c8f72a34c4b92120; unchanged API source 3881a3893fb73cb63435592114bfe4266b459a1f. Actual application client transport and snapshot parser, local HTTP router mounting actual exploration handler, actual migration applied to a new PGlite PostgreSQL engine, synthetic test identities and local session issuer. No production credentials, users, database, external providers or deployment. Local issuer is not a real Core authentication session.
++## Defect and correction
++A definite no-stock 409 (status missing_item) or below-threshold chest 409 (not_ready) made the client retain a pending ID; a different choice was blocked even though no mutation occurred. Handle only exact status-only, endpoint-specific authoritative refusals as terminal, clear their journals, refresh stock and display a definite no-stock notice rather than uncertain outcome. Unfamiliar/ambiguous 409, malformed success or a lost transport response still retains the original durable ID and rejects a different choice until resolved.
++## Results
++- Before correction: 9/10 original integration checks passed; actual choice stuck after definitive rejection.
++- After: 12/12 end-to-end local transport+HTTP+SQL checks passed, plus 10/10 targeted candidate tests across two changed test files. Scope: anonymous denial, empty/below threshold rejection, 48 collections, 12 rewards, 18 choices, second independent client reading same actor, actor isolation, 730 coins +8 free/0 paid crystals, exact inventory, confirmed refusal recovery, lost response replay with same UUID and one grant, actual UI state/warehouse parser.
++- Production-source-only TypeScript passed; production build passed; existing 7 full-check test-only diagnostics remain outside change scope.
++- No production deployment or production SQL. Full real signed-in member and all actual full-app locations still require final acceptance. No change to the previous backup tag.
