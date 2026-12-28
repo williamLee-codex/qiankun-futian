@@ -14,5 +14,13 @@
 ## Verified local results
 - HTTP module mock-router tests 4/4 pass, all 48 guides, 12 chests, 18 choices; exact prebuilt VM mount tests 2/2 pass; node --check passes.
 - PGlite PostgreSQL engine in fresh in-memory instance: fixture, migration and assertions all PASS, 48 collection/replay, 12 claim/replay, 18 choice/replay/conflict, 730 gold/8 free/0 paid crystals/5 vouchers/6 talismans/10+10 materials, failure rollback, actor/ACL checks. No production data or live Core access.
-- Native Windows initdb stalled during shared_buffers probe, manually stopped only that task; two-connection dblink race defined but not executed. Do not treat full integration or multi-session native PG as accepted.
+- Initial sandboxed initdb stalled, then approved isolated native PostgreSQL 18 execution passed (see follow-up results). Production remains untested.
 - Exact prebuilt local candidate SHA256 481cfe67af8a2fc2f77f6052ba8082018e5e4373a8bc871f5617bbf2d98fc63d; insertion 3864 bytes; removing it reproduces original byte-for-byte. No production change.
+
+## Native multi-session proof (2026-12-28)
+- Two fresh disposable native PostgreSQL 18 clusters, local-only 127.0.0.1:55439, fixture data only. Both completed and stopped; no external DB or service installation.
+- Full fixture, migration, and SQL assertions rerun in second cluster: all PASS, including 48 collections/replays, 12 exact chest rewards/replays, 18 choice combinations/replays/conflicts, Core failure rollback, actor isolation and ACL.
+- Two independent dblink requests for the same chest, different UUIDs: one claimed, one already_claimed, exactly one 10-coin credit.
+- Two independent dblink same-guide requests with different UUIDs: pg_stat_activity observed both simultaneously waiting on the actual per-actor advisory lock before release; both return collected, exactly one persisted collection record.
+- Two independent dblink choice requests using species 1 and 6 and one earth token: both observed waiting concurrently before release; exactly one redeemed, one missing_item, zero stock, one spend receipt, one warehouse pot equal to winning receipt.
+- All native assertions passed under ON_ERROR_STOP=1; the temporary server shut down cleanly. This is real multi-session isolated proof, not production proof. No production behavior changed in this follow-up; only tests and evidence documentation.

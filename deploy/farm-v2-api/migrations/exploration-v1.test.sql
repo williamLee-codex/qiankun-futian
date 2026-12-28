@@ -58,3 +58,69 @@ DO $$ BEGIN
  RAISE NOTICE 'PASS: simultaneous claim same chest distinct request IDs: exactly one grant';
 END $$;
 SELECT dblink_disconnect('race_a'); SELECT dblink_disconnect('race_b');
+
+-- Two independent sessions are forced to queue on the actual per-actor lock.
+-- The main test session releases only once both backend sessions are waiting.
+INSERT INTO public.farm_v2_player_state VALUES
+('44444444-4444-4444-8444-444444444444','{"workshop":{"pots":[],"materials":{}}}',now()),
+('55555555-5555-4555-8555-555555555555','{"workshop":{"pots":[],"materials":{}}}',now());
+SELECT dblink_connect('guide_a','host=127.0.0.1 port=55439 user=postgres dbname=postgres application_name=exploration_guide_a');
+SELECT dblink_connect('guide_b','host=127.0.0.1 port=55439 user=postgres dbname=postgres application_name=exploration_guide_b');
+SELECT pg_advisory_lock(hashtextextended('exploration:44444444-4444-4444-8444-444444444444',0));
+SELECT dblink_send_query('guide_a',$q$SELECT farm_v2_exploration.collect('44444444-4444-4444-8444-444444444444','ch1-guide-01','44444444-4444-4444-8444-444444444441')$q$);
+SELECT dblink_send_query('guide_b',$q$SELECT farm_v2_exploration.collect('44444444-4444-4444-8444-444444444444','ch1-guide-01','44444444-4444-4444-8444-444444444442')$q$);
+DO $$
+DECLARE waiting int; attempts int:=0;
+BEGIN
+ LOOP
+  PERFORM pg_stat_clear_snapshot();
+  SELECT count(*) INTO waiting FROM pg_stat_activity WHERE application_name IN ('exploration_guide_a','exploration_guide_b') AND wait_event_type='Lock' AND wait_event='advisory';
+  EXIT WHEN waiting=2;
+  attempts:=attempts+1; ASSERT attempts<100,'both collection sessions must be concurrently waiting'; PERFORM pg_sleep(0.05);
+ END LOOP;
+ RAISE NOTICE 'PASS: both collection sessions concurrently wait on actor lock';
+END $$;
+SELECT pg_advisory_unlock(hashtextextended('exploration:44444444-4444-4444-8444-444444444444',0));
+CREATE TEMP TABLE guide_race(result jsonb);
+INSERT INTO guide_race SELECT * FROM dblink_get_result('guide_a') AS t(result jsonb);
+INSERT INTO guide_race SELECT * FROM dblink_get_result('guide_b') AS t(result jsonb);
+DO $$ BEGIN
+ ASSERT (SELECT count(*) FROM guide_race WHERE result->>'status'='collected')=2;
+ ASSERT (SELECT count(*) FROM guide_race WHERE jsonb_array_length(result->'collected')=1)=2;
+ ASSERT (SELECT count(*) FROM farm_v2_exploration.collected WHERE actor='44444444-4444-4444-8444-444444444444' AND guide_id='ch1-guide-01')=1;
+ RAISE NOTICE 'PASS: simultaneous collection distinct request IDs: exactly one collection record';
+END $$;
+SELECT dblink_disconnect('guide_a'); SELECT dblink_disconnect('guide_b');
+
+-- One available token, two competing selections and distinct request IDs.
+INSERT INTO farm_v2_exploration.choice_stock VALUES('55555555-5555-4555-8555-555555555555','earth',1);
+SELECT dblink_connect('choice_a','host=127.0.0.1 port=55439 user=postgres dbname=postgres application_name=exploration_choice_a');
+SELECT dblink_connect('choice_b','host=127.0.0.1 port=55439 user=postgres dbname=postgres application_name=exploration_choice_b');
+SELECT pg_advisory_lock(hashtextextended('exploration:55555555-5555-4555-8555-555555555555',0));
+SELECT dblink_send_query('choice_a',$q$SELECT farm_v2_exploration.choose('55555555-5555-4555-8555-555555555555','earth',1,'55555555-5555-4555-8555-555555555551')$q$);
+SELECT dblink_send_query('choice_b',$q$SELECT farm_v2_exploration.choose('55555555-5555-4555-8555-555555555555','earth',6,'55555555-5555-4555-8555-555555555552')$q$);
+DO $$
+DECLARE waiting int; attempts int:=0;
+BEGIN
+ LOOP
+  PERFORM pg_stat_clear_snapshot();
+  SELECT count(*) INTO waiting FROM pg_stat_activity WHERE application_name IN ('exploration_choice_a','exploration_choice_b') AND wait_event_type='Lock' AND wait_event='advisory';
+  EXIT WHEN waiting=2;
+  attempts:=attempts+1; ASSERT attempts<100,'both choice sessions must be concurrently waiting'; PERFORM pg_sleep(0.05);
+ END LOOP;
+ RAISE NOTICE 'PASS: both choice sessions concurrently wait on actor lock';
+END $$;
+SELECT pg_advisory_unlock(hashtextextended('exploration:55555555-5555-4555-8555-555555555555',0));
+CREATE TEMP TABLE choice_race(result jsonb);
+INSERT INTO choice_race SELECT * FROM dblink_get_result('choice_a') AS t(result jsonb);
+INSERT INTO choice_race SELECT * FROM dblink_get_result('choice_b') AS t(result jsonb);
+DO $$ BEGIN
+ ASSERT (SELECT count(*) FROM choice_race WHERE result->>'status'='redeemed')=1;
+ ASSERT (SELECT count(*) FROM choice_race WHERE result->>'status'='missing_item')=1;
+ ASSERT (SELECT quantity FROM farm_v2_exploration.choice_stock WHERE actor='55555555-5555-4555-8555-555555555555' AND grade='earth')=0;
+ ASSERT (SELECT count(*) FROM farm_v2_exploration.choice_spends WHERE actor='55555555-5555-4555-8555-555555555555')=1;
+ ASSERT (SELECT jsonb_array_length(warehouse_state#>'{workshop,pots}') FROM public.farm_v2_player_state WHERE user_id='55555555-5555-4555-8555-555555555555')=1;
+ ASSERT (SELECT warehouse_state#>'{workshop,pots,0}' FROM public.farm_v2_player_state WHERE user_id='55555555-5555-4555-8555-555555555555')=(SELECT result->'reward' FROM choice_race WHERE result->>'status'='redeemed');
+ RAISE NOTICE 'PASS: simultaneous choices distinct request IDs and one token: exactly one redeemed, one missing_item, one pot';
+END $$;
+SELECT dblink_disconnect('choice_a'); SELECT dblink_disconnect('choice_b');
