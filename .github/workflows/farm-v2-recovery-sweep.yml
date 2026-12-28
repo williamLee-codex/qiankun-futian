@@ -2,8 +2,6 @@ name: Farm V2 recovery sweep
 # Scheduled background recovery. It only calls the deployed sweep endpoint; the
 # endpoint itself holds the retry policy, the lease and the idempotency.
 on:
-  schedule:
-    - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read
